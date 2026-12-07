@@ -9,7 +9,9 @@
                        "Posht.Editor",
                        "Unity.AI.Navigation",
                        "Posht.Gameplay.Player",
-                       "Unity.InputSystem"
+                       "Unity.InputSystem",
+                       "Posht.Gameplay.Cart",
+                       "Posht.Gameplay.Items"
                    ],
     "includePlatforms":  [
                              "Editor"

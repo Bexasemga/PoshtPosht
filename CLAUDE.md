@@ -58,17 +58,30 @@ Assets/Settings         — URP-ассеты из шаблона (PC_/Mobile_RPA
 - **NavMesh**: `NavMeshSurface` на корне `Chorsu_Greybox`, Children + PhysicsColliders, агент Humanoid. Данные — `Scenes/Chorsu/NavMesh-Chorsu.asset`.
 
 ## Зависимости (вариант A, решено на M1)
-- GameBootstrap (Boot, DontDestroyOnLoad) держит глобальные сервисы. GameBootstrap.Current читают ТОЛЬКО SceneInstaller'ы.
-- ChorsuSceneInstaller ([DefaultExecutionOrder(-1000)]) в Awake раздаёт зависимости через Init(...). Ссылки на объекты сцены проставляет генератор.
-- Запуск Chorsu без Boot работает: GameBootstrap.EnsureExists() создаёт bootstrap на лету.
-- Компоненты не ищут друг друга (Find*) и не используют статические синглтоны.
+- `GameBootstrap` (Boot, DontDestroyOnLoad) держит глобальные сервисы. `GameBootstrap.Current` читают ТОЛЬКО SceneInstaller'ы.
+- `ChorsuSceneInstaller` (`[DefaultExecutionOrder(-1000)]`) в `Awake` раздаёт зависимости через `Init(...)`. Ссылки на объекты сцены проставляет генератор.
+- Запуск Chorsu без Boot работает: `GameBootstrap.EnsureExists()` создаёт bootstrap на лету.
+- Компоненты не ищут друг друга (`Find*`) и не используют статические синглтоны.
+- Сборка объектов из кода — фабрики (`PlayerRigFactory`, `CartRigFactory`, `CargoFactory`): ими пользуются и генератор префабов, и PlayMode-тесты.
+  Компоненты, которые фабрика настраивает после `AddComponent`, не должны полагаться на `Awake` (он срабатывает сразу при `AddComponent`) — см. `CartPhysics.EnsureBuffers`.
 
 ## Ввод и игрок (M1)
-- Data/Input/PoshtInput.inputactions генерируется кодом (InputActionsSetup) и назначен project-wide. Карта Player: Move, Walk, LookDelta+LookHold (мышь с ПКМ), LookStick, Zoom, Grab, Posht, Action, Photo.
-- Экранный стик и кнопки — OnScreenStick/OnScreenButton, они эмулируют <Gamepad> (leftStick, buttonSouth/North/West, select). Новую экранную кнопку = новая gamepad-привязка в InputActionsSetup.
-- Обзор: мышь, стик и свайп (TouchLookArea, ILookDeltaSource) сводятся к градусам в PlayerInputReader.ConsumeLookDegrees; камера крутит оси CinemachineOrbitalFollow сама (CinemachineInputAxisController не используем).
-- Игрок — **динамический Rigidbody** (70 кг, капсула 1.75×0.3, без трения), скорость задаётся в FixedUpdate. Почему не CharacterController: на M2 тачка на джойнте должна физически тянуть игрока назад и отрываться при рывке. Свои гравитация, прилипание к земле, подъём на ступеньки ≤ 0.32 м.
-- Камера: CinemachineCamera + OrbitalFollow (Sphere, R 5.5, WorldSpace) + RotationComposer + Deoccluder (слой Environment, тег Player игнорируется). Автодоводка за спину только на ходу.
-- HUD на uGUI с legacy Text (шрифт LegacyRuntime, кириллица через системный fallback). Переход на TextMeshPro и локализацию — на M5/M7. EventSystem создаётся в рантайме (MobileHud.Awake), без назначенных действий модуль UI берёт DefaultInputActions.
-- Отладка: F1 — скрыть экранные кнопки, F2 — свободная камера (DebugHotkeys).
-- Префабы Prefabs/P_Player, Prefabs/UI/P_MobileHud тоже генерируются (визуал игрока — дочерний Visual).
+- `Data/Input/PoshtInput.inputactions` генерируется кодом (`InputActionsSetup`) и назначен project-wide. Карта Player: Move, Walk, LookDelta+LookHold (мышь с ПКМ), LookStick, Zoom, Grab, Posht, Action, Photo.
+- Экранный стик и кнопки — `OnScreenStick`/`OnScreenButton`, они эмулируют `<Gamepad>` (leftStick, buttonSouth/North/West, select). Новую экранную кнопку = новая gamepad-привязка в `InputActionsSetup`.
+- Обзор: мышь, стик и свайп (`TouchLookArea`, `ILookDeltaSource`) сводятся к градусам в `PlayerInputReader.ConsumeLookDegrees`; камера крутит оси `CinemachineOrbitalFollow` сама (`CinemachineInputAxisController` не используем).
+- Игрок — **динамический Rigidbody** (70 кг, капсула 1.75×0.3, без трения), скорость задаётся в `FixedUpdate`. Почему не CharacterController: тачка на джойнте должна физически тянуть игрока назад и отрываться при рывке. Свои гравитация, прилипание к земле, подъём на ступеньки ≤ 0.32 м. Модификаторы `speedMultiplier` / `turnSpeedMultiplier` / `accelerationMultiplier` выставляет `PlayerCartController`.
+- Камера: `CinemachineCamera` + `OrbitalFollow` (Sphere, R 5.5, WorldSpace) + `RotationComposer` + `Deoccluder` (слой Environment, тег Player игнорируется). Автодоводка за спину только на ходу.
+- HUD на uGUI с legacy Text (шрифт LegacyRuntime, кириллица через системный fallback). Переход на TextMeshPro и локализацию — на M5/M7. EventSystem создаётся в рантайме (`MobileHud.Awake`), без назначенных действий модуль UI берёт `DefaultInputActions`.
+- Отладка: F1 — скрыть экранные кнопки, F2 — свободная камера (`DebugHotkeys`), F3 — физический оверлей (`PhysicsDebugOverlay`), F5 — перезапуск учебной трассы (`ChorsuDebugCourse`).
+- Префабы `Prefabs/P_Player`, `Prefabs/UI/P_MobileHud` тоже генерируются (визуал игрока — дочерний Visual).
+
+## Тачка, груз, «Пошт!» (M2)
+- **Тачка** (`Gameplay/Cart`): 2 колеса на raycast-подвеске — точнее, **SphereCast** радиусом 0.9×R колеса: колесо «нащупывает» край бордюра и вкатывается, а не прыгает на всю высоту. WheelCollider не используем (запрет брифа).
+  Сила подвески — вдоль **нормали контакта** (иначе стоящая на ножках наклонённая тачка уползает), скорость сжатия для демпфера ограничена (`maxCompressionSpeed`). Боковое трение ≤ μN, сопротивление качению.
+  Ножки сзади (низ 0.2 м, скользкие): держат отпущенную тачку, на склоне она уезжает. Длиннее делать нельзя — цепляются за бордюр 0.15, когда колёса уже съехали.
+- **Связь** игрок↔тачка (`CartHarness`): `ConfigurableJoint` на тачке, линейные пружинные приводы с лимитом силы + мягкий привод рыскания; тангаж/крен свободны. Отрыв: растяжение > 0.7 м дольше 0.25 с или > 1.2 м мгновенно.
+  Подхват мягкий (`engageTime` 0.5 с) — иначе рывок с ножек сбрасывает задние дыни. В упряжке разгон игрока ×0.4: меньше ~0.35 не хватает тяги закатить колесо R0.25 на бордюр 0.15.
+- **Груз** (`Gameplay/Items`): каждый товар — свой Rigidbody (дыня — капсула 0.32×0.12, 4 кг). Первый удар о Environment, если товар не положен рукой, = `CargoSpilled` + повреждение. На тачке товар считается по OBB-зоне `CartCargoZone` (6 слотов).
+- **«Пошт!»** (`PoshtShouter`, R 6 м, кулдаун 2.5 с) публикует `PoshtShouted`; `NpcStub` (NavMeshAgent) в радиусе оборачивается и отходит вбок с линии движения. Касание тачки/игрока → «отшатнулся» (наклон визуала). Ragdoll не используем.
+- Звука «Пошт!» пока нет (нет аудио-ассетов) — только бабл в HUD.
+- Критерий M2 закреплён тестом `CartTests.Careful_DeliversMelonsOverTwoCurbs` (3 угла бордюров, ≥5 из 6) и `Careless_ZigzagRun_SpillsMelons`. Любая правка параметров тачки/игрока — прогнать PlayMode.

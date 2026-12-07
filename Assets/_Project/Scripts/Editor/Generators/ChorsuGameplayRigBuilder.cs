@@ -2,6 +2,10 @@ using Posht.App;
 using Posht.Core;
 using Posht.DevTools;
 using Posht.EditorTools.Setup;
+using System.Collections.Generic;
+using Posht.Gameplay.Cart;
+using Posht.Gameplay.Items;
+using Posht.Gameplay.NPC;
 using Posht.Gameplay.Player;
 using Posht.UI;
 using Unity.Cinemachine;
@@ -51,14 +55,138 @@ namespace Posht.EditorTools.Generators
             var hudPrefab = BuildHudPrefab();
             var hudGo = (GameObject)PrefabUtility.InstantiatePrefab(hudPrefab);
 
+            // --- Тачка с 6 дынями перед игроком (ручки — у рук) ---
+            var cartPrefab = BuildCartPrefab(palette);
+            var cart = (GameObject)PrefabUtility.InstantiatePrefab(cartPrefab);
+            cart.transform.SetPositionAndRotation(spawn.position + spawn.forward * 1.65f + Vector3.up * 0.03f, spawn.rotation);
+            var melonPrefab = BuildMelonPrefab(palette);
+            var zone = cart.GetComponent<CartCargoZone>();
+            var melons = new List<Object>();
+            for (int i = 0; i < 6; i++)
+            {
+                var m = (GameObject)PrefabUtility.InstantiatePrefab(melonPrefab);
+                m.name = $"Melon_{i}";
+                m.transform.SetPositionAndRotation(cart.transform.TransformPoint(zone.slots[i] - Vector3.up * 0.04f), cart.transform.rotation);
+                melons.Add(m.GetComponent<CargoItem>());
+            }
+
+            // Зона доставки у северного портала купола (будущий прилавок Саид-аки)
+            var delivery = new GameObject("DeliveryZone_SaidAka").AddComponent<CartDeliveryZone>();
+            delivery.transform.position = DeliveryPoint;
+
+            // NPC-заглушки вдоль пути метро → купол
+            var npcPrefab = BuildNpcPrefab(palette);
+            var spawner = new GameObject("NPC_Stubs").AddComponent<NpcStubSpawner>();
+            spawner.prefab = npcPrefab.GetComponent<NpcStub>();
+            var anchors = new List<Transform>();
+            foreach (var a in NpcAnchors)
+            {
+                var t = new GameObject("NpcAnchor").transform;
+                t.SetParent(spawner.transform, false);
+                t.position = a;
+                anchors.Add(t);
+            }
+            spawner.anchors = anchors.ToArray();
+
+            var overlay = new GameObject("[PhysicsDebugOverlay]").AddComponent<PhysicsDebugOverlay>();
+
             // --- Composition root сцены ---
-            var installer = new GameObject("[SceneInstaller]").AddComponent<ChorsuSceneInstaller>();
+            var installerGo = new GameObject("[SceneInstaller]");
+            var installer = installerGo.AddComponent<ChorsuSceneInstaller>();
+            installerGo.AddComponent<ChorsuDebugCourse>();
             SetRef(installer, "playerInput", player.GetComponent<PlayerInputReader>());
             SetRef(installer, "playerMotor", player.GetComponent<PlayerMotor>());
             SetRef(installer, "playerCamera", vcam.GetComponent<PlayerCameraController>());
+            SetRef(installer, "posht", player.GetComponent<PoshtShouter>());
+            SetRef(installer, "cartController", player.GetComponent<PlayerCartController>());
+            SetRef(installer, "playerHead", cameraTarget);
             SetRef(installer, "mainCamera", mainCamera);
+            SetRef(installer, "cart", cart.GetComponent<CartPhysics>());
+            SetArray(installer, "initialCargo", melons.ToArray());
+            SetRef(installer, "deliveryZone", delivery);
+            SetRef(installer, "npcSpawner", spawner);
             SetRef(installer, "hud", hudGo.GetComponent<MobileHud>());
             SetRef(installer, "touchLook", hudGo.GetComponentInChildren<TouchLookArea>(true));
+            SetRef(installer, "debugOverlay", overlay);
+        }
+
+        public static readonly Vector3 DeliveryPoint = new(2f, 0f, 46f);
+        static readonly Vector3[] NpcAnchors =
+        {
+            new(20, 0, 86), new(15, 0, 72), new(9, 0, 56), new(3, 0, 47), new(-12, 0, 50),
+        };
+
+        // ================= Тачка, товар, NPC =================
+
+        static PhysicsMaterial LoadOrCreatePhysics(string name, System.Func<PhysicsMaterial> make)
+        {
+            string path = $"Assets/_Project/Art/Materials/Physics/{name}.asset";
+            var pm = AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(path);
+            var fresh = make();
+            if (pm == null) { AssetDatabase.CreateAsset(fresh, path); return fresh; }
+            EditorUtility.CopySerialized(fresh, pm); // параметры — из кода
+            pm.name = name;
+            EditorUtility.SetDirty(pm);
+            return pm;
+        }
+
+        static GameObject BuildCartPrefab(GreyboxPalette p)
+        {
+            var mats = new CartRigFactory.Materials
+            {
+                Body = p.CartBody, Wheel = p.CartWheel, Handle = p.CartWheel,
+                Platform = LoadOrCreatePhysics("PM_CartPlatform", () => new PhysicsMaterial("PM_CartPlatform") { dynamicFriction = 0.6f, staticFriction = 0.75f, frictionCombine = PhysicsMaterialCombine.Average }),
+                Legs = LoadOrCreatePhysics("PM_CartLegs", () => new PhysicsMaterial("PM_CartLegs") { dynamicFriction = 0.1f, staticFriction = 0.12f, frictionCombine = PhysicsMaterialCombine.Minimum }),
+            };
+            var root = new GameObject("P_Cart");
+            CartRigFactory.Build(root, mats);
+            var obstacle = root.AddComponent<UnityEngine.AI.NavMeshObstacle>(); // NPC обходят тачку
+            obstacle.shape = UnityEngine.AI.NavMeshObstacleShape.Box;
+            obstacle.center = new Vector3(0, 0.5f, -0.3f);
+            obstacle.size = new Vector3(1.1f, 1f, 2.4f);
+            obstacle.carving = false;
+            var prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabsFolder + "/P_Cart.prefab");
+            Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        static GameObject BuildMelonPrefab(GreyboxPalette p)
+        {
+            GreyboxPalette.EnsureFolder(PrefabsFolder + "/Items");
+            var pm = LoadOrCreatePhysics("PM_Melon", CargoFactory.CreateMelonMaterial);
+            var root = new GameObject("P_Melon");
+            CargoFactory.BuildMelon(root, pm, p.Melon);
+            var prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabsFolder + "/Items/P_Melon.prefab");
+            Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        static GameObject BuildNpcPrefab(GreyboxPalette p)
+        {
+            GreyboxPalette.EnsureFolder(PrefabsFolder + "/NPC");
+            var root = new GameObject("P_NpcStub") { layer = ProjectLayers.NPC };
+            var col = root.AddComponent<CapsuleCollider>();
+            col.isTrigger = true;
+            col.radius = 0.32f;
+            col.height = 1.7f;
+            col.center = new Vector3(0, 0.85f, 0);
+            var agent = root.AddComponent<UnityEngine.AI.NavMeshAgent>();
+            agent.radius = 0.35f;
+            agent.height = 1.7f;
+            agent.speed = 1.2f;
+            agent.acceleration = 8f;
+            agent.angularSpeed = 360f;
+            agent.stoppingDistance = 0.1f;
+            var visual = new GameObject("Visual").transform;
+            visual.SetParent(root.transform, false);
+            AddVisual(PrimitiveType.Capsule, visual, "Body", new Vector3(0, 0.85f, 0), new Vector3(0.55f, 0.85f, 0.55f), p.Npc);
+            AddVisual(PrimitiveType.Cube, visual, "Nose", new Vector3(0, 1.45f, 0.27f), new Vector3(0.1f, 0.08f, 0.1f), p.Npc);
+            foreach (var r in visual.GetComponentsInChildren<Transform>()) r.gameObject.layer = ProjectLayers.NPC;
+            var npc = root.AddComponent<NpcStub>();
+            npc.visual = visual;
+            var prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabsFolder + "/NPC/P_NpcStub.prefab");
+            Object.DestroyImmediate(root);
+            return prefab;
         }
 
         // ================= Игрок =================
@@ -79,6 +207,13 @@ namespace Posht.EditorTools.Generators
             PlayerRigFactory.Build(root, pm);
             var reader = root.AddComponent<PlayerInputReader>();
             SetRef(reader, "actions", actions);
+            root.AddComponent<PoshtShouter>();
+            root.AddComponent<PlayerCartController>();
+            var obstacle = root.AddComponent<UnityEngine.AI.NavMeshObstacle>(); // NPC обходят игрока
+            obstacle.shape = UnityEngine.AI.NavMeshObstacleShape.Capsule;
+            obstacle.radius = 0.35f;
+            obstacle.height = 1.75f;
+            obstacle.center = new Vector3(0, 0.875f, 0);
 
             // Визуал — отдельным дочерним объектом (заменим на модель без правки логики)
             var visual = new GameObject("Visual").transform;
@@ -204,7 +339,18 @@ namespace Posht.EditorTools.Generators
             var hintRt = UI("KeyboardHint", root.transform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(440, -90), new Vector2(840, 140));
             var hint = Label(hintRt.gameObject, font, 24, new Color(1, 1, 1, 0.85f));
             hint.alignment = TextAnchor.UpperLeft;
-            hint.text = "WASD / стик — идти,  Ctrl — шагом\nПКМ + мышь / свайп справа — камера,  колесо — зум\nE — тачка,  Пробел — «Пошт!»,  F — действие,  P — фото\nF1 — экранные кнопки,  F2 — свободная камера";
+            hint.text = "WASD / стик — идти,  Ctrl — шагом\nПКМ + мышь / свайп справа — камера,  колесо — зум\nE — впрячься/отпустить тачку,  F — взять/положить товар,  Пробел — «Пошт!»\nF1 — кнопки,  F2 — свободная камера,  F3 — физ-оверлей,  F5 — заново";
+
+            // Облачко над головой игрока («Пошт-пошт!»)
+            var bubble = UI("Bubble", root.transform, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(300, 90));
+            bubble.pivot = new Vector2(0.5f, 0f);
+            Img(bubble.gameObject, AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd"), new Color(1, 1, 1, 0.95f)).type = Image.Type.Sliced;
+            bubble.GetComponent<Image>().raycastTarget = false;
+            var bubbleLabel = UI("Text", bubble, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var bubbleText = Label(bubbleLabel.gameObject, font, 40, new Color(0.15f, 0.1f, 0.05f));
+            bubbleText.fontStyle = FontStyle.Bold;
+            SetRef(hud, "bubble", bubble);
+            SetRef(hud, "bubbleText", bubbleText);
 
             SetRef(hud, "controlsRoot", controls.gameObject);
             SetRef(hud, "toast", toast);

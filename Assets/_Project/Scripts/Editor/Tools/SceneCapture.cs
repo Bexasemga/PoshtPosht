@@ -39,6 +39,12 @@ namespace Posht.EditorTools.Tools
             var main = Camera.main;
             var views = new System.Collections.Generic.List<(string, Vector3, Vector3)>(Views);
             if (main) views.Add(("07_player_camera_start", main.transform.position, main.transform.position + main.transform.forward));
+            var cart = Object.FindAnyObjectByType<Posht.Gameplay.Cart.CartPhysics>();
+            if (cart)
+            {
+                var t = cart.transform;
+                views.Add(("08_cart_melons", t.position + t.right * 2.2f + t.forward * 1.6f + Vector3.up * 1.6f, t.position + Vector3.up * 0.5f - t.forward * 0.3f));
+            }
             foreach (var (name, pos, look) in views)
             {
                 go.transform.position = pos;

@@ -11,7 +11,10 @@
                        "Unity.AI.Navigation",
                        "Unity.InputSystem",
                        "Unity.Cinemachine",
-                       "UnityEngine.UI"
+                       "UnityEngine.UI",
+                       "Posht.Gameplay.Cart",
+                       "Posht.Gameplay.Items",
+                       "Posht.Gameplay.NPC"
                    ],
     "includePlatforms":  [
                              "Editor"

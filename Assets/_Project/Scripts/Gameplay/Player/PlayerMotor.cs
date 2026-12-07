@@ -23,7 +23,12 @@ namespace Posht.Gameplay.Player
         public float maxSlopeDeg = 40f;
         public float stepHeight = 0.32f;
         public float gravityMultiplier = 2f;
-        public LayerMask groundMask = ~((1 << ProjectLayers.Player) | (1 << ProjectLayers.Triggers) | (1 << ProjectLayers.NPC));
+        [Header("Модификаторы (тачка, груз)")]
+        [HideInInspector] public float speedMultiplier = 1f;
+        [HideInInspector] public float turnSpeedMultiplier = 1f;
+        [HideInInspector] public float accelerationMultiplier = 1f;
+
+        public LayerMask groundMask = ~((1 << ProjectLayers.Player) | (1 << ProjectLayers.Triggers) | (1 << ProjectLayers.NPC) | (1 << ProjectLayers.Cart) | (1 << ProjectLayers.Cargo));
 
         Rigidbody _rb;
         CapsuleCollider _capsule;
@@ -59,13 +64,13 @@ namespace Posht.Gameplay.Player
             bool walk = _input?.WalkHeld ?? false;
             float yaw = _camera ? _camera.eulerAngles.y : 0f;
             Vector3 dir = LocomotionMath.CameraRelative(move, yaw);
-            float speed = LocomotionMath.SpeedForInput(move.magnitude, walk, walkSpeed, runSpeed);
+            float speed = LocomotionMath.SpeedForInput(move.magnitude, walk, walkSpeed, runSpeed) * speedMultiplier;
             DesiredDirection = dir.sqrMagnitude > 1e-4f ? dir.normalized : Vector3.zero;
             Vector3 targetH = DesiredDirection * speed;
 
             Vector3 v = _rb.linearVelocity;
             Vector3 vH = new(v.x, 0f, v.z);
-            vH = LocomotionMath.Accelerate(vH, targetH, (IsGrounded ? groundAcceleration : airAcceleration) * dt);
+            vH = LocomotionMath.Accelerate(vH, targetH, (IsGrounded ? groundAcceleration : airAcceleration) * accelerationMultiplier * dt);
 
             float vy;
             if (IsGrounded)
@@ -86,7 +91,7 @@ namespace Posht.Gameplay.Player
             if (DesiredDirection != Vector3.zero && speed > 0.05f)
             {
                 var target = Quaternion.LookRotation(DesiredDirection, Vector3.up);
-                _rb.MoveRotation(Quaternion.RotateTowards(_rb.rotation, target, turnSpeed * dt));
+                _rb.MoveRotation(Quaternion.RotateTowards(_rb.rotation, target, turnSpeed * turnSpeedMultiplier * dt));
             }
         }
 

@@ -1,0 +1,8 @@
+{
+    "name":  "Posht.Gameplay.NPC",
+    "rootNamespace":  "Posht.Gameplay.NPC",
+    "references":  [
+                       "Posht.Core"
+                   ],
+    "autoReferenced":  true
+}

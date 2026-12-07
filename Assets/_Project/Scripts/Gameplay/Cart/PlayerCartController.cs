@@ -1,0 +1,164 @@
+using Posht.Core;
+using Posht.Core.Events;
+using Posht.Gameplay.Items;
+using Posht.Gameplay.Player;
+using UnityEngine;
+
+namespace Posht.Gameplay.Cart
+{
+    /// <summary>
+    /// Действия игрока с тачкой и товаром: впрячься/отпустить (кнопка «Тачка»), взять/положить товар («Действие»).
+    /// Пока игрок впряжён: медленнее поворачивает и бежит тем медленнее, чем тяжелее груз.
+    /// </summary>
+    [RequireComponent(typeof(PlayerMotor))]
+    public sealed class PlayerCartController : MonoBehaviour
+    {
+        [Tooltip("Точка рук относительно игрока: здесь держит ручки и носит товар")]
+        public Vector3 handsLocal = new(0f, 0.85f, 0.45f);
+        public float harnessedTurnMultiplier = 0.2f;
+        [Tooltip("Гружёная тачка трогается не рывком: разгон игрока ×k. Меньше ~0.35 — не хватает тяги закатить колесо R0.25 на бордюр 0.15")]
+        public float harnessedAccelerationMultiplier = 0.4f;
+        [Tooltip("Потеря скорости на кг груза")]
+        public float slowdownPerKg = 0.006f;
+        public float minSpeedMultiplier = 0.55f;
+        public float pickRadius = 1.1f;
+        public float placeRange = 2.2f;
+
+        PlayerMotor _motor;
+        Rigidbody _rb;
+        Transform _hands;
+        EventBus _events;
+        CartHarness _cart;
+        CartCargoZone _cargoZone;
+        CartPhysics _cartPhysics;
+
+        public CargoItem Carried { get; private set; }
+        public bool IsHarnessed => _cart && _cart.IsHarnessed && _cart.Player == _rb;
+
+        public void Init(EventBus events, CartHarness cart)
+        {
+            _events = events;
+            _cart = cart;
+            _cargoZone = cart.GetComponent<CartCargoZone>();
+            _cartPhysics = cart.GetComponent<CartPhysics>();
+            _cart.Released += OnCartReleased;
+        }
+
+        void Awake()
+        {
+            _motor = GetComponent<PlayerMotor>();
+            _rb = GetComponent<Rigidbody>();
+            _hands = new GameObject("Hands").transform;
+            _hands.SetParent(transform, false);
+            _hands.localPosition = handsLocal + Vector3.up * 0.15f;
+        }
+
+        void OnDestroy()
+        {
+            if (_cart) _cart.Released -= OnCartReleased;
+        }
+
+        void FixedUpdate()
+        {
+            if (IsHarnessed)
+            {
+                _cargoZone.Count(out float mass, out _);
+                _motor.speedMultiplier = Mathf.Max(minSpeedMultiplier, 1f - mass * slowdownPerKg);
+                _motor.turnSpeedMultiplier = harnessedTurnMultiplier;
+                _motor.accelerationMultiplier = harnessedAccelerationMultiplier;
+            }
+            else
+            {
+                _motor.speedMultiplier = Carried ? 0.85f : 1f;
+                _motor.turnSpeedMultiplier = 1f;
+                _motor.accelerationMultiplier = 1f;
+            }
+        }
+
+        /// <summary>Кнопка «Тачка».</summary>
+        public void ToggleHarness()
+        {
+            if (!_cart) return;
+            if (IsHarnessed) { _cart.Detach(false); return; }
+            if (Carried) { Hint("Сначала положи товар"); return; }
+            if (!_cart.CanGrab(_rb.position)) { Hint("Подойди к ручкам тачки"); return; }
+
+            // Ставим игрока ровно к ручкам, чтобы пружина не дёрнула тачку
+            var stand = _cart.PlayerStandPoint(handsLocal);
+            if (Mathf.Abs(stand.y - _rb.position.y) < 0.3f) { stand.y = _rb.position.y; _rb.position = stand; transform.position = stand; }
+            _rb.linearVelocity = Vector3.zero;
+            _cart.Attach(_rb, handsLocal);
+            _events?.Publish(new CartHarnessChanged(true, false));
+        }
+
+        void OnCartReleased(bool brokeAway)
+        {
+            _motor.speedMultiplier = 1f;
+            _motor.turnSpeedMultiplier = 1f;
+            _motor.accelerationMultiplier = 1f;
+            _events?.Publish(new CartHarnessChanged(false, brokeAway));
+            if (brokeAway) Hint("Тачка вырвалась!");
+        }
+
+        /// <summary>Кнопка «Действие»: положить несомое (на тачку, если рядом) или взять ближайший товар.</summary>
+        public void Interact()
+        {
+            if (IsHarnessed) { Hint("Руки заняты тачкой"); return; }
+            if (Carried) { PlaceCarried(); return; }
+
+            var near = FindNearestCargo();
+            if (near == null) { Hint("Рядом нет товара"); return; }
+            near.PickUp(_hands);
+            Carried = near;
+        }
+
+        void PlaceCarried()
+        {
+            var item = Carried;
+            if (_cart && Vector3.Distance(transform.position, _cart.transform.position) <= placeRange)
+            {
+                var slot = _cargoZone.FreeSlot();
+                if (slot.HasValue)
+                {
+                    item.Release(slot.Value, _cart.transform.rotation, placedByPlayer: true);
+                    _cargoZone.Track(item);
+                    Carried = null;
+                    return;
+                }
+                Hint("На тачке нет места");
+                return;
+            }
+            // Положить перед собой
+            var p = transform.position + transform.forward * 0.6f + Vector3.up * 0.3f;
+            item.Release(p, transform.rotation * Quaternion.Euler(0, 90, 0), placedByPlayer: true);
+            Carried = null;
+        }
+
+        CargoItem FindNearestCargo()
+        {
+            var center = transform.position + transform.forward * 0.5f + Vector3.up * 0.6f;
+            var hits = Physics.OverlapSphere(center, pickRadius, 1 << ProjectLayers.Cargo, QueryTriggerInteraction.Ignore);
+            CargoItem best = null;
+            float bestD = float.MaxValue;
+            foreach (var h in hits)
+            {
+                var item = h.GetComponentInParent<CargoItem>();
+                if (!item || item.IsCarried) continue;
+                float d = (item.transform.position - center).sqrMagnitude;
+                if (d < bestD) { bestD = d; best = item; }
+            }
+            return best;
+        }
+
+        void Hint(string text) => _events?.Publish(new HintMessage(text));
+
+        /// <summary>Сбросить состояние (debug-перезапуск).</summary>
+        public void ForceReset()
+        {
+            if (IsHarnessed) _cart.Detach(false);
+            if (Carried) { Carried.Release(transform.position + Vector3.up, Quaternion.identity, true); Carried = null; }
+        }
+
+        public float CartSpeed => _cartPhysics ? _cartPhysics.ForwardSpeed : 0f;
+    }
+}

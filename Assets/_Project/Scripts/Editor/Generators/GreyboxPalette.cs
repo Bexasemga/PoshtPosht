@@ -14,7 +14,7 @@ namespace Posht.EditorTools.Generators
 
         public Material Ground, Paving, Wall, WallAccent, Dome, Stall, Crate, Truck, Water, Landmark, LandmarkDome, Ruler;
         public Material AwningFruits, AwningBread, AwningDishes, AwningTextiles;
-        public Material Player, PlayerCap;
+        public Material Player, PlayerCap, Melon, CartBody, CartWheel, Npc;
 
         static readonly (string name, Color color, float smooth)[] Specs =
         {
@@ -36,6 +36,10 @@ namespace Posht.EditorTools.Generators
             ("AwningTextiles", new Color(0.70f, 0.30f, 0.60f), 0.05f),
             ("Player",         new Color(0.20f, 0.45f, 0.80f), 0.10f), // синий чапан-заглушка
             ("PlayerCap",      new Color(0.08f, 0.08f, 0.08f), 0.10f), // тюбетейка
+            ("Melon",          new Color(0.98f, 0.82f, 0.25f), 0.35f), // жёлтая дыня-«торпеда»
+            ("CartBody",       new Color(0.55f, 0.38f, 0.22f), 0.10f),
+            ("CartWheel",      new Color(0.15f, 0.15f, 0.16f), 0.20f),
+            ("Npc",            new Color(0.70f, 0.70f, 0.72f), 0.10f),
         };
 
         /// <summary>Материалы только в памяти (для тестов).</summary>
@@ -74,7 +78,8 @@ namespace Posht.EditorTools.Generators
                 Landmark = m["Landmark"], LandmarkDome = m["LandmarkDome"], Ruler = m["Ruler"],
                 AwningFruits = m["AwningFruits"], AwningBread = m["AwningBread"],
                 AwningDishes = m["AwningDishes"], AwningTextiles = m["AwningTextiles"],
-                Player = m["Player"], PlayerCap = m["PlayerCap"],
+                Player = m["Player"], PlayerCap = m["PlayerCap"], Melon = m["Melon"],
+                CartBody = m["CartBody"], CartWheel = m["CartWheel"], Npc = m["Npc"],
             };
         }
 

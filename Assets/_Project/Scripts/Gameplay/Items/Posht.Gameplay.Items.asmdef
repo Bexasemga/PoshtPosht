@@ -1,0 +1,8 @@
+{
+    "name":  "Posht.Gameplay.Items",
+    "rootNamespace":  "Posht.Gameplay.Items",
+    "references":  [
+                       "Posht.Core"
+                   ],
+    "autoReferenced":  true
+}

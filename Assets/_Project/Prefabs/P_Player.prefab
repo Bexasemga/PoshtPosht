@@ -348,6 +348,9 @@ GameObject:
   - component: {fileID: 7586565595242571126}
   - component: {fileID: 4138582899091810789}
   - component: {fileID: 1986258124710970540}
+  - component: {fileID: 1929302708613778870}
+  - component: {fileID: 7969545620914900476}
+  - component: {fileID: 2566265558074949397}
   m_Layer: 8
   m_Name: P_Player
   m_TagString: Player
@@ -442,9 +445,12 @@ MonoBehaviour:
   maxSlopeDeg: 40
   stepHeight: 0.32
   gravityMultiplier: 2
+  speedMultiplier: 1
+  turnSpeedMultiplier: 1
+  accelerationMultiplier: 1
   groundMask:
     serializedVersion: 2
-    m_Bits: 4294956799
+    m_Bits: 4294955263
 --- !u!114 &1986258124710970540
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -461,3 +467,52 @@ MonoBehaviour:
   mouseDegreesPerPixel: 0.15
   touchDegreesPerPixel: 0.18
   stickDegreesPerSecond: 160
+--- !u!114 &1929302708613778870
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8497811334121854333}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 26f082ed9463f9643848855086098869, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Posht.Gameplay.Player::Posht.Gameplay.Player.PoshtShouter
+  radius: 6
+  cooldownSeconds: 2.5
+--- !u!114 &7969545620914900476
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8497811334121854333}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aa0e2830ee1a36a4dbb23b505890dceb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Posht.Gameplay.Cart::Posht.Gameplay.Cart.PlayerCartController
+  handsLocal: {x: 0, y: 0.85, z: 0.45}
+  harnessedTurnMultiplier: 0.2
+  harnessedAccelerationMultiplier: 0.4
+  slowdownPerKg: 0.006
+  minSpeedMultiplier: 0.55
+  pickRadius: 1.1
+  placeRange: 2.2
+--- !u!208 &2566265558074949397
+NavMeshObstacle:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8497811334121854333}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Shape: 0
+  m_Extents: {x: 0.35, y: 0.875, z: 0.35}
+  m_MoveThreshold: 0.1
+  m_Carve: 0
+  m_CarveOnlyStationary: 1
+  m_Center: {x: 0, y: 0.875, z: 0}
+  m_TimeToStationary: 0.5

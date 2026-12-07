@@ -1,6 +1,16 @@
 {
-    "name": "Posht.App",
-    "rootNamespace": "Posht.App",
-    "references": [ "Posht.Core", "Posht.Gameplay.Player", "Posht.Gameplay.World", "Posht.UI", "Posht.DevTools" ],
-    "autoReferenced": true
+    "name":  "Posht.App",
+    "rootNamespace":  "Posht.App",
+    "references":  [
+                       "Posht.Core",
+                       "Posht.Gameplay.Player",
+                       "Posht.Gameplay.World",
+                       "Posht.UI",
+                       "Posht.DevTools",
+                       "Posht.Gameplay.Cart",
+                       "Posht.Gameplay.Items",
+                       "Posht.Gameplay.NPC",
+                       "Unity.InputSystem"
+                   ],
+    "autoReferenced":  true
 }

@@ -1,9 +1,22 @@
 {
-    "name": "Posht.Tests.PlayMode",
-    "rootNamespace": "Posht.Tests",
-    "references": [ "UnityEngine.TestRunner", "UnityEditor.TestRunner", "Posht.Core", "Posht.Gameplay.Player" ],
-    "overrideReferences": true,
-    "precompiledReferences": [ "nunit.framework.dll" ],
-    "autoReferenced": false,
-    "defineConstraints": [ "UNITY_INCLUDE_TESTS" ]
+    "name":  "Posht.Tests.PlayMode",
+    "rootNamespace":  "Posht.Tests",
+    "references":  [
+                       "UnityEngine.TestRunner",
+                       "UnityEditor.TestRunner",
+                       "Posht.Core",
+                       "Posht.Gameplay.Player",
+                       "Posht.Gameplay.Cart",
+                       "Posht.Gameplay.Items",
+                       "Posht.Gameplay.NPC",
+                       "Unity.AI.Navigation"
+                   ],
+    "overrideReferences":  true,
+    "precompiledReferences":  [
+                                  "nunit.framework.dll"
+                              ],
+    "autoReferenced":  false,
+    "defineConstraints":  [
+                              "UNITY_INCLUDE_TESTS"
+                          ]
 }

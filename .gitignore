@@ -60,3 +60,7 @@ desktop.ini
 
 # Control screenshots (Tools/Posht/Capture Chorsu Screenshots)
 /Screenshots/
+
+# Логи и результаты batchmode-запусков
+/*.log
+/results*.xml

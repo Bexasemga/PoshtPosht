@@ -1,0 +1,10 @@
+{
+    "name":  "Posht.Gameplay.Cart",
+    "rootNamespace":  "Posht.Gameplay.Cart",
+    "references":  [
+                       "Posht.Core",
+                       "Posht.Gameplay.Items",
+                       "Posht.Gameplay.Player"
+                   ],
+    "autoReferenced":  true
+}
