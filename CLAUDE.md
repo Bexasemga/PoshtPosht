@@ -13,8 +13,9 @@
 ## Команды (batchmode, редактор должен быть ЗАКРЫТ)
 ```powershell
 $u = "C:\Program Files\Unity\Hub\Editor\6000.6.12f1\Editor\Unity.exe"
-# Тесты EditMode
+# Тесты (EditMode и PlayMode — отдельными запусками)
 & $u -batchmode -projectPath "C:\Posht posht" -runTests -testPlatform EditMode -testResults results.xml -logFile test.log
+& $u -batchmode -projectPath "C:\Posht posht" -runTests -testPlatform PlayMode -testResults results_pm.xml -logFile test_pm.log
 # Настройки проекта + генерация сцен Boot и Chorsu
 & $u -batchmode -quit -projectPath "C:\Posht posht" -executeMethod Posht.EditorTools.Generators.ChorsuSceneGenerator.GenerateAll -logFile gen.log
 # Контрольные скриншоты в Screenshots/ (не в git)
@@ -27,11 +28,12 @@ $u = "C:\Program Files\Unity\Hub\Editor\6000.6.12f1\Editor\Unity.exe"
 Assets/_Project/
   Scripts/Core          Posht.Core          — без игровой логики: EventBus, GameBootstrap (composition root), ProjectLayers, SceneNames
   Scripts/Gameplay/<M>  Posht.Gameplay.<M>  — по модулю на папку (Player, Cart, Items, Stall, Haggle, Economy, NPC, Reputation, Mentor, PhotoMode, World)
-  Scripts/UI            Posht.UI
+  Scripts/UI            Posht.UI            — HUD (uGUI), экранные контролы
+  Scripts/App           Posht.App           — SceneInstaller'ы: composition root сцен, знает все модули
   Scripts/DevTools      Posht.DevTools      — отладочные штуки (DebugFlyCamera), не игровая логика
   Scripts/Editor        Posht.Editor        — Setup/ (пакеты, настройки), Generators/ (сцены), Tools/
   Tests/EditMode        Posht.Tests.EditMode
-  Tests/PlayMode        (asmdef появится с первым PlayMode-тестом)
+  Tests/PlayMode        Posht.Tests.PlayMode — мотор в настоящей физике + smoke-тест сцены Chorsu
   Data, Art/{Models,Materials,Textures,VFX}, Audio, Prefabs, Scenes
 Assets/Settings         — URP-ассеты из шаблона (PC_/Mobile_RPAsset). Не переносить: на них ссылаются Graphics/Quality.
 ```
@@ -54,3 +56,19 @@ Assets/Settings         — URP-ассеты из шаблона (PC_/Mobile_RPA
 - **Greybox из примитивов + процедурный купол** (эллипсоидная полусфера, двусторонняя). ProBuilder пока не нужен; пригодится для ручной доводки модулей.
 - **Цилиндры с выпуклым MeshCollider** — у примитива капсульный коллайдер, неверный для платформ.
 - **NavMesh**: `NavMeshSurface` на корне `Chorsu_Greybox`, Children + PhysicsColliders, агент Humanoid. Данные — `Scenes/Chorsu/NavMesh-Chorsu.asset`.
+
+## Зависимости (вариант A, решено на M1)
+- GameBootstrap (Boot, DontDestroyOnLoad) держит глобальные сервисы. GameBootstrap.Current читают ТОЛЬКО SceneInstaller'ы.
+- ChorsuSceneInstaller ([DefaultExecutionOrder(-1000)]) в Awake раздаёт зависимости через Init(...). Ссылки на объекты сцены проставляет генератор.
+- Запуск Chorsu без Boot работает: GameBootstrap.EnsureExists() создаёт bootstrap на лету.
+- Компоненты не ищут друг друга (Find*) и не используют статические синглтоны.
+
+## Ввод и игрок (M1)
+- Data/Input/PoshtInput.inputactions генерируется кодом (InputActionsSetup) и назначен project-wide. Карта Player: Move, Walk, LookDelta+LookHold (мышь с ПКМ), LookStick, Zoom, Grab, Posht, Action, Photo.
+- Экранный стик и кнопки — OnScreenStick/OnScreenButton, они эмулируют <Gamepad> (leftStick, buttonSouth/North/West, select). Новую экранную кнопку = новая gamepad-привязка в InputActionsSetup.
+- Обзор: мышь, стик и свайп (TouchLookArea, ILookDeltaSource) сводятся к градусам в PlayerInputReader.ConsumeLookDegrees; камера крутит оси CinemachineOrbitalFollow сама (CinemachineInputAxisController не используем).
+- Игрок — **динамический Rigidbody** (70 кг, капсула 1.75×0.3, без трения), скорость задаётся в FixedUpdate. Почему не CharacterController: на M2 тачка на джойнте должна физически тянуть игрока назад и отрываться при рывке. Свои гравитация, прилипание к земле, подъём на ступеньки ≤ 0.32 м.
+- Камера: CinemachineCamera + OrbitalFollow (Sphere, R 5.5, WorldSpace) + RotationComposer + Deoccluder (слой Environment, тег Player игнорируется). Автодоводка за спину только на ходу.
+- HUD на uGUI с legacy Text (шрифт LegacyRuntime, кириллица через системный fallback). Переход на TextMeshPro и локализацию — на M5/M7. EventSystem создаётся в рантайме (MobileHud.Awake), без назначенных действий модуль UI берёт DefaultInputActions.
+- Отладка: F1 — скрыть экранные кнопки, F2 — свободная камера (DebugHotkeys).
+- Префабы Prefabs/P_Player, Prefabs/UI/P_MobileHud тоже генерируются (визуал игрока — дочерний Visual).

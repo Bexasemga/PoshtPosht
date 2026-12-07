@@ -1,0 +1,80 @@
+using System.Collections;
+using NUnit.Framework;
+using Posht.Core;
+using Posht.Gameplay.Player;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace Posht.Tests
+{
+    /// <summary>
+    /// Загружает настоящую сцену Chorsu: проверяет, что всё связано (без ошибок в логе), игрок стоит на земле,
+    /// бежит к куполу через учебные бордюры, а камера следует за ним и не уходит в стены.
+    /// </summary>
+    public class ChorsuSceneSmokeTests
+    {
+        sealed class FakeInput : IMoveInput
+        {
+            public Vector2 Move { get; set; }
+            public bool WalkHeld { get; set; }
+        }
+
+        [UnityTearDown]
+        public IEnumerator UnloadChorsu()
+        {
+            // Не оставляем сцену и bootstrap следующим тестам
+            if (Posht.Core.Boot.GameBootstrap.Current != null)
+                Object.Destroy(Posht.Core.Boot.GameBootstrap.Current.gameObject);
+            var chorsu = SceneManager.GetSceneByName(SceneNames.Chorsu);
+            if (chorsu.isLoaded)
+            {
+                SceneManager.SetActiveScene(SceneManager.CreateScene("TestEmpty"));
+                yield return SceneManager.UnloadSceneAsync(chorsu);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Chorsu_PlayerRunsToDome_CameraFollows()
+        {
+            yield return SceneManager.LoadSceneAsync(SceneNames.Chorsu, LoadSceneMode.Single);
+            yield return new WaitForSeconds(0.5f);
+
+            var motor = Object.FindAnyObjectByType<PlayerMotor>();
+            Assert.NotNull(motor, "Игрок в сцене");
+            Assert.IsTrue(motor.IsGrounded, "Игрок на земле после спауна");
+            var cam = Camera.main;
+            Assert.NotNull(cam);
+
+            // Подменяем ввод: «вперёд» в мировых осях курсом на купол
+            var input = new FakeInput();
+            motor.Init(input, null);
+            var start = motor.transform.position;
+            var toDome = (Vector3.zero - start); toDome.y = 0; toDome.Normalize();
+            input.Move = new Vector2(toDome.x, toDome.z);
+
+            float minCamDist = float.MaxValue, maxCamDist = 0f;
+            for (float t = 0; t < 6f; t += Time.deltaTime)
+            {
+                yield return null;
+                if (t < 1.5f) continue; // камера догоняет
+                var head = motor.transform.position + Vector3.up * 1.5f;
+                float d = Vector3.Distance(cam.transform.position, head);
+                minCamDist = Mathf.Min(minCamDist, d);
+                maxCamDist = Mathf.Max(maxCamDist, d);
+                // Камера не внутри статики
+                Assert.IsFalse(Physics.CheckSphere(cam.transform.position, 0.1f, 1 << ProjectLayers.Environment, QueryTriggerInteraction.Ignore),
+                    $"Камера внутри геометрии в {cam.transform.position}");
+            }
+
+            float travelled = Vector3.Distance(Flat(start), Flat(motor.transform.position));
+            Assert.Greater(travelled, 18f, "Пробежал от метро к куполу (через бордюр)");
+            Assert.Greater(minCamDist, 1.5f, "Камера не впритык к голове");
+            Assert.Less(maxCamDist, 10f, "Камера не отстала");
+            // Камера позади игрока (смотрит туда же, куда он бежит)
+            Assert.Greater(Vector3.Dot(Flat(cam.transform.forward).normalized, toDome), 0.5f, "Камера смотрит по ходу движения");
+        }
+
+        static Vector3 Flat(Vector3 v) => new(v.x, 0, v.z);
+    }
+}

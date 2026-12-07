@@ -31,7 +31,7 @@ namespace Posht.EditorTools.Generators
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             GenerateChorsu();
-            EditorUtility.DisplayDialog("Posht", "Сцена Chorsu сгенерирована.\nPlay — облёт: ПКМ + WASD, Q/E, Shift, колесо.", "OK");
+            EditorUtility.DisplayDialog("Posht", "Сцена Chorsu сгенерирована.\nPlay: WASD — идти, ПКМ + мышь — камера, F2 — свободная камера.", "OK");
         }
 
         [MenuItem("Tools/Posht/Generate Boot Scene", priority = 1)]
@@ -62,6 +62,7 @@ namespace Posht.EditorTools.Generators
             SetupLighting();
             SetupCamera(result.Spawn);
             BakeNavMesh(result.Root);
+            ChorsuGameplayRigBuilder.Build(palette, result.Spawn, Camera.main);
 
             EditorSceneManager.SaveScene(scene, ChorsuScenePath);
             UpdateBuildSettings();

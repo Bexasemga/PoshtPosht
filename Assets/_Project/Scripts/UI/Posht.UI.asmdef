@@ -1,0 +1,6 @@
+{
+    "name": "Posht.UI",
+    "rootNamespace": "Posht.UI",
+    "references": [ "Posht.Core", "Unity.InputSystem", "UnityEngine.UI" ],
+    "autoReferenced": true
+}

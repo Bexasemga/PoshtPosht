@@ -36,7 +36,10 @@ namespace Posht.EditorTools.Tools
             var rt = new RenderTexture(1280, 720, 24);
             var tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
             cam.targetTexture = rt;
-            foreach (var (name, pos, look) in Views)
+            var main = Camera.main;
+            var views = new System.Collections.Generic.List<(string, Vector3, Vector3)>(Views);
+            if (main) views.Add(("07_player_camera_start", main.transform.position, main.transform.position + main.transform.forward));
+            foreach (var (name, pos, look) in views)
             {
                 go.transform.position = pos;
                 go.transform.LookAt(look);
@@ -52,7 +55,7 @@ namespace Posht.EditorTools.Tools
             Object.DestroyImmediate(rt);
             Object.DestroyImmediate(tex);
             EditorSceneManager.MarkSceneDirty(scene); // не сохраняем
-            Debug.Log($"[SceneCapture] Saved {Views.Length} shots to {Path.GetFullPath(OutDir)}");
+            Debug.Log($"[SceneCapture] Saved {views.Count} shots to {Path.GetFullPath(OutDir)}");
         }
     }
 }

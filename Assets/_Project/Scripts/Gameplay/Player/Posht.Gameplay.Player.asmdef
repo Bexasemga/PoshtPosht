@@ -1,0 +1,6 @@
+{
+    "name": "Posht.Gameplay.Player",
+    "rootNamespace": "Posht.Gameplay.Player",
+    "references": [ "Posht.Core", "Unity.InputSystem", "Unity.Cinemachine" ],
+    "autoReferenced": true
+}
