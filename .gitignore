@@ -57,3 +57,6 @@ TestResults*.xml
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Control screenshots (Tools/Posht/Capture Chorsu Screenshots)
+/Screenshots/

@@ -1,0 +1,7 @@
+{
+    "name": "Posht.Editor",
+    "rootNamespace": "Posht.EditorTools",
+    "references": [ "Posht.Core", "Posht.Gameplay.World", "Posht.DevTools", "Unity.AI.Navigation" ],
+    "includePlatforms": [ "Editor" ],
+    "autoReferenced": true
+}

@@ -1,0 +1,6 @@
+{
+    "name": "Posht.DevTools",
+    "rootNamespace": "Posht.DevTools",
+    "references": [ "Posht.Core", "Unity.InputSystem" ],
+    "autoReferenced": true
+}

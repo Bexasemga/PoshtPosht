@@ -1,0 +1,6 @@
+{
+    "name": "Posht.Core",
+    "rootNamespace": "Posht.Core",
+    "references": [],
+    "autoReferenced": true
+}

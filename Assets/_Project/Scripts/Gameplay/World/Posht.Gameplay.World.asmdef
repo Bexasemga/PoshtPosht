@@ -1,0 +1,6 @@
+{
+    "name": "Posht.Gameplay.World",
+    "rootNamespace": "Posht.Gameplay.World",
+    "references": [ "Posht.Core" ],
+    "autoReferenced": true
+}

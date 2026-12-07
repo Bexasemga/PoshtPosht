@@ -1,0 +1,58 @@
+using System.IO;
+using Posht.EditorTools.Generators;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace Posht.EditorTools.Tools
+{
+    /// <summary>
+    /// Снимает контрольные кадры сцены Chorsu с нескольких точек в папку Screenshots/ (в git не попадает).
+    /// Удобно для визуальной проверки после перегенерации, в том числе в batchmode.
+    /// </summary>
+    public static class SceneCapture
+    {
+        const string OutDir = "Screenshots";
+
+        static readonly (string name, Vector3 pos, Vector3 lookAt)[] Views =
+        {
+            ("01_overview",      new Vector3(120, 90, 150),  new Vector3(0, 0, 0)),
+            ("02_metro_spawn",   new Vector3(25, 2.2f, 92),  new Vector3(0, 6, 0)),
+            ("03_dome_inside",   new Vector3(0, 1.7f, 32),   new Vector3(0, 3, 0)),
+            ("04_fruit_rows",    new Vector3(40, 3f, 38),    new Vector3(80, 1, 50)),
+            ("05_kukeldash",     new Vector3(10, 4f, -70),   new Vector3(0, 8, -110)),
+            ("06_wholesale",     new Vector3(-40, 8f, 55),   new Vector3(-75, 0, 85)),
+        };
+
+        [MenuItem("Tools/Posht/Capture Chorsu Screenshots")]
+        public static void Capture()
+        {
+            var scene = EditorSceneManager.OpenScene(ChorsuSceneGenerator.ChorsuScenePath, OpenSceneMode.Single);
+            Directory.CreateDirectory(OutDir);
+            var go = new GameObject("CaptureCam");
+            var cam = go.AddComponent<Camera>();
+            cam.farClipPlane = 800;
+            cam.fieldOfView = 60;
+            var rt = new RenderTexture(1280, 720, 24);
+            var tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+            cam.targetTexture = rt;
+            foreach (var (name, pos, look) in Views)
+            {
+                go.transform.position = pos;
+                go.transform.LookAt(look);
+                cam.Render();
+                RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+                tex.Apply();
+                File.WriteAllBytes(Path.Combine(OutDir, name + ".png"), tex.EncodeToPNG());
+            }
+            RenderTexture.active = null;
+            cam.targetTexture = null;
+            Object.DestroyImmediate(go);
+            Object.DestroyImmediate(rt);
+            Object.DestroyImmediate(tex);
+            EditorSceneManager.MarkSceneDirty(scene); // не сохраняем
+            Debug.Log($"[SceneCapture] Saved {Views.Length} shots to {Path.GetFullPath(OutDir)}");
+        }
+    }
+}
