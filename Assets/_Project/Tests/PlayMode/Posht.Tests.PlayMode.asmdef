@@ -9,7 +9,12 @@
                        "Posht.Gameplay.Cart",
                        "Posht.Gameplay.Items",
                        "Posht.Gameplay.NPC",
-                       "Unity.AI.Navigation"
+                       "Unity.AI.Navigation",
+                       "Posht.UI",
+                       "UnityEngine.UI",
+                       "Unity.RenderPipelines.Universal.Runtime",
+                       "Unity.RenderPipelines.Core.Runtime",
+                       "Posht.Graphics"
                    ],
     "overrideReferences":  true,
     "precompiledReferences":  [

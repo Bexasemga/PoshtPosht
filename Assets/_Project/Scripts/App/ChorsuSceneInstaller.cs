@@ -5,6 +5,7 @@ using Posht.Gameplay.Cart;
 using Posht.Gameplay.Items;
 using Posht.Gameplay.NPC;
 using Posht.Gameplay.Player;
+using Posht.Graphics;
 using Posht.UI;
 using UnityEngine;
 
@@ -21,6 +22,7 @@ namespace Posht.App
         [SerializeField] PlayerInputReader playerInput;
         [SerializeField] PlayerMotor playerMotor;
         [SerializeField] PlayerCameraController playerCamera;
+        [SerializeField] CharacterAnimatorDriver playerAnimator;
         [SerializeField] PoshtShouter posht;
         [SerializeField] PlayerCartController cartController;
         [SerializeField] Transform playerHead;
@@ -30,20 +32,30 @@ namespace Posht.App
         [SerializeField] CargoItem[] initialCargo;
         [SerializeField] CartDeliveryZone deliveryZone;
         [Header("Мир")]
-        [SerializeField] NpcStubSpawner npcSpawner;
+        [SerializeField] NpcDirector npcDirector;
         [Header("UI и отладка")]
         [SerializeField] MobileHud hud;
         [SerializeField] TouchLookArea touchLook;
         [SerializeField] PhysicsDebugOverlay debugOverlay;
 
+        /// <summary>Кисти на ручке тачки: ± от центра хвата (ширина плеч).</summary>
+        const float GripHalfWidth = 0.24f;
+
         public PlayerCartController CartController => cartController;
         public CartPhysics Cart => cart;
         public CargoItem[] InitialCargo => initialCargo;
+
+        EventBus _events;
 
         void Awake()
         {
             var boot = GameBootstrap.EnsureExists();
             EventBus events = boot.Events;
+            _events = events;
+
+            // Графический профиль (этап 10): до запуска толпы — от него зависит размер пула NPC
+            var gfx = GraphicsProfileService.ApplyStart();
+            ApplyCrowdBudget(gfx);
 
             // Игрок
             playerInput.AddLookSource(touchLook);
@@ -55,6 +67,16 @@ namespace Posht.App
             var harness = cart.GetComponent<CartHarness>();
             var cargoZone = cart.GetComponent<CartCargoZone>();
             cartController.Init(events, harness);
+            playerCamera.SetWideFraming(() => cartController.IsHarnessed);
+            if (playerAnimator)
+            {
+                var cartT = cart.transform;
+                playerAnimator.Init(playerMotor, () => cartController.IsHarnessed, () => cartController.Carried != null,
+                    () => cartController.IsHarnessed
+                        ? (cartT.TransformPoint(new Vector3(-GripHalfWidth, harness.gripLocal.y, harness.gripLocal.z)),
+                           cartT.TransformPoint(new Vector3(GripHalfWidth, harness.gripLocal.y, harness.gripLocal.z)))
+                        : null);
+            }
             foreach (var item in initialCargo)
             {
                 item.Init(events);
@@ -75,9 +97,34 @@ namespace Posht.App
             };
 
             // Мир, UI, отладка
-            npcSpawner.Init(events);
-            hud.Init(events, playerHead, mainCamera);
+            npcDirector.Init(events, playerMotor.transform);
+            hud.Init(events, playerHead, mainCamera, playerMotor.transform, () => cargoZone.Count());
+            hud.GraphicsTapped -= CycleGraphics;
+            hud.GraphicsTapped += CycleGraphics;
             debugOverlay.Register(cart);
+        }
+
+        void ApplyCrowdBudget(GraphicsProfile p)
+        {
+            if (!p || !npcDirector) return;
+            npcDirector.ApplyBudget(p.npcPoolSize, p.npcMaxActive, p.npcActiveRadius, p.npcNearLogicRadius, p.npcFarLogicHz, p.npcAnimatorDistance);
+        }
+
+        /// <summary>F6 или касание инфо-строки HUD — следующий графический профиль (LOW → MEDIUM → HIGH), выбор запоминается.</summary>
+        public void CycleGraphics()
+        {
+            var config = GraphicsConfig.Load();
+            if (!config) return;
+            var tier = GraphicsProfileService.Current ? GraphicsProfileService.Current.tier : GraphicsTier.High;
+            var next = config.Get((GraphicsTier)(((int)tier + 1) % 3));
+            ApplyCrowdBudget(GraphicsProfileService.Apply(next, remember: true));
+            _events?.Publish(new HintMessage($"Графика: {next.tier.ToString().ToUpperInvariant()}"));
+        }
+
+        void Update()
+        {
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            if (kb != null && kb.f6Key.wasPressedThisFrame) CycleGraphics();
         }
     }
 }

@@ -1,0 +1,10 @@
+{
+    "name": "Posht.Graphics",
+    "rootNamespace": "Posht.Graphics",
+    "references": [
+        "Posht.Core",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Core.Runtime"
+    ],
+    "autoReferenced": true
+}

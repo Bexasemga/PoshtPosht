@@ -1,23 +1,26 @@
 {
-    "name":  "Posht.Editor",
-    "rootNamespace":  "Posht.EditorTools",
-    "references":  [
-                       "Posht.Core",
-                       "Posht.App",
-                       "Posht.Gameplay.Player",
-                       "Posht.Gameplay.World",
-                       "Posht.UI",
-                       "Posht.DevTools",
-                       "Unity.AI.Navigation",
-                       "Unity.InputSystem",
-                       "Unity.Cinemachine",
-                       "UnityEngine.UI",
-                       "Posht.Gameplay.Cart",
-                       "Posht.Gameplay.Items",
-                       "Posht.Gameplay.NPC"
-                   ],
-    "includePlatforms":  [
-                             "Editor"
-                         ],
-    "autoReferenced":  true
+    "name": "Posht.Editor",
+    "rootNamespace": "Posht.EditorTools",
+    "references": [
+        "Posht.Core",
+        "Posht.App",
+        "Posht.Gameplay.Player",
+        "Posht.Gameplay.World",
+        "Posht.UI",
+        "Posht.DevTools",
+        "Unity.AI.Navigation",
+        "Unity.InputSystem",
+        "Unity.Cinemachine",
+        "UnityEngine.UI",
+        "Posht.Gameplay.Cart",
+        "Posht.Gameplay.Items",
+        "Posht.Gameplay.NPC",
+        "Posht.Graphics",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Core.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "autoReferenced": true
 }

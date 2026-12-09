@@ -1,0 +1,1227 @@
+"""Декор вокруг базара Чорсу: растения, арык, уличная мебель, гирлянды, ярмарка, оптовка, транспорт/жизнь.
+
+Запуск (headless, Blender 4.x):
+  Blender -b -P generate_props.py                -- stats   (по умолчанию: сборка + таблица треугольников)
+  Blender -b -P generate_props.py -- export       (FBX -> Assets/_Project/Art/Models/Environment/Props/)
+  Blender -b -P generate_props.py -- render       (превью -> Blender/Renders/props/)
+  Blender -b -P generate_props.py -- export Bench Bin   (только перечисленные модели)
+
+Соглашения (как в generate_chorsu / generate_market):
+- Строим в координатах Unity (x вправо, y вверх, z вперёд = «лицо» модели), в Blender — через L.U().
+- Pivot — на земле в центре основания (y = 0). Исключения: гирлянды — pivot в левой точке подвеса,
+  верёвка идёт по +X на 8 м и провисает вниз (y < 0); арык — модуль 4 м по Z (z = -2..+2), стыкуется торцами.
+- Цвета — только ключи posht_lib.PALETTE (новые — блок «# --- декор»); при экспорте palettize -> атлас.
+- LOD0/LOD1 у всех, LOD2 у крупных. Объекты в FBX: SM_<Имя>_LOD<n>.
+- Идемпотентно: каждый FBX собирается в чистой сцене (read_factory_settings), имена без .001.
+Зависит только от posht_lib и MB из generate_chorsu (export_assets.py не импортируем).
+"""
+import math
+import os
+import random
+import sys
+import zlib
+from contextlib import contextmanager
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bmesh  # noqa: E402
+import bpy  # noqa: E402
+from mathutils import Vector  # noqa: E402
+
+import posht_lib as L  # noqa: E402
+from generate_chorsu import MB, UP, dir_, right_  # noqa: E402
+
+OUT_DIR = os.path.join(L.UNITY_MODELS, "Environment", "Props")
+RENDER_SUB = "props"
+
+
+# ===================================================================== кит: примитивы в координатах Unity
+class D(MB):
+    """Накопитель меша с ключами палитры по имени, локальными трансформами (at) и уровнем LOD."""
+
+    def __init__(self, lod=0, seed=0):
+        super().__init__()
+        self.lod = lod
+        self.keys = []
+        self.r = random.Random(seed)
+        self._xf = [(Vector((0, 0, 0)), 0.0)]
+
+    # --- служебное
+    def k(self, key):
+        if key not in L.PALETTE:
+            raise KeyError(f"нет ключа палитры {key}")
+        if key not in self.keys:
+            self.keys.append(key)
+        return self.keys.index(key)
+
+    def seg(self, n):
+        return max(3, int(round(n * (1.0, 0.6, 0.45)[self.lod])))
+
+    @staticmethod
+    def _rot(v, yaw):
+        v = Vector(v)
+        return right_(yaw) * v.x + UP * v.y + dir_(yaw) * v.z
+
+    def P(self, p):
+        o, y = self._xf[-1]
+        return o + self._rot(p, y)
+
+    @contextmanager
+    def at(self, origin=(0, 0, 0), yaw=0.0):
+        o0, y0 = self._xf[-1]
+        self._xf.append((o0 + self._rot(origin, y0), y0 + yaw))
+        try:
+            yield self
+        finally:
+            self._xf.pop()
+
+    def face(self, pts, mi, out=None):  # все MB-примитивы идут через face -> трансформ применяется здесь
+        y = self._xf[-1][1]
+        return MB.face(self, [self.P(p) for p in pts], mi, None if out is None else self._rot(out, y))
+
+    # --- примитивы (key — ключ палитры)
+    def bx(self, c, s, key, yaw=0.0):
+        self.box(Vector(c), s, self.k(key), yaw)
+
+    def obox(self, c, axes, key):
+        c = Vector(c)
+        ax = [Vector(a) for a in axes]
+        mi = self.k(key)
+        for i in range(3):
+            for s in (-1, 1):
+                n = ax[i] * s
+                a, b = ax[(i + 1) % 3], ax[(i + 2) % 3]
+                self.face([c + n + a + b, c + n - a + b, c + n - a - b, c + n + a - b], mi, out=n)
+
+    def beam(self, p0, p1, w, h, key, up=(0, 1, 0)):
+        """Брус p0->p1 сечением w (вбок) x h (вверх)."""
+        p0, p1 = Vector(p0), Vector(p1)
+        d = p1 - p0
+        side = d.cross(Vector(up))
+        if side.length < 1e-6:
+            side = d.cross(Vector((1, 0, 0)))
+        side = side.normalized() * (w / 2)
+        upv = side.cross(d).normalized() * (h / 2)
+        self.obox((p0 + p1) / 2, [d / 2, upv, side], key)
+
+    def tb(self, p0, p1, r, segs, key, r1=None, cap=True):
+        """Труба/конус p0->p1 (радиус r у p0, r1 у p1)."""
+        L.bm_cyl(self.bm, L.U(*self.P(p0)), L.U(*self.P(p1)), r, segs, self.k(key), radius1=r1, cap=cap)
+
+    def cyl_y(self, base, r, h, segs, key, r1=None, cap=True):
+        b = Vector(base)
+        self.tb(b, b + Vector((0, h, 0)), r, segs, key, r1=r1, cap=cap)
+
+    def _place(self, t, c, r, sc, jit, floor, key, ceil=None):
+        c = Vector(c)
+        for v in t.verts:
+            a = Vector((v.co.x, v.co.z, v.co.y))  # swap y<->z: полюс по Unity Y (+ компенсирует зеркало U)
+            f = 1.0 + (self.r.uniform(-jit, jit) if jit else 0.0)
+            p = c + Vector((a.x * sc[0], a.y * sc[1], a.z * sc[2])) * (r * f)
+            if floor is not None and p.y < floor:
+                p.y = floor
+            if ceil is not None and p.y > ceil:
+                p.y = ceil
+            v.co = L.U(*self.P(p))
+        L._commit(self.bm, t, self.k(key))
+
+    def bl(self, c, r, key, sub=1, sc=(1, 1, 1), jit=0.12, floor=None):
+        """«Облако» листвы: икосфера с шумом радиуса (стилизованный low-poly)."""
+        t = bmesh.new()
+        bmesh.ops.create_icosphere(t, subdivisions=sub + 1, radius=1.0)  # в bmesh 1 = голый икосаэдр (20)
+        self._place(t, c, r, sc, jit, floor, key)
+
+    def sp(self, c, r, key, segs=8, rings=5, sc=(1, 1, 1), jit=0.0, floor=None, ceil=None):
+        t = bmesh.new()
+        bmesh.ops.create_uvsphere(t, u_segments=segs, v_segments=rings, radius=1.0)
+        self._place(t, c, r, sc, jit, floor, key, ceil)
+
+    def card(self, pts, key, th=0.004):
+        """Двусторонний полигон (флажки, ткань): лицо + оборот со сдвигом th."""
+        P = [Vector(p) for p in pts]
+        n = (P[1] - P[0]).cross(P[2] - P[0]).normalized()
+        mi = self.k(key)
+        self.face(P, mi, out=n)
+        self.face([p - n * th for p in reversed(P)], mi, out=-n)
+
+    def slab(self, poly2, z0, z1, key, key_side=None):
+        """Плоский контур (x, y), выдавленный по z от z0 до z1."""
+        self.prism(poly2, lambda u, y, d: Vector((u, y, d)), z0, z1, self.k(key),
+                   None if key_side is None else self.k(key_side))
+
+    def ring(self, c, r, tr, n, key, sides=3, axis="x"):
+        """Обод (колесо) из коротких труб; axis — ось вращения."""
+        c = Vector(c)
+        pts = []
+        for i in range(n):
+            a = 2 * math.pi * i / n
+            s, co = r * math.sin(a), r * math.cos(a)
+            pts.append(c + (Vector((0, s, co)) if axis == "x" else Vector((s, co, 0)) if axis == "z" else Vector((s, 0, co))))
+        for i in range(n):
+            self.tb(pts[i], pts[(i + 1) % n], tr, sides, key, cap=False)
+
+    def wheel(self, c, r, w, segs, key, hub_key=None, hub_r=None, axis="x"):
+        """Сплошное колесо-цилиндр + колпак."""
+        c = Vector(c)
+        a = Vector((1, 0, 0)) if axis == "x" else Vector((0, 0, 1))
+        self.tb(c - a * (w / 2), c + a * (w / 2), r, segs, key)
+        if hub_key:
+            hr = hub_r or r * 0.45
+            self.tb(c - a * (w / 2 + 0.012), c + a * (w / 2 + 0.012), hr, max(4, segs // 2), hub_key)
+
+    def finish_obj(self, name, col):
+        return self.finish(name, col, self.keys)
+
+
+def parab(t, sag):
+    """Провис гирлянды/верёвки: 0 на концах, -sag в середине."""
+    return -sag * 4.0 * t * (1.0 - t)
+
+
+def two_center_arch(w, c, spring, n, k=1.0):
+    """Стрельчатая арка (два центра ±c) полушириной w: точки слева -> вершина -> справа. k — сжатие подъёма."""
+    R = w + c
+    phimax = math.acos(c / R)
+    left = [(c - R * math.cos(phimax * i / n), spring + k * R * math.sin(phimax * i / n)) for i in range(n + 1)]
+    left[-1] = (0.0, left[-1][1])
+    right = [(-x, y) for x, y in reversed(left[:-1])]
+    return left + right
+
+
+# ===================================================================== растения
+def b_mulberry(d):
+    """Тутовник (шелковица): короткий побелённый ствол с «кулаком» обрезки, широкая округлая крона, ягоды."""
+    lod = d.lod
+    sg = (7, 5, 4)[lod]
+    d.tb((0, 0, 0), (0.04, 1.0, 0.02), 0.3, sg, "Cream", r1=0.25)          # побелка ствола — примета улиц
+    d.tb((0.04, 1.0, 0.02), (0.14, 2.05, -0.02), 0.25, sg, "WoodMid", r1=0.21)
+    if lod < 2:
+        d.bl((0.14, 2.1, -0.02), 0.3, "WoodMid", sub=0, sc=(1, 0.75, 1), jit=0.15)
+        d.tb((0.0, 0.14, 0.0), (0.42, 0.08, 0.18), 0.11, 4, "WoodMid", r1=0.04)  # корни
+        d.tb((0.0, 0.14, 0.0), (-0.35, 0.08, -0.3), 0.1, 4, "WoodMid", r1=0.04)
+    branches = [(1.45, 3.25, 0.5), (-1.35, 3.35, -0.35), (0.25, 3.5, -1.35), (-0.35, 3.45, 1.3), (0.8, 3.9, -0.5)]
+    for b in branches[:(5, 3, 0)[lod]]:
+        d.tb((0.14, 2.05, -0.02), b, 0.11, (5, 4, 3)[lod], "WoodMid", r1=0.05)
+    crown = [((0.1, 3.7, 0.0), 1.45, "Leaf"), ((1.35, 3.25, 0.5), 1.05, "LeafBright"),
+             ((-1.3, 3.35, -0.3), 1.1, "LeafBright"), ((0.25, 3.45, -1.3), 1.0, "LeafDeep"),
+             ((-0.35, 3.4, 1.3), 1.0, "Leaf"), ((0.65, 4.35, -0.2), 0.95, "LeafBright"),
+             ((-0.65, 4.25, 0.45), 0.9, "Leaf"), ((1.05, 3.0, -0.95), 0.78, "LeafDeep"),
+             ((-1.05, 2.95, 0.95), 0.78, "LeafDeep"), ((1.0, 3.3, 1.1), 0.7, "LeafBright")]
+    n = (10, 6, 3)[lod]
+    for i, (c, r, key) in enumerate(crown[:n]):
+        d.bl(c, r * (1.0 if lod < 2 else 1.15), key, sub=1 if lod == 0 or (lod == 1 and i < 3) else 0, sc=(1, 0.8, 1), jit=0.14)
+    if lod == 0:  # ягоды-«капли» на нижней стороне кроны
+        for i in range(12):
+            c, r, _ = crown[1 + i % 6]
+            a = d.r.uniform(0, 2 * math.pi)
+            p = Vector(c) + Vector((math.cos(a) * r * 0.85, -r * 0.45, math.sin(a) * r * 0.85))
+            d.bl(p, 0.075, "GrapeDark" if i % 3 else "RosePink", sub=0, sc=(1, 1.3, 1), jit=0.1)
+
+
+def b_aivan(d):
+    """Виноградный айван-навес 4x3 м, высота 2.6: столбы, балки, решётка, лоза, листва, гроздья."""
+    lod = d.lod
+    H = 2.6
+    posts = [(-1.9, -1.4), (0.0, -1.4), (1.9, -1.4), (-1.9, 1.4), (0.0, 1.4), (1.9, 1.4)]
+    if lod == 2:
+        posts = [p for p in posts if p[0] != 0.0]
+    for x, z in posts:
+        d.bx((x, H / 2, z), (0.14, H, 0.14), "WoodMid")
+        if lod == 0:
+            d.bx((x, 0.06, z), (0.22, 0.12, 0.22), "Concrete")          # бетонная пятка
+    for z in (-1.4, 1.4):
+        d.bx((0, H + 0.08, z), (4.2, 0.16, 0.12), "WoodDark")
+    if lod < 2:
+        for x in (-1.9, -0.95, 0.0, 0.95, 1.9):
+            d.bx((x, H + 0.2, 0), (0.08, 0.08, 3.3), "WoodDark")
+    if lod == 0:
+        for i in range(7):
+            d.bx((0, H + 0.27, -1.5 + i * 0.5), (4.3, 0.04, 0.04), "WoodLight")
+        # лоза: штамб вьётся по двум столбам и уходит на решётку
+        for (x, z), sgn in (((-1.9, 1.4), 1), ((1.9, -1.4), -1)):
+            pts = [Vector((x + 0.1 * math.cos(i * 1.6) * sgn, 0.06 + i * (H - 0.06) / 5, z + 0.1 * math.sin(i * 1.6))) for i in range(6)]
+            pts.append(Vector((x + sgn * 0.7, H + 0.32, z - sgn * 0.4)))
+            pts.append(Vector((x + sgn * 1.6, H + 0.34, z - sgn * 0.7)))
+            for a, b in zip(pts, pts[1:]):
+                d.tb(a, b, 0.055, 5, "WoodMid", r1=0.045)
+    # листва — плоские облака поверх решётки + свесы по краям
+    sub = 1 if lod == 0 else 0
+    rr = random.Random(5)
+    nx, nz = ((5, 4), (4, 3), (2, 2))[lod]
+    for i in range(nx):
+        for j in range(nz):
+            if lod == 0 and rr.random() < 0.18:
+                continue
+            x = -1.75 + 3.5 * i / max(1, nx - 1) + rr.uniform(-0.15, 0.15)
+            z = -1.2 + 2.4 * j / max(1, nz - 1) + rr.uniform(-0.15, 0.15)
+            r = (0.62, 0.85, 1.3)[lod] * rr.uniform(0.9, 1.1)
+            d.bl((x, H + 0.3 + rr.uniform(0.0, 0.25), z), r, rr.choice(["Leaf", "LeafBright", "LeafBright", "LeafDeep"]),
+                 sub=sub, sc=(1, rr.uniform(0.4, 0.6), 1), jit=0.2)
+    if lod < 2:
+        for x, z in ((-2.0, 1.45), (2.0, -1.45), (-0.95, -1.5), (1.0, 1.5))[:(4, 2)[lod]]:
+            d.bl((x, H - 0.05, z), 0.42, "LeafDeep", sub=sub, sc=(1, 0.9, 0.6), jit=0.18)
+    # гроздья висят под решёткой
+    n = (14, 6, 0)[lod]
+    for i in range(n):
+        x = -1.6 + (i % 7) * 0.53 + rr.uniform(-0.1, 0.1)
+        z = (-0.75 if i < 7 else 0.65) + rr.uniform(-0.25, 0.25)
+        key = "GrapeGreen" if i % 2 == 0 else "GrapeDark"
+        d.bl((x, H + 0.02, z), 0.14, key, sub=0, sc=(0.85, 1.2, 0.85), jit=0.12)
+        if lod == 0:
+            d.bl((x, H - 0.2, z), 0.095, key, sub=0, sc=(0.8, 1.3, 0.8), jit=0.12)
+            d.bx((x, H + 0.17, z), (0.015, 0.1, 0.015), "Stem")
+
+
+def b_flowerbed(d):
+    """Клумба с розами 2.4x1.2: бетонный бордюр с побелкой, земля, 5 кустов."""
+    lod = d.lod
+    W, Dp, h = 2.4, 1.2, 0.26
+    for z in (-Dp / 2 + 0.06, Dp / 2 - 0.06):
+        d.bx((0, h / 2, z), (W, h, 0.12), "Concrete")
+    for x in (-W / 2 + 0.06, W / 2 - 0.06):
+        d.bx((x, h / 2, 0), (0.12, h, Dp - 0.24), "Concrete")
+    if lod == 0:  # побелённый верх бордюра
+        d.bx((0, h + 0.01, Dp / 2 - 0.06), (W + 0.004, 0.02, 0.124), "Cream")
+        d.bx((0, h + 0.01, -Dp / 2 + 0.06), (W + 0.004, 0.02, 0.124), "Cream")
+    d.bx((0, h - 0.04, 0), (W - 0.24, 0.08, Dp - 0.24), "Soil")
+    bushes = [(-0.8, 0.15), (-0.3, -0.2), (0.25, 0.18), (0.75, -0.15), (-0.75, -0.25)]
+    roses = ["RoseRed", "RosePink", "RoseRed", "Cream", "RosePink"]
+    for i, (x, z) in enumerate(bushes[:(5, 4)[lod]]):
+        r = 0.27 + 0.03 * (i % 2)
+        d.bl((x, h + 0.2, z), r, "LeafDeep" if i % 2 else "Leaf", sub=1 if lod == 0 else 0, sc=(1, 0.85, 1),
+             jit=0.15, floor=h)
+        for j in range((3, 2)[lod]):
+            a = j * 2.2 + i
+            p = (x + math.cos(a) * r * 0.7, h + 0.2 + r * 0.62 + 0.03 * (j % 2), z + math.sin(a) * r * 0.7)
+            d.bl(p, 0.06, roses[(i + j) % 5], sub=0, sc=(1, 0.8, 1), jit=0.1)
+
+
+def _pot_flowers(d, top, spread, colors, n_fl, sub):
+    d.bl((0, top + 0.1, 0), spread, "Leaf", sub=sub, sc=(1.15, 0.7, 1.15), jit=0.15, floor=top)
+    if d.lod == 0:
+        d.bl((spread * 0.6, top + 0.08, -spread * 0.4), spread * 0.55, "LeafBright", sub=0, jit=0.15, floor=top)
+        d.bl((-spread * 0.55, top + 0.07, spread * 0.45), spread * 0.5, "LeafDeep", sub=0, jit=0.15, floor=top)
+    for i in range(n_fl):
+        a = i * 2.4
+        rr = spread * (0.55 if i % 2 else 0.2)
+        d.tb((rr * 0.5 * math.cos(a), top + 0.12, rr * 0.5 * math.sin(a)),
+             (rr * math.cos(a), top + 0.24, rr * math.sin(a)), 0.008, 3, "Stem") if d.lod == 0 else None
+        d.bl((rr * math.cos(a), top + spread * 0.55 + 0.08, rr * math.sin(a)), 0.065, colors[i % len(colors)],
+             sub=0, sc=(1, 0.85, 1), jit=0.12)
+
+
+def b_pot_a(d):
+    """Герань в терракотовом горшке."""
+    s = d.seg(10)
+    d.cyl_y((0, 0, 0), 0.13, 0.24, s, "Terracotta", r1=0.165)
+    d.cyl_y((0, 0.22, 0), 0.18, 0.06, s, "Terracotta")
+    d.cyl_y((0, 0.27, 0), 0.16, 0.005, s, "Soil")
+    _pot_flowers(d, 0.27, 0.2, ["ClothRed", "RoseRed"], (5, 3)[d.lod], 1 if d.lod == 0 else 0)
+
+
+def b_pot_b(d):
+    """Герань в глазурованной бирюзовой куза-вазе (риштанская керамика)."""
+    s = d.seg(10)
+    d.cyl_y((0, 0, 0), 0.11, 0.03, s, "Turquoise")
+    d.cyl_y((0, 0.03, 0), 0.12, 0.13, s, "Turquoise", r1=0.18)
+    d.cyl_y((0, 0.16, 0), 0.18, 0.16, s, "Turquoise", r1=0.13)
+    if d.lod == 0:
+        d.cyl_y((0, 0.155, 0), 0.183, 0.03, s, "Gold")
+    d.cyl_y((0, 0.32, 0), 0.14, 0.04, s, "MarketBlue")
+    d.cyl_y((0, 0.355, 0), 0.125, 0.005, s, "Soil")
+    _pot_flowers(d, 0.36, 0.18, ["RosePink", "Cream"], (5, 3)[d.lod], 1 if d.lod == 0 else 0)
+
+
+def b_pot_c(d):
+    """Герань в крашеном ведре (как на махаллинских подоконниках) с дужкой."""
+    s = d.seg(10)
+    d.cyl_y((0, 0, 0), 0.14, 0.28, s, "MarketBlue", r1=0.17)
+    d.cyl_y((0, 0.27, 0), 0.175, 0.025, s, "Metal")
+    d.cyl_y((0, 0.29, 0), 0.165, 0.004, s, "Soil")
+    if d.lod == 0:
+        pts = [Vector((-0.17 * math.cos(math.pi * i / 6), 0.26 + 0.17 * math.sin(math.pi * i / 6) * 0.6, 0)) for i in range(7)]
+        for a, b in zip(pts, pts[1:]):
+            d.tb(a, b, 0.006, 3, "Metal", cap=False)
+    _pot_flowers(d, 0.29, 0.21, ["RoseRed", "Cream", "ClothRed"], (6, 3)[d.lod], 1 if d.lod == 0 else 0)
+
+
+def b_boxwood(d):
+    """Стриженый шар самшита ~0.9 м."""
+    d.bl((0, 0.42, 0), 0.5, "LeafDeep", sub=1, sc=(1, 0.86, 1), jit=0.07, floor=0.0)
+    if d.lod == 0:
+        for i in range(6):
+            a = i * 1.05
+            yy = 0.42 + 0.3 * math.sin(i * 1.7)
+            rr = math.sqrt(max(0.0, 0.5 ** 2 - (yy - 0.42) ** 2 / 0.74))
+            d.bl((rr * math.cos(a) * 0.92, yy, rr * math.sin(a) * 0.92), 0.17, "Leaf" if i % 2 else "LeafBright",
+                 sub=0, jit=0.1, floor=0.0)
+
+
+def b_oleander(d):
+    """Олеандр в деревянной кадке с обручами."""
+    lod = d.lod
+    s = d.seg(10)
+    d.cyl_y((0, 0, 0), 0.23, 0.25, s, "WoodMid", r1=0.27)
+    d.cyl_y((0, 0.25, 0), 0.27, 0.25, s, "WoodMid", r1=0.25)
+    for y in (0.07, 0.43):
+        d.cyl_y((0, y, 0), 0.258 + (0.012 if y < 0.2 else 0.005), 0.035, s, "CastIron", cap=False)
+    d.cyl_y((0, 0.47, 0), 0.24, 0.005, s, "Soil")
+    tips = [(0.25, 1.35, 0.1), (-0.22, 1.45, -0.12), (0.05, 1.6, 0.2), (-0.1, 1.3, 0.28), (0.18, 1.25, -0.28)]
+    for t in tips[:(5, 3)[lod]]:
+        d.tb((t[0] * 0.2, 0.47, t[2] * 0.2), t, 0.022, 4, "WoodMid", r1=0.012)
+    leaves = ["LeafDeep", "Leaf", "LeafDeep", "Olive", "Leaf"]
+    for i, t in enumerate(tips[:(5, 3)[lod]]):
+        d.bl((t[0], t[1] - 0.12, t[2]), 0.26, leaves[i], sub=0, sc=(0.85, 1.25, 0.85), jit=0.2)
+        for j in range((3, 1)[lod]):
+            a = j * 2.1 + i
+            d.bl((t[0] + 0.15 * math.cos(a), t[1] + 0.05 + 0.04 * j, t[2] + 0.15 * math.sin(a)), 0.07,
+                 "RosePink" if (i + j) % 3 else "Cream", sub=0, sc=(1, 0.75, 1), jit=0.1)
+
+
+# ===================================================================== вода
+ARYQ_LEN, ARYQ_W, ARYQ_WALL, ARYQ_H, WATER_Y = 4.0, 0.9, 0.15, 0.32, 0.2
+
+
+def b_aryq(d):
+    """Участок арыка: бетонный лоток на земле (стенки 0.32 м), вода; модуль 4 м по Z (z -2..+2), торцы открыты."""
+    lod = d.lod
+    Lh = ARYQ_LEN
+    xw = ARYQ_W / 2 - ARYQ_WALL / 2
+    for s in (-1, 1):
+        d.bx((s * xw, ARYQ_H / 2, 0), (ARYQ_WALL, ARYQ_H, Lh), "Concrete")
+    d.bx((0, 0.03, 0), (ARYQ_W - 2 * ARYQ_WALL + 0.002, 0.06, Lh), "ConcreteDark")
+    xi = ARYQ_W / 2 - ARYQ_WALL
+    d.face([(-xi, WATER_Y, -Lh / 2), (xi, WATER_Y, -Lh / 2), (xi, WATER_Y, Lh / 2), (-xi, WATER_Y, Lh / 2)],
+           d.k("AryqWater"), out=(0, 1, 0))
+    if lod == 0:
+        for s in (-1, 1):  # мокрая полоса над водой
+            x = s * (xi - 0.002)
+            d.face([(x, 0.06, -Lh / 2), (x, WATER_Y + 0.05, -Lh / 2), (x, WATER_Y + 0.05, Lh / 2), (x, 0.06, Lh / 2)],
+                   d.k("ConcreteDark"), out=(-s, 0, 0))
+            d.bx((s * xw, ARYQ_H + 0.002, 0), (ARYQ_WALL + 0.004, 0.004, 0.03), "ConcreteDark")  # деформационный шов
+        for i, (x, z) in enumerate(((-0.5, -1.4), (0.52, -0.3), (-0.5, 0.9), (0.5, 1.6), (-0.52, 0.1))):
+            d.tb((x, 0.012, z), (x + 0.03 * (i % 2), 0.16, z), 0.06, 4, "LeafBright" if i % 2 else "Leaf", r1=0.0)
+        d.card([(0.1, WATER_Y + 0.003, -0.8), (0.18, WATER_Y + 0.003, -0.75), (0.12, WATER_Y + 0.003, -0.68)], "Gold")
+        d.card([(-0.15, WATER_Y + 0.003, 0.9), (-0.06, WATER_Y + 0.003, 0.95), (-0.12, WATER_Y + 0.003, 1.02)], "Olive")
+
+
+def b_aryq_bridge(d):
+    """Мостик через арык: дощатый настил 1.1 м шириной, пандусы, крашеные перила."""
+    lod = d.lod
+    deck_y = ARYQ_H + 0.07
+    for s in (-1, 1):
+        d.bx((s * 0.62, ARYQ_H / 2 + 0.02, 0), (0.28, ARYQ_H + 0.04, 1.2), "Concrete")
+    n = (5, 3)[lod]
+    for i in range(n):
+        z = -0.5 + (1.0 / (n - 1)) * i if n > 1 else 0
+        w = 1.0 / n - 0.025
+        d.bx((0, deck_y, z * (0.5 / 0.5)), (1.45, 0.05, w if lod == 0 else 1.0 / n), "WoodMid" if i % 2 else "WoodLight")
+    for s in (-1, 1):  # пандусы
+        d.beam((s * 0.72, deck_y, 0), (s * 1.08, 0.025, 0), 1.1, 0.05, "WoodMid")
+    rail = "MarketBlue"
+    for zs in (-1, 1):
+        z = zs * 0.53
+        for x in (-0.6, 0.6) + ((0.0,) if lod == 0 else ()):
+            d.tb((x, deck_y, z), (x, deck_y + 0.62, z), 0.025, d.seg(6), "CastIron")
+        d.tb((-0.68, deck_y + 0.62, z), (0.68, deck_y + 0.62, z), 0.03, d.seg(6), rail)
+        if lod == 0:
+            d.tb((-0.6, deck_y + 0.32, z), (0.6, deck_y + 0.32, z), 0.015, 4, rail)
+
+
+# ===================================================================== уличная мебель
+def b_bench(d):
+    """Скамейка 1.8 м: чугунные боковины, деревянные рейки сиденья и спинки."""
+    lod = d.lod
+    for x in (-0.75, 0.75):
+        d.beam((x, 0.02, 0.24), (x, 0.43, 0.2), 0.05, 0.05, "CastIron")          # передняя нога
+        d.beam((x, 0.02, -0.26), (x, 0.43, -0.19), 0.05, 0.05, "CastIron")       # задняя нога
+        d.beam((x, 0.43, -0.19), (x, 0.88, -0.31), 0.05, 0.05, "CastIron")    # стойка спинки
+        d.beam((x, 0.41, 0.25), (x, 0.41, -0.22), 0.05, 0.05, "CastIron")     # опора сиденья
+        if lod == 0:
+            d.beam((x, 0.43, 0.2), (x, 0.64, 0.22), 0.045, 0.045, "CastIron")  # подлокотник
+            d.beam((x, 0.64, 0.27), (x, 0.66, -0.17), 0.06, 0.04, "CastIron")
+            d.bx((x, 0.02, 0.24), (0.08, 0.04, 0.1), "CastIron")
+            d.bx((x, 0.02, -0.26), (0.08, 0.04, 0.1), "CastIron")
+    for i, z in enumerate((0.19, 0.08, -0.03, -0.14)[:(4, 3)[lod]]):
+        d.bx((0, 0.455, z if lod == 0 else z + 0.02), (1.9, 0.04, 0.095 if lod == 0 else 0.13), "WoodLight")
+    up = Vector((0, 0.45, -0.12)).normalized()
+    for t in (0.35, 0.62, 0.9)[:(3, 2)[lod]]:
+        p = Vector((0, 0.43 + 0.45 * t, -0.19 - 0.12 * t - 0.035))
+        d.beam(p - Vector((0.95, 0, 0)), p + Vector((0.95, 0, 0)), 0.03, 0.1, "WoodLight", up=tuple(up))
+
+
+def b_bin(d):
+    """Урна: деревянные рейки по кругу на чугунных обручах, тёмный вкладыш."""
+    lod = d.lod
+    n = (10, 6)[lod]
+    R = 0.2
+    for i in range(n):
+        a = 360.0 * i / n
+        p = dir_(a) * R
+        d.bx((p.x, 0.36, p.z), (0.075 if lod == 0 else 0.12, 0.62, 0.025), "WoodLight", yaw=a)
+    s = d.seg(10)
+    for y in (0.1, 0.56):
+        d.cyl_y((0, y, 0), R + 0.02, 0.04, s, "CastIron", cap=False)
+    d.cyl_y((0, 0.0, 0), R - 0.01, 0.62, s, "Rubber")
+    if lod == 0:
+        for a in (45, 135, 225, 315):  # ножки
+            p = dir_(a) * (R - 0.02)
+            d.bx((p.x, 0.03, p.z), (0.04, 0.06, 0.04), "CastIron", yaw=a)
+
+
+def b_fountain(d):
+    """Питьевой фонтанчик: ступень, восьмигранная тумба с бирюзовым изразцовым поясом, металлическая чаша."""
+    lod = d.lod
+    d.bx((0, 0.05, 0), (0.62, 0.1, 0.62), "Concrete")
+    d.cyl_y((0, 0.1, 0), 0.17, 0.78, 8, "Cream", r1=0.15)
+    d.cyl_y((0, 0.52, 0), 0.172, 0.16, 8, "Turquoise", cap=False)
+    if lod == 0:
+        d.cyl_y((0, 0.5, 0), 0.175, 0.02, 8, "Gold", cap=False)
+        d.cyl_y((0, 0.68, 0), 0.172, 0.02, 8, "Gold", cap=False)
+        d.bx((0, 0.105, 0.2), (0.2, 0.012, 0.14), "CastIron")              # решётка слива
+    d.cyl_y((0, 0.86, 0), 0.13, 0.08, d.seg(12), "Metal", r1=0.24)
+    d.cyl_y((0, 0.94, 0), 0.24, 0.02, d.seg(12), "Metal", cap=False)
+    d.cyl_y((0, 0.93, 0), 0.215, 0.003, d.seg(12), "AryqWater")
+    d.tb((0, 0.93, -0.03), (0, 1.04, 0.0), 0.018, 5, "Metal")
+    if lod == 0:
+        d.tb((0, 1.04, 0.0), (0, 1.03, 0.06), 0.014, 5, "Metal")
+        d.bx((0, 0.8, 0.165), (0.06, 0.06, 0.03), "MarketBlue")           # кнопка
+
+
+def b_lamp(d):
+    """Фонарный столб 4.2 м: чугунный ствол с базой и кольцами, кронштейн, фонарь-плафон (BulbGlow)."""
+    lod = d.lod
+    s = (8, 6, 4)[lod]
+    d.cyl_y((0, 0, 0), 0.2, 0.5, s, "CastIron", r1=0.13)
+    if lod < 2:
+        d.cyl_y((0, 0.5, 0), 0.16, 0.07, s, "CastIron")
+        d.cyl_y((0, 3.55, 0), 0.11, 0.07, s, "CastIron")
+    d.cyl_y((0, 0.5, 0), 0.085, 3.25, s, "CastIron", r1=0.06)
+    d.tb((0, 3.75, 0), (0, 3.9, 0), 0.06, s, "CastIron", r1=0.0) if lod < 2 else None
+    # кронштейн: изогнутая рука к фонарю
+    arm = [Vector((0, 3.45, 0)), Vector((0.25, 3.68, 0)), Vector((0.55, 3.8, 0)), Vector((0.8, 3.8, 0))]
+    for a, b in zip(arm, arm[1:]) if lod < 2 else [(arm[0], arm[-1])]:
+        d.tb(a, b, 0.03, (6, 4, 3)[lod], "CastIron")
+    if lod == 0:
+        d.ring((0.17, 3.53, 0), 0.1, 0.012, 8, "CastIron", sides=3, axis="z")      # завиток
+        d.bx((-0.09, 3.2, 0), (0.06, 0.06, 0.06), "CastIron")                    # крюк под гирлянду
+    X = 0.8
+    gl = (6, 6, 4)[lod]
+    d.tb((X, 3.8, 0), (X, 3.68, 0), 0.015, 4, "CastIron")
+    d.cyl_y((X, 3.52, 0), 0.22, 0.16, gl, "CastIron", r1=0.04)                 # крышка
+    d.cyl_y((X, 3.18, 0), 0.12, 0.34, gl, "BulbGlow", r1=0.17)                 # плафон (эмиссия)
+    d.cyl_y((X, 3.08, 0), 0.03, 0.1, gl, "CastIron", r1=0.125)                # поддон
+    if lod == 0:
+        for i in range(6):
+            a = 360.0 * i / 6 + 30
+            p0, p1 = dir_(a) * 0.125, dir_(a) * 0.175
+            d.tb((X + p0.x, 3.18, p0.z), (X + p1.x, 3.52, p1.z), 0.01, 3, "CastIron", cap=False)
+
+
+def b_signpost(d):
+    """Стойка-указатель: столб, три стрелки (цветные, с кремовой плашкой без текста)."""
+    lod = d.lod
+    d.bx((0, 0.06, 0), (0.24, 0.12, 0.24), "Concrete")
+    d.cyl_y((0, 0.12, 0), 0.045, 2.55, d.seg(8), "Metal")
+    d.bl((0, 2.7, 0), 0.07, "Gold", sub=0, jit=0.0)
+    arrows = [(2.42, 0.0, "MarketBlue"), (2.12, 140.0, "Turquoise"), (1.82, -60.0, "Olive")]
+    for y, yaw, key in arrows[:(3, 2)[lod]]:
+        poly = [(0.06, -0.1), (0.62, -0.1), (0.74, 0.0), (0.62, 0.1), (0.06, 0.1)]
+        with d.at((0, y, 0), yaw - 90):  # стрелка направлена по +X локали -> поворачиваем
+            d.slab(poly, -0.016, 0.016, key)
+            if lod == 0:
+                for zz in (0.018, -0.018):
+                    d.face([(0.12, -0.05, zz), (0.56, -0.05, zz), (0.56, 0.05, zz), (0.12, 0.05, zz)], d.k("Cream"),
+                           out=(0, 0, zz))
+
+
+# ===================================================================== гирлянды (pivot — левая точка подвеса)
+GARL_LEN, GARL_SAG = 8.0, 0.55
+
+
+def _rope(d, n, r, key):
+    pts = [Vector((GARL_LEN * i / n, parab(i / n, GARL_SAG), 0)) for i in range(n + 1)]
+    for a, b in zip(pts, pts[1:]):
+        d.tb(a, b, r, 4 if d.lod == 0 else 3, key, cap=False)
+    if d.lod == 0:
+        for x in (0.0, GARL_LEN):
+            d.ring((x, 0, 0), 0.035, 0.008, 6, "Metal", sides=3, axis="z")
+
+
+def b_garland_flags(d):
+    """Гирлянда флажков 8 м: провисающая верёвка, треугольные флажки семи цветов."""
+    _rope(d, (16, 8)[d.lod], 0.01, "Cream")
+    cols = ["ClothRed", "ClothYellow", "ClothGreen", "ClothBlue", "ClothOrange", "ClothWhite", "Turquoise"]
+    n = 20
+    for i in range(n):
+        t = (i + 0.5) / n
+        x = GARL_LEN * t
+        hw = 0.14
+        a = Vector((x - hw, parab((x - hw) / GARL_LEN, GARL_SAG), 0))
+        b = Vector((x + hw, parab((x + hw) / GARL_LEN, GARL_SAG), 0))
+        tip = Vector((x, parab(t, GARL_SAG) - 0.3, 0.04 * math.sin(i * 1.9)))
+        d.card([a, b, tip], cols[i % len(cols)], th=0.003)
+
+
+def b_garland_bulbs(d):
+    """Гирлянда лампочек 8 м: провод и 12 тёплых лампочек (BulbGlow) на патронах."""
+    _rope(d, (12, 6)[d.lod], 0.008, "Rubber")
+    n = 12
+    for i in range(n):
+        t = (i + 0.5) / n
+        x = GARL_LEN * t
+        y = parab(t, GARL_SAG)
+        d.cyl_y((x, y - 0.05, 0), 0.016, 0.05, (5, 4)[d.lod], "Rubber")
+        d.bl((x, y - 0.085, 0), 0.04, "BulbGlow", sub=0, sc=(1, 1.25, 1), jit=0.0)
+
+
+# ===================================================================== ярмарка
+def b_navruz_arch(d):
+    """Арка «Навруз»: колонны с изразцовыми поясами, стрельчатая арка, баннер с пустой плашкой, тюльпаны."""
+    lod = d.lod
+    X = 2.3
+    for s in (-1, 1):
+        x = s * X
+        d.bx((x, 0.17, 0), (0.72, 0.34, 0.72), "Sand")
+        d.bx((x, 1.8, 0), (0.5, 2.95, 0.5), "Cream")
+        d.bx((x, 3.33, 0), (0.64, 0.14, 0.64), "Gold")
+        if lod < 2:
+            for y in (1.2, 2.5):
+                d.bx((x, y, 0), (0.54, 0.3, 0.54), "Turquoise")
+        if lod == 0:
+            for y in (1.04, 1.36, 2.34, 2.66):
+                d.bx((x, y, 0), (0.56, 0.03, 0.56), "Gold")
+    spring = 3.4
+    n = (8, 5, 3)[lod]
+    K = 0.6  # пологая «пештак»-арка, а не готика
+    outer = two_center_arch(X + 0.3, 0.45, spring, n, K)
+    inner = two_center_arch(X - 0.25, 0.45, spring, n, K * 0.93)
+    d.slab(outer + list(reversed(inner)), -0.2, 0.2, "Turquoise", "Cream")
+    if lod < 2:
+        ins = two_center_arch(X - 0.25, 0.45, spring, n, K * 0.93)
+        ins2 = two_center_arch(X - 0.05, 0.45, spring, n, K * 0.96)
+        for z0, z1 in ((0.2, 0.23), (-0.23, -0.2)):
+            d.slab(ins2 + list(reversed(ins)), z0, z1, "Gold")
+    apex = outer[n][1]
+    d.tb((0, apex + 0.15, -0.24), (0, apex + 0.15, 0.24), 0.36, d.seg(12), "Gold")      # солнце-медальон
+    d.tb((0, apex + 0.15, -0.27), (0, apex + 0.15, 0.27), 0.25, d.seg(12), "ClothRed")
+    # баннер между колоннами: ткань, золотые кромки, пустая кремовая плашка
+    d.bx((0, 2.95, 0), (2 * X - 0.5, 0.62, 0.03), "ClothRed")
+    d.bx((0, 3.28, 0), (2 * X - 0.48, 0.06, 0.05), "Gold")
+    d.bx((0, 2.62, 0), (2 * X - 0.48, 0.05, 0.05), "Gold")
+    d.bx((0, 2.95, 0), (1.7, 0.32, 0.05), "Cream")
+    if lod == 0:
+        d.bx((0, 2.95, 0), (1.5, 0.2, 0.056), "ClothYellow")     # «надпись» — простая полоса-плашка
+        cols = ["ClothYellow", "ClothGreen", "Turquoise", "ClothOrange"]
+        for i in range(12):  # фестоны под баннером
+            x0 = -(X - 0.25) + i * (2 * X - 0.5) / 12
+            x1 = x0 + (2 * X - 0.5) / 12
+            d.card([(x0, 2.6, 0.03), (x1, 2.6, 0.03), ((x0 + x1) / 2, 2.42, 0.035)], cols[i % 4])
+    # тюльпаны у подножия колонн (Навруз — весна)
+    if lod < 2:
+        for s in (-1, 1):
+            cx = s * X
+            d.bx((cx, 0.36, 0.5), (0.7, 0.14, 0.3), "Terracotta")
+            d.bl((cx, 0.48, 0.5), 0.28, "LeafBright", sub=0 if lod else 1, sc=(1.2, 0.5, 0.6), jit=0.15, floor=0.43)
+            if lod == 0:
+                for j in range(7):
+                    x = cx - 0.27 + j * 0.09
+                    d.tb((x, 0.45, 0.5), (x, 0.62 + 0.03 * (j % 2), 0.5 + 0.03 * math.sin(j)), 0.008, 3, "Leaf")
+                    d.bl((x, 0.66 + 0.03 * (j % 2), 0.5 + 0.03 * math.sin(j)), 0.04,
+                         ["RoseRed", "ChalkYellow", "RosePink"][j % 3], sub=0, sc=(0.8, 1.3, 0.8), jit=0.0)
+
+
+def b_craft_tent(d):
+    """Павильон-шатёр ярмарки ремёсел 3x3 м: полосатая пирамидальная крыша, фестоны, стол с керамикой, сюзане."""
+    lod = d.lod
+    E, Ey, Ay = 1.55, 2.3, 3.25
+    for x in (-1.5, 1.5):
+        for z in (-1.5, 1.5):
+            d.cyl_y((x, 0, z), 0.05, Ey + 0.05, (6, 5, 4)[lod], "WoodLight")
+            if lod == 0:
+                d.cyl_y((x, 0, z), 0.08, 0.06, 6, "CastIron")
+    corners = [Vector((-E, Ey, -E)), Vector((E, Ey, -E)), Vector((E, Ey, E)), Vector((-E, Ey, E))]
+    T = Vector((0, Ay, 0))
+    stripes = (3, 2, 1)[lod]
+    for i in range(4):
+        A, B = corners[i], corners[(i + 1) % 4]
+        for j in range(stripes):
+            p0 = A + (B - A) * (j / stripes)
+            p1 = A + (B - A) * ((j + 1) / stripes)
+            d.card([p1, p0, T], "Turquoise" if (j + i * stripes) % 2 == 0 else "ClothWhite", th=0.006)
+        if lod < 2:  # фестоны-треугольники по свесу
+            nv = (6, 3)[lod]
+            out = (A + B) / 2
+            out = Vector((out.x, 0, out.z)).normalized() * 0.01
+            for j in range(nv):
+                p0 = A + (B - A) * (j / nv) + out
+                p1 = A + (B - A) * ((j + 1) / nv) + out
+                m = (p0 + p1) / 2 - Vector((0, 0.24, 0))
+                d.card([p0, p1, m], "ClothWhite" if j % 2 else "Gold", th=0.004)
+    d.bl(T + Vector((0, 0.07, 0)), 0.09, "Gold", sub=0, jit=0.0)
+    if lod < 2:
+        # сюзане на задней стенке: красное полотно, синяя кайма, золотые медальоны
+        d.bx((0, 1.35, -1.5), (2.7, 1.7, 0.03), "ClothRed")
+        d.bx((0, 2.15, -1.48), (2.7, 0.1, 0.03), "MarketBlue")
+        d.bx((0, 0.55, -1.48), (2.7, 0.1, 0.03), "MarketBlue")
+        for x in ((-0.8, 0.0, 0.8) if lod == 0 else (0.0,)):
+            d.tb((x, 1.35, -1.49), (x, 1.35, -1.46), 0.28, d.seg(10), "Gold")
+            if lod == 0:
+                d.tb((x, 1.35, -1.47), (x, 1.35, -1.445), 0.15, 8, "ClothRed")
+        # стол-витрина: сюзане-скатерть + ремесло
+        d.bx((0, 0.78, 0.55), (2.3, 0.05, 0.75), "WoodMid")
+        for x in (-1.05, 1.05):
+            for z in (0.25, 0.85):
+                d.bx((x, 0.38, z), (0.06, 0.76, 0.06), "WoodMid")
+        d.bx((0, 0.7, 0.93), (2.34, 0.22, 0.012), "Cream")
+        if lod == 0:
+            d.bx((0, 0.66, 0.94), (2.34, 0.05, 0.012), "MarketBlue")
+        # ляганы (блюда), кувшины, тюбетейки
+        for i, (x, key) in enumerate(((-0.85, "Turquoise"), (-0.4, "MarketBlue"), (0.55, "Turquoise"))):
+            d.cyl_y((x, 0.805, 0.6), 0.17, 0.025, d.seg(12), key, r1=0.19)
+            if lod == 0:
+                d.cyl_y((x, 0.83, 0.6), 0.08, 0.002, 8, "Cream")
+        for x in (0.05, 0.22):
+            d.cyl_y((x, 0.805, 0.45), 0.07, 0.16, d.seg(8), "Terracotta", r1=0.09)
+            d.cyl_y((x, 0.965, 0.45), 0.09, 0.08, d.seg(8), "Terracotta", r1=0.04)
+            if lod == 0:
+                d.cyl_y((x, 1.045, 0.45), 0.04, 0.05, 6, "Terracotta", r1=0.055)
+        if lod == 0:
+            for j, x in enumerate((0.85, 1.0)):
+                d.bx((x, 0.84, 0.75 - j * 0.15), (0.14, 0.07, 0.14), "EyeDark", yaw=20 * j)
+                d.bx((x, 0.876, 0.75 - j * 0.15), (0.12, 0.004, 0.12), "Cream", yaw=20 * j)
+            # стойка с большими блюдами у задней стены
+            d.bx((-1.0, 0.5, -1.2), (0.8, 1.0, 0.05), "WoodMid")
+            for j, key in enumerate(("Turquoise", "MarketBlue")):
+                d.tb((-1.2 + j * 0.42, 0.75, -1.16), (-1.2 + j * 0.42, 0.75 + 0.03, -1.12), 0.19, 12, key)
+                d.tb((-1.2 + j * 0.42, 0.75, -1.15), (-1.2 + j * 0.42, 0.75 + 0.03, -1.11), 0.09, 8, "Gold")
+
+
+def b_tasting_table(d):
+    """Дегустационный стол с зонтом: скатерть, тарелки с курагой/изюмом/орехами, чайник и пиалы."""
+    lod = d.lod
+    Ht = 0.78
+    for x in (-0.72, 0.72):
+        for z in (-0.32, 0.32):
+            d.bx((x, Ht / 2, z), (0.05, Ht, 0.05), "WoodMid")
+    d.bx((0, Ht, 0), (1.6, 0.04, 0.8), "WoodLight")
+    d.bx((0, Ht - 0.06, 0.41), (1.62, 0.16, 0.012), "Cream")
+    d.bx((0, Ht - 0.06, -0.41), (1.62, 0.16, 0.012), "Cream")
+    d.bx((0, Ht + 0.022, 0), (1.62, 0.004, 0.82), "Cream")
+    if lod == 0:
+        d.bx((0, Ht - 0.12, 0.416), (1.62, 0.03, 0.004), "ClothRed")
+    # зонт
+    d.cyl_y((0, 0, 0), 0.03, 2.35, d.seg(6), "Metal")
+    d.cyl_y((0, 0, 0), 0.22, 0.05, d.seg(10), "CastIron", r1=0.18)
+    n = (8, 8)[lod]
+    R, ry, apex = 1.3, 2.0, 2.45
+    rim = [Vector((R * math.sin(2 * math.pi * i / n), ry, R * math.cos(2 * math.pi * i / n))) for i in range(n)]
+    for i in range(n):
+        d.card([rim[i], rim[(i + 1) % n], Vector((0, apex, 0))], "ClothYellow" if i % 2 == 0 else "ClothWhite",
+               th=0.006)
+        if lod == 0:
+            m = (rim[i] + rim[(i + 1) % n]) / 2
+            d.card([rim[(i + 1) % n], rim[i], m - Vector((0, 0.14, 0))], "Orange", th=0.004)
+    d.bl((0, apex + 0.04, 0), 0.05, "Gold", sub=0, jit=0.0)
+    # угощение
+    goods = [(-0.55, 0.12, "Kuraga"), (-0.2, -0.15, "Raisin"), (0.42, 0.16, "Walnut"), (0.62, -0.18, "Almond")]
+    for x, z, key in goods[:(4, 2)[lod]]:
+        d.cyl_y((x, Ht + 0.024, z), 0.13, 0.02, d.seg(10), "Cream", r1=0.15)
+        d.bl((x, Ht + 0.045, z), 0.11, key, sub=0 if lod else 1, sc=(1, 0.45, 1), jit=0.2, floor=Ht + 0.044)
+    if lod == 0:
+        d.sp((0.15, Ht + 0.1, 0.05), 0.08, "Turquoise", segs=8, rings=5, sc=(1, 0.85, 1), floor=Ht + 0.025)
+        d.tb((0.22, Ht + 0.08, 0.05), (0.3, Ht + 0.14, 0.05), 0.016, 4, "Turquoise", r1=0.01)
+        d.cyl_y((0.15, Ht + 0.165, 0.05), 0.03, 0.03, 6, "Gold", r1=0.01)
+        for j in range(4):
+            x, z = -0.1 + 0.11 * (j % 2), 0.22 - 0.1 * (j // 2) + 0.05
+            d.cyl_y((x, Ht + 0.024, z), 0.025, 0.045, 6, "Cream", r1=0.042)
+            d.cyl_y((x, Ht + 0.046, z), 0.034, 0.012, 6, "MarketBlue", cap=False)
+
+
+# ===================================================================== оптовка
+def _crate(d, c, size, wood, yaw=0.0):
+    """Пустой реечный ящик: стойки, по 2 рейки на длинных стенках, по 1 на коротких, дно."""
+    W, H, Dp = size
+    with d.at(c, yaw):
+        for x in (-W / 2 + 0.02, W / 2 - 0.02):
+            for z in (-Dp / 2 + 0.02, Dp / 2 - 0.02):
+                d.bx((x, H / 2, z), (0.04, H, 0.04), "WoodMid" if wood != "WoodMid" else "WoodDark")
+        for y in ((0.07, H - 0.07) if d.lod == 0 else (H / 2,)):
+            hh = 0.08 if d.lod == 0 else H - 0.04
+            for z in (-Dp / 2 + 0.006, Dp / 2 - 0.006):
+                d.bx((0, y, z), (W, hh, 0.012), wood)
+            if d.lod == 0 and y > 0.1:
+                continue
+            for x in (-W / 2 + 0.006, W / 2 - 0.006):
+                d.bx((x, y if d.lod else H - 0.07, 0), (0.012, hh, Dp - 0.02), wood)
+        d.bx((0, 0.01, 0), (W - 0.02, 0.02, Dp - 0.02), wood)
+
+
+def b_crates_a(d):
+    """Штабель пустых деревянных ящиков (вариант A): 2 внизу, 1 сверху наискосок, 1 рядом на ребре."""
+    sz = (0.55, 0.3, 0.38)
+    _crate(d, (-0.3, 0, 0), sz, "WoodLight", 3)
+    _crate(d, (0.3, 0, 0.02), sz, "CrateGreen", -4)
+    _crate(d, (0.02, 0.3, 0.0), sz, "WoodMid", 12)
+    if d.lod == 0:
+        _crate(d, (0.95, 0, 0.25), sz, "WoodLight", 70)
+
+
+def _pcrate(d, c, key, yaw=0.0):
+    """Пластиковый ящик: дно, 4 стенки, ручки-прорези (тёмные вставки)."""
+    W, H, Dp, t = 0.6, 0.28, 0.4, 0.02
+    with d.at(c, yaw):
+        d.bx((0, t / 2, 0), (W, t, Dp), key)
+        for z in (-Dp / 2 + t / 2, Dp / 2 - t / 2):
+            d.bx((0, H / 2, z), (W, H, t), key)
+        for x in (-W / 2 + t / 2, W / 2 - t / 2):
+            d.bx((x, H / 2, 0), (t, H, Dp - 2 * t), key)
+        if d.lod == 0:
+            for x in (-W / 2 - 0.001, W / 2 + 0.001):
+                d.bx((x, H - 0.06, 0), (0.004, 0.045, 0.14), "Rubber")
+
+
+def b_crates_b(d):
+    """Штабель пустых пластиковых ящиков (вариант B): синие/красные/зелёные, слегка вразнобой."""
+    keys = ["MarketBlue", "ClothRed", "CrateGreen", "MarketBlue", "ClothRed", "CrateGreen"]
+    spots = [(-0.32, 0.0, 0, 2), (0.32, 0.0, 0.0, -3), (-0.3, 0.28, 0.02, -6), (0.33, 0.28, -0.01, 5),
+             (0.0, 0.56, 0.0, 9), (0.95, 0.0, 0.3, 75)]
+    for i, (x, y, z, yaw) in enumerate(spots[:(6, 5)[d.lod]]):
+        _pcrate(d, (x, y, z), keys[i], yaw)
+
+
+def b_floor_scale(d):
+    """Напольные товарные весы: платформа, колонка с циферблатом, коромысло с гирями."""
+    lod = d.lod
+    d.bx((0, 0.055, 0.05), (0.68, 0.11, 0.85), "MarketBlue")
+    d.bx((0, 0.125, 0.05), (0.62, 0.03, 0.8), "Metal")
+    if lod == 0:
+        for z in (-0.2, 0.05, 0.3):
+            d.bx((0, 0.142, z), (0.6, 0.006, 0.02), "CastIron")
+        for x in (-0.3, 0.3):
+            d.wheel((x, 0.04, -0.36), 0.04, 0.03, 6, "Rubber")
+    d.bx((0, 0.6, -0.36), (0.1, 1.0, 0.08), "MarketBlue")
+    d.tb((0, 1.18, -0.42), (0, 1.18, -0.3), 0.17, d.seg(12), "CastIron")
+    d.tb((0, 1.18, -0.3), (0, 1.18, -0.29), 0.145, d.seg(12), "Cream")
+    if lod == 0:
+        d.beam((0, 1.18, -0.285), (0.06, 1.28, -0.285), 0.012, 0.006, "ClothRed")   # стрелка
+        d.bx((0, 1.18, -0.287), (0.03, 0.03, 0.004), "Rubber")
+    # коромысло и гири
+    d.bx((0.22, 0.98, -0.36), (0.45, 0.035, 0.035), "Metal")
+    d.tb((0.43, 0.98, -0.36), (0.43, 0.68, -0.36), 0.008, 3, "Metal")
+    for j in range((3, 1)[lod]):
+        d.cyl_y((0.43, 0.6 + j * 0.035, -0.36), 0.06 - j * 0.01, 0.03, d.seg(8), "CastIron")
+    if lod == 0:  # ручка для перевозки
+        d.tb((-0.25, 0.95, -0.4), (-0.25, 0.95, -0.55), 0.015, 4, "CastIron")
+        d.tb((0.25, 0.95, -0.4), (0.25, 0.95, -0.55), 0.015, 4, "CastIron")
+        d.tb((-0.27, 0.95, -0.55), (0.27, 0.95, -0.55), 0.02, 5, "Rubber")
+
+
+def _sack(d, c, sc, key, yaw=0.0, ear=True):
+    with d.at(c, yaw):
+        # мешок-«подушка»: сфера со срезанными низом и верхом
+        d.sp((0, sc[1] * 0.8, 0), 1.0, key, segs=(8, 6)[d.lod], rings=5, sc=(sc[0], sc[1] * 1.3, sc[2]), jit=0.04,
+             floor=0.0, ceil=sc[1] * 1.75)
+        if d.lod == 0 and ear:  # завязанное «ушко»
+            d.bl((sc[0] * 1.0, sc[1] * 0.9, 0), 0.055, key, sub=0, sc=(1.5, 0.8, 1), jit=0.1)
+
+
+def b_pallet_sacks(d):
+    """Поддон 1.2x0.8 с мешками (джут и белые п/п мешки с мукой)."""
+    lod = d.lod
+    for z in (-0.35, 0.0, 0.35):
+        d.bx((0, 0.011, z), (1.2, 0.022, 0.1), "WoodLight")
+        for x in (-0.55, 0.0, 0.55):
+            d.bx((x, 0.06, z), (0.1, 0.076, 0.1), "WoodMid")
+    for i, z in enumerate((-0.35, -0.12, 0.12, 0.35) if lod == 0 else (-0.25, 0.25)):
+        d.bx((0, 0.11, z), (1.2, 0.022, 0.12 if lod == 0 else 0.3), "WoodLight")
+    top = 0.121
+    lay1 = [(-0.38, 0.0, "Burlap", 4), (0.0, 0.0, "Cream", -3), (0.38, 0.0, "Burlap", 2)]
+    for x, z, key, yaw in lay1:
+        with d.at((x, top, z), 90 + yaw):
+            _sack(d, (0, 0, 0), (0.36, 0.12, 0.19), key, ear=False)
+    for x, key, yaw in ((-0.2, "Cream", 4), (0.2, "Burlap", -7)):
+        _sack(d, (x, top + 0.2, 0.02), (0.36, 0.11, 0.19), key, yaw + 90)
+
+
+def b_truck(d):
+    """Грузовичок-«малыш» (бескапотник, без брендов): кремовая кабина с синей полосой, бортовой кузов."""
+    lod = d.lod
+    ws = (12, 8, 6)[lod]
+    Wh = 0.27
+    # шасси
+    d.bx((0, 0.38, -0.05), (1.1, 0.16, 3.2), "Rubber")
+    # кабина: профиль (z, y) выдавлен по X
+    prof = [(0.62, 0.42), (1.74, 0.42), (1.76, 1.02), (1.56, 1.7), (0.64, 1.72)]
+    d.prism(prof, lambda u, y, dd: Vector((dd, y, u)), -0.7, 0.7, d.k("Cream"))
+    if lod < 2:
+        d.bx((0, 1.73, 1.12), (1.34, 0.04, 0.82), "Cream")                         # крыша-накладка
+        # лобовое стекло (на наклонной грани), боковые окна
+        sl0, sl1 = Vector((1.76, 1.08, 0)), Vector((1.565, 1.66, 0))
+        nrm = Vector((0.58, 0.2, 0)).normalized() * 0.006
+        def wpt(t, x):
+            p = sl0 + (sl1 - sl0) * t
+            return (x, p.y + nrm.y, p.x + nrm.x)
+        d.face([wpt(0.05, -0.6), wpt(0.05, 0.6), wpt(0.95, 0.6), wpt(0.95, -0.6)], d.k("GlassDark"), out=(0, 0.3, 1))
+        for s in (-1, 1):
+            x = s * 0.705
+            d.face([(x, 1.1, 0.95), (x, 1.1, 1.62), (x, 1.62, 1.5), (x, 1.62, 0.95)], d.k("GlassDark"), out=(s, 0, 0))
+            d.face([(x, 0.78, 0.64), (x, 0.78, 1.76), (x, 0.88, 1.76), (x, 0.88, 0.64)], d.k("MarketBlue"), out=(s, 0, 0))
+    # передок: решётка, фары, бампер, номер без текста
+    d.bx((0, 0.5, 1.8), (1.46, 0.14, 0.1), "Metal")
+    if lod < 2:
+        d.bx((0, 0.78, 1.765), (0.6, 0.16, 0.02), "Rubber")
+        for s in (-1, 1):
+            d.bx((s * 0.52, 0.8, 1.77), (0.2, 0.13, 0.03), "Cream")
+            if lod == 0:
+                d.bx((s * 0.52, 0.8, 1.786), (0.16, 0.09, 0.004), "ChalkYellow")
+                d.bx((s * 0.66, 0.66, 1.77), (0.08, 0.06, 0.03), "Orange")
+        d.bx((0, 0.5, 1.856), (0.4, 0.1, 0.01), "Cream")
+    if lod == 0:
+        for s in (-1, 1):  # зеркала и ручки дверей
+            d.tb((s * 0.7, 1.3, 1.5), (s * 0.86, 1.36, 1.58), 0.012, 4, "CastIron")
+            d.bx((s * 0.88, 1.3, 1.58), (0.04, 0.16, 0.09), "CastIron")
+            d.bx((s * 0.705, 1.0, 0.82), (0.02, 0.03, 0.1), "Metal")
+        d.bx((0, 1.05, 1.7), (0.5, 0.04, 0.02), "Metal")                         # «дворник»
+    # кузов
+    bed_y = 0.62
+    d.bx((0, bed_y - 0.07, -0.6), (1.42, 0.1, 2.3), "WoodMid")
+    if lod < 2:
+        for s in (-1, 1):
+            d.bx((s * 0.69, bed_y + 0.17, -0.6), (0.04, 0.36, 2.3), "MarketBlue")
+        d.bx((0, bed_y + 0.17, -1.73), (1.42, 0.36, 0.04), "MarketBlue")
+        d.bx((0, bed_y + 0.3, 0.53), (1.42, 0.62, 0.05), "MarketBlue")           # передний борт
+        if lod == 0:
+            for s in (-1, 1):
+                for z in (-1.15, -0.6, -0.05):
+                    d.bx((s * 0.712, bed_y + 0.17, z), (0.01, 0.34, 0.04), "Cream")  # стойки бортов
+            for x in (-0.45, 0.0, 0.45):
+                d.bx((x, bed_y + 0.85, 0.53), (0.04, 0.5, 0.04), "Metal")        # решётка кабины
+            d.bx((0, bed_y + 1.09, 0.53), (1.3, 0.04, 0.04), "Metal")
+            for s in (-1, 1):
+                d.bx((s * 0.55, bed_y + 0.05, -1.76), (0.12, 0.08, 0.02), "ClothRed")  # стоп-сигналы
+    else:
+        d.bx((0, bed_y + 0.17, -0.6), (1.42, 0.36, 2.3), "MarketBlue")
+    # крылья и колёса
+    for z in (1.15, -1.05):
+        for s in (-1, 1):
+            d.wheel((s * 0.6, Wh if lod < 2 else Wh * math.cos(math.pi / ws), z), Wh, 0.18, ws, "Rubber", "Metal" if lod < 2 else None, hub_r=0.12)
+        if lod < 2 and z < 0:
+            d.bx((0, 0.6, z), (1.46, 0.04, 0.6), "Rubber")
+
+
+def b_arba(d):
+    """Чужая тележка-арба: два больших колеса со спицами, дощатый кузов с решётчатыми бортами, оглобли на подпорке."""
+    lod = d.lod
+    R, axle_y = 0.5, 0.5
+    for s in (-1, 1):
+        x = s * 0.72
+        if lod == 0:
+            d.ring((x, axle_y, 0), R - 0.045, 0.045, 12, "WoodDark", sides=4, axis="x")
+            for i in range(4):
+                a = math.pi * i / 4
+                p = Vector((0, math.sin(a), math.cos(a))) * (R - 0.05)
+                d.beam(Vector((x, axle_y, 0)) - p, Vector((x, axle_y, 0)) + p, 0.035, 0.035, "WoodMid",
+                       up=(1, 0, 0))
+        else:
+            d.wheel((x, axle_y, 0), R, 0.07, 8, "WoodDark")
+        d.tb((x - 0.08, axle_y, 0), (x + 0.08, axle_y, 0), 0.08, 6, "CastIron")
+    d.tb((-0.8, axle_y, 0), (0.8, axle_y, 0), 0.035, 5, "CastIron")
+    by = 0.62
+    d.bx((0, by, 0.1), (1.2, 0.05, 1.7), "WoodMid")
+    for s in (-1, 1):  # оглобли продолжают продольные брусья
+        d.bx((s * 0.4, by - 0.06, 0.6), (0.07, 0.07, 2.9), "WoodDark")
+    d.tb((0, by - 0.1, 1.85), (0, 0.03, 1.95), 0.03, 4, "WoodDark")              # подпорка
+    d.bx((0, by - 0.1, 1.85), (0.85, 0.05, 0.05), "WoodDark")
+    if lod == 0:
+        for s in (-1, 1):  # решётчатые борта
+            x = s * 0.58
+            d.bx((x, by + 0.38, 0.1), (0.04, 0.04, 1.7), "WoodLight")
+            for i in range(6):
+                d.bx((x, by + 0.2, -0.7 + i * 0.32), (0.03, 0.36, 0.03), "WoodLight")
+        d.bx((0, by + 0.38, -0.74), (1.2, 0.04, 0.04), "WoodLight")
+        for x in (-0.4, 0.0, 0.4):
+            d.bx((x, by + 0.2, -0.74), (0.03, 0.36, 0.03), "WoodLight")
+        _sack(d, (-0.15, by + 0.025, -0.2), (0.32, 0.12, 0.18), "Burlap", 80)
+        _sack(d, (0.25, by + 0.025, 0.25), (0.3, 0.11, 0.17), "Cream", 100)
+    else:
+        for s in (-1, 1):
+            d.bx((s * 0.58, by + 0.2, 0.1), (0.04, 0.36, 1.7), "WoodLight")
+
+
+# ===================================================================== транспорт / жизнь
+def b_bicycle(d):
+    """Велосипед (стилизованный, без брендов): красная рама, багажник, корзинка, подножка."""
+    lod = d.lod
+    Wr = 0.33
+    for z in (-0.52, 0.52):
+        if lod == 0:
+            d.ring((0, Wr, z), Wr - 0.022, 0.022, 12, "Rubber", sides=3, axis="x")
+            for a in (0, 60, 120):
+                p = Vector((0, math.sin(math.radians(a)), math.cos(math.radians(a)))) * (Wr - 0.04)
+                d.tb(Vector((0, Wr, z)) - p, Vector((0, Wr, z)) + p, 0.004, 3, "Metal", cap=False)
+        else:
+            d.ring((0, Wr, z), Wr - 0.025, 0.025, 8, "Rubber", sides=3, axis="x")
+        d.tb((-0.04, Wr, z), (0.04, Wr, z), 0.03, 4, "Metal")
+    BB, ST, HT, HB = Vector((0, 0.3, 0.0)), Vector((0, 0.82, -0.12)), Vector((0, 0.88, 0.37)), Vector((0, 0.72, 0.41))
+    RA, FA = Vector((0, Wr, -0.52)), Vector((0, Wr, 0.52))
+    rs = (5, 4)[lod]
+    fr = "ClothRed"
+    for a, b in ((BB, ST), (BB, HB), (ST, HT), (HT, HB)):
+        d.tb(a, b, 0.02, rs, fr)
+    for s in (-1, 1):
+        o = Vector((s * 0.035, 0, 0))
+        d.tb(BB + o, RA + o, 0.013, 4, fr)
+        d.tb(ST + o * 0.5, RA + o, 0.012, 4, fr)
+        d.tb(HB + o * 0.6, FA + o, 0.014, 4, "Metal")
+    d.tb(HT, HT + Vector((0, 0.1, -0.02)), 0.016, 4, "Metal")
+    hb = HT + Vector((0, 0.1, -0.02))
+    d.tb(hb + Vector((-0.27, 0, -0.05)), hb + Vector((0.27, 0, -0.05)), 0.012, 4, "CastIron")
+    for s in (-1, 1):
+        d.tb(hb + Vector((s * 0.2, 0, -0.05)), hb + Vector((s * 0.29, 0, -0.06)), 0.018, 5, "Rubber")
+    d.tb(ST, ST + Vector((0, 0.07, -0.02)), 0.013, 4, "Metal")
+    d.bl(ST + Vector((0, 0.1, -0.03)), 0.1, "Rubber", sub=0, sc=(0.6, 0.35, 1.0), jit=0.0)
+    # кривошип и педали
+    d.tb(BB + Vector((-0.05, 0, 0)), BB + Vector((0.05, 0, 0)), 0.06, (8, 5)[lod], "Metal")
+    if lod == 0:
+        for s, sgn in ((1, 1), (-1, -1)):
+            p = BB + Vector((s * 0.07, sgn * 0.12, sgn * 0.08))
+            d.tb(BB + Vector((s * 0.07, 0, 0)), p, 0.008, 3, "Metal", cap=False)  # шатун
+            d.beam(p, p + Vector((s * 0.09, 0, 0)), 0.05, 0.02, "Rubber")  # педаль
+        # багажник над задним колесом и корзинка спереди
+        d.bx((0, 0.72, -0.44), (0.14, 0.015, 0.34), "Metal")
+        d.tb((0.06, 0.72, -0.3), (0.035, Wr, -0.52), 0.007, 3, "Metal")
+        d.tb((-0.06, 0.72, -0.3), (-0.035, Wr, -0.52), 0.007, 3, "Metal")
+        bc = (0, 0.86, 0.58)
+        d.bx((bc[0], bc[1] - 0.09, bc[2]), (0.3, 0.012, 0.22), "WoodLight")
+        for s in (-1, 1):
+            d.bx((s * 0.15, bc[1], bc[2]), (0.012, 0.18, 0.22), "WoodLight")
+            d.bx((0, bc[1], bc[2] + s * 0.11), (0.3, 0.18, 0.012), "WoodLight")
+        d.tb((0, 0.8, 0.55), (0, 0.84, 0.42), 0.01, 3, "Metal")
+        d.tb(BB + Vector((0.05, 0, -0.08)), Vector((0.18, 0.01, -0.2)), 0.01, 3, "Metal")       # подножка
+
+
+def b_moped(d):
+    """Мопед-скутер (стилизованный, без брендов): бирюзовый кузов, кремовый передок, ящик для доставки."""
+    lod = d.lod
+    Wr = 0.22
+    ws = (10, 7)[lod]
+    for z in (-0.62, 0.62):
+        d.wheel((0, Wr, z), Wr, 0.1, ws, "Rubber", "Metal", hub_r=0.1)
+    d.bx((0, 0.3, 0.12), (0.34, 0.06, 0.62), "Turquoise")                         # подножка-пол
+    prof = [(-0.86, 0.36), (-0.12, 0.28), (-0.08, 0.5), (-0.3, 0.72), (-0.78, 0.74), (-0.9, 0.6)]
+    d.prism(prof, lambda u, y, dd: Vector((dd, y, u)), -0.19, 0.19, d.k("Turquoise"))
+    d.bx((0, 0.78, -0.5), (0.3, 0.09, 0.58), "Rubber")                            # сиденье
+    shield = [(0.36, 0.3), (0.46, 0.3), (0.56, 0.92), (0.48, 0.92)]
+    d.prism(shield, lambda u, y, dd: Vector((dd, y, u)), -0.16, 0.16, d.k("Turquoise"))
+    d.bx((0, 0.62, 0.53), (0.1, 0.5, 0.03), "Cream")                              # кремовая полоса щита
+    d.tb((0, 0.98, 0.54), (0, Wr, 0.62), 0.025, 5, "Metal")                       # вилка
+    d.bx((0, 1.03, 0.56), (0.2, 0.12, 0.14), "Cream")                             # голова руля
+    d.tb((-0.32, 1.06, 0.52), (0.32, 1.06, 0.52), 0.014, 4, "CastIron")
+    for s in (-1, 1):
+        d.tb((s * 0.24, 1.06, 0.52), (s * 0.34, 1.06, 0.52), 0.02, 5, "Rubber")
+    if lod == 0:
+        d.bx((0, 1.03, 0.635), (0.12, 0.07, 0.01), "ChalkYellow")                 # фара
+        d.beam((0, Wr + 0.2, 0.48), (0, Wr + 0.17, 0.78), 0.13, 0.03, "Turquoise")   # переднее крыло
+        for s in (-1, 1):
+            d.bx((s * 0.12, 1.12, 0.48), (0.05, 0.08, 0.02), "CastIron")          # зеркала
+            d.tb((s * 0.12, 1.06, 0.5), (s * 0.12, 1.08, 0.48), 0.006, 3, "CastIron")
+        d.bx((0, 0.5, -0.95), (0.14, 0.05, 0.02), "ClothRed")                     # стоп
+        d.tb((0.1, 0.25, -0.3), (0.2, 0.012, -0.2), 0.012, 3, "Metal")              # боковая подножка
+        d.tb((0.09, 0.3, -0.75), (0.12, 0.26, -0.95), 0.03, 5, "Metal")            # глушитель
+    # багажник с ящиком доставки
+    d.bx((0, 0.8, -0.95), (0.3, 0.02, 0.3), "Metal")
+    d.bx((0, 0.96, -0.95), (0.34, 0.3, 0.32), "Orange")
+    if lod == 0:
+        d.bx((0, 1.115, -0.95), (0.36, 0.02, 0.34), "Cream")
+
+
+def b_cat(d):
+    """Спящая кошка «калачиком» (рыжая с кремовой грудкой)."""
+    lod = d.lod
+    sg = (8, 6)[lod]
+    d.sp((0, 0.05, 0), 1.0, "Orange", segs=sg, rings=5, sc=(0.2, 0.11, 0.15), jit=0.0, floor=0.0)
+    d.sp((0.13, 0.07, 0.08), 0.07, "Orange", segs=sg, rings=5, sc=(1, 0.85, 1.05), floor=0.0)
+    d.bl((0.17, 0.05, 0.13), 0.035, "Cream", sub=0, sc=(1, 0.7, 1), jit=0.0)       # мордочка
+    for s in (-1, 1):
+        base = Vector((0.13 + 0.035 * s, 0.12, 0.06))
+        d.tb(base, base + Vector((0.01 * s, 0.05, -0.012)), 0.025, 3 if lod else 4, "Orange", r1=0.0)
+    tail = [Vector((-0.18, 0.04, -0.05)), Vector((-0.16, 0.036, 0.1)), Vector((-0.02, 0.036, 0.17)),
+            Vector((0.08, 0.034, 0.16))]
+    for i, (a, b) in enumerate(zip(tail, tail[1:])):
+        d.tb(a, b, 0.032, 5 if lod == 0 else 4, "Cream" if i == 2 and lod == 0 else "Orange", r1=0.028)
+    if lod == 0:
+        d.bl((0.05, 0.04, 0.12), 0.06, "Cream", sub=0, sc=(1.4, 0.7, 0.6), jit=0.0)  # грудка
+        for x in (-0.08, 0.0):  # полоски на спине
+            d.bl((x, 0.152, -0.01), 0.03, "Terracotta", sub=0, sc=(0.8, 0.25, 3.0), jit=0.0)
+
+
+def _pigeon(d, x, z, yaw, peck, lod):
+    with d.at((x, 0, z), yaw):
+        d.sp((0, 0.075, 0), 1.0, "PigeonGrey", segs=(6, 5)[lod], rings=4, sc=(0.055, 0.055, 0.1))
+        hy, hz = (0.045, 0.13) if peck else (0.15, 0.08)
+        d.bl((0, (0.075 + hy) / 2 + 0.01, (hz + 0.02) / 2 + 0.02), 0.04, "Turquoise" if lod == 0 else "PigeonGrey",
+             sub=0, sc=(0.8, 1.0, 0.8), jit=0.0)                           # переливчатая шея
+        d.bl((0, hy, hz), 0.03, "CapGrey", sub=0, jit=0.0)                  # голова
+        d.tb((0, hy - 0.003, hz + 0.025), (0, hy - 0.01, hz + 0.05), 0.008, 3, "Rubber", r1=0.0)
+        d.beam((0, 0.08, -0.07), (0, 0.06, -0.17), 0.07, 0.014, "CapGrey")  # хвост
+        if lod == 0:
+            for s in (-1, 1):
+                d.tb((s * 0.02, 0.035, 0.0), (s * 0.022, 0.0, 0.01), 0.005, 3, "RosePink", cap=False)
+
+
+def b_pigeons(d):
+    """Голуби — стайка из 5 (двое клюют)."""
+    flock = [(0.0, 0.0, 10, False), (0.35, 0.2, -40, True), (-0.3, 0.3, 150, False), (0.15, -0.35, 80, True),
+             (-0.4, -0.25, -110, False)]
+    for x, z, yaw, peck in flock[:(5, 4)[d.lod]]:
+        _pigeon(d, x, z, yaw, peck, d.lod)
+
+
+# ===================================================================== реестр
+# Имя -> (билдер, число LOD, группа рендера)
+ASSETS = {
+    "Tree_Mulberry": (b_mulberry, 3, "plants"),
+    "Aivan_Grape": (b_aivan, 3, "plants"),
+    "Flowerbed_Roses": (b_flowerbed, 2, "plants"),
+    "Pot_Geranium_A": (b_pot_a, 2, "plants"),
+    "Pot_Geranium_B": (b_pot_b, 2, "plants"),
+    "Pot_Geranium_C": (b_pot_c, 2, "plants"),
+    "Bush_Boxwood": (b_boxwood, 2, "plants"),
+    "Tub_Oleander": (b_oleander, 2, "plants"),
+    "Aryq_4m": (b_aryq, 2, "street"),
+    "Aryq_Bridge": (b_aryq_bridge, 2, "street"),
+    "Bench": (b_bench, 2, "street"),
+    "Bin": (b_bin, 2, "street"),
+    "DrinkFountain": (b_fountain, 2, "street"),
+    "StreetLamp": (b_lamp, 3, "street"),
+    "Signpost": (b_signpost, 2, "street"),
+    "Garland_Flags_8m": (b_garland_flags, 2, "fair"),
+    "Garland_Bulbs_8m": (b_garland_bulbs, 2, "fair"),
+    "Fair_NavruzArch": (b_navruz_arch, 3, "fair"),
+    "Fair_CraftTent": (b_craft_tent, 3, "fair"),
+    "Fair_TastingTable": (b_tasting_table, 2, "fair"),
+    "Crates_Empty_A": (b_crates_a, 2, "wholesale"),
+    "Crates_Empty_B": (b_crates_b, 2, "wholesale"),
+    "FloorScale": (b_floor_scale, 2, "wholesale"),
+    "Pallet_Sacks": (b_pallet_sacks, 2, "wholesale"),
+    "Truck_Small": (b_truck, 3, "wholesale"),
+    "Arba_Cart": (b_arba, 2, "wholesale"),
+    "Bicycle": (b_bicycle, 2, "life"),
+    "Moped": (b_moped, 2, "life"),
+    "Cat_Sleeping": (b_cat, 2, "life"),
+    "Pigeons_Group": (b_pigeons, 2, "life"),
+}
+# pivot не на земле (подвес) — не проверяем minY
+HANGING = {"Garland_Flags_8m", "Garland_Bulbs_8m"}
+
+
+def build(col, name, lod):
+    fn = ASSETS[name][0]
+    d = D(lod=lod, seed=zlib.crc32(name.encode()))
+    fn(d)
+    return d.finish_obj(f"SM_{name}_LOD{lod}", col)
+
+
+def tris(ob):
+    ob.data.calc_loop_triangles()
+    return len(ob.data.loop_triangles)
+
+
+def min_y(ob):
+    return min(v.co.z for v in ob.data.vertices)  # Blender Z = Unity Y
+
+
+def fresh_col(name="Props"):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    return L.reset_collection(name)
+
+
+def stats(names=None):
+    print(f"{'asset':24s} {'LOD0':>6s} {'LOD1':>6s} {'LOD2':>6s}  minY")
+    rows = []
+    for name in names or ASSETS:
+        col = fresh_col()
+        objs = [build(col, name, lod) for lod in range(ASSETS[name][1])]
+        t = [tris(o) for o in objs]
+        my = min(min_y(o) for o in objs)
+        flag = "" if name in HANGING or abs(my) < 0.01 else "  <-- minY!"
+        print(f"{name:24s} " + " ".join(f"{x:6d}" for x in t + [0] * (3 - len(t))) + f"  {my:+.3f}{flag}")
+        rows.append((name, t, my))
+    return rows
+
+
+def export_all(names=None):
+    """FBX на каждую модель: SM_<Имя>.fbx с объектами SM_<Имя>_LOD0..n."""
+    written = []
+    for name in names or ASSETS:
+        col = fresh_col()
+        objs = [build(col, name, lod) for lod in range(ASSETS[name][1])]
+        t = [tris(o) for o in objs]
+        path = os.path.join(OUT_DIR, f"SM_{name}.fbx")
+        L.export_fbx(objs, path)
+        written.append((os.path.relpath(path, L.ROOT), t))
+    print("EXPORTED", len(written))
+    for p, t in written:
+        print("  ", p, t)
+    return written
+
+
+# ===================================================================== превью
+LAYOUTS = {
+    # группа: [(имя, x, z, yaw)], камера (pos, look), lens, размер плитки
+    "plants": ([("Tree_Mulberry", -4.2, -1.5, 0), ("Aivan_Grape", 2.2, -2.2, 15), ("Flowerbed_Roses", -1.0, 2.0, 0),
+                ("Pot_Geranium_A", 1.2, 2.6, 0), ("Pot_Geranium_B", 1.7, 2.75, 0), ("Pot_Geranium_C", 2.25, 2.6, 0),
+                ("Bush_Boxwood", 3.4, 2.4, 0), ("Tub_Oleander", 4.6, 2.0, 0)],
+               ((1.0, 3.6, 10.5), (0.3, 1.3, 0.0)), 30, 14.0),
+    "street": ([("Aryq_4m", -3.0, -2.0, 0), ("Aryq_4m", -3.0, 2.0, 0), ("Aryq_Bridge", -3.0, 0.4, 0),
+                ("Bench", -0.6, -0.6, 90), ("Bin", -0.6, 0.7, 0), ("DrinkFountain", 1.2, 1.2, -20),
+                ("StreetLamp", 0.9, -1.6, 0), ("Signpost", 3.0, 0.4, 0)],
+               ((5.0, 3.2, 7.5), (-0.6, 1.0, -0.2)), 30, 12.0),
+    "fair": ([("Fair_NavruzArch", 0.0, -1.0, 0), ("Fair_CraftTent", -5.0, -0.5, 25), ("Fair_TastingTable", 4.6, 0.5, -15),
+              ("Garland_Flags_8m", -4.0, 2.2, 0, 3.4), ("Garland_Bulbs_8m", -4.0, 3.2, 0, 3.1)],
+             ((1.0, 3.4, 12.0), (0.0, 1.8, 0.0)), 30, 16.0),
+    "wholesale": ([("Truck_Small", -2.6, -0.6, 120), ("Arba_Cart", 1.5, -1.6, -30), ("Crates_Empty_A", 0.8, 1.4, 0),
+                   ("Crates_Empty_B", 2.7, 0.9, -15), ("FloorScale", -0.6, 1.9, 20), ("Pallet_Sacks", 3.6, -1.4, 10)],
+                  ((2.5, 3.0, 7.5), (0.4, 0.6, -0.3)), 32, 12.0),
+    "life": ([("Bicycle", -1.1, 0.0, 70), ("Moped", 0.3, -0.3, 100), ("Cat_Sleeping", 1.3, 0.7, -20),
+              ("Pigeons_Group", 1.9, -0.2, 0), ("Bench", 0.2, -1.5, 0)],
+             ((1.2, 1.5, 3.6), (0.4, 0.4, -0.2)), 34, 6.0),
+}
+
+
+def render(groups=None):
+    import render_previews as RP
+    out = []
+    for i, (g, (items, (cam, look), lens, size)) in enumerate(LAYOUTS.items()):
+        if groups and g not in groups:
+            continue
+        RP.fresh()
+        col = L.reset_collection("Preview")
+        RP.studio(col, size)
+        for it in items:
+            name, x, z, yaw = it[:4]
+            yy = it[4] if len(it) > 4 else 0.0
+            ob = build(col, name, 0)
+            ob.name = f"{name}_{x}_{z}"
+            ob.location = L.U(x, yy, z)
+            ob.rotation_euler = (0, 0, math.radians(-yaw))
+        if g == "fair":  # столбы под гирлянды для наглядности
+            for x in (-4.0, 4.0):
+                lp = build(col, "StreetLamp", 0)
+                lp.location = L.U(x, 0, 2.7)
+                lp.rotation_euler = (0, 0, math.radians(90 if x < 0 else -90))
+        out += RP.shoot(f"{RENDER_SUB}/{i + 1:02d}_{g}", L.U(*cam), L.U(*look), lens=lens, res=(1400, 900), clay=False)
+    return out
+
+
+if __name__ == "__main__":
+    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    cmd = args[0] if args else "stats"
+    rest = args[1:] or None
+    if cmd == "export":
+        stats(rest)
+        export_all(rest)
+    elif cmd == "render":
+        print("RENDERS", render(rest))
+    else:
+        stats(rest)

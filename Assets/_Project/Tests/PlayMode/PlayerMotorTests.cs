@@ -37,7 +37,7 @@ namespace Posht.Tests
         Vector3 Local => _motor.transform.position - Origin;
 
         [TearDown]
-        public void TearDown() => Object.Destroy(_world);
+        public void TearDown() => Object.DestroyImmediate(_world); // сразу: иначе мир живёт кадр в следующем тесте
 
         GameObject Block(string name, Vector3 center, Vector3 size, float pitch = 0)
         {
@@ -52,8 +52,8 @@ namespace Posht.Tests
 
         static IEnumerator Seconds(float s)
         {
-            float end = Time.time + s;
-            while (Time.time < end) yield return new WaitForFixedUpdate();
+            int steps = Mathf.CeilToInt(s / Time.fixedDeltaTime); // время симуляции, не Time.time (см. CartTests.Seconds)
+            for (int i = 0; i < steps; i++) yield return new WaitForFixedUpdate();
         }
 
         [UnityTest]

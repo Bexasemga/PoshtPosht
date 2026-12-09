@@ -12,13 +12,17 @@ namespace Posht.Gameplay.Cart
     {
         public Vector3 centerLocal = new(0f, 0.75f, 0f);
         public Vector3 sizeLocal = new(0.9f, 0.6f, 1.4f);
-        [Tooltip("Слоты для погрузки руками (локально, над платформой)")]
+        [Tooltip("Слоты для погрузки руками (локально, над платформой). Первые 6 — нижний ряд 2×3, " +
+                 "ещё 3 — верхний ряд «горкой» в ложбине между нижними (как на референсе). Бриф: 6–10 дынь.")]
         public Vector3[] slots =
         {
             new(-0.2f, 0.7f, 0.4f), new(0.2f, 0.7f, 0.4f),
             new(-0.2f, 0.7f, 0f), new(0.2f, 0.7f, 0f),
             new(-0.2f, 0.7f, -0.4f), new(0.2f, 0.7f, -0.4f),
+            new(0f, 0.84f, 0.4f), new(0f, 0.84f, 0f), new(0f, 0.84f, -0.4f),
         };
+
+        public int Capacity => slots.Length;
 
         readonly List<CargoItem> _tracked = new();
 

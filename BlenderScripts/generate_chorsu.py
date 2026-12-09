@@ -1,0 +1,706 @@
+"""Архитектура Чорсу: купол с барабаном и порталами, павильон метро, модули городских домов, деревья.
+
+Запуск: Blender -b -P generate_chorsu.py  (только строит сцену и сохраняет Blender/Chorsu.blend;
+экспорт — export_assets.py).
+
+ВАЖНО: всё, что на уровне человека/тачки (барабан, пилоны порталов, стены павильона), повторяет
+коллайдеры greybox из ChorsuGreyboxBuilder.cs один в один. Арт только визуальный: если поменяли
+числа там — поменяйте константы здесь, иначе тачка упрётся в невидимую стену.
+Координаты строим в системе Unity (x вправо, y вверх, z вперёд) и переводим через L.U().
+"""
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bmesh  # noqa: E402
+import bpy  # noqa: E402
+from mathutils import Vector  # noqa: E402
+
+import posht_lib as L  # noqa: E402
+
+# ---- ChorsuGreyboxBuilder.cs (BuildDome) ----
+DOME_R = 36.0            # DomeRadius: центр стены барабана
+DOME_WALL_H = 9.0        # DomeWallHeight
+DOME_H = 20.0            # DomeHeight
+DOME_MESH_R = DOME_R + 0.6   # ChorsuSceneGenerator: DomeMeshFactory.Create(DomeRadius + 0.6, ...)
+DRUM_SEGS = 64           # segs
+DRUM_T = 1.2             # толщина сегмента стены
+DRUM_CHORD = 2 * math.pi * DOME_R / DRUM_SEGS + 0.2
+DRUM_GAP_DEG = math.degrees(4.5 / DOME_R)
+PORTAL_C = DOME_R + 1.0  # центр портала по радиусу
+PORTAL_PIER_U = 5.25     # центр пилона вбок
+PORTAL_PIER_W, PORTAL_H, PORTAL_D = 2.5, 13.0, 3.0
+PORTAL_TOP_Y0 = 10.0     # низ перемычки (коллайдер)
+LANTERN_Y0, LANTERN_R, LANTERN_H = DOME_WALL_H + DOME_H - 1.5, 5.0, 3.0
+# ---- BuildMetro ----
+METRO_C = (25.0, 0.0, 105.0)
+
+# Визуальная арка портала ниже коллайдерного проёма (10 м): вершина 9 м, пята 4.2 м у самого пилона —
+# в полуметре от пилона дуга уже на 6.3 м, человеку (1.75) и тачке не мешает.
+ARCH_SPRING, ARCH_APEX = 4.2, 9.0
+OPEN_U = PORTAL_PIER_U - PORTAL_PIER_W / 2  # 4.0 — внутренняя грань пилона
+
+
+# ===================================================================== геометрия в координатах Unity
+def dir_(a):
+    r = math.radians(a)
+    return Vector((math.sin(r), 0.0, math.cos(r)))
+
+
+def right_(a):
+    r = math.radians(a)
+    return Vector((math.cos(r), 0.0, -math.sin(r)))
+
+
+UP = Vector((0.0, 1.0, 0.0))
+
+
+class MB:
+    """Накопитель меша: грани в координатах Unity, ориентация по заданному направлению «наружу»."""
+
+    def __init__(self):
+        self.bm = bmesh.new()
+
+    def face(self, pts, mi, out=None):
+        vs = [self.bm.verts.new(L.U(*p)) for p in pts]
+        try:
+            f = self.bm.faces.new(vs)
+        except ValueError:
+            return None
+        f.material_index = mi
+        if out is not None:
+            f.normal_update()
+            if f.normal.dot(Vector(L.U(*out))) < 0:
+                f.normal_flip()
+        return f
+
+    def box(self, center, size, mi, yaw=0.0):
+        """Коробка как в Unity: центр, размер, поворот по Y (градусы)."""
+        c = Vector(center)
+        ax = [right_(yaw) * (size[0] / 2), UP * (size[1] / 2), dir_(yaw) * (size[2] / 2)]
+        for i in range(3):
+            for s in (-1, 1):
+                n = ax[i] * s
+                a, b = ax[(i + 1) % 3], ax[(i + 2) % 3]
+                q = [c + n + a + b, c + n - a + b, c + n - a - b, c + n + a - b]
+                self.face(q, mi, out=n)
+
+    def prism(self, poly2, frame, d0, d1, mi_front, mi_side=None, sides=True):
+        """Полигон в плоскости (u, y) портала, выдавленный по радиусу от d0 до d1.
+        frame(u, y, d) -> Vector. Лицевая грань на d1 (наружу по +d), задняя на d0."""
+        mi_side = mi_front if mi_side is None else mi_side
+        front = [frame(u, y, d1) for u, y in poly2]
+        back = [frame(u, y, d0) for u, y in poly2]
+        nrm = frame(0, 0, 1) - frame(0, 0, 0)
+        self.face(front, mi_front, out=nrm)
+        self.face(back, mi_front, out=-nrm)
+        if sides:
+            n = len(poly2)
+            # наружная нормаль ребра по обходу контура (центроид врёт у вогнутой дуги арки)
+            area = sum(poly2[i][0] * poly2[(i + 1) % n][1] - poly2[(i + 1) % n][0] * poly2[i][1] for i in range(n))
+            o = frame(0, 0, 0)
+            for i in range(n):
+                j = (i + 1) % n
+                du, dy = poly2[j][0] - poly2[i][0], poly2[j][1] - poly2[i][1]
+                nu, ny = (dy, -du) if area > 0 else (-dy, du)
+                q = [front[i], front[j], back[j], back[i]]
+                self.face(q, mi_side, out=frame(nu, ny, 0) - o)
+
+    def strip(self, inner, outer, mi, out):
+        for i in range(len(inner) - 1):
+            self.face([inner[i], inner[i + 1], outer[i + 1], outer[i]], mi, out=out)
+
+    def cyl(self, base, radius, height, segs, mi_side, mi_cap=None, top_radius=None, cap=True):
+        tr = radius if top_radius is None else top_radius
+        b = Vector(base)
+        ring0 = [b + Vector((radius * math.sin(2 * math.pi * i / segs), 0, radius * math.cos(2 * math.pi * i / segs)))
+                 for i in range(segs)]
+        ring1 = [b + Vector((tr * math.sin(2 * math.pi * i / segs), height, tr * math.cos(2 * math.pi * i / segs)))
+                 for i in range(segs)]
+        for i in range(segs):
+            j = (i + 1) % segs
+            mid = (ring0[i] + ring0[j]) / 2
+            self.face([ring0[i], ring0[j], ring1[j], ring1[i]], mi_side, out=mid - b)
+        if cap:
+            if tr > 1e-4:
+                self.face(ring1, mi_cap if mi_cap is not None else mi_side, out=(0, 1, 0))
+            self.face(ring0, mi_cap if mi_cap is not None else mi_side, out=(0, -1, 0))
+
+    def finish(self, name, col, keys):
+        bm = self.bm
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
+        bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method="BEAUTY", ngon_method="EAR_CLIP")
+        me = bpy.data.meshes.new(name)
+        bm.to_mesh(me)
+        bm.free()
+        ob = bpy.data.objects.new(name, me)
+        col.objects.link(ob)
+        for k in keys:
+            me.materials.append(L.mat(k))
+        L.shade(ob)
+        return ob
+
+
+def _arch(h, spring, apex):
+    """Стрельчатая арка из двух дуг с центрами на линии пят. Нужно apex - spring > h."""
+    rise = apex - spring
+    c = (rise * rise - h * h) / (2 * h)  # центр левой дуги (правее оси при c > 0)
+    return c, c + h
+
+
+def arch_left(h, spring, apex, n, off=0.0):
+    """Левая половина: от пяты (-h - off, spring) до вершины на оси (0, ...)."""
+    c, r = _arch(h, spring, apex)
+    R = r + off
+    t0, t1 = math.pi, math.acos(-c / R)
+    return [(c + R * math.cos(t0 + (t1 - t0) * i / n), spring + R * math.sin(t0 + (t1 - t0) * i / n))
+            for i in range(n + 1)]
+
+
+def arch_poly(hw, y0, spring, apex, n):
+    """Замкнутый контур стрельчатой ниши: низ y0, пяты spring, вершина apex."""
+    left = arch_left(hw, spring, apex, n)
+    return [(-hw, y0), (hw, y0)] + [(-u, y) for u, y in left] + list(reversed(left))[1:]
+
+
+# ===================================================================== купол
+K_DOME = ["Sand", "Cream", "Turquoise", "MarketBlue", "Gold", "Terracotta", "WoodDark", "Olive"]
+SAND, CREAM, TURQ, BLUE, GOLD, TERRA, WOOD, OLIVE = range(8)
+
+
+def kept_segments():
+    out = []
+    for i in range(DRUM_SEGS):
+        a = (i + 0.5) * 360.0 / DRUM_SEGS
+        near = any(abs((a - k * 90 + 180) % 360 - 180) < DRUM_GAP_DEG for k in range(4))
+        out.append((i, a, not near))
+    return out
+
+
+def drum_runs():
+    """Непрерывные дуги стены между входами: список списков углов сегментов."""
+    segs = kept_segments()
+    # начинаем с первого сегмента после северного проёма
+    start = next(k for k in range(DRUM_SEGS) if segs[k][2] and not segs[k - 1][2])
+    runs, cur = [], []
+    for s in range(DRUM_SEGS):
+        i, a, keep = segs[(start + s) % DRUM_SEGS]
+        if keep:
+            cur.append(a)
+        elif cur:
+            runs.append(cur)
+            cur = []
+    if cur:
+        runs.append(cur)
+    return runs
+
+
+def drum_profile(run, r_face):
+    """Точки грани барабана (на высоте 0) вдоль дуги: стыки на границах сегментов (грань ровно на r_face),
+    концы — ровно по торцу крайней коробки greybox."""
+    step = 360.0 / DRUM_SEGS
+    half_step = math.radians(step / 2)
+    rv = r_face / math.cos(half_step)
+    a_first, a_last = run[0], run[-1]
+    pts = [dir_(a_first) * r_face - right_(a_first) * (DRUM_CHORD / 2)]
+    for a in run[:-1]:
+        pts.append(dir_(a + step / 2) * rv)
+    pts.append(dir_(a_last) * r_face + right_(a_last) * (DRUM_CHORD / 2))
+    return pts
+
+
+def _h(p, y):
+    return p + UP * y
+
+
+def build_drum(m, lod):
+    r_out, r_in = DOME_R + DRUM_T / 2, DOME_R - DRUM_T / 2
+    for run in drum_runs():
+        po, pi = drum_profile(run, r_out), drum_profile(run, r_in)
+        n = len(po)
+        for k in range(n - 1):
+            mid = (po[k] + po[k + 1]) / 2
+            nrm = Vector((mid.x, 0, mid.z))
+            # наружная и внутренняя стены
+            m.face([_h(po[k], 0), _h(po[k + 1], 0), _h(po[k + 1], DOME_WALL_H), _h(po[k], DOME_WALL_H)],
+                   SAND, out=nrm)
+            m.face([_h(pi[k], 0), _h(pi[k + 1], 0), _h(pi[k + 1], DOME_WALL_H), _h(pi[k], DOME_WALL_H)],
+                   CREAM, out=-nrm)
+            m.face([_h(po[k], DOME_WALL_H), _h(po[k + 1], DOME_WALL_H), _h(pi[k + 1], DOME_WALL_H),
+                    _h(pi[k], DOME_WALL_H)], SAND, out=(0, 1, 0))
+            # пояса: цоколь (терракота) и карниз (бирюза) — снаружи; изнутри — бирюзовый пояс
+            if lod <= 1:
+                o = 0.04
+                po_o = [p + Vector((p.x, 0, p.z)).normalized() * o for p in (po[k], po[k + 1])]
+                pi_o = [p - Vector((p.x, 0, p.z)).normalized() * o for p in (pi[k], pi[k + 1])]
+                for (y0, y1, mi) in ((0.0, 0.7, TERRA), (8.1, 9.0, TURQ)):
+                    m.face([po_o[0] + UP * y0, po_o[1] + UP * y0, po_o[1] + UP * y1, po_o[0] + UP * y1], mi, out=nrm)
+                for (y0, y1, mi) in ((0.0, 0.5, TERRA), (7.9, 8.6, TURQ)):
+                    m.face([pi_o[0] + UP * y0, pi_o[1] + UP * y0, pi_o[1] + UP * y1, pi_o[0] + UP * y1], mi, out=-nrm)
+        # торцы дуги (в проёмах)
+        for (p_o, p_i, a) in ((po[0], pi[0], run[0]), (po[-1], pi[-1], run[-1])):
+            m.face([p_o, p_i, p_i + UP * DOME_WALL_H, p_o + UP * DOME_WALL_H], SAND)
+    if lod == 0:
+        drum_arcades(m, r_out + 0.06, +1)
+        drum_arcades(m, r_in - 0.06, -1)
+
+
+def drum_arcades(m, r_face, sign):
+    """Глухие стрельчатые ниши (ярус 1) и окошки (ярус 2) на каждом сегменте."""
+    for i, a, keep in kept_segments():
+        if not keep:
+            continue
+        c = dir_(a) * r_face
+        rt = right_(a)
+        out = dir_(a) * sign
+
+        def P(u, y):
+            return c + rt * u + UP * y
+
+        if sign > 0:
+            tiers = [(0.95, 1.2, 4.1, 5.4, BLUE), (0.5, 5.9, 7.0, 7.7, BLUE)]
+        else:
+            tiers = [(1.0, 0.9, 4.0, 5.3, SAND), (0.45, 5.8, 6.9, 7.5, TURQ)]
+        for hw, y0, spring, apex, mi in tiers:
+            m.face([P(u, y) for u, y in arch_poly(hw, y0, spring, apex, 3)], mi, out=out)
+
+
+def dome_point(phi, th, rx, ry, base_y):
+    r = rx * math.cos(phi)
+    return Vector((r * math.sin(th), base_y + ry * math.sin(phi), r * math.cos(th)))
+
+
+def build_shell(m, lod):
+    segs = (48, 32, 16)[lod]
+    rings = (12, 8, 5)[lod]
+    phi_top = math.acos(LANTERN_R / DOME_MESH_R)
+    base_y = DOME_WALL_H
+    for (rx, ry, mi, sgn) in ((DOME_MESH_R, DOME_H, TURQ, 1), (DOME_MESH_R - 0.5, DOME_H - 0.5, CREAM, -1)):
+        if lod == 2 and sgn < 0:
+            continue
+        for j in range(rings):
+            p0, p1 = phi_top * j / rings, phi_top * (j + 1) / rings
+            for i in range(segs):
+                t0, t1 = 2 * math.pi * i / segs, 2 * math.pi * (i + 1) / segs
+                q = [dome_point(p0, t0, rx, ry, base_y), dome_point(p0, t1, rx, ry, base_y),
+                     dome_point(p1, t1, rx, ry, base_y), dome_point(p1, t0, rx, ry, base_y)]
+                ctr = sum(q, Vector()) / 4
+                nrm = Vector((ctr.x / rx ** 2, (ctr.y - base_y) / ry ** 2, ctr.z / rx ** 2)) * sgn
+                # нижний пояс купола — синий (как изразцовый фриз)
+                face_mi = mi
+                if sgn > 0 and j == 0 and lod < 2:
+                    face_mi = BLUE
+                if sgn < 0 and j == 0:
+                    face_mi = TURQ
+                m.face(q, face_mi, out=nrm)
+    if lod == 0:
+        ribs(m, 16, phi_top)
+        windows(m, 32, math.radians(24), 1.05, 5.625)
+        windows(m, 16, math.radians(50), 0.95, 11.25)
+
+
+def ribs(m, n, phi_top, w=0.45, h=0.22, steps=12):
+    rx, ry, by = DOME_MESH_R, DOME_H, DOME_WALL_H
+    for k in range(n):
+        th = 2 * math.pi * k / n
+        prev = None
+        for s in range(steps + 1):
+            phi = math.radians(6) + (phi_top - math.radians(6)) * s / steps
+            p = dome_point(phi, th, rx, ry, by)
+            nrm = Vector((p.x / rx ** 2, (p.y - by) / ry ** 2, p.z / rx ** 2)).normalized()
+            side = Vector((math.cos(th), 0, -math.sin(th))) * (w / 2)
+            cur = [p - side, p - side + nrm * h, p + side + nrm * h, p + side]
+            if prev:
+                for e in range(3):
+                    q = [prev[e], cur[e], cur[e + 1], prev[e + 1]]
+                    mid = sum(q, Vector()) / 4
+                    m.face(q, GOLD, out=mid - (dome_point(phi, th, rx, ry, by)))
+            prev = cur
+
+
+def windows(m, n, phi, radius, offset_deg, sides=8):
+    rx, ry, by = DOME_MESH_R, DOME_H, DOME_WALL_H
+    for k in range(n):
+        th = math.radians(offset_deg + 360.0 * k / n)
+        p = dome_point(phi, th, rx, ry, by)
+        nrm = Vector((p.x / rx ** 2, (p.y - by) / ry ** 2, p.z / rx ** 2)).normalized()
+        t1 = Vector((math.cos(th), 0, -math.sin(th)))
+        t2 = nrm.cross(t1).normalized()
+        for (rad, off, mi) in ((radius + 0.25, 0.05, CREAM), (radius, 0.09, BLUE)):
+            ring = [p + nrm * off + (t1 * math.cos(2 * math.pi * s / sides) + t2 * math.sin(2 * math.pi * s / sides)) * rad
+                    for s in range(sides)]
+            m.face(ring, mi, out=nrm)
+        # изнутри — светлые «окна»
+        pin = dome_point(phi, th, rx - 0.5, ry - 0.5, by)
+        ring = [pin - nrm * 0.15 + (t1 * math.cos(2 * math.pi * s / sides) + t2 * math.sin(2 * math.pi * s / sides)) * radius
+                for s in range(sides)]
+        m.face(ring, GOLD, out=-nrm)
+
+
+def build_lantern(m, lod):
+    segs = (16, 12, 8)[lod]
+    y0 = LANTERN_Y0
+    m.cyl((0, y0, 0), LANTERN_R, LANTERN_H, segs, CREAM, CREAM)  # снизу виден изнутри купола — светлый
+    if lod == 0:  # окна фонаря
+        for i in range(segs):
+            th = 2 * math.pi * (i + 0.5) / segs
+            d = Vector((math.sin(th), 0, math.cos(th)))
+            t = Vector((math.cos(th), 0, -math.sin(th)))
+            c = d * (LANTERN_R * math.cos(math.pi / segs) + 0.04) + UP * (y0 + 1.6)
+            m.face([c - t * 0.35 - UP * 0.8, c + t * 0.35 - UP * 0.8, c + t * 0.35 + UP * 0.6, c - t * 0.35 + UP * 0.6],
+                   BLUE, out=d)
+    # маленький купол + золотой навершие
+    cap_y = y0 + LANTERN_H
+    cr, ch = LANTERN_R + 0.3, 3.2
+    rings = (5, 3, 2)[lod]
+    for j in range(rings):
+        p0, p1 = (math.pi / 2) * j / rings, (math.pi / 2) * (j + 1) / rings
+        for i in range(segs):
+            t0, t1 = 2 * math.pi * i / segs, 2 * math.pi * (i + 1) / segs
+            q = [dome_point(p0, t0, cr, ch, cap_y), dome_point(p0, t1, cr, ch, cap_y),
+                 dome_point(p1, t1, cr, ch, cap_y), dome_point(p1, t0, cr, ch, cap_y)]
+            ctr = sum(q, Vector()) / 4
+            m.face(q[:3] if j == rings - 1 else q, TURQ, out=ctr - Vector((0, cap_y, 0)))
+            if j == rings - 1:
+                pass
+    m.cyl((0, cap_y - 0.1, 0), cr + 0.15, 0.35, segs, GOLD)
+    fy = cap_y + ch
+    m.cyl((0, fy - 0.2, 0), 0.25, 1.0, 6, GOLD)
+    m.cyl((0, fy + 0.8, 0), 0.55, 0.5, 8, GOLD, top_radius=0.55)
+    m.cyl((0, fy + 1.3, 0), 0.55, 2.2, 8, GOLD, top_radius=0.0, cap=True)
+
+
+def portal_frame(a):
+    d, rt = dir_(a), right_(a)
+
+    def F(u, y, r):
+        return d * r + rt * u + UP * y
+    return F
+
+
+def build_portal(m, a, lod):
+    F = portal_frame(a)
+    d0, d1 = PORTAL_C - PORTAL_D / 2, PORTAL_C + PORTAL_D / 2
+    W = PORTAL_PIER_U + PORTAL_PIER_W / 2  # 6.5
+    # пилоны и перемычка — ровно коллайдеры greybox
+    for s in (-1, 1):
+        m.prism([(s * OPEN_U, 0), (s * W, 0), (s * W, PORTAL_H), (s * OPEN_U, PORTAL_H)], F, d0, d1, CREAM)
+    m.prism([(-OPEN_U, PORTAL_TOP_Y0), (OPEN_U, PORTAL_TOP_Y0), (OPEN_U, PORTAL_H), (-OPEN_U, PORTAL_H)], F, d0, d1, CREAM)
+    # стрельчатая арка — заполнение между дугой и перемычкой (визуально; у пилона начинается с 4.2 м)
+    n = (8, 4, 3)[lod]
+    left = arch_left(OPEN_U, ARCH_SPRING, ARCH_APEX, n)
+    poly_l = left + [(0, PORTAL_TOP_Y0), (-OPEN_U, PORTAL_TOP_Y0)]
+    m.prism(poly_l, F, d0, d1, CREAM)
+    m.prism([(-u, y) for u, y in poly_l], F, d0, d1, CREAM)
+    if lod == 2:
+        return
+    for sgn, dd in ((1, d1), (-1, d0)):
+        decorate_face(m, F, dd, sgn, lod)
+    # гульдасты (башенки) и зубцы по верху
+    if lod == 0:
+        for s in (-1, 1):
+            base = F(s * (W - 0.45), PORTAL_H, d1 - 0.45)
+            m.cyl(base, 0.42, 2.2, 8, TURQ, GOLD)
+            m.cyl(base + UP * 2.2, 0.5, 0.9, 8, GOLD, top_radius=0.0)
+        k = 9
+        for i in range(k):
+            u = -W + 0.7 + (2 * W - 1.4) * (i + 0.5) / k
+            if abs(u) > W - 1.0:
+                continue
+            c = F(u, PORTAL_H + 0.3, PORTAL_C)
+            m.box(c, (0.55, 0.6, PORTAL_D - 0.4), SAND, yaw=a)
+
+
+def decorate_face(m, F, dd, sgn, lod):
+    """Изразцовое обрамление: синие панели, бирюзовая рамка арки, золотой пояс."""
+    W = PORTAL_PIER_U + PORTAL_PIER_W / 2
+
+    def at(off):
+        return lambda u, y: F(u, y, dd + sgn * off)
+    nrm = (F(0, 0, 1) - F(0, 0, 0)) * sgn
+    n = (8, 4, 3)[lod]
+    left = arch_left(OPEN_U, ARCH_SPRING, ARCH_APEX, n)
+    # синие панели (левая и правая половины, вырез под проём)
+    P = at(0.03)
+    y_top = PORTAL_H - 1.9
+    pan_l = [(-W + 0.5, 0.7), (-OPEN_U, 0.7)] + left + [(0, y_top), (-W + 0.5, y_top)]
+    m.face([P(u, y) for u, y in pan_l], BLUE, out=nrm)
+    pan_r = [(-u, y) for u, y in pan_l]
+    m.face([P(u, y) for u, y in pan_r], BLUE, out=nrm)
+    # бирюзовая рамка вокруг проёма
+    Q = at(0.06)
+    outer = arch_left(OPEN_U, ARCH_SPRING, ARCH_APEX, n, off=0.45)
+    inner = left
+    for s in (1, -1):
+        mi = [(s * u, y) for u, y in inner]
+        mo = [(s * u, y) for u, y in outer]
+        for i in range(len(mi) - 1):
+            m.face([Q(*mi[i]), Q(*mi[i + 1]), Q(*mo[i + 1]), Q(*mo[i])], TURQ, out=nrm)
+        m.face([Q(s * OPEN_U, 0.7), Q(s * (OPEN_U + 0.45), 0.7), Q(s * (OPEN_U + 0.45), ARCH_SPRING),
+                Q(s * OPEN_U, ARCH_SPRING)], TURQ, out=nrm)
+    if lod == 0:
+        # золотой «каллиграфический» пояс и бирюзовые рамки по краю
+        R = at(0.06)
+        m.face([R(-W + 0.7, y_top + 0.25), R(W - 0.7, y_top + 0.25), R(W - 0.7, y_top + 1.25),
+                R(-W + 0.7, y_top + 1.25)], GOLD, out=nrm)
+        S = at(0.09)
+        for i in range(11):  # тёмные «буквы» на поясе
+            u = -W + 1.2 + (2 * W - 2.4) * (i + 0.5) / 11
+            hgt = 0.55 if i % 2 else 0.35
+            m.face([S(u - 0.12, y_top + 0.45), S(u + 0.12, y_top + 0.45), S(u + 0.12, y_top + 0.45 + hgt),
+                    S(u - 0.12, y_top + 0.45 + hgt)], BLUE, out=nrm)
+        for s in (-1, 1):  # вертикальные бирюзовые бордюры пилонов
+            m.face([R(s * (W - 0.5), 0.7), R(s * (W - 0.25), 0.7), R(s * (W - 0.25), y_top + 1.5),
+                    R(s * (W - 0.5), y_top + 1.5)], TURQ, out=nrm)
+            # розетка-звезда в пазухе арки
+            cu, cy = s * (OPEN_U * 0.62), ARCH_APEX + 0.95
+            star = []
+            for k in range(16):
+                rr = 0.55 if k % 2 == 0 else 0.28
+                ang = math.pi * 2 * k / 16
+                star.append(S(cu + rr * math.cos(ang), cy + rr * math.sin(ang)))
+            m.face(star, GOLD, out=nrm)
+
+
+def build_dome(col, lod):
+    m = MB()
+    build_drum(m, lod)
+    build_shell(m, lod)
+    build_lantern(m, lod)
+    for a in (0, 90, 180, 270):
+        build_portal(m, a, lod)
+    return m.finish(f"SM_ChorsuDome_LOD{lod}", col, K_DOME)
+
+
+# ===================================================================== метро
+K_METRO = ["Cream", "Sand", "Turquoise", "MarketBlue", "Gold", "PaveDark", "Metal", "WoodDark", "ClothRed"]
+
+
+def build_metro(col, lod=0):
+    """Павильон «Чорсу» в локальных координатах (pivot = центр павильона на земле, вход на -Z)."""
+    CR, SA, TU, BL, GO, PD, ME, WD, RED = range(9)
+    m = MB()
+    # стены и крыша — как коллайдеры greybox
+    m.box((0, 2, 4.6), (8, 4, 0.4), CR)
+    m.box((-3.8, 2, 0), (0.4, 4, 9.6), CR)
+    m.box((3.8, 2, 0), (0.4, 4, 9.6), CR)
+    m.box((0, 4.2, 0), (9, 0.4, 10.5), TU)
+    m.box((0, 3.85, 0), (8.6, 0.3, 10.1), CR)  # потолок под карнизом
+    # спуск: парапет-блок 5x0.6x4 (коллайдер), сверху тёмный проём лестницы
+    m.box((0, 0.3, 2.5), (5, 0.6, 4), SA)
+    m.box((0, 0.61, 2.5), (4.2, 0.02, 3.4), PD)
+    if lod == 0:
+        for s in (-1, 1):  # перила
+            m.box((s * 2.3, 1.1, 2.5), (0.06, 0.06, 3.8), ME)
+            for z in (0.8, 2.5, 4.2):
+                m.box((s * 2.3, 0.85, z), (0.05, 0.5, 0.05), ME)
+        # изразцовые панели на стенах: синие ромбы-полосы
+        for s in (-1, 1):
+            x = s * (3.8 + 0.21)
+            for k in range(4):
+                z = -3.6 + k * 2.4
+                m.face([(x, 0.6, z - 0.9), (x, 0.6, z + 0.9), (x, 3.2, z + 0.9), (x, 3.2, z - 0.9)], BL, out=(s, 0, 0))
+                xx = x + s * 0.02
+                m.face([(xx, 1.9, z - 0.6), (xx, 2.6, z), (xx, 1.9, z + 0.6), (xx, 1.2, z)], TU, out=(s, 0, 0))
+        m.face([(-3.6, 0.6, 4.39), (3.6, 0.6, 4.39), (3.6, 3.4, 4.39), (-3.6, 3.4, 4.39)], BL, out=(0, 0, -1))
+        # колонны у входа — в толще боковых стен (не в проходе)
+        for s in (-1, 1):
+            m.cyl((s * 3.8, 0, -4.75), 0.25, 3.8, 8, SA)
+        # ступени вниз — светлые полосы на тёмном проёме
+        for k in range(6):
+            z = 1.0 + k * 0.55
+            m.box((0, 0.625, z), (4.0, 0.01, 0.12), SA)
+    # фриз с надписью — золотая полоса на торце крыши
+    m.box((0, 4.2, -5.27), (9, 0.5, 0.06), GO)
+    # знак «M» стоит на крыше (стойка до земли была бы препятствием без коллайдера)
+    m.cyl((0, 4.4, -4.6), 0.08, 1.0, 8, ME)
+    disc_c = Vector((0, 6.1, -4.6))
+    segs = 20 if lod == 0 else 10
+    ring_f = [disc_c + Vector((0.8 * math.cos(2 * math.pi * i / segs), 0.8 * math.sin(2 * math.pi * i / segs), -0.1))
+              for i in range(segs)]
+    ring_b = [p + Vector((0, 0, 0.2)) for p in ring_f]
+    m.face(ring_f, BL, out=(0, 0, -1))
+    m.face(ring_b, BL, out=(0, 0, 1))
+    for i in range(segs):
+        j = (i + 1) % segs
+        mid = (ring_f[i] + ring_f[j]) / 2
+        m.face([ring_f[i], ring_f[j], ring_b[j], ring_b[i]], BL, out=mid - disc_c)
+    # буква M (лицом на -Z и на +Z)
+    M = [(-0.45, -0.4), (-0.3, -0.4), (-0.3, 0.12), (0, -0.15), (0.3, 0.12), (0.3, -0.4), (0.45, -0.4),
+         (0.45, 0.42), (0.3, 0.42), (0, 0.12), (-0.3, 0.42), (-0.45, 0.42)]
+    for zz, nz in ((-0.12, -1), (0.12, 1)):
+        m.face([disc_c + Vector((-x * nz, y, zz)) for x, y in M], CR, out=(0, 0, nz))
+    return m.finish(f"SM_Metro_Pavilion_LOD{lod}", col, K_METRO)
+
+
+def build_metro_text(col):
+    """Надпись CHORSU на фризе (меш из текста — только LOD0, отдельный объект)."""
+    cu = bpy.data.curves.new("Metro_Text", "FONT")
+    cu.body = "CHORSU"
+    cu.size = 0.42
+    cu.extrude = 0.015
+    cu.resolution_u = 2
+    cu.align_x = "CENTER"
+    cu.align_y = "CENTER"
+    ob = bpy.data.objects.new("Metro_Text_tmp", cu)
+    col.objects.link(ob)
+    ob.location = L.U(0, 4.18, -5.31)
+    ob.rotation_euler = (math.radians(90), 0, math.radians(180))  # лицом на -Z Unity, не зеркально
+    ob.data.materials.append(L.mat("MarketBlue"))
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
+    me.transform(ob.matrix_world)
+    res = bpy.data.objects.new("SM_Metro_Sign_Text", me)
+    col.objects.link(res)
+    bpy.data.objects.remove(ob)
+    me.materials.clear()
+    me.materials.append(L.mat("MarketBlue"))
+    L.shade(res)
+    return res
+
+
+# ===================================================================== модули домов
+# Модуль: 3 м ширины × 3 м высоты, задняя плоскость на z=0 (прижата к стене дома), фасад смотрит на -Z.
+# Цвет стены даёт сам дом (материал коробки greybox меняет ChorsuArtDresser) — модули несут только детали.
+K_FACADE = ["Cream", "MarketBlue", "Turquoise", "WoodDark", "Metal", "ClothRed", "ClothYellow", "Sand", "Olive",
+            "ClothBlue", "ClothGreen"]
+
+
+def window(m, cx, y0, w, h, shutters, lod, frame=0, glass=1):
+    m.box((cx, y0 + h / 2, -0.06), (w + 0.24, h + 0.24, 0.12), frame)            # наличник
+    m.face([(cx - w / 2, y0, -0.125), (cx + w / 2, y0, -0.125), (cx + w / 2, y0 + h, -0.125),
+            (cx - w / 2, y0 + h, -0.125)], glass, out=(0, 0, -1))
+    if lod == 0:
+        m.box((cx, y0 - 0.08, -0.12), (w + 0.4, 0.08, 0.24), frame)             # подоконник
+        m.box((cx, y0 + h / 2, -0.14), (0.05, h, 0.03), frame)                   # импост
+        if shutters is not None:
+            for s in (-1, 1):
+                m.box((cx + s * (w / 2 + 0.25), y0 + h / 2, -0.08), (0.36, h, 0.06), shutters)
+
+
+def build_facade(col, kind, lod):
+    """kind: window_a, window_b, balcony, shop_a, shop_b, roof."""
+    CR, BL, TU, WD, ME, RED, YEL, SA, OL, CB, CG = range(11)
+    m = MB()
+    if kind == "window_a":
+        window(m, 0, 0.9, 1.2, 1.5, TU, lod)
+    elif kind == "window_b":
+        window(m, -0.7, 1.0, 0.7, 1.4, None, lod, glass=BL)
+        window(m, 0.7, 1.0, 0.7, 1.4, None, lod, glass=BL)
+        if lod == 0:
+            m.box((0, 2.75, -0.05), (2.9, 0.12, 0.1), CR)  # поясок
+    elif kind == "balcony":
+        window(m, -0.6, 0.15, 0.9, 2.1, None, lod, glass=BL)  # балконная дверь
+        window(m, 0.75, 0.9, 0.9, 1.35, None, lod, glass=BL)
+        m.box((0, 0.06, -0.45), (2.6, 0.12, 0.9), CR)        # плита
+        if lod == 0:
+            m.box((0, 0.95, -0.88), (2.6, 0.06, 0.06), ME)
+            m.box((-1.28, 0.95 / 2 + 0.06, -0.45), (0.05, 0.83, 0.9), ME)
+            m.box((1.28, 0.95 / 2 + 0.06, -0.45), (0.05, 0.83, 0.9), ME)
+            for i in range(11):
+                m.box((-1.25 + 2.5 * i / 10, 0.53, -0.88), (0.03, 0.83, 0.03), ME)
+            # бельё на верёвке — оживляет фасад
+            m.box((0, 2.3, -0.75), (2.4, 0.02, 0.02), ME)
+            for i, c in enumerate((RED, YEL, CB, CG)):
+                m.box((-0.8 + i * 0.5, 1.95, -0.75), (0.36, 0.6, 0.02), c)
+    elif kind in ("shop_a", "shop_b"):
+        cloth = RED if kind == "shop_a" else CB
+        m.box((0, 1.25, -0.04), (2.5, 2.5, 0.08), WD)              # рама витрины
+        m.face([(-1.0, 0.2, -0.085), (1.0, 0.2, -0.085), (1.0, 2.3, -0.085), (-1.0, 2.3, -0.085)], BL, out=(0, 0, -1))
+        m.box((0, 2.75, -0.08), (2.8, 0.45, 0.16), CR)             # вывеска
+        if lod == 0:
+            m.box((0, 2.75, -0.17), (2.0, 0.25, 0.02), YEL if kind == "shop_a" else TU)
+            # маркиза: наклонная полоса 0.9 м
+            for i in range(6):
+                x0 = -1.4 + i * 2.8 / 6
+                mi = cloth if i % 2 == 0 else CR
+                m.face([(x0, 2.45, 0 - 0.1), (x0 + 2.8 / 6, 2.45, -0.1), (x0 + 2.8 / 6, 2.15, -0.95), (x0, 2.15, -0.95)],
+                       mi, out=(0, 1, -0.4))
+                m.face([(x0, 2.43, -0.1), (x0 + 2.8 / 6, 2.43, -0.1), (x0 + 2.8 / 6, 2.13, -0.95), (x0, 2.13, -0.95)],
+                       mi, out=(0, -1, 0.4))
+            m.box((0, 0.15, -0.3), (2.0, 0.3, 0.6), SA)            # ступень-прилавок у входа (низкая)
+    elif kind == "roof":
+        m.box((0, 0.2, -0.08), (3.0, 0.4, 0.16), CR)               # карниз
+        if lod == 0:
+            m.box((0, 0.45, -0.04), (3.0, 0.1, 0.08), TU)
+    return m.finish(f"SM_Facade_{kind}_LOD{lod}", col, K_FACADE)
+
+
+def build_roof_props(col, lod=0):
+    """Крышный хлам: бак, кондиционеры, антенна. Pivot — центр, стоит на y=0."""
+    CR, BL, TU, WD, ME, RED, YEL, SA, OL, CB, CG = range(11)
+    m = MB()
+    m.cyl((-1.2, 0, 0.5), 0.6, 1.4, 10, ME, ME)
+    m.box((-1.2, 0.0, 0.5), (1.5, 0.1, 1.5), ME)
+    m.box((0.6, 0.35, -0.3), (0.8, 0.7, 0.5), CR)
+    m.box((1.6, 0.35, 0.4), (0.8, 0.7, 0.5), CR)
+    if lod == 0:
+        m.cyl((0.6, 0.35, -0.56), 0.25, 0.02, 8, ME)
+        m.cyl((2.3, 0, -0.6), 0.03, 1.6, 4, ME)
+        m.box((2.3, 1.6, -0.6), (0.8, 0.03, 0.03), ME)
+    return m.finish(f"SM_Roof_Props_LOD{lod}", col, K_FACADE)
+
+
+# ===================================================================== деревья
+K_TREE = ["WoodMid", "Olive", "Leaf", "WoodDark"]
+
+
+def build_tree(col, kind, lod):
+    """chinar — раскидистый платан; poplar — пирамидальный тополь. Pivot у основания ствола."""
+    import random
+    rnd = random.Random({"chinar": 11, "poplar": 23}[kind])
+    WM, OL, LF, WD = range(4)
+    bm = bmesh.new()
+    if kind == "chinar":
+        L.bm_cyl(bm, L.U(0, 0, 0), L.U(0, 3.2, 0), 0.32, 7 if lod == 0 else 5, WM, radius1=0.2)
+        blobs = [((0, 4.6, 0), 2.4), ((1.5, 4.0, 0.6), 1.6), ((-1.4, 4.2, -0.5), 1.7), ((0.3, 5.6, -0.9), 1.5),
+                 ((-0.5, 4.0, 1.4), 1.5)]
+        if lod == 0:
+            L.bm_cyl(bm, L.U(0, 2.6, 0), L.U(1.3, 3.8, 0.5), 0.13, 5, WM, radius1=0.08)
+            L.bm_cyl(bm, L.U(0, 2.8, 0), L.U(-1.2, 3.9, -0.4), 0.13, 5, WM, radius1=0.08)
+        for i, (c, r) in enumerate(blobs if lod < 2 else blobs[:2]):
+            L.bm_ico(bm, L.U(*c), r * (1 + rnd.uniform(-0.08, 0.08)), subdiv=1 if lod == 0 else 0,
+                     scale=(1, 1, 0.85), mat_index=LF if i % 2 == 0 else OL)
+    else:
+        L.bm_cyl(bm, L.U(0, 0, 0), L.U(0, 2.6, 0), 0.22, 6 if lod == 0 else 4, WD, radius1=0.16)
+        L.bm_cyl(bm, L.U(0, 2.3, 0), L.U(0, 9.8, 0), 1.25, 8 if lod == 0 else 5, OL, radius1=0.15)
+        if lod == 0:
+            L.bm_cyl(bm, L.U(0, 3.0, 0), L.U(0, 8.0, 0), 1.35, 8, LF, radius1=0.5)
+    ob = L.new_object(f"SM_Tree_{kind}_LOD{lod}", bm, col, K_TREE)
+    L.shade(ob)
+    return ob
+
+
+# ===================================================================== сборка .blend
+def build_all():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    root = L.reset_collection("Chorsu")
+    out = {}
+    out["dome"] = [build_dome(root, lod) for lod in range(3)]
+    out["metro"] = [build_metro(root, lod) for lod in range(2)] + [build_metro_text(root)]
+    kinds = ["window_a", "window_b", "balcony", "shop_a", "shop_b", "roof"]
+    out["facades"] = {k: [build_facade(root, k, lod) for lod in range(2)] for k in kinds}
+    out["roof"] = [build_roof_props(root, lod) for lod in range(1)]
+    out["trees"] = {k: [build_tree(root, k, lod) for lod in range(3)] for k in ("chinar", "poplar")}
+    return out
+
+
+def stats(objs):
+    tot = 0
+    for o in objs:
+        me = o.data
+        me.calc_loop_triangles()
+        tot += len(me.loop_triangles)
+    return tot
+
+
+if __name__ == "__main__":
+    res = build_all()
+    for o in res["dome"]:
+        print(o.name, stats([o]), "tris")
+    print("metro", [stats([o]) for o in res["metro"]])
+    print("facades", {k: [stats([o]) for o in v] for k, v in res["facades"].items()})
+    print("trees", {k: [stats([o]) for o in v] for k, v in res["trees"].items()})
+    L.save_blend("Chorsu")

@@ -1,0 +1,314 @@
+using System.Collections.Generic;
+using Posht.Core;
+using Posht.EditorTools.Art;
+using UnityEditor;
+using UnityEngine;
+
+namespace Posht.EditorTools.Generators
+{
+    /// <summary>
+    /// Арт-слой поверх greybox Чорсу (визуальный бриф, этап 2): купол, павильон метро, фасады домов, деревья.
+    /// Правила: коллайдеры и объекты greybox не трогаем (тесты ищут их по путям), прячем только MeshRenderer.enabled.
+    /// Видимая геометрия у земли повторяет коллайдеры (см. generate_chorsu.py). Новые препятствия (деревья)
+    /// получают свой коллайдер на слое Environment, поэтому дресс выполняется ДО запекания NavMesh.
+    /// Случайность — свой Random(7): общий _rng greybox не расходуем, раскладка болванки не меняется.
+    /// </summary>
+    public static class ChorsuArtDresser
+    {
+        public const string EnvFolder = "Assets/_Project/Art/Models/Environment";
+        public const string DomeModel = EnvFolder + "/SM_ChorsuDome.fbx";
+        public const string MetroModel = EnvFolder + "/SM_Metro_Pavilion.fbx";
+        const string Facades = EnvFolder + "/Facades";
+        const string Trees = EnvFolder + "/Trees";
+
+        public static readonly Vector3 MetroCenter = new(25f, 0f, 105f); // ChorsuGreyboxBuilder.BuildMetro
+        const float Floor = 3f;   // высота этажа модуля фасада
+        const float Bay = 3f;     // ширина модуля
+        const float BuildingDepth = 10f;
+
+        static readonly string[] WallColors = { "Terracotta", "Sand", "Cream", "Orange", "Terracotta" };
+
+        public sealed class Report
+        {
+            public int Placed, Hidden, Facades, Trees, Stalls;
+            public readonly List<string> Missing = new();
+            public override string ToString() =>
+                $"арт: размещено {Placed}, спрятано рендеров greybox {Hidden}, модулей фасадов {Facades}, деревьев {Trees}, прилавков {Stalls}" +
+                (Missing.Count > 0 ? $"; НЕТ МОДЕЛЕЙ: {string.Join(", ", Missing)}" : "");
+        }
+
+        /// <summary>Одеть сцену. Возвращает отчёт; при отсутствии моделей пишет ошибку (сцена остаётся рабочим greybox).</summary>
+        public static Report Dress(GameObject greyboxRoot)
+        {
+            var rep = new Report();
+            var art = new GameObject("Art_Chorsu").transform;
+            art.SetParent(greyboxRoot.transform, false);
+            var rng = new System.Random(7);
+
+            // --- купол: барабан, порталы, оболочка, фонарь
+            if (Place(DomeModel, art, Vector3.zero, 0, rep) != null)
+                rep.Hidden += HideRenderers(greyboxRoot, "Dome_Chorsu",
+                    n => n.StartsWith("DrumWall_") || n.StartsWith("Portal_") || n == "SM_ChorsuDome" || n == "Dome_Lantern");
+
+            // --- метро
+            if (Place(MetroModel, art, MetroCenter, 0, rep) != null)
+                rep.Hidden += HideRenderers(greyboxRoot, "Metro_Chorsu",
+                    n => n.StartsWith("Pavilion_") || n == "Stairs_Down_Block" || n == "Metro_Sign_M");
+
+            // --- площадь и земля: материалы палитры (геометрия greybox та же)
+            Recolor(greyboxRoot, "Ground/Plaza_Dome", "PaveLight");
+            Recolor(greyboxRoot, "Ground/Ground_Asphalt", "PaveDark");
+            // --- памятники пока в цветах палитры (модели — следующие этапы)
+            RecolorAll(greyboxRoot, "Landmark_Kukeldash", "Sand", "Turquoise");
+            RecolorAll(greyboxRoot, "Landmark_KhojaAhrorVali", "Cream", "Turquoise");
+
+            // --- дома по периметру
+            var perimeter = greyboxRoot.transform.Find("Perimeter");
+            if (perimeter != null)
+            {
+                var houses = new GameObject("Art_Houses").transform;
+                houses.SetParent(art, false);
+                foreach (Transform b in perimeter)
+                    if (b.name.StartsWith("Building_"))
+                        DressBuilding(b, houses, rng, rep);
+            }
+
+            // --- торговая среда (этап 3): прилавки вместо коробок greybox
+            var market = new GameObject("Art_Market").transform;
+            market.SetParent(art, false);
+            DressDomeRings(greyboxRoot, market, rng, rep);
+            DressRows(greyboxRoot, market, rng, rep);
+
+            // --- деревья (с коллайдером ствола)
+            var trees = new GameObject("Art_Trees").transform;
+            trees.SetParent(art, false);
+            foreach (var (pos, kind) in TreeSpots())
+                if (PlaceTree(kind, pos, (float)rng.NextDouble() * 360f, trees, rep)) rep.Trees++;
+
+            SetStatic(art.gameObject);
+            return rep;
+        }
+
+        // ================================================================= дома
+        static void DressBuilding(Transform b, Transform parent, System.Random rng, Report rep)
+        {
+            var r = b.GetComponent<MeshRenderer>();
+            if (r == null) return;
+            r.sharedMaterial = PaletteMat(WallColors[rng.Next(WallColors.Length)]);
+
+            Vector3 c = b.position, size = b.localScale;
+            float h = size.y;
+            // фасад смотрит внутрь квартала: по оси, где дом «тонкий» (глубина 10 м)
+            bool alongX = Mathf.Abs(size.z - BuildingDepth) < 0.01f;
+            Vector3 inward = alongX ? new Vector3(0, 0, -Mathf.Sign(c.z)) : new Vector3(-Mathf.Sign(c.x), 0, 0);
+            float width = alongX ? size.x : size.z;
+            float yaw = Mathf.Atan2(-inward.x, -inward.z) * Mathf.Rad2Deg;  // модуль смотрит на свой -Z
+            var rot = Quaternion.Euler(0, yaw, 0);
+            Vector3 right = rot * Vector3.right;
+            Vector3 front = new Vector3(c.x, 0, c.z) + inward * (BuildingDepth / 2);
+
+            int cols = Mathf.FloorToInt((width - 1f) / Bay);
+            int floors = Mathf.FloorToInt(h / Floor);
+            float u0 = -(cols - 1) * Bay / 2;
+            var house = new GameObject($"House_{b.name}").transform;
+            house.SetParent(parent, false);
+            for (int f = 0; f < floors; f++)
+            for (int k = 0; k < cols; k++)
+            {
+                string kind = f == 0
+                    ? (rng.NextDouble() < 0.5 ? "shop_a" : "shop_b")
+                    : rng.Next(5) switch { 0 => "window_b", 1 => "balcony", _ => "window_a" };
+                var pos = front + right * (u0 + k * Bay) + Vector3.up * (f * Floor);
+                if (PlaceQuiet($"{Facades}/SM_Facade_{kind}.fbx", house, pos, yaw, rep)) rep.Facades++;
+            }
+            for (int k = 0; k < cols; k++)
+                if (PlaceQuiet($"{Facades}/SM_Facade_roof.fbx", house, front + right * (u0 + k * Bay) + Vector3.up * (h - 0.2f), yaw, rep))
+                    rep.Facades++;
+            if (rng.NextDouble() < 0.7)
+            {
+                var roofPos = new Vector3(c.x, h, c.z) + right * (float)(rng.NextDouble() * 4 - 2) - inward * 1.5f;
+                PlaceQuiet($"{Facades}/SM_Roof_Props.fbx", house, roofPos, yaw + rng.Next(4) * 90, rep);
+            }
+        }
+
+        // ================================================================= рынок
+        const string Stalls = "Assets/_Project/Art/Models/Stalls";
+        const float StallDepth = 1.1f; // глубина стола, как у greybox
+
+        static readonly Dictionary<string, string[]> RingTypes = new()
+        {
+            { "Ring_Center", new[] { "Spice", "DriedFruit" } },
+            { "Ring_Inner", new[] { "DriedFruit", "Spice", "Bread" } },
+            { "Ring_Middle", new[] { "Fruit", "Vegetable", "DriedFruit", "Textile" } },
+            { "Ring_Outer", new[] { "Vegetable", "Fruit", "Bread", "Spice" } },
+        };
+
+        static readonly Dictionary<string, string[]> RowTypes = new()
+        {
+            { "Rows_FruitsVeg", new[] { "Fruit", "Vegetable" } },
+            { "Rows_Non", new[] { "Bread", "Bread", "DriedFruit" } },
+            { "Rows_Dishes", new[] { "Spice", "DriedFruit" } }, // модели посуды — позже
+            { "Rows_Textiles", new[] { "Textile", "Textile", "Spice" } },
+        };
+
+        /// <summary>Кольца под куполом: прилавок 3.0 м на месте каждого Counter, лицом к центру.</summary>
+        static void DressDomeRings(GameObject root, Transform parent, System.Random rng, Report rep)
+        {
+            var dome = root.transform.Find("Dome_Chorsu");
+            if (dome == null) return;
+            foreach (Transform t in dome)
+            {
+                int us = t.name.IndexOf("_Counter_", System.StringComparison.Ordinal);
+                if (us < 0) continue;
+                string ring = t.name.Substring(0, us);
+                if (!RingTypes.TryGetValue(ring, out var types)) continue;
+                var fwd = t.rotation * Vector3.forward; fwd.y = 0; fwd.Normalize();
+                float baseY = t.position.y - t.localScale.y / 2;
+                var front = new Vector3(t.position.x, baseY, t.position.z) - fwd * (t.localScale.z / 2);
+                var type = types[rng.Next(types.Length)];
+                var go = Place($"{Stalls}/SM_Stall_{type}_W30.fbx", parent, front, t.eulerAngles.y + 180f, rep);
+                if (go == null) continue;
+                AddFrontCollider(go, 3.0f);
+                HideOne(t);
+                HideOne(dome.Find(t.name.Replace("_Counter_", "_Shelf_")));
+                rep.Stalls++;
+            }
+        }
+
+        /// <summary>Открытые ряды: на каждом столе greybox (13.2 м) шесть прилавков по 2.2 м, лицом в проход.</summary>
+        static void DressRows(GameObject root, Transform parent, System.Random rng, Report rep)
+        {
+            foreach (var (group, types) in RowTypes)
+            {
+                var g = root.transform.Find(group);
+                if (g == null) continue;
+                foreach (Transform t in g)
+                {
+                    if (t.name.StartsWith("Post_") || t.name.StartsWith("Awning_")) { HideOne(t); continue; }
+                    if (!t.name.StartsWith("Table_")) continue;
+                    bool north = t.name.EndsWith("_N");
+                    float yaw = north ? 0f : 180f;
+                    var outward = north ? Vector3.forward : Vector3.back;
+                    float baseY = t.position.y - t.localScale.y / 2;
+                    var frontC = new Vector3(t.position.x, baseY, t.position.z) + outward * (t.localScale.z / 2);
+                    int n = Mathf.RoundToInt(t.localScale.x / 2.2f);
+                    for (int k = 0; k < n; k++)
+                    {
+                        var pos = frontC + Vector3.right * (-t.localScale.x / 2 + 1.1f + k * 2.2f);
+                        var type = types[rng.Next(types.Length)];
+                        var go = Place($"{Stalls}/SM_Stall_{type}_W22.fbx", parent, pos, yaw, rep);
+                        if (go == null) continue;
+                        AddFrontCollider(go, 2.2f);
+                        rep.Stalls++;
+                    }
+                    HideOne(t);
+                }
+            }
+        }
+
+        /// <summary>Нижняя выкладка и передние стойки стоят перед столом — им нужен свой коллайдер (иначе ходим сквозь).</summary>
+        static void AddFrontCollider(GameObject stall, float width)
+        {
+            var box = stall.AddComponent<BoxCollider>();
+            box.center = new Vector3(0, 0.45f, 0.4f);
+            box.size = new Vector3(width + 0.1f, 0.9f, 0.8f);
+        }
+
+        static void HideOne(Transform t)
+        {
+            if (t != null && t.TryGetComponent<MeshRenderer>(out var r)) r.enabled = false;
+        }
+
+        // ================================================================= деревья
+        /// <summary>
+        /// Места деревьев: кольцо вокруг площади купола (r=50, кроме секторов ±25° у входов) и аллея у метро (z=118).
+        /// Проверено на свободу от зон greybox; пути NavMesh проверяет ChorsuArtCheck.
+        /// </summary>
+        public static IEnumerable<(Vector3 pos, string kind)> TreeSpots()
+        {
+            for (int a = 0; a < 360; a += 15)
+            {
+                float d = Mathf.Abs(Mathf.DeltaAngle(a, Mathf.Round(a / 90f) * 90f));
+                if (d < 25f) continue;
+                var dir = Quaternion.Euler(0, a, 0) * Vector3.forward;
+                yield return (dir * 50f, "chinar");
+            }
+            foreach (float x in new[] { -60f, -48f, -36f, -24f, -12f, 0f })
+                yield return (new Vector3(x, 0, 118f), "poplar");
+            foreach (float x in new[] { 45f, 57f, 69f })
+                yield return (new Vector3(x, 0, 118f), "poplar");
+        }
+
+        static bool PlaceTree(string kind, Vector3 pos, float yaw, Transform parent, Report rep)
+        {
+            var go = Place($"{Trees}/SM_Tree_{kind}.fbx", parent, pos, yaw, rep);
+            if (go == null) return false;
+            var col = go.AddComponent<CapsuleCollider>();
+            col.radius = kind == "poplar" ? 0.3f : 0.4f;
+            col.height = 2.6f;
+            col.center = new Vector3(0, 1.3f, 0);
+            go.layer = ProjectLayers.Environment;
+            return true;
+        }
+
+        // ================================================================= утилиты
+        static GameObject Place(string path, Transform parent, Vector3 pos, float yaw, Report rep)
+        {
+            var src = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (src == null)
+            {
+                if (!rep.Missing.Contains(path)) rep.Missing.Add(path);
+                Debug.LogError($"[ChorsuArtDresser] нет модели {path} — запустите BlenderScripts/export_assets.py");
+                return null;
+            }
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(src, parent);
+            go.transform.SetPositionAndRotation(pos, Quaternion.Euler(0, yaw, 0));
+            rep.Placed++;
+            return go;
+        }
+
+        static bool PlaceQuiet(string path, Transform parent, Vector3 pos, float yaw, Report rep) =>
+            Place(path, parent, pos, yaw, rep) != null;
+
+        static int HideRenderers(GameObject root, string group, System.Func<string, bool> match)
+        {
+            var g = root.transform.Find(group);
+            if (g == null) return 0;
+            int n = 0;
+            foreach (var r in g.GetComponentsInChildren<MeshRenderer>(true))
+                if (match(r.name)) { r.enabled = false; n++; }
+            return n;
+        }
+
+        static void Recolor(GameObject root, string path, string key)
+        {
+            var t = root.transform.Find(path);
+            if (t != null && t.TryGetComponent<MeshRenderer>(out var r)) r.sharedMaterial = PaletteMat(key);
+        }
+
+        static void RecolorAll(GameObject root, string group, string wallKey, string domeKey)
+        {
+            var g = root.transform.Find(group);
+            if (g == null) return;
+            foreach (var r in g.GetComponentsInChildren<MeshRenderer>(true))
+                r.sharedMaterial = PaletteMat(r.name.Contains("Dome") ? domeKey : wallKey);
+        }
+
+        static Material PaletteMat(string key)
+        {
+            var m = AssetDatabase.LoadAssetAtPath<Material>(PaletteMaterials.PathFor(key));
+            if (m == null) Debug.LogError($"[ChorsuArtDresser] нет материала палитры {key}");
+            return m;
+        }
+
+        static void SetStatic(GameObject root)
+        {
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+            {
+                t.gameObject.layer = ProjectLayers.Environment;
+                GameObjectUtility.SetStaticEditorFlags(t.gameObject,
+                    StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccludeeStatic);
+            }
+        }
+    }
+}

@@ -19,7 +19,7 @@ namespace Posht.EditorTools.Generators
         public const float DomeHeight = 20f;
         public const float CurbHeight = 0.15f;
         public static readonly Vector3 DomeCenter = Vector3.zero;
-        public static readonly Vector3 SpawnPosition = new(25f, 0f, 96f);   // выход из метро
+        public static readonly Vector3 SpawnPosition = new(25f, 0f, 91f);   // выход из метро: 8.75 м от края крыши павильона (камера за спиной не под крышей)
         public static readonly Vector3 WholesaleCenter = new(-75f, 0f, 80f);
         public static readonly Vector3 KukeldashCenter = new(0f, 0f, -120f);
         public static readonly Vector3 MosqueCenter = new(70f, 0f, -122f);

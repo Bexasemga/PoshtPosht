@@ -18,6 +18,15 @@ namespace Posht.Core.Events
         public CargoSpilled(string itemId, Vector3 position) { ItemId = itemId; Position = position; }
     }
 
+    /// <summary>Товар ударился в кузове (тряска на бегу, бордюр): помят, дешевеет. Для звука «бум» и подсказок.</summary>
+    public readonly struct CargoBruised
+    {
+        public readonly string ItemId;
+        public readonly Vector3 Position;
+        public readonly float Damage;     // итоговое повреждение 0..1
+        public CargoBruised(string itemId, Vector3 position, float damage) { ItemId = itemId; Position = position; Damage = damage; }
+    }
+
     /// <summary>Игрок крикнул «Пошт!».</summary>
     public readonly struct PoshtShouted
     {

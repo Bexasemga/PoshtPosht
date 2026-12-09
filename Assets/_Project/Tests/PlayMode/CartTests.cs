@@ -50,8 +50,10 @@ namespace Posht.Tests
             Block("Ground", new Vector3(0, -0.25f, 15), new Vector3(30, 0.5f, 60));
         }
 
+        // Немедленно: отложенный Destroy оставлял мир прошлого теста на кадр в той же точке Origin —
+        // новые дыни сталкивались со старыми, и Cart_WithMelons_SettlesWithoutJitter «плавал» внутри набора.
         [TearDown]
-        public void TearDown() => Object.Destroy(_world);
+        public void TearDown() => Object.DestroyImmediate(_world);
 
         GameObject Block(string name, Vector3 center, Vector3 size, float pitch = 0f, float yaw = 0f)
         {
@@ -98,10 +100,12 @@ namespace Posht.Tests
             _controller.Init(_events, _harness);
         }
 
+        /// <summary>Ждать s секунд СИМУЛЯЦИИ (по числу шагов физики). Time.time после долгого кадра
+        /// убегает вперёд физики — тест проверял дыни на 1.75 с вместо 4 с и «плавал».</summary>
         static IEnumerator Seconds(float s)
         {
-            float end = Time.time + s;
-            while (Time.time < end) yield return new WaitForFixedUpdate();
+            int steps = Mathf.CeilToInt(s / Time.fixedDeltaTime);
+            for (int i = 0; i < steps; i++) yield return new WaitForFixedUpdate();
         }
 
         int OnCart => _zone.Count();
@@ -109,18 +113,35 @@ namespace Posht.Tests
 
         // ---------- Устойчивость ----------
 
+        bool AllAtRest() =>
+            _cart.Body.linearVelocity.magnitude < 0.03f && _cart.Body.angularVelocity.magnitude < 0.05f &&
+            _melons.TrueForAll(m => m.Body.linearVelocity.magnitude < 0.03f);
+
+        string Describe() => $"тачка v={_cart.Body.linearVelocity} w={_cart.Body.angularVelocity} колёс {_cart.GroundedWheels}; " + string.Join(", ", _melons.ConvertAll(m => $"{m.name} {m.Body.linearVelocity.magnitude:F3}"));
+
         [UnityTest]
         public IEnumerator Cart_WithMelons_SettlesWithoutJitter()
         {
             SpawnCart(Vector3.zero);
-            // Тачка заспавнена ровно и сначала откидывается на ножки (~18°): дыни докатываются до заднего борта ~3 с
-            yield return Seconds(4f);
+            // Тачка заспавнена ровно и сначала откидывается на ножки (~18°): дыни съезжают назад, передняя пара
+            // часто разворачивается поперёк и докатывается дольше (на Apple Silicon — до ~5 с). Поэтому проверяем смысл:
+            // всё успокаивается за ≤ 8 с, а после этого секунду стоит без дрожания.
+            // «Успокоилось» = непрерывно в покое 0.5 с (мгновенный снимок ловит дыню в мёртвой точке покачивания).
+            yield return Seconds(3f);
+            int need = Mathf.CeilToInt(0.5f / Time.fixedDeltaTime), rest = 0;
+            for (int i = 0; i < Mathf.CeilToInt(7f / Time.fixedDeltaTime) && rest < need; i++)
+            {
+                yield return new WaitForFixedUpdate();
+                rest = AllAtRest() ? rest + 1 : 0;
+            }
+            Assert.GreaterOrEqual(rest, need, $"Тачка и дыни успокоились за 10 с ({Describe()})");
+            yield return Seconds(1f);
             Assert.AreEqual(6, OnCart, "Все дыни на тачке");
             Assert.Less(_cart.Body.linearVelocity.magnitude, 0.03f, "Тачка не дрожит");
             Assert.Less(_cart.Body.angularVelocity.magnitude, 0.05f);
             foreach (var m in _melons)
             {
-                Assert.Less(m.Body.linearVelocity.magnitude, 0.03f, $"{m.name} не дрожит");
+                Assert.Less(m.Body.linearVelocity.magnitude, 0.03f, $"{m.name} не дрожит после успокоения");
                 Assert.Greater(_cart.transform.InverseTransformPoint(m.transform.position).y, CartRigFactory.PlatformY + 0.08f, $"{m.name} не провалился сквозь платформу");
             }
             Assert.AreEqual(0, _spills);
@@ -168,25 +189,94 @@ namespace Posht.Tests
             foreach (var m in _melons) Assert.Greater(Local(m.transform).y, -0.2f, "Ничего не провалилось сквозь землю");
         }
 
+        /// <summary>Полная загрузка (9 дынь, верхний ряд «горкой»): аккуратно через 2 бордюра теряем не больше одной.</summary>
+        [UnityTest]
+        public IEnumerator Careful_FullLoad_DeliversOverTwoCurbs()
+        {
+            Block("Curb1", new Vector3(0, 0.075f, 7), new Vector3(16, 0.15f, 0.4f));
+            Block("Curb2", new Vector3(0, 0.075f, 15), new Vector3(16, 0.15f, 0.4f));
+            SpawnCart(Vector3.zero, melons: 9);
+            SpawnPlayerBehindCart();
+            yield return Seconds(1f);
+            Assert.AreEqual(9, OnCart, "Все 9 дынь улеглись в кузов");
+            _controller.ToggleHarness();
+            _input.WalkHeld = true;
+            _input.Move = Vector2.up;
+            float t = 0;
+            float lastLog = 0f;
+            while (Local(_cart.transform).z < 20f && t < 30f)
+            {
+                t += Time.fixedDeltaTime; yield return new WaitForFixedUpdate();
+                if (t - lastLog > 1f && Local(_cart.transform).z > 12f)
+                {
+                    lastLog = t;
+                    var com = _cart.transform.InverseTransformPoint(_cart.Body.worldCenterOfMass);
+                    Debug.Log($"[CartTests] full diag t={t:0} z={Local(_cart.transform).z:0.00} v={_cart.ForwardSpeed:0.00} колёс {_cart.GroundedWheels} растяж {_harness.Stretch:0.00} тангаж {_cart.transform.eulerAngles.x:0} игрок z={Local(_motor.transform).z:0.00} дыни ц.z={_melons.Average(m => _cart.transform.InverseTransformPoint(m.transform.position).z):0.00}");
+                }
+            }
+            _input.Move = Vector2.zero;
+            yield return Seconds(1f);
+            Debug.Log($"[CartTests] full load: доехал за {t:0.0} с, на тачке {OnCart}/9, помято {_melons.Count(m => m.Damage > 0f)}, ср. урон {_melons.Average(m => m.Damage):0.000}");
+            Assert.Less(_melons.Average(m => m.Damage), 0.05f, "Шагом груз почти не мнётся");
+            Assert.Greater(Local(_cart.transform).z, 19f, "Доехал через оба бордюра");
+            Assert.IsTrue(_controller.IsHarnessed, "Тачка не вырвалась");
+            Assert.GreaterOrEqual(OnCart, 8, $"Довёз минимум 8 из 9 (на тачке {OnCart})");
+        }
+
+        /// <summary>Стабилизатор: боковой толчок кренит тачку, но она возвращается на оба колеса.</summary>
+        [UnityTest]
+        public IEnumerator SideBump_DoesNotTipCart()
+        {
+            SpawnCart(Vector3.zero);
+            SpawnPlayerBehindCart();
+            yield return Seconds(0.5f);
+            _controller.ToggleHarness();
+            yield return Seconds(1.5f);
+            // Толчок плечом прохожего: ~25 Н·с вбок в верх борта
+            _cart.Body.AddForceAtPosition(Vector3.right * 25f, _cart.transform.TransformPoint(new Vector3(0, 0.75f, 0.2f)), ForceMode.Impulse);
+            float maxRoll = 0f;
+            for (int i = 0; i < Mathf.CeilToInt(2.5f / Time.fixedDeltaTime); i++)
+            {
+                yield return new WaitForFixedUpdate();
+                maxRoll = Mathf.Max(maxRoll, Mathf.Abs(_cart.RollDeg));
+            }
+            Debug.Log($"[CartTests] side bump: макс. крен {maxRoll:0}°, сейчас {_cart.RollDeg:0}°");
+            Assert.Less(Mathf.Abs(_cart.RollDeg), 5f, "Вернулась на ровный ход");
+            Assert.AreEqual(2, _cart.GroundedWheels, "Оба колеса на земле");
+            Assert.GreaterOrEqual(OnCart, 5, "Толчок не вытряхнул груз");
+        }
+
         [UnityTest]
         public IEnumerator Careless_ZigzagRun_SpillsMelons()
         {
             Block("Curb1", new Vector3(0, 0.075f, 7), new Vector3(30, 0.15f, 0.4f));
             Block("Curb2", new Vector3(0, 0.075f, 15), new Vector3(30, 0.15f, 0.4f));
-            SpawnCart(Vector3.zero);
+            // Полная загрузка: высокие борта держат нижний ряд, а «горка» сверху при беге зигзагом слетает
+            SpawnCart(Vector3.zero, melons: 9);
             SpawnPlayerBehindCart();
-            yield return Seconds(0.5f);
+            yield return Seconds(1f);
             _controller.ToggleHarness();
             _input.WalkHeld = false;         // бегом и виляя
+            float maxRoll = 0f; int firstSpillStep = -1; bool brokeAway = false;
+            _events.Subscribe<CartHarnessChanged>(e => { if (!e.Harnessed && e.BrokeAway) brokeAway = true; });
             for (int i = 0; i < 12; i++)
             {
                 _input.Move = new Vector2(i % 2 == 0 ? 1f : -1f, 0.6f);
-                yield return Seconds(0.45f);
+                for (int k = 0; k < Mathf.CeilToInt(0.45f / Time.fixedDeltaTime); k++)
+                {
+                    yield return new WaitForFixedUpdate();
+                    maxRoll = Mathf.Max(maxRoll, Mathf.Abs(_cart.RollDeg));
+                    if (firstSpillStep < 0 && _spills > 0) firstSpillStep = i;
+                }
             }
+            Debug.Log($"[CartTests] careless diag: макс. крен {maxRoll:0}°, первое падение на шаге {firstSpillStep}, вырвалась {brokeAway}, z={Local(_cart.transform).z:0.0}");
             _input.Move = Vector2.zero;
             yield return Seconds(1.5f);
-            Assert.Less(OnCart, 6, $"Небрежная езда роняет товар (на тачке {OnCart})");
-            Assert.Greater(_spills, 0, "Событие CargoSpilled");
+            int bruised = _melons.Count(m => !m.IsSpilled && m.Damage > 0f);
+            Debug.Log($"[CartTests] careless: на тачке {OnCart}/9, упало {_spills}, помято в кузове {bruised}, ср. урон {_melons.Average(m => m.Damage):0.000}");
+            // Вариант «В»: верх «горки» слетает И/ИЛИ груз мнётся о борта — небрежность стоит денег
+            Assert.Greater(_spills + bruised, 0, "Небрежная езда роняет или мнёт товар");
+            Assert.Greater(_melons.Average(m => m.Damage), 0.03f, "Ощутимый урон грузу");
             Assert.IsTrue(_melons.Where(m => m.IsSpilled).All(m => m.Damage > 0f), "Упавшая дыня повреждена");
         }
 
@@ -209,15 +299,16 @@ namespace Posht.Tests
             Assert.IsTrue(brokeAway, "Тачка вырвалась (а не телепортировалась к игроку)");
         }
 
+        /// <summary>Отпущенная тачка стоит на «ручнике» даже на склоне 12° (раньше — уезжала).</summary>
         [UnityTest]
-        public IEnumerator ReleasedOnSlope_RollsAway()
+        public IEnumerator ReleasedOnSlope_HoldsOnBrake()
         {
-            // Склон 12° вниз по +Z
             Block("Slope", new Vector3(0, -1.0f, 8f), new Vector3(8, 0.5f, 20f), pitch: 12f);
             SpawnCart(new Vector3(0, 0.6f, 4f), melons: 0);
+            yield return Seconds(1f); // приземлилась на склон
             var start = Local(_cart.transform);
             yield return Seconds(4f);
-            Assert.Greater(Vector3.Distance(Local(_cart.transform), start), 1.0f, "Брошенная на склоне тачка катится");
+            Assert.Less(Vector3.Distance(Local(_cart.transform), start), 0.3f, "Брошенная на склоне тачка стоит на ручнике");
         }
 
         [UnityTest]

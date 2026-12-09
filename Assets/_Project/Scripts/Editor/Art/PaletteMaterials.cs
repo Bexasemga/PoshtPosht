@@ -1,0 +1,174 @@
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+
+namespace Posht.EditorTools.Art
+{
+    /// <summary>
+    /// Общие материалы палитры: Blender-материал "PAL_&lt;ключ&gt;" = Unity-материал "M_PAL_&lt;ключ&gt;" (URP Lit, GPU Instancing).
+    /// Источник цветов — palette.json, его пишет BlenderScripts/export_assets.py. Повторный запуск обновляет материалы,
+    /// не меняя GUID (ссылки в моделях и префабах сохраняются).
+    /// </summary>
+    public static class PaletteMaterials
+    {
+        public const string Folder = "Assets/_Project/Art/Materials/Palette";
+        public const string JsonPath = Folder + "/palette.json";
+        public const string Prefix = "M_PAL_";
+
+        [Serializable] class Entry { public string key; public string hex; public float roughness; public float metallic; public float emission; }
+        [Serializable] class Atlas { public string key; public int cell; public int cols; public int width; public int height; }
+        [Serializable] class Root { public Atlas atlas; public Entry[] colors; }
+
+        public const string AtlasKey = "Atlas";
+        public static string AlbedoPath => $"{Folder}/T_PAL_Atlas_Albedo.png";
+        public static string MaskPath => $"{Folder}/T_PAL_Atlas_MetalSmooth.png";
+
+        public static string PathFor(string key) => $"{Folder}/{Prefix}{key}.mat";
+
+        /// <summary>
+        /// Строит палитру и переимпортирует только те модели, у которых остались пустые/чужие материалы
+        /// (их импортировали раньше, чем появился новый цвет палитры). Возвращает число переимпортированных.
+        /// </summary>
+        public static int BuildAndFixModels(string modelsRoot = "Assets/_Project/Art/Models")
+        {
+            Build();
+            int n = 0;
+            foreach (var guid in AssetDatabase.FindAssets("t:Model", new[] { modelsRoot }))
+            {
+                string p = AssetDatabase.GUIDToAssetPath(guid);
+                var go = AssetDatabase.LoadAssetAtPath<GameObject>(p);
+                if (go == null) continue;
+                bool stale = false;
+                foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+                foreach (var m in r.sharedMaterials)
+                    if (m == null || !AssetDatabase.GetAssetPath(m).StartsWith(Folder)) stale = true;
+                if (!stale) continue;
+                AssetDatabase.ImportAsset(p, ImportAssetOptions.ForceUpdate);
+                n++;
+            }
+            if (n > 0) Debug.Log($"[Palette] переимпортировано моделей с новыми цветами: {n}");
+            return n;
+        }
+
+        [MenuItem("Tools/Posht/Art/Build Palette Materials")]
+        public static int Build()
+        {
+            if (!File.Exists(JsonPath))
+            {
+                Debug.LogError($"[Palette] Нет {JsonPath} — сначала запустите BlenderScripts/export_assets.py");
+                return 0;
+            }
+            var root = JsonUtility.FromJson<Root>(File.ReadAllText(JsonPath));
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            int n = 0;
+            foreach (var e in root.colors)
+            {
+                string path = PathFor(e.key);
+                var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+                bool created = m == null;
+                if (created) m = new Material(shader);
+                else if (m.shader != shader) m.shader = shader;
+
+                ColorUtility.TryParseHtmlString(e.hex, out var c);
+                m.SetColor("_BaseColor", c);
+                m.SetFloat("_Smoothness", Mathf.Clamp01(1f - e.roughness) * 0.8f);
+                m.SetFloat("_Metallic", e.metallic);
+                m.enableInstancing = true;
+                if (e.emission > 0)
+                {
+                    m.EnableKeyword("_EMISSION");
+                    m.SetColor("_EmissionColor", c * e.emission * 0.5f);
+                    m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
+                }
+                else
+                {
+                    m.DisableKeyword("_EMISSION");
+                    m.SetColor("_EmissionColor", Color.black);
+                    m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.EmissiveIsBlack;
+                }
+                if (created) AssetDatabase.CreateAsset(m, path);
+                else EditorUtility.SetDirty(m);
+                n++;
+            }
+            if (root.atlas != null && root.atlas.cell > 0) { BuildAtlas(root, shader); n++; }
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[Palette] Материалов палитры: {n}");
+            return n;
+        }
+
+        /// <summary>
+        /// Атлас палитры: клетка cell×cell px на цвет (порядок = palette.json). Blender кладёт UV граней в центр клетки,
+        /// поэтому многоцветный меш рисуется одним материалом M_PAL_Atlas (1 draw call вместо N).
+        /// Albedo (sRGB) + MetallicGloss (linear: R = metallic, A = smoothness). Без сжатия и мипов — цвета не смешиваются.
+        /// </summary>
+        static void BuildAtlas(Root root, Shader shader)
+        {
+            var a = root.atlas;
+            var albedo = new Color32[a.width * a.height];
+            var mask = new Color32[a.width * a.height];
+            for (int i = 0; i < root.colors.Length; i++)
+            {
+                var e = root.colors[i];
+                ColorUtility.TryParseHtmlString(e.hex, out var c);
+                var mc = new Color(e.metallic, 0, 0, Mathf.Clamp01(1f - e.roughness) * 0.8f);
+                int cx = (i % a.cols) * a.cell, cy = a.height - (i / a.cols + 1) * a.cell;
+                for (int y = cy; y < cy + a.cell; y++)
+                for (int x = cx; x < cx + a.cell; x++)
+                {
+                    albedo[y * a.width + x] = c;
+                    mask[y * a.width + x] = mc;
+                }
+            }
+            WriteTexture(AlbedoPath, albedo, a, true);
+            WriteTexture(MaskPath, mask, a, false);
+
+            string path = PathFor(AtlasKey);
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            bool created = m == null;
+            if (created) m = new Material(shader);
+            else if (m.shader != shader) m.shader = shader;
+            m.SetColor("_BaseColor", Color.white);
+            m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(AlbedoPath));
+            m.SetTexture("_MetallicGlossMap", AssetDatabase.LoadAssetAtPath<Texture2D>(MaskPath));
+            m.EnableKeyword("_METALLICSPECGLOSSMAP");
+            m.SetFloat("_Metallic", 1f);
+            m.SetFloat("_Smoothness", 1f);         // URP: smoothness = альфа маски × _Smoothness
+            m.SetFloat("_SmoothnessTextureChannel", 0f); // 0 = альфа metallic-карты
+            m.DisableKeyword("_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A");
+            m.DisableKeyword("_EMISSION");
+            m.SetColor("_EmissionColor", Color.black);
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.EmissiveIsBlack;
+            m.enableInstancing = true;
+            if (created) AssetDatabase.CreateAsset(m, path);
+            else EditorUtility.SetDirty(m);
+        }
+
+        static void WriteTexture(string path, Color32[] px, Atlas a, bool srgb)
+        {
+            var t = new Texture2D(a.width, a.height, TextureFormat.RGBA32, false, !srgb);
+            t.SetPixels32(px);
+            t.Apply();
+            File.WriteAllBytes(path, t.EncodeToPNG());
+            UnityEngine.Object.DestroyImmediate(t);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            var ti = (TextureImporter)AssetImporter.GetAtPath(path);
+            ti.textureType = TextureImporterType.Default;
+            ti.sRGBTexture = srgb;
+            ti.alphaSource = TextureImporterAlphaSource.FromInput;
+            ti.alphaIsTransparency = false;
+            ti.mipmapEnabled = false;
+            ti.filterMode = FilterMode.Point;
+            ti.wrapMode = TextureWrapMode.Clamp;
+            ti.npotScale = TextureImporterNPOTScale.None;
+            ti.textureCompression = TextureImporterCompression.Uncompressed;
+            foreach (var platform in new[] { "Android", "iPhone", "Standalone" })
+                ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings
+                {
+                    name = platform, overridden = true, format = TextureImporterFormat.RGBA32,
+                    maxTextureSize = 256, textureCompression = TextureImporterCompression.Uncompressed
+                });
+            ti.SaveAndReimport();
+        }
+    }
+}

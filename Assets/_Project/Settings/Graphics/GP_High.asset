@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 04ea202e7b4334a268b26d8343392912, type: 3}
+  m_Name: GP_High
+  m_EditorClassIdentifier: Posht.Graphics::Posht.Graphics.GraphicsProfile
+  tier: 2
+  pipeline: {fileID: 11400000, guid: d0289dad3e04146038d938e98347fee9, type: 2}
+  lodBias: 1.5
+  cameraFar: 800
+  fogEnd: 520
+  bloom: 1
+  vignette: 1
+  targetFrameRate: 60
+  npcPoolSize: 24
+  npcMaxActive: 22
+  npcActiveRadius: 55
+  npcNearLogicRadius: 30
+  npcFarLogicHz: 6
+  npcAnimatorDistance: 999

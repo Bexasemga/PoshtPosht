@@ -16,6 +16,14 @@ namespace Posht.Gameplay.Items
         public float spillDamage = 0.25f;
         [Tooltip("Скорость удара, после которой товар повреждается, м/с")]
         public float bruiseSpeed = 3.5f;
+        [Header("Тряска в кузове")]
+        [Tooltip("Удар о тачку/соседний товар сильнее этой скорости мнёт товар, м/с. Шагом через бордюр — ниже порога")]
+        public float jostleSpeed = 1.6f;
+        [Tooltip("Повреждение за 1 м/с сверх порога")]
+        public float jostleDamagePerMs = 0.06f;
+        [Tooltip("Не чаще одного «синяка» за столько секунд (один удар даёт несколько контактов)")]
+        public float jostleCooldown = 0.3f;
+        float _lastJostle = -10f;
 
         Rigidbody _rb;
         Collider[] _colliders;
@@ -64,6 +72,9 @@ namespace Posht.Gameplay.Items
             transform.SetPositionAndRotation(position, rotation);
             foreach (var c in _colliders) c.enabled = true;
             _rb.isKinematic = false;
+            // и позу тела тоже: иначе интерполяция Rigidbody в ближайшем кадре вернёт предмет туда, где он был до PickUp
+            _rb.position = position;
+            _rb.rotation = rotation;
             _rb.linearVelocity = Vector3.zero;
             _rb.angularVelocity = Vector3.zero;
             IsCarried = false;
@@ -72,12 +83,25 @@ namespace Posht.Gameplay.Items
 
         void OnCollisionEnter(Collision c)
         {
-            if (c.gameObject.layer != ProjectLayers.Environment) return;
+            int layer = c.gameObject.layer;
+            if (layer == ProjectLayers.Cart || layer == ProjectLayers.Cargo) { Jostle(c); return; }
+            if (layer != ProjectLayers.Environment) return;
             if (c.relativeVelocity.magnitude > bruiseSpeed) Damage = Mathf.Min(1f, Damage + spillDamage * 0.5f);
             if (_intentionalDrop || IsSpilled) return;
             IsSpilled = true;
             Damage = Mathf.Min(1f, Damage + spillDamage);
             _events?.Publish(new CargoSpilled(itemId, transform.position));
+        }
+
+        /// <summary>Удар в кузове: товар не выпал, но помялся (вариант «В»: высокие борта + цена за тряску).</summary>
+        void Jostle(Collision c)
+        {
+            if (IsCarried) return;
+            float v = c.relativeVelocity.magnitude;
+            if (v <= jostleSpeed || Time.time - _lastJostle < jostleCooldown) return;
+            _lastJostle = Time.time;
+            Damage = Mathf.Min(1f, Damage + (v - jostleSpeed) * jostleDamagePerMs);
+            _events?.Publish(new CargoBruised(itemId, transform.position, Damage));
         }
 
         void OnCollisionExit(Collision c)

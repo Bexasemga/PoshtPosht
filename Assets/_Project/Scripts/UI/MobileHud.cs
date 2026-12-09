@@ -10,7 +10,8 @@ namespace Posht.UI
     /// <summary>
     /// Мобильный HUD: экранный стик и кнопки (эмулируют геймпад через OnScreenStick/OnScreenButton),
     /// зона свайпа камеры, тосты-подсказки и облачко «Пошт-пошт!» над головой игрока.
-    /// F1 — скрыть/показать экранные контролы.
+    /// F1 — скрыть/показать экранные контролы, H — подсказка клавиш.
+    /// Этап 8: мини-карта, игровые часы (с 07:35), время суток, сеть, счётчик дынь в инвентаре.
     /// </summary>
     public sealed class MobileHud : MonoBehaviour
     {
@@ -20,14 +21,52 @@ namespace Posht.UI
         [SerializeField] RectTransform bubble;
         [SerializeField] Text bubbleText;
         [SerializeField] float toastSeconds = 1.8f;
+        [Header("Этап 8: информационные блоки")]
+        [SerializeField] HudMiniMap miniMap;
+        [SerializeField] Text mapClock;
+        [SerializeField] Text barClock;
+        [SerializeField] Text barPhase;
+        [SerializeField] Text barNetwork;
+        [SerializeField] Image barNetworkIcon;
+        [Tooltip("Касание инфо-строки (сеть) — смена графического профиля (на телефоне нет F6).")]
+        [SerializeField] Button graphicsButton;
+
+        /// <summary>Игрок коснулся переключателя графики в инфо-строке.</summary>
+        public event Action GraphicsTapped;
+        [SerializeField] Text melonCount;
+        [SerializeField] Image melonIcon;
+        [SerializeField] float keyboardHintSeconds = 15f;
+        [Tooltip("Игровых минут за реальную секунду. Свет пока статичный (07:35), поэтому часы идут медленно.")]
+        [SerializeField] float gameMinutesPerSecond = 0.1f;
+
+        /// <summary>Старт игрового дня — 07:35 (бриф: утро).</summary>
+        public const float StartMinutes = 7 * 60 + 35;
 
         readonly List<IDisposable> _subs = new();
         float _toastUntil, _bubbleUntil;
         Transform _bubbleAnchor;
         Camera _camera;
+        Func<int> _melons;
+        float _startTime, _nextSlowUpdate;
+        int _shownMinute = -1, _shownMelons = -1;
+        bool _hintAutoHidden;
+        NetworkReachability _shownNet = (NetworkReachability)(-1);
 
-        public void Init(EventBus events, Transform playerHead, Camera camera)
+        /// <summary>Игровое время в минутах от полуночи.</summary>
+        public float GameMinutes => StartMinutes + (Time.time - _startTime) * gameMinutesPerSecond;
+
+        void OnGraphicsTapped() => GraphicsTapped?.Invoke();
+
+        public void Init(EventBus events, Transform playerHead, Camera camera, Transform player = null, Func<int> melonsInCart = null)
         {
+            _melons = melonsInCart;
+            if (graphicsButton)
+            {
+                graphicsButton.onClick.RemoveListener(OnGraphicsTapped);
+                graphicsButton.onClick.AddListener(OnGraphicsTapped);
+            }
+            _startTime = Time.time;
+            if (miniMap && player) miniMap.Init(player);
             foreach (var s in _subs) s.Dispose();
             _subs.Clear();
             _bubbleAnchor = playerHead;
@@ -65,9 +104,66 @@ namespace Posht.UI
             var kb = Keyboard.current;
             if (kb != null && kb.f1Key.wasPressedThisFrame && controlsRoot)
                 controlsRoot.SetActive(!controlsRoot.activeSelf);
+            if (kb != null && kb.hKey.wasPressedThisFrame && keyboardHint)
+                keyboardHint.SetActive(!keyboardHint.activeSelf);
+            if (!_hintAutoHidden && Time.time - _startTime > keyboardHintSeconds)
+            {
+                _hintAutoHidden = true;
+                if (keyboardHint) keyboardHint.SetActive(false);
+            }
             if (toast && toast.text.Length > 0 && Time.unscaledTime > _toastUntil)
                 toast.text = "";
+            if (Time.unscaledTime >= _nextSlowUpdate)
+            {
+                _nextSlowUpdate = Time.unscaledTime + 0.25f;
+                RefreshInfo();
+            }
         }
+
+        void RefreshInfo()
+        {
+            int minute = Mathf.FloorToInt(GameMinutes) % (24 * 60);
+            if (minute != _shownMinute)
+            {
+                _shownMinute = minute;
+                string hhmm = $"{minute / 60:00}:{minute % 60:00}";
+                if (mapClock) mapClock.text = hhmm;
+                if (barClock) barClock.text = hhmm;
+                if (barPhase) barPhase.text = PhaseName(minute);
+            }
+            var net = Application.internetReachability;
+            if (net != _shownNet)
+            {
+                _shownNet = net;
+                if (barNetwork) barNetwork.text = net switch
+                {
+                    NetworkReachability.ReachableViaLocalAreaNetwork => "Wi-Fi",
+                    NetworkReachability.ReachableViaCarrierDataNetwork => "Моб. сеть",
+                    _ => "Офлайн",
+                };
+                if (barNetworkIcon) barNetworkIcon.color = net == NetworkReachability.NotReachable
+                    ? new Color(1, 1, 1, 0.35f) : new Color(0.55f, 0.85f, 0.5f, 1f);
+            }
+            if (_melons != null)
+            {
+                int n = _melons();
+                if (n != _shownMelons)
+                {
+                    _shownMelons = n;
+                    if (melonCount) melonCount.text = n.ToString();
+                    if (melonIcon) melonIcon.color = new Color(1, 1, 1, n > 0 ? 1f : 0.35f);
+                }
+            }
+        }
+
+        public static string PhaseName(int minuteOfDay) => minuteOfDay switch
+        {
+            < 5 * 60 => "Ночь",
+            < 11 * 60 => "Утро",
+            < 17 * 60 => "День",
+            < 21 * 60 => "Вечер",
+            _ => "Ночь",
+        };
 
         void LateUpdate()
         {

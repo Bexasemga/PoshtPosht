@@ -1,0 +1,42 @@
+using NUnit.Framework;
+using Posht.Graphics;
+using UnityEngine;
+
+namespace Posht.Tests
+{
+    /// <summary>Этап 10: конфиг профилей LOW/MEDIUM/HIGH — есть, растут по качеству, Auto выбирает по памяти.</summary>
+    public class GraphicsConfigTests
+    {
+        [Test]
+        public void Config_HasThreeOrderedProfiles()
+        {
+            var c = GraphicsConfig.Load();
+            Assert.NotNull(c, "Resources/PoshtGraphicsConfig");
+            GraphicsProfile l = c.low, m = c.medium, h = c.high;
+            Assert.IsTrue(l && m && h, "три профиля");
+            Assert.IsTrue(l.pipeline && m.pipeline && h.pipeline, "у каждого свой URP-ассет");
+            Assert.AreNotSame(l.pipeline, h.pipeline);
+            Assert.Less(l.cameraFar, m.cameraFar); Assert.Less(m.cameraFar, h.cameraFar);
+            Assert.Less(l.lodBias, m.lodBias); Assert.Less(m.lodBias, h.lodBias);
+            Assert.Less(l.npcMaxActive, m.npcMaxActive); Assert.Less(m.npcMaxActive, h.npcMaxActive);
+            Assert.LessOrEqual(l.npcMaxActive, l.npcPoolSize);
+            Assert.IsFalse(l.bloom, "LOW без bloom");
+            Assert.AreEqual(30, l.targetFrameRate, "LOW — 30 FPS (бриф: бюджетные устройства)");
+            var lp = (UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)l.pipeline;
+            var hp = (UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)h.pipeline;
+            Assert.Less(lp.shadowDistance, hp.shadowDistance, "тени: LOW короче HIGH");
+            Assert.LessOrEqual(lp.renderScale, hp.renderScale);
+        }
+
+        [Test]
+        public void Auto_PicksByMemory()
+        {
+            var c = ScriptableObject.CreateInstance<GraphicsConfig>();
+            Assert.AreEqual(GraphicsTier.High, c.AutoTier(false, 2000), "ПК/редактор — HIGH");
+            Assert.AreEqual(GraphicsTier.Low, c.AutoTier(true, 3000));
+            Assert.AreEqual(GraphicsTier.Medium, c.AutoTier(true, 6000));
+            Assert.AreEqual(GraphicsTier.High, c.AutoTier(true, 8000));
+            Object.DestroyImmediate(c);
+        }
+    }
+}

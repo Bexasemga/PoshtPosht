@@ -16,8 +16,8 @@ namespace Posht.Gameplay.Cart
         [Tooltip("Точка рук относительно игрока: здесь держит ручки и носит товар")]
         public Vector3 handsLocal = new(0f, 0.85f, 0.45f);
         public float harnessedTurnMultiplier = 0.2f;
-        [Tooltip("Гружёная тачка трогается не рывком: разгон игрока ×k. Меньше ~0.35 — не хватает тяги закатить колесо R0.25 на бордюр 0.15")]
-        public float harnessedAccelerationMultiplier = 0.4f;
+        [Tooltip("Гружёная тачка трогается не рывком: разгон игрока ×k. Тачка 30 кг + 9 дынь: меньше ~0.8 — с полной загрузкой не хватает тяги закатить колесо R0.25 на бордюр 0.15 «в лоб»")]
+        public float harnessedAccelerationMultiplier = 1f;
         [Tooltip("Потеря скорости на кг груза")]
         public float slowdownPerKg = 0.006f;
         public float minSpeedMultiplier = 0.55f;

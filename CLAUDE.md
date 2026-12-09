@@ -42,7 +42,7 @@ Assets/Settings         — URP-ассеты из шаблона (PC_/Mobile_RPA
 
 ## Соглашения
 - 1 unit = 1 м, +Z = вперёд/север, pivot у основания. Именование ассетов: `SM_ M_ T_ P_ VFX_`, greybox-материалы `M_GB_*`.
-- **Сцены генерируются кодом.** `Chorsu.unity` и `Boot.unity` — производные: ручные правки теряются при `Generate Chorsu Greybox`. Меняем `ChorsuGreyboxBuilder` (вся раскладка — константы в начале файла). YAML сцен/префабов руками не редактируем.
+- **Сцены генерируются кодом.** `Chorsu.unity` и `Boot.unity` — производные: ручные правки теряются при `Tools/Posht/Generate Chorsu Scene`. Меняем `ChorsuGreyboxBuilder` (вся раскладка и коллайдеры — константы в начале файла) и `ChorsuArtDresser` (арт поверх greybox). Персонажи: `generate_characters.py` (ROSTER) + `generate_anims.py` → `export_assets.py -- characters anims`, затем `Tools/Posht/Art/Validate Characters + Showcase` (собирает `AC_Character.controller`). YAML сцен/префабов руками не редактируем.
 - Генерация детерминирована (`System.Random(42)`), ассеты (материалы, меш купола) перезаписываются с сохранением GUID.
 - Слои: Player 8, Cart 9, Cargo 10, NPC 11, Environment 12, Triggers 13 (`ProjectLayers`). Вся статика — Environment; NavMesh печётся по коллайдерам Environment.
 - Физика: fixed step 1/60 (в 6.x хранится рационально — см. `ProjectSetup`), solver 10/3. Матрица: Triggers↔{Triggers, Environment} и NPC↔{NPC, Environment} выключены.
@@ -85,3 +85,19 @@ Assets/Settings         — URP-ассеты из шаблона (PC_/Mobile_RPA
 - **«Пошт!»** (`PoshtShouter`, R 6 м, кулдаун 2.5 с) публикует `PoshtShouted`; `NpcStub` (NavMeshAgent) в радиусе оборачивается и отходит вбок с линии движения. Касание тачки/игрока → «отшатнулся» (наклон визуала). Ragdoll не используем.
 - Звука «Пошт!» пока нет (нет аудио-ассетов) — только бабл в HUD.
 - Критерий M2 закреплён тестом `CartTests.Careful_DeliversMelonsOverTwoCurbs` (3 угла бордюров, ≥5 из 6) и `Careless_ZigzagRun_SpillsMelons`. Любая правка параметров тачки/игрока — прогнать PlayMode.
+## Mac (основная машина с 2026-12-08)
+- Проект: `~/Projects/PoshtPosht`. Unity: `~/Downloads/6000.6.12f1/Unity.app/Contents/MacOS/Unity`. Blender: `/Applications/Blender.app/Contents/MacOS/Blender` (5.3).
+```bash
+U="$HOME/Downloads/6000.6.12f1/Unity.app/Contents/MacOS/Unity"; P="$HOME/Projects/PoshtPosht"
+"$U" -batchmode -projectPath "$P" -runTests -testPlatform EditMode -testResults "$P/results_EditMode.xml" -logFile test_EditMode.log
+"$U" -batchmode -projectPath "$P" -executeMethod Posht.EditorTools.Art.ArtImportCheck.RunBatch -logFile artcheck.log
+B=/Applications/Blender.app/Contents/MacOS/Blender
+cd "$P/BlenderScripts" && $B -b -P export_assets.py          # все модели -> FBX + palette.json
+cd "$P/BlenderScripts" && $B -b -P render_previews.py -- scene  # превью (products|cart|stall|character|scene)
+```
+
+## Арт-пайплайн (визуальный бриф)
+- Модели — только из `BlenderScripts/*.py` (bpy, headless). Руками в `.blend` не правим: правка = правка скрипта + `export_assets.py`.
+- Координаты в скриптах — Unity-метры через `posht_lib.U(x, y, z)` (Blender = (-x, -z, y)); FBX: -Z forward, Y up, bake space transform. Проверено `SM_AxisTest`.
+- Цвета — только `posht_lib.PALETTE` → материалы `M_PAL_*` (Unity подменяет `PAL_*` при импорте). Новый цвет = ключ в палитре + `Build Palette Materials`.
+- Визуал не меняет физику: размеры тачки/дыни/игрока задают фабрики (`CartRigFactory`, `CargoFactory`, `PlayerRigFactory`), модели подгоняются под них.

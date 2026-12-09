@@ -15,7 +15,8 @@ namespace Posht.EditorTools.Generators
 {
     /// <summary>
     /// Генераторы сцен. Сцены — производные артефакты: правки руками в Chorsu.unity
-    /// будут потеряны при перегенерации; меняйте код ChorsuGreyboxBuilder.
+    /// будут потеряны при перегенерации; меняйте код ChorsuGreyboxBuilder (раскладка, коллайдеры)
+    /// и ChorsuArtDresser (видимые модели из Blender).
     /// </summary>
     public static class ChorsuSceneGenerator
     {
@@ -26,12 +27,12 @@ namespace Posht.EditorTools.Generators
         public const string DomeMeshPath = GeneratedModels + "/SM_ChorsuDome.asset";
         public const string NavMeshPath = ScenesFolder + "/Chorsu/NavMesh-Chorsu.asset";
 
-        [MenuItem("Tools/Posht/Generate Chorsu Greybox", priority = 0)]
+        [MenuItem("Tools/Posht/Generate Chorsu Scene", priority = 0)]
         public static void GenerateChorsuMenu()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             GenerateChorsu();
-            EditorUtility.DisplayDialog("Posht", "Сцена Chorsu сгенерирована.\nPlay: WASD — идти, ПКМ + мышь — камера, F2 — свободная камера.", "OK");
+            EditorUtility.DisplayDialog("Posht", "Сцена Chorsu сгенерирована (greybox + арт).\nPlay: WASD — идти, ПКМ + мышь — камера, F2 — свободная камера.", "OK");
         }
 
         [MenuItem("Tools/Posht/Generate Boot Scene", priority = 1)]
@@ -42,9 +43,11 @@ namespace Posht.EditorTools.Generators
         }
 
         /// <summary>Для batchmode: -executeMethod Posht.EditorTools.Generators.ChorsuSceneGenerator.GenerateAll</summary>
+        [MenuItem("Tools/Posht/Generate All (profiles + Boot + Chorsu)", priority = -1)]
         public static void GenerateAll()
         {
             ProjectSetup.Apply();
+            GraphicsProfilesBuilder.Build(); // этап 10: профили LOW/MEDIUM/HIGH
             GenerateBoot();
             GenerateChorsu();
         }
@@ -59,10 +62,22 @@ namespace Posht.EditorTools.Generators
             var dome = SaveMesh(DomeMeshFactory.Create(ChorsuGreyboxBuilder.DomeRadius + 0.6f, ChorsuGreyboxBuilder.DomeHeight), DomeMeshPath);
 
             var result = new ChorsuGreyboxBuilder(palette, dome).Build();
+            // Арт-слой (этап 2 визуального брифа): до запекания NavMesh — у деревьев свои коллайдеры
+            Posht.EditorTools.Art.PaletteMaterials.BuildAndFixModels();
+            var art = ChorsuArtDresser.Dress(result.Root);
+            if (art.Missing.Count > 0) Debug.LogError("[ChorsuSceneGenerator] " + art);
+            else Debug.Log("[ChorsuSceneGenerator] " + art);
+            // Эталоны масштаба (капсула 1.75 м, кубы) нужны только серому прототипу — в игровом кадре их не видно
+            var ruler = result.Root.transform.Find("Ruler_Scale");
+            if (ruler) ruler.gameObject.SetActive(false);
             SetupLighting();
             SetupCamera(result.Spawn);
             BakeNavMesh(result.Root);
+            // Этап 8: мини-карта (вид сверху без игрока/NPC) и портрет героя для HUD — до сборки префаба HUD
+            Posht.EditorTools.UI.MobileHudBuilder.BakeMiniMap();
+            Posht.EditorTools.UI.MobileHudBuilder.RenderAvatar();
             ChorsuGameplayRigBuilder.Build(palette, result.Spawn, Camera.main);
+            ChorsuLightingSetup.BakeReflections(); // сцена собрана целиком — запекаем отражения рынка
 
             EditorSceneManager.SaveScene(scene, ChorsuScenePath);
             UpdateBuildSettings();
@@ -104,29 +119,8 @@ namespace Posht.EditorTools.Generators
             surface.AddData();
         }
 
-        static void SetupLighting()
-        {
-            // Рассвет над Чорсу: низкое тёплое солнце с востока
-            foreach (var go in SceneManager.GetActiveScene().GetRootGameObjects())
-            foreach (var l in go.GetComponentsInChildren<Light>())
-            {
-                if (l.type != LightType.Directional) continue;
-                l.name = "Sun_Dawn";
-                l.transform.rotation = Quaternion.Euler(28f, -65f, 0f);
-                l.color = new Color(1f, 0.86f, 0.70f);
-                l.intensity = 1.6f;
-                l.shadows = LightShadows.Soft;
-            }
-            RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.62f, 0.70f, 0.85f);
-            RenderSettings.ambientEquatorColor = new Color(0.75f, 0.66f, 0.58f);
-            RenderSettings.ambientGroundColor = new Color(0.32f, 0.28f, 0.24f);
-            RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = new Color(0.86f, 0.80f, 0.74f);
-            RenderSettings.fogStartDistance = 220f;
-            RenderSettings.fogEndDistance = 900f;
-        }
+        // Свет и атмосфера — этап 9 (ChorsuLightingSetup, меню Tools/Posht/Setup Lighting)
+        static void SetupLighting() => ChorsuLightingSetup.Apply();
 
         static void SetupCamera(Transform spawn)
         {

@@ -1,0 +1,106 @@
+using System;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace Posht.Graphics
+{
+    /// <summary>
+    /// Применяет графический профиль: URP-ассет (тени/MSAA/render scale/SSAO), LOD bias, дальность камеры и дымки,
+    /// bloom/виньетка в глобальном Volume, целевой FPS. Выбор игрока хранится в PlayerPrefs (F6 — переключить).
+    /// В редакторе исходные настройки качества возвращаются при выходе из Play Mode (QualitySettings — это настройки проекта).
+    /// </summary>
+    public static class GraphicsProfileService
+    {
+        public const string PrefsKey = "posht.graphics.tier";
+
+        public static GraphicsProfile Current { get; private set; }
+        public static event Action<GraphicsProfile> Changed;
+
+        static bool _saved;
+        static RenderPipelineAsset _origPipeline;
+        static float _origLodBias;
+        static VolumeProfile _runtimeVolumeProfile;
+
+        /// <summary>Стартовый уровень: выбор игрока → режим конфига → Auto.</summary>
+        public static GraphicsTier StartTier(GraphicsConfig config)
+        {
+            if (PlayerPrefs.HasKey(PrefsKey)) return (GraphicsTier)Mathf.Clamp(PlayerPrefs.GetInt(PrefsKey), 0, 2);
+            return config.startMode switch
+            {
+                GraphicsStartMode.Low => GraphicsTier.Low,
+                GraphicsStartMode.Medium => GraphicsTier.Medium,
+                GraphicsStartMode.High => GraphicsTier.High,
+                _ => config.AutoTier(Application.isMobilePlatform, SystemInfo.systemMemorySize),
+            };
+        }
+
+        public static GraphicsProfile ApplyStart()
+        {
+            var config = GraphicsConfig.Load();
+            if (!config) { Debug.LogWarning("[Graphics] нет Resources/PoshtGraphicsConfig — профиль не применён"); return null; }
+            return Apply(config.Get(StartTier(config)));
+        }
+
+        public static GraphicsProfile Apply(GraphicsProfile p, bool remember = false)
+        {
+            if (!p) return null;
+            SaveOriginals();
+            if (p.pipeline) QualitySettings.renderPipeline = p.pipeline;
+            QualitySettings.lodBias = p.lodBias;
+            Application.targetFrameRate = p.targetFrameRate;
+
+            var cam = Camera.main;
+            if (cam) cam.farClipPlane = p.cameraFar;
+            if (RenderSettings.fog)
+            {
+                RenderSettings.fogEndDistance = Mathf.Min(p.fogEnd, p.cameraFar - 5f);
+                RenderSettings.fogStartDistance = Mathf.Min(RenderSettings.fogStartDistance, RenderSettings.fogEndDistance * 0.5f);
+            }
+            ApplyVolume(p);
+
+            if (remember) { PlayerPrefs.SetInt(PrefsKey, (int)p.tier); PlayerPrefs.Save(); }
+            Current = p;
+            Changed?.Invoke(p);
+            return p;
+        }
+
+        static void ApplyVolume(GraphicsProfile p)
+        {
+            foreach (var vol in UnityEngine.Object.FindObjectsByType<Volume>(FindObjectsInactive.Exclude))
+            {
+                if (!vol.isGlobal || !vol.sharedProfile) continue;
+                // собственная копия профиля на время игры — ассет на диске не меняется
+                if (!vol.HasInstantiatedProfile()) _runtimeVolumeProfile = vol.profile;
+                var prof = vol.profile;
+                if (prof.TryGet<Bloom>(out var bloom)) bloom.active = p.bloom;
+                if (prof.TryGet<Vignette>(out var vignette)) vignette.active = p.vignette;
+            }
+        }
+
+        static void SaveOriginals()
+        {
+            if (_saved) return;
+            _saved = true;
+            _origPipeline = QualitySettings.renderPipeline;
+            _origLodBias = QualitySettings.lodBias;
+#if UNITY_EDITOR
+            Application.quitting += Restore;
+#endif
+        }
+
+        /// <summary>Вернуть настройки качества проекта (редактор: выход из Play Mode, тесты).</summary>
+        public static void Restore()
+        {
+            if (!_saved) return;
+            QualitySettings.renderPipeline = _origPipeline;
+            QualitySettings.lodBias = _origLodBias;
+            _saved = false;
+#if UNITY_EDITOR
+            Application.quitting -= Restore;
+#endif
+            if (_runtimeVolumeProfile) UnityEngine.Object.Destroy(_runtimeVolumeProfile);
+            Current = null;
+        }
+    }
+}

@@ -64,3 +64,16 @@ desktop.ini
 # Логи и результаты batchmode-запусков
 /*.log
 /results*.xml
+
+# Превью-рендеры Blender (пересоздаются render_previews.py)
+/Blender/Renders/
+
+# Python-кэш скриптов Blender
+__pycache__/
+
+# сборки игроков
+/Builds/
+
+# Android/Gradle build temp
+/.utmp/
+*.blend1

@@ -11,7 +11,10 @@
                        "Posht.Gameplay.Player",
                        "Unity.InputSystem",
                        "Posht.Gameplay.Cart",
-                       "Posht.Gameplay.Items"
+                       "Posht.Gameplay.Items",
+                       "Unity.RenderPipelines.Universal.Runtime",
+                       "Unity.RenderPipelines.Core.Runtime",
+                       "Posht.Graphics"
                    ],
     "includePlatforms":  [
                              "Editor"

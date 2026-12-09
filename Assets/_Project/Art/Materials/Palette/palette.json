@@ -1,0 +1,753 @@
+{
+ "atlas": {
+  "key": "Atlas",
+  "cell": 8,
+  "cols": 16,
+  "width": 128,
+  "height": 64
+ },
+ "colors": [
+  {
+   "key": "Turquoise",
+   "hex": "#168C91",
+   "roughness": 0.55,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Sand",
+   "hex": "#D5B98C",
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Terracotta",
+   "hex": "#B96C42",
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Gold",
+   "hex": "#E7C64B",
+   "roughness": 0.4,
+   "metallic": 0.6,
+   "emission": 0.0
+  },
+  {
+   "key": "Olive",
+   "hex": "#657B4D",
+   "roughness": 0.8,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Cream",
+   "hex": "#F0E7D5",
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "WoodDark",
+   "hex": "#493426",
+   "roughness": 0.8,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "MarketBlue",
+   "hex": "#397D9B",
+   "roughness": 0.75,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Orange",
+   "hex": "#D88735",
+   "roughness": 0.75,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "WoodMid",
+   "hex": "#7A5434",
+   "roughness": 0.8,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "WoodLight",
+   "hex": "#A87B4F",
+   "roughness": 0.8,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "CrateGreen",
+   "hex": "#4F6B3A",
+   "roughness": 0.8,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Metal",
+   "hex": "#5A5A5C",
+   "roughness": 0.45,
+   "metallic": 0.8,
+   "emission": 0.0
+  },
+  {
+   "key": "Rubber",
+   "hex": "#2B2826",
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "ClothWhite",
+   "hex": "#EDE4D0",
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "ClothYellow",
+   "hex": "#E3B53C",
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "ClothGreen",
+   "hex": "#5E8F45",
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "ClothRed",
+   "hex": "#C2492F",
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "ClothBlue",
+   "hex": "#2F5F9E",
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "ClothOrange",
+   "hex": "#DE7A2C",
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "MelonYellow",
+   "hex": "#E2B947",
+   "roughness": 0.7,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "MelonNet",
+   "hex": "#C9A04A",
+   "roughness": 0.8,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "WatermelonDark",
+   "hex": "#2E5A23",
+   "roughness": 0.55,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "WatermelonLight",
+   "hex": "#6E9A3E",
+   "roughness": 0.55,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Pomegranate",
+   "hex": "#A3222A",
+   "roughness": 0.45,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "PomegranateDark",
+   "hex": "#6E1820",
+   "roughness": 0.5,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Tomato",
+   "hex": "#D23B26",
+   "roughness": 0.35,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "AppleRed",
+   "hex": "#B8302A",
+   "roughness": 0.4,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "AppleGreen",
+   "hex": "#9DB840",
+   "roughness": 0.45,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Stem",
+   "hex": "#5B4A2A",
+   "roughness": 0.8,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Leaf",
+   "hex": "#4E7F32",
+   "roughness": 0.7,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Cucumber",
+   "hex": "#3E6B2F",
+   "roughness": 0.5,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "CucumberLight",
+   "hex": "#7FA04A",
+   "roughness": 0.6,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "GrapeGreen",
+   "hex": "#A9C25A",
+   "roughness": 0.35,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "GrapeDark",
+   "hex": "#4B2A4F",
+   "roughness": 0.35,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "PepperRed",
+   "hex": "#C8321E",
+   "roughness": 0.3,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "PepperYellow",
+   "hex": "#E9B42C",
+   "roughness": 0.3,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Kuraga",
+   "hex": "#E08A2E",
+   "roughness": 0.6,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Raisin",
+   "hex": "#5A3A22",
+   "roughness": 0.6,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "RaisinGold",
+   "hex": "#B98A3A",
+   "roughness": 0.6,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Walnut",
+   "hex": "#9A7148",
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Almond",
+   "hex": "#C49A6C",
+   "roughness": 0.8,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Date",
+   "hex": "#6B3A1E",
+   "roughness": 0.45,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "NonCrust",
+   "hex": "#C98B45",
+   "roughness": 0.8,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "NonCenter",
+   "hex": "#E8C68E",
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Kurt",
+   "hex": "#EFE9DA",
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "SpiceRed",
+   "hex": "#B8401F",
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "SpiceYellow",
+   "hex": "#D9A21B",
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Zira",
+   "hex": "#8A6A3E",
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Skin",
+   "hex": "#C98D64",
+   "roughness": 0.7,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "SkinShadow",
+   "hex": "#A9704C",
+   "roughness": 0.7,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Hair",
+   "hex": "#231A15",
+   "roughness": 0.8,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "ShirtCream",
+   "hex": "#E8DCC2",
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "VestBrown",
+   "hex": "#5C3D2A",
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Denim",
+   "hex": "#2D4A63",
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "CapGrey",
+   "hex": "#3B3B3D",
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "ShoeDark",
+   "hex": "#2A211C",
+   "roughness": 0.7,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "EyeDark",
+   "hex": "#1A1412",
+   "roughness": 0.5,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "HairGrey",
+   "hex": "#C9C4BA",
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "HairBrown",
+   "hex": "#5A3A26",
+   "roughness": 0.8,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "SkinLight",
+   "hex": "#E0AC85",
+   "roughness": 0.7,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "SkinDark",
+   "hex": "#9A6644",
+   "roughness": 0.7,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "PaveLight",
+   "hex": "#B89878",
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "PaveDark",
+   "hex": "#957A60",
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "BoardDark",
+   "hex": "#3A2614",
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "ChalkYellow",
+   "hex": "#F2C94C",
+   "roughness": 0.8,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "BulbGlow",
+   "hex": "#FFD28A",
+   "roughness": 0.3,
+   "metallic": 0.0,
+   "emission": 6.0
+  },
+  {
+   "key": "Burlap",
+   "hex": "#B79567",
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "LeafBright",
+   "hex": "#74A83C",
+   "roughness": 0.7,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "LeafDeep",
+   "hex": "#2F5A2A",
+   "roughness": 0.75,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Soil",
+   "hex": "#5A4230",
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "RoseRed",
+   "hex": "#C42A3C",
+   "roughness": 0.6,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "RosePink",
+   "hex": "#E57F98",
+   "roughness": 0.6,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Concrete",
+   "hex": "#B3AA9B",
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "ConcreteDark",
+   "hex": "#8A8173",
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "AryqWater",
+   "hex": "#3E8C8E",
+   "roughness": 0.1,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "CastIron",
+   "hex": "#2F3336",
+   "roughness": 0.55,
+   "metallic": 0.5,
+   "emission": 0.0
+  },
+  {
+   "key": "GlassDark",
+   "hex": "#3B5866",
+   "roughness": 0.15,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "PigeonGrey",
+   "hex": "#8D949E",
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Navvot",
+   "hex": "#EBCB7E",
+   "roughness": 0.25,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Halva",
+   "hex": "#C9A67C",
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Honey",
+   "hex": "#E09B1E",
+   "roughness": 0.25,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Clay",
+   "hex": "#C4946A",
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "ClayDark",
+   "hex": "#7C4F35",
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "SamsaCrust",
+   "hex": "#D9A24F",
+   "roughness": 0.7,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "PlovRice",
+   "hex": "#E3BD72",
+   "roughness": 0.8,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Carrot",
+   "hex": "#E46F24",
+   "roughness": 0.6,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Copper",
+   "hex": "#B8683C",
+   "roughness": 0.35,
+   "metallic": 0.7,
+   "emission": 0.0
+  },
+  {
+   "key": "Porcelain",
+   "hex": "#F5F2EA",
+   "roughness": 0.3,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Cobalt",
+   "hex": "#24479A",
+   "roughness": 0.3,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Bordo",
+   "hex": "#7D1F2C",
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "RishtanTurq",
+   "hex": "#1FA3AE",
+   "roughness": 0.3,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "AdrasPink",
+   "hex": "#D8457E",
+   "roughness": 0.6,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "AdrasPurple",
+   "hex": "#6E3D8E",
+   "roughness": 0.6,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "DoppiBlack",
+   "hex": "#1D1B1E",
+   "roughness": 0.8,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Silver",
+   "hex": "#C8CCD2",
+   "roughness": 0.3,
+   "metallic": 0.9,
+   "emission": 0.0
+  },
+  {
+   "key": "Velvet",
+   "hex": "#5E1222",
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Glint",
+   "hex": "#E4F3F5",
+   "roughness": 0.1,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Leather",
+   "hex": "#6E3D24",
+   "roughness": 0.7,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Stone",
+   "hex": "#8A8780",
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Kazy",
+   "hex": "#74372A",
+   "roughness": 0.55,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Pistachio",
+   "hex": "#9DB65A",
+   "roughness": 0.75,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Hazelnut",
+   "hex": "#8B5A33",
+   "roughness": 0.7,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Seeds",
+   "hex": "#3B3836",
+   "roughness": 0.8,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "FlowerPurple",
+   "hex": "#8E56B8",
+   "roughness": 0.7,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Rope",
+   "hex": "#C8AE7C",
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emission": 0.0
+  }
+ ]
+}

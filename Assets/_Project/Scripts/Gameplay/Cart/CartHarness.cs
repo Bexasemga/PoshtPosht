@@ -85,6 +85,7 @@ namespace Posht.Gameplay.Cart
             _joint.targetRotation = Quaternion.identity;
             _engage = 0f;
             ApplyDrives(0.1f);
+            if (TryGetComponent<CartPhysics>(out var phys)) phys.Harnessed = true;
             _stretchTime = 0f;
         }
 
@@ -101,6 +102,7 @@ namespace Posht.Gameplay.Cart
             if (_joint == null) return;
             Destroy(_joint);
             _joint = null;
+            if (TryGetComponent<CartPhysics>(out var phys)) phys.Harnessed = false;
             _player = null;
             Released?.Invoke(brokeAway);
         }

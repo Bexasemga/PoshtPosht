@@ -40,9 +40,9 @@ namespace Posht.Tests
         }
 
         [TearDown]
-        public void TearDown() => Object.Destroy(_world);
+        public void TearDown() => Object.DestroyImmediate(_world); // сразу: иначе мир живёт кадр в следующем тесте
 
-        NpcStub SpawnNpc(string name, Vector3 local)
+        MarketNpc SpawnNpc(string name, Vector3 local)
         {
             var go = new GameObject(name) { layer = ProjectLayers.NPC };
             go.transform.SetParent(_world.transform);
@@ -55,7 +55,7 @@ namespace Posht.Tests
             var agent = go.AddComponent<NavMeshAgent>();
             agent.radius = 0.35f;
             agent.speed = 1.2f;
-            var npc = go.AddComponent<NpcStub>();
+            var npc = go.AddComponent<MarketNpc>();
             npc.Init(_events, 1);
             return npc;
         }

@@ -26,8 +26,8 @@ namespace Posht.Gameplay.Cart
         public float suspensionTravel = 0.2f;
 
         [Header("Подвеска (апгрейд «подвеска»)")]
-        public float stiffness = 3000f;
-        public float damping = 280f;
+        public float stiffness = 5000f;   // под массу 30 кг + до 9 дынь: покой ≈ 0.06 м сжатия
+        public float damping = 480f;
         [Tooltip("Ограничение скорости сжатия для демпфера, м/с: удар о бордюр не превращается в катапульту")]
         public float maxCompressionSpeed = 2.5f;
         [Tooltip("Радиус сферы-«щупа» относительно радиуса колеса")]
@@ -39,6 +39,20 @@ namespace Posht.Gameplay.Cart
         [Range(0, 1)] public float grip = 0.85f;
         public float frictionMu = 1.0f;
         public float rollingResistance = 0.03f;
+
+        [Header("Устойчивость")]
+        [Tooltip("Жёсткость стабилизатора крена, Н·м/рад: мягко возвращает тачку на оба колеса")]
+        public float antiRollStiffness = 1600f;
+        public float antiRollDamping = 220f;
+        [Tooltip("Крен, после которого стабилизатор сдаётся и тачка честно опрокидывается, градусы")]
+        public float antiRollMaxAngle = 35f;
+        [Tooltip("Доп. прижим, пока колесо в воздухе (доля g): тачка не «летит» после кочки")]
+        public float airborneExtraGravity = 0.8f;
+        [Tooltip("«Ручник» отпущенной тачки: коэффициент трения колёс вдоль хода. 0.5 держит тачку на склоне до ~25°")]
+        public float parkedBrakeMu = 0.5f;
+
+        /// <summary>Тачка в руках игрока — ручник снят. Ставит CartHarness.</summary>
+        public bool Harnessed { get; set; }
 
         [Header("Масса")]
         public Vector3 centerOfMassLocal = new(0f, 0.3f, 0.05f);
@@ -127,11 +141,41 @@ namespace Posht.Gameplay.Cart
                 Vector3 fwd = Vector3.ProjectOnPlane(transform.forward, hit.normal).normalized;
                 Vector3 right = Vector3.Cross(hit.normal, fwd);
                 float lateral = SuspensionMath.LateralForce(Vector3.Dot(v, right), massShare, dt, grip, normal, frictionMu);
-                float rolling = SuspensionMath.RollingResistance(Vector3.Dot(v, fwd), normal, rollingResistance);
+                float vFwd = Vector3.Dot(v, fwd);
+                // Отпущенная тачка — на ручнике: гасим продольную скорость плавно (как боковое трение), без «дребезга» знака
+                float rolling = Harnessed
+                    ? SuspensionMath.RollingResistance(vFwd, normal, rollingResistance)
+                    : SuspensionMath.LateralForce(vFwd, massShare, dt, 0.5f, normal, parkedBrakeMu);
                 _rb.AddForceAtPosition(right * lateral + fwd * rolling, hit.point);
             }
 
+            Stabilize();
             ForwardSpeed = Vector3.Dot(_rb.linearVelocity, transform.forward);
+        }
+
+        /// <summary>
+        /// Стабилизатор крена (как торсион у телеги) и прижим в воздухе. Тангаж не трогаем: его задают ручки и ножки.
+        /// После antiRollMaxAngle тачка опрокидывается честно — небрежность всё ещё наказуема.
+        /// </summary>
+        void Stabilize()
+        {
+            // Только в руках: отпущенная тачка стоит на 4 опорах (колёса + ножки), и стабилизатор там
+            // раскачивал её с боку на бок, «споря» с жёсткими контактами ножек.
+            if (!Harnessed) return;
+            float roll = RollDeg;
+            if (Mathf.Abs(roll) < antiRollMaxAngle)
+            {
+                Vector3 fwd = transform.forward;
+                // Сила слабеет к пределу: без «стены» на 35°
+                float fade = 1f - Mathf.Abs(roll) / antiRollMaxAngle;
+                float rate = Vector3.Dot(_rb.angularVelocity, fwd);
+                float torque = antiRollStiffness * roll * Mathf.Deg2Rad * (0.4f + 0.6f * fade) - antiRollDamping * rate;
+                _rb.AddTorque(fwd * torque);
+            }
+            // Прижим только в упряжке и когда оба колеса в воздухе: у стоящей на ножках тачки колесо может
+            // мигать «есть контакт / нет», и переключение силы раскачивало бы груз.
+            if (Harnessed && GroundedWheels == 0)
+                _rb.AddForce(Physics.gravity * airborneExtraGravity, ForceMode.Acceleration);
         }
 
         void Update()

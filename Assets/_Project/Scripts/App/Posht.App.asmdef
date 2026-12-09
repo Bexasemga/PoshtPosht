@@ -10,7 +10,8 @@
                        "Posht.Gameplay.Cart",
                        "Posht.Gameplay.Items",
                        "Posht.Gameplay.NPC",
-                       "Unity.InputSystem"
+                       "Unity.InputSystem",
+                       "Posht.Graphics"
                    ],
     "autoReferenced":  true
 }

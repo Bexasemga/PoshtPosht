@@ -5,14 +5,16 @@ namespace Posht.Gameplay.Cart
 {
     /// <summary>
     /// Сборка двухколёсной тачки (pivot — на земле между колёсами, +Z вперёд, игрок толкает сзади).
-    /// Размеры: платформа 0.8×1.3 м на высоте 0.5, низкие борта 0.07 м, колёса R 0.25, ручки назад-вверх до хвата на 0.85 м.
+    /// Размеры: платформа 0.8×1.3 м на высоте 0.5, решётчатые борта 0.26 м, колёса R 0.25, ручки назад-вверх до хвата на 0.85 м.
+    /// Масса 30 кг (была 18): тяжёлая деревянная арба не «порхает» на кочках и не опрокидывается от каждого толчка.
     /// Используется генератором префаба и PlayMode-тестами.
     /// </summary>
     public static class CartRigFactory
     {
-        public const float Mass = 18f;
+        public const float Mass = 30f;
         public const float PlatformY = 0.5f;
-        public const float BoardHeight = 0.07f;
+        /// <summary>Высота бортов над платформой: держат нижний ряд и половину верхнего ряда дынь.</summary>
+        public const float BoardHeight = 0.26f;
 
         public sealed class Materials
         {
@@ -29,8 +31,8 @@ namespace Posht.Gameplay.Cart
             root.layer = ProjectLayers.Cart;
             var rb = root.AddComponent<Rigidbody>();
             rb.mass = Mass;
-            rb.linearDamping = 0.05f;
-            rb.angularDamping = 0.5f;
+            rb.linearDamping = 0.08f;
+            rb.angularDamping = 1.2f;
             rb.interpolation = RigidbodyInterpolation.Interpolate;
             rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
 
@@ -67,7 +69,7 @@ namespace Posht.Gameplay.Cart
                 new CartPhysics.Wheel { attachLocal = new Vector3(-0.48f, attachY, wheelZ), visual = WheelVisual(root, "Wheel_L", m.Wheel) },
                 new CartPhysics.Wheel { attachLocal = new Vector3(0.48f, attachY, wheelZ), visual = WheelVisual(root, "Wheel_R", m.Wheel) },
             };
-            phys.centerOfMassLocal = new Vector3(0f, 0.32f, 0.05f);
+            phys.centerOfMassLocal = new Vector3(0f, 0.28f, 0.05f); // почти на оси колёс: устойчиво и не клюёт
             // Визуал колёс в покое (в Play их двигает CartPhysics.Update): ось на высоте радиуса
             foreach (var w in phys.wheels) w.visual.localPosition = new Vector3(w.attachLocal.x, phys.wheelRadius, w.attachLocal.z);
 
