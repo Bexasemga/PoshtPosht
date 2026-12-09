@@ -46,6 +46,12 @@ namespace Posht.Tests
             var cam = Camera.main;
             Assert.NotNull(cam);
 
+            // Тачка на спауне стоит прямо перед игроком (по дизайну — взять за ручки). С массой 30 кг и ручником
+            // её уже не растолкать, а этот тест — про бег и камеру: убираем тачку с дороги.
+            var cartGo = GameObject.Find("P_Cart");
+            if (cartGo != null) cartGo.SetActive(false);
+            foreach (var item in Object.FindObjectsByType<Posht.Gameplay.Items.CargoItem>(FindObjectsSortMode.None)) item.gameObject.SetActive(false);
+
             // Подменяем ввод: «вперёд» в мировых осях курсом на купол
             var input = new FakeInput();
             motor.Init(input, null);
@@ -68,6 +74,9 @@ namespace Posht.Tests
             }
 
             float travelled = Vector3.Distance(Flat(start), Flat(motor.transform.position));
+            Debug.Log($"[Smoke] start {start} end {motor.transform.position} frames {Time.frameCount} grounded {motor.IsGrounded}");
+            foreach (var hit in Physics.OverlapSphere(motor.transform.position + Vector3.up * 0.9f, 1.5f, ~0, QueryTriggerInteraction.Ignore))
+                Debug.Log($"[Smoke] рядом: {hit.name} layer {hit.gameObject.layer} parent {hit.transform.parent?.name} {hit.bounds.center} {hit.bounds.size}");
             Assert.Greater(travelled, 18f, "Пробежал от метро к куполу (через бордюр)");
             Assert.Greater(minCamDist, 1.5f, "Камера не впритык к голове");
             Assert.Less(maxCamDist, 10f, "Камера не отстала");

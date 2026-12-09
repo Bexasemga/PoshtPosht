@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-09 05:50:21Z" end-time="2026-12-09 05:50:28Z" duration="7.4277545">
+  <test-suite type="TestSuite" id="1043" name="POSHT-POSHT! Chorsu" fullname="POSHT-POSHT! Chorsu" runstate="Runnable" testcasecount="24" result="Failed" site="Child" start-time="2026-12-09 05:50:21Z" end-time="2026-12-09 05:50:28Z" duration="7.427755" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1080" name="Posht.Tests.PlayMode.dll" fullname="/Users/macbook/Projects/PoshtPosht/Library/ScriptAssemblies/Posht.Tests.PlayMode.dll" runstate="Runnable" testcasecount="24" result="Failed" site="Child" start-time="2026-12-09 05:50:21Z" end-time="2026-12-09 05:50:28Z" duration="7.423229" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="24540" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1081" name="Posht" fullname="Posht" runstate="Runnable" testcasecount="24" result="Failed" site="Child" start-time="2026-12-09 05:50:21Z" end-time="2026-12-09 05:50:28Z" duration="7.422496" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="SetUpFixture" id="1079" name="Tests" fullname="Posht.Tests.TestRunSetup" classname="Posht.Tests.TestRunSetup" runstate="Runnable" testcasecount="24" result="Failed" site="Child" start-time="2026-12-09 05:50:21Z" end-time="2026-12-09 05:50:28Z" duration="7.421592" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestFixture" id="1059" name="ChorsuSceneSmokeTests" fullname="Posht.Tests.ChorsuSceneSmokeTests" classname="Posht.Tests.ChorsuSceneSmokeTests" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-12-09 05:50:21Z" end-time="2026-12-09 05:50:28Z" duration="7.418391" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-case id="1060" name="Chorsu_PlayerRunsToDome_CameraFollows" fullname="Posht.Tests.ChorsuSceneSmokeTests.Chorsu_PlayerRunsToDome_CameraFollows" methodname="Chorsu_PlayerRunsToDome_CameraFollows" classname="Posht.Tests.ChorsuSceneSmokeTests" runstate="Runnable" seed="1209480575" result="Failed" start-time="2026-12-09 05:50:21Z" end-time="2026-12-09 05:50:28Z" duration="7.409402" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <failure>
+                <message><![CDATA[  Пробежал от метро к куполу (через бордюр)
+  Expected: greater than 18.0f
+  But was:  5.92517567f
+]]></message>
+                <stack-trace><![CDATA[at Posht.Tests.ChorsuSceneSmokeTests+<Chorsu_PlayerRunsToDome_CameraFollows>d__2.MoveNext () [0x0039e] in /Users/macbook/Projects/PoshtPosht/Assets/_Project/Tests/PlayMode/ChorsuSceneSmokeTests.cs:74
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__8.MoveNext () [0x0003a] in ./Library/PackageCache/com.unity.test-framework@2722643cd836/UnityEngine.TestRunner/NUnitExtensions/Attributes/TestEnumerator.cs:52
+]]></stack-trace>
+              </failure>
+              <output><![CDATA[Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+[Smoke] start (25.00, 0.00, 91.00) end (23.43, 0.00, 85.29) frames 409 grounded True
+[Smoke] рядом: Ground_Asphalt layer 12 parent Ground (0.00, -0.25, 0.00) (300.00, 0.50, 300.00)
+[Smoke] рядом: P_Player layer 8 parent  (23.43, 0.88, 85.29) (0.60, 1.75, 0.60)
+[Smoke] рядом: Board_B layer 9 parent P_Cart (23.27, 1.28, 84.76) (0.84, 0.04, 0.48)
+[Smoke] рядом: Leg_L layer 9 parent P_Cart (23.64, 1.21, 84.96) (0.13, 0.06, 0.28)
+[Smoke] рядом: Leg_R layer 9 parent P_Cart (23.07, 1.21, 85.12) (0.13, 0.06, 0.28)
+[Smoke] рядом: Platform layer 9 parent P_Cart (23.32, 0.65, 84.92) (0.79, 1.30, 0.31)
+[Smoke] рядом: Board_R layer 9 parent P_Cart (22.91, 0.65, 84.88) (0.11, 1.31, 0.29)
+[Smoke] рядом: Board_L layer 9 parent P_Cart (23.65, 0.65, 84.67) (0.11, 1.31, 0.29)
+[Smoke] рядом: Board_F layer 9 parent P_Cart (23.28, 0.01, 84.79) (0.84, 0.04, 0.48)
+[Smoke] рядом: NoseBumper layer 9 parent P_Cart (23.35, 0.04, 85.03) (0.63, 0.06, 0.36)
+[Smoke] рядом: Melon_0 layer 10 parent  (23.41, 0.12, 84.50) (0.27, 0.24, 0.31)
+[Smoke] рядом: Melon_1 layer 10 parent  (23.18, 0.12, 84.20) (0.32, 0.24, 0.25)
+Saving results to: /Users/macbook/Library/Application Support/Posht/POSHT-POSHT! Chorsu/TestResults.xml
+]]></output>
+            </test-case>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-09 23:58:18Z" end-time="2026-12-09 23:58:37Z" duration="19.035507">
+  <test-suite type="TestSuite" id="1043" name="POSHT-POSHT! Chorsu" fullname="POSHT-POSHT! Chorsu" runstate="Runnable" testcasecount="24" result="Passed" start-time="2026-12-09 23:58:18Z" end-time="2026-12-09 23:58:37Z" duration="19.035507" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <test-suite type="Assembly" id="1080" name="Posht.Tests.PlayMode.dll" fullname="/Users/macbook/Projects/PoshtPosht/Library/ScriptAssemblies/Posht.Tests.PlayMode.dll" runstate="Runnable" testcasecount="24" result="Passed" start-time="2026-12-09 23:58:18Z" end-time="2026-12-09 23:58:37Z" duration="19.019617" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="26449" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <test-suite type="TestSuite" id="1081" name="Posht" fullname="Posht" runstate="Runnable" testcasecount="24" result="Passed" start-time="2026-12-09 23:58:18Z" end-time="2026-12-09 23:58:37Z" duration="19.016570" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="SetUpFixture" id="1079" name="Tests" fullname="Posht.Tests.TestRunSetup" classname="Posht.Tests.TestRunSetup" runstate="Runnable" testcasecount="24" result="Passed" start-time="2026-12-09 23:58:18Z" end-time="2026-12-09 23:58:37Z" duration="19.013735" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestFixture" id="1067" name="NpcCrowdTests" fullname="Posht.Tests.NpcCrowdTests" classname="Posht.Tests.NpcCrowdTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-09 23:58:18Z" end-time="2026-12-09 23:58:37Z" duration="19.006050" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-case id="1068" name="Crowd_LivesAroundPlayer_BrowsesStalls_PoolKeepsCount" fullname="Posht.Tests.NpcCrowdTests.Crowd_LivesAroundPlayer_BrowsesStalls_PoolKeepsCount" methodname="Crowd_LivesAroundPlayer_BrowsesStalls_PoolKeepsCount" classname="Posht.Tests.NpcCrowdTests" runstate="Runnable" seed="1647251783" result="Passed" start-time="2026-12-09 23:58:18Z" end-time="2026-12-09 23:58:37Z" duration="18.981621" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+Failed to create agent because there is no valid NavMesh
+[Crowd] активных 22, у прилавков побывали 14 раз, разговоров 2, идут одновременно до 21, продавец говорил: True
+[Crowd] в игровом кадре NPC: 10
+Saving results to: /Users/macbook/Library/Application Support/Posht/POSHT-POSHT! Chorsu/TestResults.xml
+]]></output>
+            </test-case>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

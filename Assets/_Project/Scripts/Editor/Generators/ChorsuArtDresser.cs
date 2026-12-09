@@ -30,10 +30,10 @@ namespace Posht.EditorTools.Generators
 
         public sealed class Report
         {
-            public int Placed, Hidden, Facades, Trees, Stalls;
+            public int Placed, Hidden, Facades, Trees, Stalls, Props;
             public readonly List<string> Missing = new();
             public override string ToString() =>
-                $"арт: размещено {Placed}, спрятано рендеров greybox {Hidden}, модулей фасадов {Facades}, деревьев {Trees}, прилавков {Stalls}" +
+                $"арт: размещено {Placed}, спрятано рендеров greybox {Hidden}, модулей фасадов {Facades}, деревьев {Trees}, прилавков {Stalls}, декора {Props}" +
                 (Missing.Count > 0 ? $"; НЕТ МОДЕЛЕЙ: {string.Join(", ", Missing)}" : "");
         }
 
@@ -84,6 +84,9 @@ namespace Posht.EditorTools.Generators
             trees.SetParent(art, false);
             foreach (var (pos, kind) in TreeSpots())
                 if (PlaceTree(kind, pos, (float)rng.NextDouble() * 360f, trees, rep)) rep.Trees++;
+
+            // --- декор (растения, фонари, ярмарка, оптовка, жизнь): свои коллайдеры, до запекания NavMesh
+            ChorsuPropsDresser.Dress(art, rep);
 
             SetStatic(art.gameObject);
             return rep;
@@ -137,18 +140,19 @@ namespace Posht.EditorTools.Generators
 
         static readonly Dictionary<string, string[]> RingTypes = new()
         {
-            { "Ring_Center", new[] { "Spice", "DriedFruit" } },
-            { "Ring_Inner", new[] { "DriedFruit", "Spice", "Bread" } },
-            { "Ring_Middle", new[] { "Fruit", "Vegetable", "DriedFruit", "Textile" } },
-            { "Ring_Outer", new[] { "Vegetable", "Fruit", "Bread", "Spice" } },
+            // под куполом — «дорогой» центр: сладости, мёд, специи; молочка и казы — во внутреннем кольце
+            { "Ring_Center", new[] { "Spice", "DriedFruit", "Sweets", "Honey" } },
+            { "Ring_Inner", new[] { "DriedFruit", "Spice", "Bread", "Sweets", "Dairy", "Honey" } },
+            { "Ring_Middle", new[] { "Fruit", "Vegetable", "DriedFruit", "Textile", "Dairy", "Jewelry" } },
+            { "Ring_Outer", new[] { "Vegetable", "Fruit", "Bread", "Spice", "Samsa", "Flowers" } },
         };
 
         static readonly Dictionary<string, string[]> RowTypes = new()
         {
-            { "Rows_FruitsVeg", new[] { "Fruit", "Vegetable" } },
-            { "Rows_Non", new[] { "Bread", "Bread", "DriedFruit" } },
-            { "Rows_Dishes", new[] { "Spice", "DriedFruit" } }, // модели посуды — позже
-            { "Rows_Textiles", new[] { "Textile", "Textile", "Spice" } },
+            { "Rows_FruitsVeg", new[] { "Fruit", "Vegetable", "Fruit", "MelonPile", "Flowers" } },
+            { "Rows_Non", new[] { "Bread", "Bread", "Samsa", "Plov", "Chaikhana", "Sweets" } },
+            { "Rows_Dishes", new[] { "Ceramics", "Copper", "Knives", "Ceramics", "Copper" } },
+            { "Rows_Textiles", new[] { "Textile", "Suzani", "Adras", "Hats", "Jewelry" } },
         };
 
         /// <summary>Кольца под куполом: прилавок 3.0 м на месте каждого Counter, лицом к центру.</summary>
@@ -252,7 +256,7 @@ namespace Posht.EditorTools.Generators
         }
 
         // ================================================================= утилиты
-        static GameObject Place(string path, Transform parent, Vector3 pos, float yaw, Report rep)
+        internal static GameObject Place(string path, Transform parent, Vector3 pos, float yaw, Report rep)
         {
             var src = AssetDatabase.LoadAssetAtPath<GameObject>(path);
             if (src == null)
