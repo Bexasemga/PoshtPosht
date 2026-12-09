@@ -414,7 +414,7 @@ def b_chaikhana(st, col, W, lod, rnd):
                 st.obox((x, 2.34, z), (0.24, 0.12, 0.24), "WoodDark")
     st.obox((0, 2.47, 0.25), (W, 0.14, 0.14), "WoodDark")
     st.obox((0, 2.47, -1.22), (W, 0.14, 0.14), "WoodDark")
-    st.obox((0, 2.58, -0.48), (W + 0.2, 0.08, 1.95), "WoodMid")  # крыша-настил
+    st.obox((0, 2.58, -0.43), (W + 0.2, 0.08, 1.84), "WoodMid")  # крыша-настил
     if lod < 2:
         st.obox((0, 2.58, 0.5), (W + 0.22, 0.14, 0.03), "Turquoise")  # фриз
         st.obox((0, 2.66, 0.51), (W + 0.24, 0.03, 0.03), "Gold")
@@ -424,7 +424,7 @@ def b_chaikhana(st, col, W, lod, rnd):
                 x = -W / 2 + 0.12 + i * 0.25
                 plane_ngon(st, V(x, 2.58, 0.516), 0.04, 4, ("Cream", "ClothRed")[i % 2], off=0.002)
             for i in range(7):  # балки-васса под крышей
-                st.obox((-W / 2 + W * (i + 0.5) / 7, 2.51, -0.48), (0.05, 0.05, 1.85), "WoodDark")
+                st.obox((-W / 2 + W * (i + 0.5) / 7, 2.51, -0.45), (0.05, 0.05, 1.75), "WoodDark")
     # топчан во всю ширину
     x0, x1, z0, z1, py = -W / 2 + 0.18, W / 2 - 0.18, 0.08, -1.12, 0.42
     xc, zc, w, d = 0, (z0 + z1) / 2, x1 - x0, z0 - z1
@@ -814,7 +814,7 @@ def b_jewelry(st, col, W, lod, rnd):
         if lod < 2:
             plane_slab(st, [(-zf - 0.15, 2.3), (-zb, 2.5), (-zb, 2.42), (-zf - 0.15, 2.22)], V(x, 0, 0), ry(90), "Turquoise", 0.07)
     roof_R = rx(math.degrees(math.atan2(0.2, zf + 0.15 - zb)))
-    st.obox((0, 2.47, (zf + zb) / 2 + 0.05), (W + 0.1, 0.06, zf - zb + 0.45), "Turquoise", roof_R)
+    st.obox((0, 2.47, (zf + zb) / 2 + 0.07), (W + 0.1, 0.06, zf - zb + 0.43), "Turquoise", roof_R)
     if lod < 2:
         st.obox((0, 2.27, zf + 0.37), (W + 0.12, 0.14, 0.04), "Gold")
         if lod == 0:
@@ -922,9 +922,9 @@ def b_jewelry(st, col, W, lod, rnd):
 # ===================================================================== 10 Knives (Чуст)
 def b_knives(st, col, W, lod, rnd):
     # зонт на консоли: стойка сзади, кронштейн, восьмигранный купол
-    pz, cz, cy = -1.25, -0.4, 2.35
+    pz, cz, cy = -1.1, -0.4, 2.35
     rod(st, V(0, 0, pz), V(0, 2.6, pz), 0.03, 6, "Metal")
-    st.obox((0, 0.03, pz), (0.5, 0.06, 0.5), "WoodDark")
+    st.obox((0, 0.03, pz), (0.5, 0.06, 0.48), "WoodDark")
     rod(st, V(0, 2.6, pz), V(0, 2.78, cz), 0.022, 5, "Metal")
     if lod < 2:
         rod(st, V(0, 2.1, pz), V(0, 2.6, pz + 0.5), 0.015, 4, "Metal")
@@ -1003,7 +1003,7 @@ def b_dairy(st, col, W, lod, rnd):
     # крытый прилавок: стойки, сплошная скатная крыша, кремовая задняя стенка, крюки с казы
     posts(st, W, lod, beam=False)
     R = rx(math.degrees(math.atan2(0.4, 1.95)))
-    st.obox((0, 2.55, -0.45), (W + 0.16, 0.07, 2.05), "MarketBlue", R)
+    st.obox((0, 2.55, -0.39), (W + 0.16, 0.07, 1.9), "MarketBlue", R)
     if lod < 2:
         st.obox((0, 2.38, 0.56), (W + 0.18, 0.16, 0.04), "Cream")
         if lod == 0:
@@ -1305,8 +1305,8 @@ def b_melonpile(st, col, W, lod, rnd):
     # стойка-«гамак» сзади: А-рамы, перекладина, провисшая сетка с дынями
     fz = -1.1
     for x in (-W / 2 + 0.06, W / 2 - 0.06):
-        rod(st, V(x, 0, fz + 0.25), V(x, 1.75, fz), 0.03, (5, 4, 4)[lod], "WoodDark")
-        rod(st, V(x, 0, fz - 0.25), V(x, 1.75, fz), 0.03, (5, 4, 4)[lod], "WoodDark")
+        rod(st, V(x, 0, fz + 0.22), V(x, 1.75, fz), 0.03, (5, 4, 4)[lod], "WoodDark")
+        rod(st, V(x, 0, fz - 0.21), V(x, 1.75, fz), 0.03, (5, 4, 4)[lod], "WoodDark")
     rod(st, V(-W / 2 + 0.04, 1.72, fz), V(W / 2 - 0.04, 1.72, fz), 0.03, (6, 4, 4)[lod], "WoodMid")
     nh = 2
     hw = (W - 0.3) / nh
