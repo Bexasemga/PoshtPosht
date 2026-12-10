@@ -4,24 +4,25 @@
 этапы M0–M8, после каждого — стоп и отчёт. История этапов — в `DEVLOG.md`.
 
 ## Окружение
-- Unity **6000.6.12f1** (`C:\Program Files\Unity\Hub\Editor\6000.6.12f1\Editor\Unity.exe`), URP 17.6, Input System 1.20 (только новый ввод).
+- Unity **6000.6.12f1** (Mac: `~/Downloads/6000.6.12f1/Unity.app/Contents/MacOS/Unity`), URP 17.6, Input System 1.20 (только новый ввод).
 - Пакеты (ставятся `Tools/Posht/Setup/Install Packages`, не правкой manifest.json руками):
   Cinemachine 6.6 (наследник CM3, namespace `Unity.Cinemachine`), ProBuilder 6.1, AI Navigation 2.0, Localization 1.5, Test Framework 1.8.
   TextMeshPro входит в `com.unity.ugui` 2.x. Unity Version Control (collab-proxy) удалён — используем git.
-- Git + Git LFS, ветка `main`, только локально. LFS-маски в `.gitattributes`.
+- Git + Git LFS, ветка `main`, remote GitHub `Bexasemga/PoshtPosht` (private). Коммит+пуш после каждого объёмного шага. LFS-маски в `.gitattributes`.
 
 ## Команды (batchmode, редактор должен быть ЗАКРЫТ)
-```powershell
-$u = "C:\Program Files\Unity\Hub\Editor\6000.6.12f1\Editor\Unity.exe"
-# Тесты (EditMode и PlayMode — отдельными запусками)
-& $u -batchmode -projectPath "C:\Posht posht" -runTests -testPlatform EditMode -testResults results.xml -logFile test.log
-& $u -batchmode -projectPath "C:\Posht posht" -runTests -testPlatform PlayMode -testResults results_pm.xml -logFile test_pm.log
-# Настройки проекта + генерация сцен Boot и Chorsu
-& $u -batchmode -quit -projectPath "C:\Posht posht" -executeMethod Posht.EditorTools.Generators.ChorsuSceneGenerator.GenerateAll -logFile gen.log
-# Контрольные скриншоты в Screenshots/ (не в git)
-& $u -batchmode -quit -projectPath "C:\Posht posht" -executeMethod Posht.EditorTools.Tools.SceneCapture.Capture -logFile cap.log
+```zsh
+u=~/Downloads/6000.6.12f1/Unity.app/Contents/MacOS/Unity
+# Тесты (PlayMode — только с графикой, без -nographics)
+$u -batchmode -projectPath . -runTests -testPlatform EditMode -testResults results.xml -logFile test.log
+$u -batchmode -projectPath . -runTests -testPlatform PlayMode -testResults results_pm.xml -logFile test_pm.log
+# Генерация сцен Boot и Chorsu
+$u -batchmode -nographics -quit -projectPath . -executeMethod Posht.EditorTools.Generators.ChorsuSceneGenerator.GenerateAll -logFile gen.log
+# Отражения (нужна графика): Posht.EditorTools.Generators.ChorsuLightingSetup.BakeReflectionsInScene
+# Скриншоты: Posht.EditorTools.Tools.SceneCapture.Capture
+# Сборки: Posht.EditorTools.Tools.DesktopBuilder.BuildMacBatch / -buildTarget Android ... AndroidBuilder.BuildBatch
 ```
-(`Start-Process ... -Wait`, иначе PowerShell не ждёт Unity.)
+Аудит производительности (Фаза 0) — `Docs/AUDIT_F0.md`; текущий план работ — `Docs/PROMPT_v2_Riding_FPV_Performance.txt`.
 
 ## Структура
 ```
