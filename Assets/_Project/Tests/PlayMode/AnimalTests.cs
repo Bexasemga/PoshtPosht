@@ -127,6 +127,37 @@ namespace Posht.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator Horses_Walk_WithBendingKnees()
+        {
+            yield return SceneManager.LoadSceneAsync(SceneNames.Chorsu, LoadSceneMode.Single);
+            yield return null;
+            var cart = GameObject.Find("HorseCart_Walker");
+            Assert.NotNull(cart, "Конная арава");
+            var saddled = GameObject.Find("Horse_Saddled");
+            Assert.NotNull(saddled, "Осёдланная лошадь");
+            foreach (var h in new[] { cart, saddled })
+            {
+                Assert.IsTrue(h.TryGetComponent<DonkeyAnimator>(out var a), $"{h.name}: аниматор");
+                foreach (var part in new[] { "head", "ear_L", "tail", "leg_FL", "shin_FL", "shin_BR" })
+                    Assert.IsTrue(a.HasPart(part), $"{h.name}: часть {part}");
+                Assert.IsFalse(h.isStatic, $"{h.name} не статика");
+            }
+            Teleport(Player(), cart.transform.position + Vector3.right * 15f);
+            var start = cart.transform.position;
+            var shin = Part(cart.transform, "shin_FL");
+            var s0 = shin.localRotation;
+            float knee = 0f;
+            for (float tt = 0f; tt < 4f; tt += Time.deltaTime)
+            {
+                knee = Mathf.Max(knee, Quaternion.Angle(s0, shin.localRotation));
+                yield return null;
+            }
+            float moved = Vector3.Distance(start, cart.transform.position);
+            Assert.Greater(moved, 2f, $"Арава едет (прошла {moved:0.0} м за 4 с)");
+            Assert.Greater(knee, 20f, $"Колено лошади сгибается (макс. {knee:0} °)");
+        }
+
         /// <summary>
         /// Видео для глаз (не входит в обычный прогон): носильщик идёт, кошка спит, игрок спугивает голубей.
         /// Кадры по 1/24 с → Screenshots/Life/video/f_###.png (склейка — BlenderScripts/make_video.py).
@@ -157,6 +188,19 @@ namespace Posht.Tests
                 System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, $"f_{f++:000}.png"), tex.EncodeToPNG());
             }
             Time.captureFramerate = 24;
+
+            // 0) конная арава с сеном — камера едет сбоку
+            var horse = GameObject.Find("HorseCart_Walker").transform;
+            Teleport(player, horse.position + Vector3.right * 14f);
+            var fl = Part(horse, "leg_FL");
+            for (int i = 0; i < 24 * 5; i++)
+            {
+                yield return null;
+                var body = fl.position; body.y = horse.position.y;
+                cam.transform.position = body - horse.forward * 0.6f + horse.right * 5.2f + Vector3.up * 1.2f;
+                cam.transform.LookAt(body - horse.forward * 0.9f + Vector3.up * 0.9f);
+                Shot();
+            }
 
             // 1) носильщик идёт с грузом — сбоку
             var porters = Object.FindObjectsByType<PorterWalker>(FindObjectsInactive.Include);

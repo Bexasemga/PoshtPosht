@@ -140,7 +140,7 @@ def _harness(d, z0, shaft_x):
 ARAVA_R, ARAVA_AY = 0.52, 0.52
 
 
-def _arava(d, z_front, load):
+def _arava(d, z_front, load, shaft_x=0.29, shaft_len=0.75, shaft_y=0.86):
     """Кузов от z_front-1.9 до z_front, ось посередине, оглобли вперёд к хомуту ишака. Колёса — wheel_L/R."""
     lod = d.lod
     R, ay = ARAVA_R, ARAVA_AY
@@ -160,7 +160,6 @@ def _arava(d, z_front, load):
             d.wheel((x, ay, zc), R, 0.07, 8, "WoodDark")
             d.bx((x, ay, zc), (0.075, 0.06, R * 1.6), "WoodMid")                          # спица — видно вращение
         d.tb((x - 0.07, ay, zc), (x + 0.07, ay, zc), 0.075, 6, "WoodMid")
-    shaft_x = 0.29
     if not want(d, "body"):
         return shaft_x
     d.tb((-0.8, ay, zc), (0.8, ay, zc), 0.03, 5, "CastIron")
@@ -172,7 +171,7 @@ def _arava(d, z_front, load):
     d.bx((0, by + 0.15, z_front - 0.02), (1.24, 0.26, 0.04), "WoodMid")
     for s in (-1, 1):  # оглобли: от передних углов кузова к хомуту
         d.beam((s * 0.45, by - 0.04, zc - 0.5), (s * 0.45, by - 0.04, z_front), 0.06, 0.06, "WoodDark")
-        d.beam((s * 0.45, by - 0.04, z_front), (s * shaft_x, 0.86, z_front + 0.75), 0.055, 0.055, "WoodDark")
+        d.beam((s * 0.45, by - 0.04, z_front), (s * shaft_x, shaft_y, z_front + shaft_len), 0.055, 0.055, "WoodDark")
     if lod == 0:
         for s in (-1, 1):
             for z in (z_front - 1.6, z_front - 0.95, z_front - 0.3):
@@ -192,6 +191,15 @@ def _arava(d, z_front, load):
             if lod == 0 and water:
                 d.sp((x, y + 0.005, z_front + z), 1.0, "WatermelonLight", segs=8, rings=5,
                      sc=(r * 0.5, r * 0.93, r * 1.22))                                 # светлые полосы
+    elif load == "hay":  # тюки сена в два яруса
+        for i, (x, z, y) in enumerate([(-0.28, -0.5, 0), (0.28, -0.5, 0), (-0.28, -1.0, 0), (0.28, -1.0, 0),
+                                       (-0.28, -1.5, 0), (0.28, -1.5, 0), (0.0, -0.75, 1), (0.0, -1.3, 1)]):
+            if lod and i % 2:
+                continue
+            d.bx((x, top + 0.17 + y * 0.33, z_front + z), (0.52, 0.33, 0.48), "ChalkYellow")
+            if lod == 0:
+                for k in (-0.12, 0.12):                                                 # обвязка
+                    d.bx((x, top + 0.17 + y * 0.33, z_front + z + k), (0.535, 0.345, 0.02), "Rope")
     else:  # мешки и ящик
         _sack(d, (-0.25, top, z_front - 1.3), (0.26, 0.11, 0.38), "Burlap", 10)
         _sack(d, (0.25, top, z_front - 1.35), (0.26, 0.11, 0.38), "Cream", -8)
@@ -239,6 +247,138 @@ def b_donkey(d):
         if lod == 0:
             d.bx((s * 0.335, 0.86, -0.05), (0.01, 0.2, 0.26), "Gold")
             d.bx((s * 0.21, 1.0, -0.05), (0.02, 0.12, 0.42), "AdrasPurple")
+
+
+# ===================================================================== лошадь (те же части, что у ишака: работает DonkeyAnimator)
+# Гнедая: корпус рыже-бурый, грива, хвост и ноги ниже запястья — чёрные, белая звёздочка на лбу.
+# Холка ~1.5 м (ишак ~1.05). Шарниры ног на высоте HORSE_HIP — длина ноги для DonkeyAnimator.legLength.
+HORSE_HIP = 1.12
+HJOINT = {"F": (0.5, 0.01), "B": (0.62, -0.13)}
+HSTIFLE = (0.86, 0.1)
+HLEG_Z = 0.52
+
+
+def horse_pivots(z0):
+    pv = {
+        "head": ((0, 1.78, z0 + 0.98), "body"),
+        "ear_L": ((-0.06, 1.9, z0 + 1.02), "head"),
+        "ear_R": ((0.06, 1.9, z0 + 1.02), "head"),
+        "tail": ((0, 1.36, z0 - 0.8), "body"),
+    }
+    for zn, z in (("F", HLEG_Z), ("B", -HLEG_Z)):
+        for sn, sx in (("L", -1), ("R", 1)):
+            pv[f"leg_{zn}{sn}"] = ((sx * 0.15, HORSE_HIP, z0 + z), "body")
+            jy, jz = HJOINT[zn]
+            pv[f"shin_{zn}{sn}"] = ((sx * 0.15, jy, z0 + z + jz), f"leg_{zn}{sn}")
+    return pv
+
+
+def _horse(d, z0=0.0):
+    lod = d.lod
+    sg = (10, 7)[lod]
+    B, Dk, W = "HairBrown", "Hair", "Cream"
+    with d.at((0, 0, z0)):
+        if want(d, "body"):
+            d.sp((0, 1.22, 0), 1.0, B, segs=sg, rings=6, sc=(0.31, 0.36, 0.74))             # туловище
+            d.sp((0, 1.26, -0.5), 1.0, B, segs=sg, rings=5, sc=(0.32, 0.33, 0.32))             # круп
+            d.sp((0, 1.28, 0.48), 1.0, B, segs=sg, rings=5, sc=(0.29, 0.35, 0.32))            # грудь и плечи
+            d.tb((0, 1.36, 0.56), (0, 1.8, 0.96), 0.17, 7, B, r1=0.11)                       # шея — высоко и гордо
+            d.beam((0, 1.92, 0.92), (0, 1.5, 0.5), 0.05, 0.12, Dk)                           # грива
+            if lod == 0:
+                d.beam((0, 1.6, 0.68), (0, 1.32, 0.44), 0.04, 0.12, Dk)                      # грива ниспадает к холке
+        for zn, z in (("F", HLEG_Z), ("B", -HLEG_Z)):
+            for sn, s in (("L", -1), ("R", 1)):
+                x = s * 0.15
+                jy, jz = HJOINT[zn]
+                if want(d, f"leg_{zn}{sn}"):
+                    if zn == "F":                                                             # предплечье до запястья
+                        d.tb((x, 1.18, z), (x, jy, z + jz), 0.1, 6, B, r1=0.065)
+                    else:                                                                     # бедро и голень
+                        sy, sz = HSTIFLE
+                        d.tb((x, 1.22, z - 0.03), (x, sy, z + sz), 0.15, 6, B, r1=0.1)
+                        d.sp((x, sy, z + sz), 1.0, B, segs=6, rings=4, sc=(0.095, 0.095, 0.095))
+                        d.tb((x, sy, z + sz), (x, jy, z + jz), 0.09, 6, B, r1=0.055)
+                if want(d, f"shin_{zn}{sn}"):                                                 # пясть/плюсна — чёрные «чулки»
+                    d.sp((x, jy, z + jz), 1.0, Dk, segs=6, rings=4, sc=(0.065, 0.07, 0.065))
+                    hz = z + (0.04 if zn == "F" else -0.05)
+                    d.tb((x, jy, z + jz), (x, 0.14, hz - 0.01), 0.05, 6, Dk, r1=0.045)
+                    d.tb((x, 0.14, hz - 0.01), (x, 0.07, hz + 0.02), 0.05, 5, Dk, r1=0.058)  # бабка
+                    d.tb((x, 0.08, hz + 0.02), (x, 0.0, hz + 0.03), 0.068, 6, "ShoeDark")    # копыто
+        if want(d, "head"):
+            d.sp((0, 1.8, 1.0), 1.0, B, segs=sg, rings=5, sc=(0.1, 0.12, 0.12))              # шарнир/затылок
+            d.tb((0, 1.82, 1.04), (0, 1.46, 1.34), 0.11, 7, B, r1=0.075)                     # длинная морда
+            d.sp((0, 1.44, 1.36), 1.0, B, segs=sg, rings=5, sc=(0.08, 0.08, 0.09))           # храп
+            if lod == 0:
+                d.bx((0, 1.74, 1.16), (0.05, 0.07, 0.015), W)                          # звёздочка
+                for s in (-1, 1):
+                    d.bx((s * 0.095, 1.74, 1.08), (0.02, 0.035, 0.04), "EyeDark")
+                    d.bx((s * 0.04, 1.42, 1.43), (0.015, 0.025, 0.012), "EyeDark")
+                d.tb((-0.1, 1.56, 1.22), (0.1, 1.56, 1.22), 0.014, 4, "Leather")             # уздечка
+                for s in (-1, 1):
+                    d.tb((s * 0.1, 1.56, 1.22), (s * 0.09, 1.86, 1.0), 0.012, 3, "Leather")
+            d.beam((0, 1.9, 1.06), (0, 1.76, 1.14), 0.02, 0.08, Dk)                          # чёлка
+        for sn, s in (("L", -1), ("R", 1)):
+            if want(d, f"ear_{sn}"):
+                d.tb((s * 0.06, 1.88, 1.02), (s * 0.08, 2.04, 1.04), 0.035, 5, B, r1=0.008)  # короткие уши
+        if want(d, "tail"):
+            d.tb((0, 1.38, -0.8), (0, 1.1, -0.92), 0.06, 5, Dk, r1=0.07)
+            d.tb((0, 1.1, -0.92), (0, 0.62, -0.95), 0.07, 5, Dk, r1=0.04)                    # пышный хвост до скакательных
+
+
+def _horse_harness(d, z0, shaft_x):
+    if not want(d, "body"):
+        return
+    lod = d.lod
+    with d.at((0, 0, z0)):
+        d.ring((0, 1.44, 0.66), 0.21, 0.055, (10, 7)[lod], "Leather", sides=4, axis="z")   # хомут
+        d.tb((0, 1.62, 0.62), (0, 2.0, 0.5), 0.03, 4, "WoodDark")                           # дуга
+        if lod == 0:
+            d.ring((0, 1.44, 0.66), 0.21, 0.024, 10, "Gold", sides=3, axis="z")
+            d.sp((0, 2.0, 0.5), 0.04, "Gold", segs=6, rings=4)                              # колокольчик на дуге
+        d.bx((0, 1.53, 0.12), (0.5, 0.04, 0.4), "Bordo")                                    # седёлка
+        for s in (-1, 1):
+            d.bx((s * 0.27, 1.35, 0.12), (0.02, 0.36, 0.4), "Bordo")
+            if lod == 0:
+                d.bx((s * 0.28, 1.2, 0.12), (0.012, 0.05, 0.4), "Gold")
+            d.tb((s * 0.2, 1.4, 0.64), (s * shaft_x, 1.08, 0.4), 0.02, 4, "Leather")      # гужи к оглоблям
+            d.tb((s * shaft_x, 1.08, 0.4), (s * 0.27, 1.25, 0.12), 0.015, 4, "Leather")
+
+
+HCART_Z_FRONT = 0.05
+HCART_Z0 = HCART_Z_FRONT + 1.15
+
+
+def b_horse_cart(d):
+    shaft_x = 0.42
+    _arava(d, HCART_Z_FRONT, "hay", shaft_x=shaft_x, shaft_len=HCART_Z0 - HCART_Z_FRONT + 0.4, shaft_y=1.08)
+    _horse(d, HCART_Z0)
+    _horse_harness(d, HCART_Z0, shaft_x)
+
+
+def horse_cart_pivots():
+    pv = horse_pivots(HCART_Z0)
+    zc = HCART_Z_FRONT - 0.95
+    pv["wheel_L"] = ((-0.74, ARAVA_AY, zc), "body")
+    pv["wheel_R"] = ((0.74, ARAVA_AY, zc), "body")
+    return pv
+
+
+def b_horse(d):
+    """Лошадь под седлом-курпачой, привязана."""
+    _horse(d, 0.0)
+    if not want(d, "body"):
+        return
+    lod = d.lod
+    d.bx((0, 1.55, 0.05), (0.56, 0.05, 0.5), "AdrasPurple")                                # попона-курпача
+    for s in (-1, 1):
+        d.bx((s * 0.29, 1.36, 0.05), (0.02, 0.36, 0.5), "AdrasPurple")
+        if lod == 0:
+            d.bx((s * 0.3, 1.19, 0.05), (0.012, 0.04, 0.5), "Gold")
+    d.bx((0, 1.62, 0.05), (0.34, 0.1, 0.36), "Leather")                                    # седло
+    if lod == 0:
+        for s in (-1, 1):
+            d.tb((s * 0.2, 1.6, 0.05), (s * 0.24, 1.0, 0.05), 0.01, 3, "Leather")         # путлище
+            d.bx((s * 0.25, 0.98, 0.05), (0.04, 0.02, 0.1), "CastIron")                    # стремя
 
 
 # ===================================================================== мотоцикл
@@ -378,6 +518,8 @@ ASSETS = {
     "DonkeyCart_Melons": (b_donkey_cart_melons, 2, "donkey"),
     "DonkeyCart_Sacks": (b_donkey_cart_sacks, 2, "donkey"),
     "Donkey_Khurjun": (b_donkey, 2, "donkey"),
+    "HorseCart_Hay": (b_horse_cart, 2, "donkey"),
+    "Horse_Saddled": (b_horse, 2, "donkey"),
     "Motorcycle": (b_motorcycle, 2, "moto"),
     "Motorcycle_Sidecar": (b_motorcycle_sidecar, 2, "moto"),
     "Trike_Cargo": (b_trike_cargo, 2, "moto"),
@@ -389,6 +531,8 @@ RIGS = {
     "DonkeyCart_Melons": cart_pivots,
     "DonkeyCart_Sacks": cart_pivots,
     "Donkey_Khurjun": lambda: donkey_pivots(0.0),
+    "HorseCart_Hay": horse_cart_pivots,
+    "Horse_Saddled": lambda: horse_pivots(0.0),
 }
 
 
@@ -470,6 +614,16 @@ def render():
         ob.location = L.U(x, 0, z)
         ob.rotation_euler = (0, 0, math.radians(-yaw))
     out += RP.shoot(f"{RENDER_SUB}/02_moto", L.U(1.5, 2.6, 6.5), L.U(0.5, 0.6, 0.2), lens=32, res=(1400, 900), clay=False)
+    RP.fresh()
+    col = L.reset_collection("Preview")
+    RP.studio(col, 14.0)
+    for i, (name, x, z, yaw) in enumerate([("HorseCart_Hay", -1.4, 0.0, 35), ("Horse_Saddled", 2.4, 0.8, -30),
+                                           ("Donkey_Khurjun", 4.0, 2.2, -30)]):
+        ob = build(col, name, 0, flat=False)
+        ob.name = f"{name}_{i}"
+        ob.location = L.U(x, 0, z)
+        ob.rotation_euler = (0, 0, math.radians(-yaw))
+    out += RP.shoot(f"{RENDER_SUB}/04_horses", L.U(3.0, 3.8, 9.0), L.U(0.8, 1.0, 0.2), lens=30, res=(1400, 900), clay=False)
     return out
 
 

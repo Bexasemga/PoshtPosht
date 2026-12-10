@@ -145,6 +145,31 @@ namespace Posht.EditorTools.Generators
             // транспорт: ишак с арбузами на улице между фруктами и лепёшками, велосипед с нонами у лепёшек
             Put("DonkeyCart_Melons", new Vector3(86f, 0, 16.5f), 80)?.AddComponent<DonkeyAnimator>();
             Put("Bicycle_Loaded", new Vector3(80f, 0, -23.2f), 90);
+            Horses();
+        }
+
+        // ---------------------------------------------------------------- лошади: открытая площадка к северу от купола
+        static void Horses()
+        {
+            // конная арава с сеном объезжает площадку, стоит у углов («разгружается»); маршрут проверен на препятствия
+            var cart = Place("HorseCart_Hay", new Vector3(2f, 0, 62f), 90);
+            if (cart != null)
+            {
+                cart.name = "HorseCart_Walker";
+                cart.AddComponent<DonkeyAnimator>().Configure(1.4f, 1.12f);
+                cart.AddComponent<DonkeyCartRoute>().Configure(new[]
+                {
+                    new Vector3(2f, 0, 62f), new Vector3(20f, 0, 62f),
+                    new Vector3(20f, 0, 72f), new Vector3(2f, 0, 72f),
+                }, new[] { 1, 3 }, new Vector3(0, 1.0f, 0.3f), new Vector3(1.7f, 2.0f, 4.4f));
+            }
+            // осёдланная лошадь у коновязи
+            var horse = Put("Horse_Saddled", new Vector3(30f, 0, 70f), -20);
+            if (horse != null)
+            {
+                horse.name = "Horse_Saddled";
+                horse.AddComponent<DonkeyAnimator>().Configure(1.4f, 1.12f);
+            }
         }
 
         // ---------------------------------------------------------------- арык у рядов тканей (с разрывом у пандуса)

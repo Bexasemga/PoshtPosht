@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Posht.Gameplay.World
 {
     /// <summary>
-    /// Процедурное оживление ишака (модели BlenderScripts/generate_transport.py: части head, ear_L/R, tail,
+    /// Процедурное оживление ишака и лошади (те же части; размер — Configure) (модели BlenderScripts/generate_transport.py: части head, ear_L/R, tail,
     /// leg_FL/FR/BL/BR с голенями shin_* (шарнир в колене), wheel_L/R с pivot в шарнирах; во всех LOD одни и те же имена с суффиксом _LODn).
     /// Стоя: уши подёргиваются и поворачиваются, хвост помахивает и иногда отгоняет мух, голова покачивается,
     /// иногда оглядывается или опускается. В движении (скорость считается по смещению корня): шаг в 4 такта с опорой и переносом ноги,
@@ -21,6 +21,11 @@ namespace Posht.Gameplay.World
         [SerializeField] float wheelRadius = 0.52f;
         [Tooltip("Максимальный сгиб колена при переносе ноги, градусы.")]
         [SerializeField] float kneeBend = 70f;
+        [Tooltip("От плечевого/тазобедренного шарнира до земли, м (ишак 0.78, лошадь — generate_transport.HORSE_HIP).")]
+        [SerializeField] float legLength = 0.78f;
+
+        /// <summary>Размер животного: у лошади шаг длиннее и ноги выше (вызывает генератор сцены).</summary>
+        public void Configure(float stride, float leg) { strideLength = stride; legLength = leg; }
 
         sealed class Part
         {
@@ -159,7 +164,6 @@ namespace Posht.Gameplay.World
         }
 
         const float Duty = 0.62f;       // доля цикла, когда копыто на земле
-        const float LegLength = 0.78f;  // от плечевого/тазобедренного шарнира до земли, м
 
         /// <summary>
         /// Поза одной ноги. pitch > 0 — копыто назад. Передний нижний сустав (запястье) складывается копытом назад,
@@ -170,7 +174,7 @@ namespace Posht.Gameplay.World
             bool front = side[0] == 'F';
             phase -= Mathf.Floor(phase);
             // размах бедра такой, чтобы копыто на опоре проходило ровно путь корпуса — без скольжения
-            float sweep = Mathf.Asin(Mathf.Clamp(strideLength * Duty / (2f * LegLength), 0f, 0.9f)) * Mathf.Rad2Deg;
+            float sweep = Mathf.Asin(Mathf.Clamp(strideLength * Duty / (2f * legLength), 0f, 0.9f)) * Mathf.Rad2Deg;
             float hip, joint;
             if (phase < Duty)
             {
