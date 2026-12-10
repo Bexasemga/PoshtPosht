@@ -168,15 +168,15 @@ def _spec_hatch():
 def _spec_sedan():
     s = NS(name="Sedan", title="Ипак", paint="Silver", seat_key="Bordo", seat_ins="Velvet",
            zf=2.20, zr=-2.28, r=0.31, tw=0.185, wx=0.74, wz=1.31,
-           top=[(2.20, 0.70), (2.13, 0.79), (1.98, 0.84), (1.62, 0.885), (1.25, 0.93), (1.05, 0.965),
-                (0.0, 0.985), (-1.0, 1.0), (-1.40, 1.02), (-1.5, 1.03), (-1.9, 1.04), (-2.14, 1.02),
-                (-2.23, 0.98), (-2.28, 0.93)],
+           top=[(2.20, 0.70), (2.13, 0.79), (1.98, 0.84), (1.62, 0.89), (1.25, 0.93), (1.10, 0.95),
+                (0.0, 0.99), (-1.0, 1.03), (-1.50, 1.07), (-1.9, 1.09), (-2.14, 1.075),
+                (-2.23, 1.03), (-2.28, 0.95)],
            bot=[(2.20, 0.30), (2.0, 0.23), (0.0, 0.21), (-2.0, 0.25), (-2.28, 0.33)],
            halfw=[(2.20, 0.76), (2.12, 0.82), (1.88, 0.855), (1.0, 0.865), (-1.6, 0.865), (-2.05, 0.84),
                   (-2.22, 0.79), (-2.28, 0.74)],
-           crown=0.05, cowl=1.05, rear=-1.40,
-           rf=0.26, rr=-0.70, roof=[(0.26, 1.48), (-0.2, 1.50), (-0.70, 1.47)], wr=0.665,
-           opens=[((0.95, 0.20), (-0.08, -0.08)), ((-0.18, -0.18), (-0.98, -0.62))],
+           crown=0.05, cowl=1.10, rear=-1.55, roof_crown=0.06,
+           rf=0.12, rr=-0.92, roof=[(0.12, 1.43), (-0.15, 1.50), (-0.45, 1.515), (-0.92, 1.44)], wr=0.63,
+           opens=[((1.0, 0.06), (-0.08, -0.08)), ((-0.18, -0.18), (-1.12, -0.80))],
            seams=[0.93, -0.13, -0.95], doors=[(0.93, -0.13), (-0.13, -0.95)], handles=[-0.13 - 0.16, -0.95 - 0.14],
            head="swept", grille="split", tail="wide",
            floor=0.30, cushion=0.53, seat_z=-0.10, eye=(-0.40, 1.15, -0.20), seat_x=0.40,
@@ -387,7 +387,7 @@ def build_greenhouse(d, s, lod):
     for i in range(nz + 1):
         z = s.rf + (s.rr - s.rf) * i / nz
         y0 = roof_y(s, z)
-        grid.append([Vector((x * (s.wr + 0.012), y0 + 0.03 * (1 - x * x), z)) for x in xs])
+        grid.append([Vector((x * (s.wr + 0.012), y0 + getattr(s, "roof_crown", 0.03) * (1 - x * x), z)) for x in xs])
     for i in range(nz):
         for j in range(len(xs) - 1):
             a, b = grid[i], grid[i + 1]
@@ -529,9 +529,9 @@ def build_details(d, s, lod):
                 d.obox(c, [u * (size[0] / 2 + 0.03), v * (size[1] / 2 + 0.03), n * 0.012], "CarPlastic")
                 if s.head == "swept" and part == "lamp_head":
                     sx = 1 if p[0] > 0 else -1
-                    q = Vector(p) + Vector((sx * 0.2, 0.06, -0.12)) - Vector(nrm) * 0.012
+                    q = Vector(p) + Vector((sx * 0.22, 0.08, -0.2)) - Vector(nrm) * 0.012
                     u2, v2, n2 = basis(Vector((sx * 0.9, 0.3, 0.3)).normalized())
-                    d.obox(q, [u2 * 0.16, v2 * 0.075, n2 * 0.012], "CarPlastic")
+                    d.obox(q, [u2 * 0.2, v2 * 0.08, n2 * 0.012], "CarPlastic")
 
 
 def lamp_list(s):
@@ -578,9 +578,9 @@ def build_lamps(d, s, part, lod):
             d.obox(Vector(p), [u * size[0] / 2, v * size[1] / 2, n * 0.01], LAMP_KEY[pt])
             if s.head == "swept" and pt == "lamp_head":  # «хвост» фары уходит назад по крылу к капоту
                 sx = 1 if p[0] > 0 else -1
-                q = Vector(p) + Vector((sx * 0.2, 0.06, -0.12))
+                q = Vector(p) + Vector((sx * 0.22, 0.08, -0.2))
                 u2, v2, n2 = basis(Vector((sx * 0.9, 0.3, 0.3)).normalized())
-                d.obox(q, [u2 * 0.13, v2 * 0.05, n2 * 0.01], LAMP_KEY[pt])
+                d.obox(q, [u2 * 0.17, v2 * 0.055, n2 * 0.01], LAMP_KEY[pt])
 
 
 # ===================================================================== колёса, руль, дворники
