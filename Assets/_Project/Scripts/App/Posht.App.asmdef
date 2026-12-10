@@ -3,6 +3,7 @@
     "rootNamespace":  "Posht.App",
     "references":  [
                        "Posht.Core",
+                       "Posht.Gameplay.Economy",
                        "Posht.Gameplay.Player",
                        "Posht.Gameplay.World",
                        "Posht.UI",

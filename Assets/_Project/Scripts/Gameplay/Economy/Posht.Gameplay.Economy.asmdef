@@ -1,0 +1,7 @@
+{
+    "name": "Posht.Gameplay.Economy",
+    "rootNamespace": "Posht.Gameplay.Economy",
+    "references": [],
+    "noEngineReferences": true,
+    "autoReferenced": true
+}

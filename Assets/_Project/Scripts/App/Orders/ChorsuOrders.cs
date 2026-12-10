@@ -1,0 +1,566 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Posht.Core;
+using Posht.Core.Events;
+using Posht.Gameplay.Cart;
+using Posht.Gameplay.Economy;
+using Posht.Gameplay.Items;
+using Posht.Gameplay.NPC;
+using Posht.Gameplay.Player;
+using Posht.Riding;
+using Posht.UI;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+namespace Posht.App
+{
+    /// <summary>
+    /// Ф9 — игровой цикл базара: продавец даёт заказ → игрок везёт товар покупателю (тачкой через толпу или на ишаке) →
+    /// таймер → оплата по формуле GDD 2.5 → экран итога (звёзды, деньги) → следующий заказ.
+    /// Первые три заказа — учебные уровни с растущей сложностью (<see cref="OrderTable"/>), дальше — повторяемые.
+    /// Прогресс (кошелёк, опыт, звёзды) — <see cref="PlayerProgress"/> в PlayerPrefs, переживает перезапуск.
+    /// Ставится кодом из ChorsuSceneInstaller, сцену не трогает.
+    /// </summary>
+    public sealed class ChorsuOrders : MonoBehaviour
+    {
+        public enum Phase { Offer, Active, Result }
+
+        /// <summary>Радиус сдачи и «остановился» по транспорту.</summary>
+        const float CartRadius = 3.8f, CartStop = 0.6f;
+        const float DonkeyRadius = 5f, DonkeyStop = 1.6f;
+        const float VanRadius = 9f, VanStop = 1.2f;
+
+        public static ChorsuOrders Current { get; private set; }
+
+        EventBus _events;
+        CartPhysics _cart;
+        CartCargoZone _cargo;
+        PlayerCartController _cartCtl;
+        Rigidbody _playerRb;
+        ChorsuRiding _riding;
+        NpcDirector _crowd;
+        OrderUi _ui;
+        Text _questTitle, _questBody, _money, _respect, _level;
+        readonly List<(Rigidbody body, Vector3 pos, Quaternion rot)> _startPoses = new();
+        CargoItem[] _melons;
+        Vector3 _metro;
+        GameObject _beacon, _giver, _customer;
+        Transform _beaconTop;
+        StallSeller _customerSeller;
+        bool _customerEngaged;
+        float _lastSpeed;
+        int _shownMoney = -1, _shownXp = -1, _shownRespect = -1;
+
+        public PlayerProgress Progress { get; private set; }
+        public OrderDef Order { get; private set; }
+        public Phase State { get; private set; }
+        public OrderUi Ui => _ui;
+        public Vector3 Target { get; private set; }
+        public float Elapsed { get; private set; }
+        public float Limit { get; private set; }
+        public float Distance { get; private set; }
+        /// <summary>Состояние груза в хурджуне/араве/кузове (для тачки — по дыням), 0..1.</summary>
+        public float Condition { get; private set; } = 1f;
+        public int LastStars { get; private set; }
+        public int LastPay { get; private set; }
+        public int LastDelivered { get; private set; }
+        /// <summary>Множитель цены после торга (1 — как предложили). Выставляет торг перед «Взять».</summary>
+        public float PriceMultiplier { get; set; } = 1f;
+        /// <summary>Префикс ключей сохранения: в автопрогоне свой, чтобы не трогать сохранение игрока.</summary>
+        public string SavePrefix { get; private set; }
+
+        public event Action<OrderDef> Accepted;
+        public event Action<OrderDef, int> Finished;
+        /// <summary>Перед показом карточки заказа (торг подменяет кнопки).</summary>
+        public Func<OrderDef, bool> CustomOffer;
+
+        public static ChorsuOrders Install(EventBus events, CartPhysics cart, CargoItem[] melons, PlayerCartController cartCtl,
+                                           ChorsuRiding riding, NpcDirector crowd, MobileHud hud)
+        {
+            var go = new GameObject("[ChorsuOrders]");
+            var o = go.AddComponent<ChorsuOrders>();
+            o._events = events;
+            o._cart = cart;
+            o._cargo = cart.GetComponent<CartCargoZone>();
+            o._melons = melons;
+            o._cartCtl = cartCtl;
+            o._playerRb = cartCtl.GetComponent<Rigidbody>();
+            o._riding = riding;
+            o._crowd = crowd;
+            o._metro = cartCtl.transform.position;
+            bool smoke = Environment.GetCommandLineArgs().Any(a => a.Trim().ToLowerInvariant() == "-smoketest");
+            o.SavePrefix = smoke ? "posht.smoke." : "posht.";
+            o.Progress = new PlayerProgress(new PlayerPrefsStore(), o.SavePrefix);
+            if (smoke) o.Progress.ResetAll();
+            o._ui = OrderUi.Create(go.transform);
+            o._ui.NextPressed += o.Next;
+            o._ui.RetryPressed += o.Retry;
+            if (hud)
+            {
+                o._questTitle = FindText(hud.transform, "QuestPanel", "Title");
+                o._questBody = FindText(hud.transform, "QuestPanel", "Body");
+                o._money = FindText(hud.transform, "Money", "Text");
+                o._respect = FindText(hud.transform, "Respect", "Text");
+                o._level = FindText(hud.transform, "Level", "Text");
+            }
+            return o;
+        }
+
+        void Awake() => Current = this;
+        void OnDestroy() { if (Current == this) Current = null; }
+
+        void Start()
+        {
+            Record(_playerRb);
+            Record(_cart.Body);
+            foreach (var m in _melons) if (m) Record(m.Body);
+            BuildBeacon();
+            ShowOffer(Progress.Completed);
+        }
+
+        /// <summary>HUD — после всех изменений кадра (сдача заказа в Update), чтобы кошелёк на экране не отставал.</summary>
+        void LateUpdate() => RefreshStats();
+
+        void Record(Rigidbody rb) { if (rb) _startPoses.Add((rb, rb.position, rb.rotation)); }
+
+        // ------------------------------------------------------------ карточка заказа
+
+        public void ShowOffer(int index)
+        {
+            Order = OrderTable.Get(index, Progress.Owns(OwnedTransport.Donkey), Progress.Owns(OwnedTransport.Arava), Progress.Owns(OwnedTransport.Van));
+            State = Phase.Offer;
+            PriceMultiplier = 1f;
+            _ui.HideResult();
+            _ui.HideStrip();
+            HideBeacon();
+            PlaceGiver();
+            if (CustomOffer != null && CustomOffer(Order)) { RefreshQuest(); return; }
+            _ui.ShowOffer($"{Order.Title}", $"{Order.Giver}: «{Order.Intro}»", OfferDetails(Order),
+                ("ВЗЯТЬ ЗАКАЗ", OrderUi.Green, () => Accept()));
+            RefreshQuest();
+        }
+
+        /// <summary>Что везём, куда, срок и примерная оплата (при доставке в срок и целым).</summary>
+        public string OfferDetails(OrderDef o, float priceMultiplier = 1f)
+        {
+            EstimateRoute(o, out float dist, out float limit);
+            var est = DeliveryPay.Compute(dist, o.Units, o.Transport, o.Kind, limit, 1f, 0, o.WholesalePrice, 0.5f, 0f, priceMultiplier);
+            string kind = o.Kind switch { OrderKind.Fragile => " · хрупкое", OrderKind.Urgent => " · срочно", OrderKind.Bulk => " · крупный", _ => "" };
+            string how = o.Transport switch { TransportRef.Donkey => o.LentTransport ? "ишак (дают на время)" : "ишак", TransportRef.Van => "микровэн", _ => "тачка" };
+            return $"{o.Units} {o.GoodsPlural} → {o.Customer} · ~{dist:0} м · срок {Clock(limit)} · {how}{kind}\nОплата в срок: ~{PlayerProgress.FormatSum(est.Total)}";
+        }
+
+        void EstimateRoute(OrderDef o, out float dist, out float limit)
+        {
+            var from = OrderSpots.Get(o.GiverSpot, _metro);
+            var to = OrderSpots.Get(o.TargetSpot, _metro);
+            dist = OrderSpots.PathLength(from, to, o.Transport == TransportRef.Van);
+            limit = DeliveryPay.TimeLimit(dist, o.Units, o.Transport);
+        }
+
+        // ------------------------------------------------------------ старт заказа
+
+        public void Accept()
+        {
+            if (State != Phase.Offer || Order == null) return;
+            _ui.HideOffer();
+            var ride = _riding ? _riding.Ride : null;
+            var wanted = WantedVehicle(Order);
+            if (ride != null && ride.Riding != null && ride.Riding != wanted) ride.Dismount();
+            _cartCtl.ForceReset();
+
+            switch (Order.Transport)
+            {
+                case TransportRef.Cart:
+                    foreach (var (body, pos, rot) in _startPoses)
+                    {
+                        body.transform.SetParent(null, true);
+                        body.position = pos; body.rotation = rot;
+                        body.transform.SetPositionAndRotation(pos, rot);
+                        if (!body.isKinematic) { body.linearVelocity = Vector3.zero; body.angularVelocity = Vector3.zero; }
+                    }
+                    foreach (var m in _melons) if (m) { m.ResetState(); _cargo.Track(m); }
+                    break;
+                case TransportRef.Donkey when _riding && _riding.Donkey:
+                    if (ride.Riding == null)
+                    {
+                        ResetDonkey(ChorsuRiding.DonkeyPos, ChorsuRiding.DonkeyYaw);
+                        PutPlayer(_riding.Donkey.MountPoint - _riding.Donkey.transform.right * 1.3f);
+                    }
+                    _riding.Donkey.GetComponent<DonkeyRide>().Brain.Tense = true; // в важной доставке ишак не капризничает
+                    break;
+                case TransportRef.Van when _riding && _riding.Van:
+                    if (ride.Riding == null)
+                    {
+                        _riding.Van.GetComponent<ArcadeCar>().ResetTo(_riding.VanSpot, Quaternion.Euler(0f, ChorsuRiding.VanYaw, 0f));
+                        PutPlayer(_riding.Van.MountPoint - _riding.Van.transform.right * 0.8f);
+                    }
+                    break;
+            }
+            Physics.SyncTransforms();
+
+            var from = OrderSpots.Get(Order.GiverSpot, _metro);
+            Target = OrderSpots.Get(Order.TargetSpot, _metro);
+            Distance = OrderSpots.PathLength(from, Target, Order.Transport == TransportRef.Van);
+            Limit = DeliveryPay.TimeLimit(Distance, Order.Units, Order.Transport);
+            Elapsed = 0f;
+            Condition = 1f;
+            _lastSpeed = 0f;
+            ShowBeacon(Target);
+            PlaceCustomer(Target, from);
+            State = Phase.Active;
+            _events?.Publish(new HintMessage($"Заказ принят: {Order.Units} {Order.GoodsPlural} → {Order.Customer}"));
+            Accepted?.Invoke(Order);
+            RefreshQuest();
+        }
+
+        IMountable WantedVehicle(OrderDef o) => !_riding ? null : o.Transport switch
+        {
+            TransportRef.Donkey => _riding.Donkey,
+            TransportRef.Van => _riding.Van,
+            _ => null,
+        };
+
+        void ResetDonkey(Vector3 pos, float yaw)
+        {
+            var d = _riding.Donkey;
+            var rb = d.GetComponent<Rigidbody>();
+            if (rb) { rb.position = pos; rb.linearVelocity = Vector3.zero; }
+            d.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
+            d.GetComponent<DonkeyRide>().ResetYaw(yaw);
+        }
+
+        void PutPlayer(Vector3 p)
+        {
+            if (Physics.Raycast(p + Vector3.up * 2f, Vector3.down, out var hit, 5f, 1 << ProjectLayers.Environment, QueryTriggerInteraction.Ignore)) p.y = hit.point.y + 0.02f;
+            _playerRb.position = p;
+            _playerRb.transform.position = p;
+            _playerRb.linearVelocity = Vector3.zero;
+        }
+
+        // ------------------------------------------------------------ в пути
+
+        void Update()
+        {
+            DevKeys();
+            if (State != Phase.Active) { AnimateBeacon(); return; }
+            Elapsed += Time.deltaTime;
+            AnimateBeacon();
+
+            if (!Carrier(out var pos, out var vel, out float radius, out float stop)) return;
+            float speed = new Vector2(vel.x, vel.z).magnitude;
+            TrackCondition(speed);
+            float dist = Flat(pos - Target).magnitude;
+
+            var player = _playerRb.transform.position;
+            if (_customerSeller && !_customerEngaged && Flat(player - Target).magnitude < 7f) { _customerSeller.Engage(_playerRb.transform); _customerEngaged = true; }
+
+            if (dist < radius && speed < stop) { Complete(false); return; }
+            if (Elapsed > 1.5f * Limit) { Complete(true); return; }
+
+            var cam = Camera.main;
+            float bearing = 0f;
+            if (cam)
+            {
+                var f = Flat(cam.transform.forward); var to = Flat(Target - cam.transform.position);
+                if (f.sqrMagnitude > 1e-4f && to.sqrMagnitude > 1e-4f) bearing = Vector3.SignedAngle(f, to, Vector3.up);
+            }
+            string cargo = Order.Transport == TransportRef.Cart ? $"{_cargo.Count()}/{Order.Units}" : $"груз {Condition * 100f:0}%";
+            _ui.SetStrip($"{Order.Customer} · {Clock(Elapsed)} / {Clock(Limit)} · {dist:0} м · {cargo}", bearing, Elapsed > Limit);
+        }
+
+        bool Carrier(out Vector3 pos, out Vector3 vel, out float radius, out float stop)
+        {
+            pos = vel = Vector3.zero; radius = CartRadius; stop = CartStop;
+            switch (Order.Transport)
+            {
+                case TransportRef.Donkey when _riding && _riding.Donkey:
+                    pos = _riding.Donkey.transform.position;
+                    vel = _riding.Donkey.GetComponent<DonkeyRide>().Velocity;
+                    radius = DonkeyRadius; stop = DonkeyStop;
+                    return true;
+                case TransportRef.Van when _riding && _riding.Van:
+                    pos = _riding.Van.transform.position;
+                    vel = _riding.Van.GetComponent<Rigidbody>().linearVelocity;
+                    radius = VanRadius; stop = VanStop;
+                    return true;
+                case TransportRef.Cart:
+                    pos = _cart.transform.position;
+                    vel = _cart.Body.linearVelocity;
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Груз без отдельных тел (хурджун ишака, арава, кузов машины): резкое торможение (удар) мнёт груз,
+        /// рывок и галоп трясут. Тачка считается по настоящим дыням.
+        /// </summary>
+        void TrackCondition(float speed)
+        {
+            if (Order.Transport == TransportRef.Cart) { _cargo.CountWithCondition(out float avg); Condition = avg; _lastSpeed = speed; return; }
+            float dt = Time.deltaTime;
+            if (_lastSpeed - speed > 4.5f) Damage(0.12f, "Груз тряхнуло!");
+            _lastSpeed = speed;
+            if (Order.Transport == TransportRef.Donkey && _riding && _riding.Donkey)
+            {
+                var gait = _riding.Donkey.GetComponent<DonkeyRide>().Brain.Gait;
+                if (gait == Gait.Dash) Condition -= 0.035f * dt;
+                else if (gait == Gait.Gallop) Condition -= 0.008f * dt;
+            }
+            Condition = Mathf.Clamp01(Condition);
+        }
+
+        /// <summary>Повредить груз (удар, столкновение с людьми).</summary>
+        public void Damage(float amount, string hint = null)
+        {
+            if (State != Phase.Active) return;
+            Condition = Mathf.Clamp01(Condition - amount);
+            if (hint != null) _events?.Publish(new HintMessage(hint));
+        }
+
+        // ------------------------------------------------------------ сдача и итог
+
+        void Complete(bool late)
+        {
+            int units = Order.Units, delivered, lost;
+            float avg;
+            if (Order.Transport == TransportRef.Cart)
+            {
+                delivered = Mathf.Min(units, _cargo.CountWithCondition(out avg));
+                lost = units - delivered;
+            }
+            else
+            {
+                avg = Condition;
+                lost = Condition < 0.5f ? Mathf.Min(units, Mathf.CeilToInt(units * (0.5f - Condition) * 2f)) : 0;
+                delivered = units - lost;
+            }
+            int stars = late ? 0 : DeliveryPay.Stars(Elapsed, Limit, delivered, units, avg);
+            float tip = stars == 3 ? 0.05f + (Progress.Respect >= 10 ? 0.05f : 0f) : 0f;
+            var pay = DeliveryPay.Compute(Distance, units, Order.Transport, Order.Kind, Elapsed, avg, lost, Order.WholesalePrice,
+                                          Order.Tutorial ? 0.5f : 1f, tip, PriceMultiplier);
+            int total = late || delivered == 0 ? 0 : pay.Total;
+            int levelBefore = Progress.Level;
+            Progress.RecordOrder(Order.Index, stars, total);
+            LastStars = stars; LastPay = total; LastDelivered = delivered;
+            State = Phase.Result;
+            _ui.HideStrip();
+            HideBeacon();
+            if (_customerSeller && _customerEngaged) { _customerSeller.Release(); _customerEngaged = false; }
+            if (Order.Transport == TransportRef.Donkey && _riding && _riding.Donkey) _riding.Donkey.GetComponent<DonkeyRide>().Brain.Tense = false;
+
+            string title = late ? "Опоздал…" : stars == 0 ? "Не довёз" : stars == 3 ? "Отлично!" : "Доставлено!";
+            var body = new System.Text.StringBuilder();
+            if (stars > 0) body.AppendLine($"{Order.Customer}: «{Order.Thanks}»");
+            else body.AppendLine(late ? $"{Order.Customer} не дождался. Попробуй ещё раз." : "Товар не доехал.");
+            body.AppendLine($"Доставлено {delivered} из {units} · состояние {avg * 100f:0}% · время {Clock(Elapsed)} из {Clock(Limit)}");
+            if (total > 0)
+            {
+                body.Append($"Оплата: +{PlayerProgress.FormatSum(total)}  (база {Num(pay.Base)} × скорость {pay.KSpeed:0.00} × качество {pay.Q:0.00}");
+                if (Mathf.Abs(PriceMultiplier - 1f) > 0.001f) body.Append($" × торг {PriceMultiplier:0.00}");
+                if (pay.Penalty > 0) body.Append($" − штраф {Num(pay.Penalty)}");
+                if (pay.Tip > 0) body.Append($" + чаевые {Num(pay.Tip)}");
+                body.AppendLine(")");
+            }
+            body.AppendLine($"Кошелёк: {PlayerProgress.FormatSum(Progress.Money)} · Ур. {Progress.Level} (+{PlayerProgress.XpForDelivery(stars)} опыта)");
+            if (Progress.Level > levelBefore) body.AppendLine($"НОВЫЙ УРОВЕНЬ {Progress.Level}!");
+            _ui.ShowResult(title, stars, body.ToString().TrimEnd(), stars > 0);
+            Finished?.Invoke(Order, stars);
+            RefreshQuest();
+        }
+
+        public void Next() { if (State == Phase.Result) ShowOffer(Progress.Completed); }
+        public void Retry() { if (State == Phase.Result) ShowOffer(Order.Index); }
+
+        // ------------------------------------------------------------ люди: продавец и покупатель
+
+        void PlaceGiver()
+        {
+            var at = OrderSpots.Get(Order.GiverSpot, _metro);
+            if (Order.GiverSpot == OrderTable.Spots.Metro && _startPoses.Count > 1)
+            {
+                // у тачки на старте, справа, лицом к игроку
+                var cartPos = _startPoses[1].pos; var cartRot = _startPoses[1].rot;
+                at = cartPos + cartRot * new Vector3(1.8f, 0f, 0.6f);
+            }
+            else at += Vector3.right * 1.8f;
+            if (!_giver) _giver = ClonePerson("FruitSeller", "Giver_KarimAka");
+            if (!_giver) return;
+            Ground(ref at);
+            var look = Flat(_playerRb.position - at);
+            _giver.transform.SetPositionAndRotation(at, look.sqrMagnitude > 0.01f ? Quaternion.LookRotation(look) : Quaternion.identity);
+        }
+
+        void PlaceCustomer(Vector3 target, Vector3 from)
+        {
+            _customerEngaged = false;
+            if (_customer && _customer.name != "SaidAka") Destroy(_customer);
+            _customer = null; _customerSeller = null;
+            if (Order.TargetSpot == OrderTable.Spots.SaidStall && _crowd)
+            {
+                var said = _crowd.transform.Find("SaidAka");
+                if (said) { _customer = said.gameObject; _customerSeller = said.GetComponent<StallSeller>(); return; }
+            }
+            _customer = ClonePerson("SpiceSeller", "Customer_" + Order.Customer);
+            if (!_customer) return;
+            var dir = Flat(target - from).normalized;
+            if (dir.sqrMagnitude < 0.01f) dir = Vector3.forward;
+            var side = Vector3.Cross(Vector3.up, dir);
+            var p = target + side * 1.7f + dir * 1.2f;
+            Ground(ref p);
+            _customer.transform.SetPositionAndRotation(p, Quaternion.LookRotation(-dir));
+            _customerSeller = _customer.GetComponent<StallSeller>();
+        }
+
+        /// <summary>Копия продавца из толпы (модель с аниматором): без коллайдеров и препятствий NavMesh — в проходе не мешает.</summary>
+        GameObject ClonePerson(string modelHint, string name)
+        {
+            if (!_crowd || _crowd.poiSellers == null) return null;
+            StallSeller src = _crowd.poiSellers.FirstOrDefault(s => s && s.transform.Find(modelHint));
+            src ??= _crowd.poiSellers.FirstOrDefault(s => s);
+            if (!src) return null;
+            var go = Instantiate(src.gameObject);
+            go.name = name;
+            foreach (var c in go.GetComponentsInChildren<Collider>()) c.enabled = false;
+            foreach (var ob in go.GetComponentsInChildren<UnityEngine.AI.NavMeshObstacle>()) Destroy(ob);
+            return go;
+        }
+
+        static void Ground(ref Vector3 p)
+        {
+            if (Physics.Raycast(p + Vector3.up * 3f, Vector3.down, out var hit, 6f, 1 << ProjectLayers.Environment, QueryTriggerInteraction.Ignore)) p.y = hit.point.y;
+        }
+
+        // ------------------------------------------------------------ маяк над целью
+
+        void BuildBeacon()
+        {
+            _beacon = new GameObject("[OrderBeacon]");
+            var src = _cart.GetComponentInChildren<Renderer>();
+            Material mat = src && src.sharedMaterial ? new Material(src.sharedMaterial) : null;
+            if (mat)
+            {
+                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", null);
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", OrderUi.Gold);
+                mat.color = OrderUi.Gold;
+            }
+            Part(PrimitiveType.Cylinder, new Vector3(0f, 5f, 0f), new Vector3(0.12f, 5f, 0.12f));
+            Part(PrimitiveType.Cylinder, new Vector3(0f, 0.04f, 0f), new Vector3(2.6f, 0.015f, 2.6f));
+            _beaconTop = Part(PrimitiveType.Cube, new Vector3(0f, 10.6f, 0f), new Vector3(0.7f, 0.7f, 0.7f));
+            _beacon.SetActive(false);
+
+            Transform Part(PrimitiveType t, Vector3 pos, Vector3 scale)
+            {
+                var g = GameObject.CreatePrimitive(t);
+                Destroy(g.GetComponent<Collider>());
+                g.transform.SetParent(_beacon.transform, false);
+                g.transform.localPosition = pos; g.transform.localScale = scale;
+                var r = g.GetComponent<MeshRenderer>();
+                if (mat) r.sharedMaterial = mat;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = false;
+                return g.transform;
+            }
+        }
+
+        void ShowBeacon(Vector3 p) { if (!_beacon) return; _beacon.transform.position = p; _beacon.SetActive(true); }
+        void HideBeacon() { if (_beacon) _beacon.SetActive(false); }
+
+        void AnimateBeacon()
+        {
+            if (!_beacon || !_beacon.activeSelf) return;
+            _beaconTop.localRotation = Quaternion.Euler(45f, Time.time * 90f, 45f);
+            _beaconTop.localPosition = new Vector3(0f, 10.6f + Mathf.Sin(Time.time * 2.5f) * 0.3f, 0f);
+        }
+
+        // ------------------------------------------------------------ HUD
+
+        void RefreshQuest()
+        {
+            if (_questTitle) _questTitle.text = Order == null ? "ЗАКАЗ" : Order.Tutorial ? $"УРОВЕНЬ {Order.Index + 1} ИЗ {OrderTable.TutorialCount}" : $"ЗАКАЗ {Order.Index + 1}";
+            if (_questBody && Order != null)
+                _questBody.text = State switch
+                {
+                    Phase.Active => $"Вези {Order.Units} {Order.GoodsPlural}: {Order.Customer}. Иди к золотому столбу.",
+                    Phase.Result => "Готово! Жми «Дальше».",
+                    _ => $"{Order.Giver} даёт заказ. Жми «Взять заказ».",
+                };
+        }
+
+        void RefreshStats()
+        {
+            if (Progress.Money != _shownMoney && _money) { _shownMoney = Progress.Money; _money.text = PlayerProgress.FormatSum(_shownMoney); }
+            if (Progress.Respect != _shownRespect && _respect) { _shownRespect = Progress.Respect; _respect.text = $"Обрў {_shownRespect}"; }
+            if (Progress.Xp != _shownXp && _level) { _shownXp = Progress.Xp; _level.text = $"Ур. {Progress.Level}"; }
+        }
+
+        static Text FindText(Transform root, string block, string child)
+        {
+            var b = FindDeep(root, block);
+            var c = b ? FindDeep(b, child) : null;
+            return c ? c.GetComponent<Text>() : null;
+        }
+
+        static Transform FindDeep(Transform t, string name)
+        {
+            if (t.name == name) return t;
+            for (int i = 0; i < t.childCount; i++) { var r = FindDeep(t.GetChild(i), name); if (r) return r; }
+            return null;
+        }
+
+        // ------------------------------------------------------------ отладка и автопрогон
+
+        void DevKeys()
+        {
+            var kb = Keyboard.current;
+            if (kb == null) return;
+            if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame)
+            {
+                if (State == Phase.Offer && CustomOffer == null) Accept();
+                else if (State == Phase.Result) { if (LastStars > 0) Next(); else Retry(); }
+            }
+            if (!Debug.isDebugBuild && !Application.isEditor) return;
+            if (kb.f8Key.wasPressedThisFrame && State == Phase.Active) TeleportCarrierToTarget(); // F8 — «довезти» (проверка цикла)
+        }
+
+        /// <summary>Перенести транспорт с грузом к покупателю (автопрогон и F8 в dev-сборке). Тачку — вместе с дынями.</summary>
+        public void TeleportCarrierToTarget()
+        {
+            if (State != Phase.Active) return;
+            var target = Target;
+            switch (Order.Transport)
+            {
+                case TransportRef.Cart:
+                    _cartCtl.ForceReset();
+                    var start = _cart.Body.position;
+                    float groundStart = start.y, groundTarget = target.y;
+                    if (Physics.Raycast(start + Vector3.up, Vector3.down, out var h0, 4f, 1 << ProjectLayers.Environment, QueryTriggerInteraction.Ignore)) groundStart = h0.point.y;
+                    if (Physics.Raycast(target + Vector3.up * 2f, Vector3.down, out var h1, 5f, 1 << ProjectLayers.Environment, QueryTriggerInteraction.Ignore)) groundTarget = h1.point.y;
+                    var delta = new Vector3(target.x - start.x, groundTarget - groundStart + 0.04f, target.z - start.z);
+                    var bodies = new List<Rigidbody> { _cart.Body };
+                    foreach (var m in _cargo.Tracked) if (m && !m.IsCarried && _cargo.Contains(m.transform.position)) bodies.Add(m.Body);
+                    foreach (var b in bodies)
+                    {
+                        b.position += delta; b.transform.position += delta;
+                        b.linearVelocity = Vector3.zero; b.angularVelocity = Vector3.zero;
+                    }
+                    PutPlayer(target - _cart.transform.forward * 2.2f);
+                    break;
+                case TransportRef.Donkey when _riding && _riding.Donkey:
+                    ResetDonkey(target, _riding.Donkey.transform.eulerAngles.y);
+                    break;
+                case TransportRef.Van when _riding && _riding.Van:
+                    _riding.Van.GetComponent<ArcadeCar>().ResetTo(target + Vector3.up * 0.05f, _riding.Van.transform.rotation);
+                    break;
+            }
+            Physics.SyncTransforms();
+        }
+
+        public static string Clock(float s) { s = Mathf.Max(0f, s); return $"{(int)(s / 60f)}:{(int)(s % 60f):00}"; }
+        static string Num(int v) => v.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture).Replace(',', ' ');
+        static Vector3 Flat(Vector3 v) => new(v.x, 0f, v.z);
+    }
+}

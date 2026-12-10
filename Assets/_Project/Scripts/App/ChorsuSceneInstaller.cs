@@ -46,6 +46,8 @@ namespace Posht.App
         public CargoItem[] InitialCargo => initialCargo;
         /// <summary>Транспорт на базаре (Фаза 7): ишак и микровэн.</summary>
         public ChorsuRiding Riding { get; private set; }
+        /// <summary>Заказы (Ф9): продавец → доставка → оплата → итог.</summary>
+        public ChorsuOrders Orders { get; private set; }
 
         EventBus _events;
 
@@ -108,6 +110,10 @@ namespace Posht.App
 
             // Транспорт (Фаза 7): ишак у фруктовых рядов, микровэн у оптовки
             Riding = ChorsuRiding.Install(events, mainCamera, playerInput, playerMotor, cartController, playerCamera, hud);
+
+            // Заказы (Ф9): старая зона доставки у Саид-аки больше не нужна — сдачу считает ChorsuOrders
+            deliveryZone.enabled = false;
+            Orders = ChorsuOrders.Install(events, cart, initialCargo, cartController, Riding, npcDirector, hud);
         }
 
         void ApplyCrowdBudget(GraphicsProfile p)

@@ -54,6 +54,23 @@ namespace Posht.Gameplay.Cart
 
         public int Count() => Count(out _, out _);
 
+        /// <summary>Сколько на тачке и среднее состояние (1 − повреждение) лежащего товара, 0..1.</summary>
+        public int CountWithCondition(out float avgCondition)
+        {
+            int n = 0; float sum = 0f;
+            foreach (var it in _tracked)
+            {
+                if (!it || it.IsCarried || !Contains(it.transform.position)) continue;
+                n++;
+                sum += 1f - it.Damage;
+            }
+            avgCondition = n > 0 ? sum / n : 0f;
+            return n;
+        }
+
+        /// <summary>Товары, за которыми следит тачка.</summary>
+        public IReadOnlyList<CargoItem> Tracked => _tracked;
+
         /// <summary>Свободный слот для погрузки (мировая точка) или null.</summary>
         public Vector3? FreeSlot(float clearance = 0.12f)
         {

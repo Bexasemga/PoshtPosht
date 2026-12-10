@@ -1,0 +1,236 @@
+using System;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace Posht.App
+{
+    /// <summary>
+    /// Экраны заказа (Ф9), собираются кодом поверх HUD: полоса заказа сверху (таймер, расстояние, стрелка — видна и в транспорте),
+    /// карточка «Новый заказ» с кнопкой «Взять» и экран итога (звёзды, деньги, «Дальше» / «Ещё раз»).
+    /// Шрифт — LegacyRuntime (кириллица через системный fallback), как во всём HUD.
+    /// </summary>
+    public sealed class OrderUi : MonoBehaviour
+    {
+        public static readonly Color Gold = new(1f, 0.78f, 0.28f);
+        public static readonly Color Panel = new(0.09f, 0.07f, 0.06f, 0.88f);
+        public static readonly Color Green = new(0.3f, 0.62f, 0.35f);
+        public static readonly Color Blue = new(0.25f, 0.5f, 0.68f);
+        public static readonly Color Red = new(0.75f, 0.28f, 0.22f);
+
+        Font _font;
+        RectTransform _root;
+        GameObject _strip, _offer, _result;
+        Text _stripText, _stripArrow;
+        Text _offerTitle, _offerBody, _offerDetails;
+        Text _resStars, _resTitle, _resBody;
+        RectTransform _offerButtons;
+        Button _resNext, _resRetry;
+
+        public bool OfferVisible => _offer && _offer.activeSelf;
+        public bool ResultVisible => _result && _result.activeSelf;
+        public string ResultStarsText => _resStars ? _resStars.text : "";
+        public RectTransform Root => _root;
+        public Font Font => _font;
+
+        public event Action NextPressed, RetryPressed;
+
+        public static OrderUi Create(Transform parent)
+        {
+            var go = new GameObject("[OrderUi]", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            if (parent) go.transform.SetParent(parent, false);
+            var canvas = go.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 30;
+            var scaler = go.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920, 1080);
+            scaler.matchWidthOrHeight = 0.5f;
+            return go.AddComponent<OrderUi>();
+        }
+
+        void Awake()
+        {
+            _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            _root = (RectTransform)transform;
+            if (!EventSystem.current)
+                new GameObject("EventSystem", typeof(EventSystem), typeof(UnityEngine.InputSystem.UI.InputSystemUIInputModule));
+            BuildStrip();
+            BuildOffer();
+            BuildResult();
+        }
+
+        // ------------------------------------------------------------ полоса заказа
+
+        void BuildStrip()
+        {
+            var rt = Box(_root, "OrderStrip", Panel);
+            // ниже кнопок DevMenu (y −12…−68) и строки скорости езды (y −80…−115)
+            Place(rt, new Vector2(0.5f, 1f), new Vector2(0, -120), new Vector2(820, 58), new Vector2(0.5f, 1f));
+            _strip = rt.gameObject;
+            _stripArrow = Label(rt, "↑", 46, TextAnchor.MiddleCenter, Gold, FontStyle.Bold);
+            Place(_stripArrow.rectTransform, new Vector2(0, 0.5f), new Vector2(46, 0), new Vector2(70, 64), new Vector2(0.5f, 0.5f));
+            _stripText = Label(rt, "", 28, TextAnchor.MiddleLeft, Color.white, FontStyle.Bold);
+            Stretch(_stripText.rectTransform, new Vector2(90, 0), new Vector2(-16, 0));
+            _strip.SetActive(false);
+        }
+
+        public void SetStrip(string text, float bearingDeg, bool urgent)
+        {
+            if (!_strip.activeSelf) _strip.SetActive(true);
+            _stripText.text = text;
+            _stripText.color = urgent ? new Color(1f, 0.55f, 0.45f) : Color.white;
+            _stripArrow.text = Arrow(bearingDeg);
+        }
+
+        public void HideStrip() { if (_strip.activeSelf) _strip.SetActive(false); }
+
+        /// <summary>Стрелка из 8 направлений: угол цели относительно взгляда камеры (0 — прямо).</summary>
+        public static string Arrow(float deg)
+        {
+            deg = Mathf.Repeat(deg + 22.5f, 360f);
+            return ((int)(deg / 45f)) switch { 0 => "↑", 1 => "↗", 2 => "→", 3 => "↘", 4 => "↓", 5 => "↙", 6 => "←", _ => "↖" };
+        }
+
+        // ------------------------------------------------------------ новый заказ
+
+        void BuildOffer()
+        {
+            var rt = Box(_root, "OrderOffer", Panel);
+            Place(rt, new Vector2(0.5f, 0f), new Vector2(0, 300), new Vector2(900, 330), new Vector2(0.5f, 0f));
+            _offer = rt.gameObject;
+            var accent = Box(rt, "Accent", Gold);
+            accent.anchorMin = new Vector2(0, 1); accent.anchorMax = new Vector2(1, 1);
+            accent.pivot = new Vector2(0.5f, 1); accent.offsetMin = new Vector2(0, -6); accent.offsetMax = Vector2.zero;
+
+            _offerTitle = Label(rt, "", 30, TextAnchor.UpperLeft, Gold, FontStyle.Bold);
+            Stretch(_offerTitle.rectTransform, new Vector2(28, 0), new Vector2(-28, -18), top: 46);
+            _offerBody = Label(rt, "", 26, TextAnchor.UpperLeft, Color.white);
+            _offerBody.horizontalOverflow = HorizontalWrapMode.Wrap;
+            Stretch(_offerBody.rectTransform, new Vector2(28, 0), new Vector2(-28, -66), top: 110);
+            _offerDetails = Label(rt, "", 24, TextAnchor.UpperLeft, new Color(0.85f, 0.9f, 0.8f));
+            _offerDetails.horizontalOverflow = HorizontalWrapMode.Wrap;
+            Stretch(_offerDetails.rectTransform, new Vector2(28, 0), new Vector2(-28, -178), top: 64);
+
+            _offerButtons = new GameObject("Buttons", typeof(RectTransform), typeof(HorizontalLayoutGroup)).GetComponent<RectTransform>();
+            _offerButtons.SetParent(rt, false);
+            _offerButtons.anchorMin = new Vector2(0, 0); _offerButtons.anchorMax = new Vector2(1, 0); _offerButtons.pivot = new Vector2(0.5f, 0);
+            _offerButtons.offsetMin = new Vector2(28, 20); _offerButtons.offsetMax = new Vector2(-28, 96);
+            var hl = _offerButtons.GetComponent<HorizontalLayoutGroup>();
+            hl.spacing = 16; hl.childAlignment = TextAnchor.MiddleCenter; hl.childForceExpandWidth = true; hl.childControlWidth = true; hl.childControlHeight = true;
+            _offer.SetActive(false);
+        }
+
+        /// <summary>Показать карточку заказа. Кнопки: (подпись, цвет, действие) — «Взять» или варианты цены (торг).</summary>
+        public void ShowOffer(string title, string body, string details, params (string label, Color color, Action onClick)[] buttons)
+        {
+            _offerTitle.text = title;
+            _offerBody.text = body;
+            _offerDetails.text = details;
+            for (int i = _offerButtons.childCount - 1; i >= 0; i--) Destroy(_offerButtons.GetChild(i).gameObject);
+            foreach (var (label, color, onClick) in buttons) MakeButton(_offerButtons, label, color, onClick, 30);
+            _offer.SetActive(true);
+        }
+
+        public void HideOffer() => _offer.SetActive(false);
+
+        // ------------------------------------------------------------ итог
+
+        void BuildResult()
+        {
+            var dim = Box(_root, "OrderResult", new Color(0f, 0f, 0f, 0.45f));
+            Stretch(dim, Vector2.zero, Vector2.zero);
+            dim.GetComponent<Image>().raycastTarget = true;
+            _result = dim.gameObject;
+            var rt = Box(dim, "Card", Panel);
+            Place(rt, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(860, 620), new Vector2(0.5f, 0.5f));
+            _resTitle = Label(rt, "", 40, TextAnchor.UpperCenter, Gold, FontStyle.Bold);
+            Stretch(_resTitle.rectTransform, new Vector2(20, 0), new Vector2(-20, -26), top: 60);
+            _resStars = Label(rt, "", 110, TextAnchor.UpperCenter, Gold, FontStyle.Bold);
+            Stretch(_resStars.rectTransform, new Vector2(20, 0), new Vector2(-20, -84), top: 130);
+            _resBody = Label(rt, "", 27, TextAnchor.UpperCenter, Color.white);
+            _resBody.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _resBody.lineSpacing = 1.1f;
+            Stretch(_resBody.rectTransform, new Vector2(40, 0), new Vector2(-40, -220), top: 270);
+
+            var row = new GameObject("Buttons", typeof(RectTransform), typeof(HorizontalLayoutGroup)).GetComponent<RectTransform>();
+            row.SetParent(rt, false);
+            row.anchorMin = new Vector2(0, 0); row.anchorMax = new Vector2(1, 0); row.pivot = new Vector2(0.5f, 0);
+            row.offsetMin = new Vector2(40, 28); row.offsetMax = new Vector2(-40, 118);
+            var hl = row.GetComponent<HorizontalLayoutGroup>();
+            hl.spacing = 24; hl.childForceExpandWidth = true; hl.childControlWidth = true; hl.childControlHeight = true;
+            _resRetry = MakeButton(row, "ЕЩЁ РАЗ", Blue, () => RetryPressed?.Invoke(), 34);
+            _resNext = MakeButton(row, "ДАЛЬШЕ", Green, () => NextPressed?.Invoke(), 34);
+            _result.SetActive(false);
+        }
+
+        public void ShowResult(string title, int stars, string body, bool canNext)
+        {
+            _resTitle.text = title;
+            _resStars.text = new string('★', stars) + new string('☆', 3 - Mathf.Clamp(stars, 0, 3));
+            _resStars.color = stars > 0 ? Gold : new Color(0.6f, 0.6f, 0.6f);
+            _resBody.text = body;
+            _resNext.gameObject.SetActive(canNext);
+            _result.SetActive(true);
+        }
+
+        public void HideResult() => _result.SetActive(false);
+
+        // ------------------------------------------------------------ кирпичики
+
+        public Button MakeButton(Transform parent, string text, Color color, Action onClick, int size)
+        {
+            var rt = Box(parent, "Btn_" + text, color);
+            var img = rt.GetComponent<Image>();
+            img.raycastTarget = true;
+            var b = rt.gameObject.AddComponent<Button>();
+            b.targetGraphic = img;
+            b.onClick.AddListener(() => onClick?.Invoke());
+            var le = rt.gameObject.AddComponent<LayoutElement>();
+            le.minHeight = 70; le.preferredHeight = 76;
+            var t = Label(rt, text, size, TextAnchor.MiddleCenter, Color.white, FontStyle.Bold);
+            Stretch(t.rectTransform, new Vector2(6, 0), new Vector2(-6, 0));
+            t.horizontalOverflow = HorizontalWrapMode.Wrap;
+            return b;
+        }
+
+        public RectTransform Box(Transform parent, string name, Color color)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            var img = go.GetComponent<Image>();
+            img.color = color;
+            img.raycastTarget = false;
+            return (RectTransform)go.transform;
+        }
+
+        public Text Label(Transform parent, string text, int size, TextAnchor align, Color color, FontStyle style = FontStyle.Normal)
+        {
+            var go = new GameObject("Text", typeof(RectTransform), typeof(Text));
+            go.transform.SetParent(parent, false);
+            var t = go.GetComponent<Text>();
+            t.font = _font; t.fontSize = size; t.alignment = align; t.color = color; t.text = text; t.fontStyle = style;
+            t.raycastTarget = false; t.horizontalOverflow = HorizontalWrapMode.Overflow; t.verticalOverflow = VerticalWrapMode.Overflow;
+            go.AddComponent<Shadow>().effectDistance = new Vector2(2, -2);
+            return t;
+        }
+
+        public static void Place(RectTransform rt, Vector2 anchor, Vector2 pos, Vector2 size, Vector2 pivot)
+        {
+            rt.anchorMin = rt.anchorMax = anchor; rt.pivot = pivot;
+            rt.anchoredPosition = pos; rt.sizeDelta = size;
+        }
+
+        /// <summary>Растянуть по родителю с отступами; top &gt; 0 — фиксированная высота от верхнего края.</summary>
+        public static void Stretch(RectTransform rt, Vector2 offMin, Vector2 offMax, float top = 0f)
+        {
+            if (top > 0f)
+            {
+                rt.anchorMin = new Vector2(0, 1); rt.anchorMax = new Vector2(1, 1); rt.pivot = new Vector2(0.5f, 1);
+                rt.offsetMin = new Vector2(offMin.x, offMax.y - top); rt.offsetMax = offMax;
+                return;
+            }
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = offMin; rt.offsetMax = offMax;
+        }
+    }
+}

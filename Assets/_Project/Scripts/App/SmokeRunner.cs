@@ -131,6 +131,11 @@ namespace Posht.App
             bool rideOk = true;
             yield return RideSteps(installer, ride, stats, ok => rideOk &= ok);
 
+            // Ф9: заказы — формула оплаты, три учебных уровня, итог, сохранение
+            var orders = new StringBuilder();
+            bool ordersOk = true;
+            yield return OrdersSteps(installer, orders, ok => ordersOk &= ok);
+
             _report.AppendLine($"# Smoke test — {Application.platform}");
             _report.AppendLine();
             _report.AppendLine($"- Устройство: {SystemInfo.deviceModel}; GPU: {SystemInfo.graphicsDeviceName} ({SystemInfo.graphicsDeviceType}); RAM {SystemInfo.systemMemorySize} МБ; экран {Screen.width}×{Screen.height}");
@@ -154,9 +159,63 @@ namespace Posht.App
             _report.AppendLine("## Транспорт на базаре (Фаза 7)");
             _report.AppendLine();
             _report.Append(ride);
+            _report.AppendLine();
+            _report.AppendLine("## Заказы и прогресс (Ф9)");
+            _report.AppendLine();
+            _report.Append(orders);
 
-            bool ok = pink == 0 && _errors.Count == 0 && harnessed && travelled > 5f && melonsEnd >= melonsStart - 2 && rideOk;
+            bool ok = pink == 0 && _errors.Count == 0 && harnessed && travelled > 5f && melonsEnd >= melonsStart - 2 && rideOk && ordersOk;
             Finish(ok, ok ? "всё в порядке" : "есть проблемы — см. отчёт");
+        }
+
+        // ------------------------------------------------------------ Ф9: заказы
+
+        IEnumerator OrdersSteps(ChorsuSceneInstaller installer, StringBuilder r, System.Action<bool> result)
+        {
+            void Check(bool ok, string what) { r.AppendLine($"- {(ok ? "✅" : "❌")} {what}"); if (!ok) result(false); Log($"orders {(ok ? "OK" : "FAIL")} {what}"); }
+            var o = installer.Orders;
+            Check(o, "система заказов поставлена (ChorsuOrders)");
+            if (!o) yield break;
+            if (Posht.Riding.RideInput.Instance != null) Posht.Riding.RideInput.Instance.ScriptMove = Vector2.zero;
+
+            // формула GDD 2.5: d=110, n=6, тачка, ровно в срок, состояние 0.8 → 27 000
+            var lim = Posht.Gameplay.Economy.DeliveryPay.TimeLimit(110f, 6, Posht.Gameplay.Economy.TransportRef.Cart);
+            var pay = Posht.Gameplay.Economy.DeliveryPay.Compute(110f, 6, Posht.Gameplay.Economy.TransportRef.Cart, Posht.Gameplay.Economy.OrderKind.Normal, lim, 0.8f, 0, 8000);
+            Check(pay.Total == 27000, $"формула оплаты по примеру GDD: {pay.Total} (ждём 27 000)");
+
+            var prog = o.Progress;
+            int money0 = prog.Money;
+            Check(prog.Completed == 0 && money0 == 20000, $"автопрогон начинает с чистого сохранения ({o.SavePrefix}): заказов {prog.Completed}, кошелёк {money0}");
+
+            for (int level = 0; level < Posht.Gameplay.Economy.OrderTable.TutorialCount; level++)
+            {
+                if (o.State == ChorsuOrders.Phase.Result) o.Next();
+                yield return null;
+                Check(o.State == ChorsuOrders.Phase.Offer && o.Order != null && o.Order.Index == level && o.Ui.OfferVisible,
+                    $"уровень {level + 1}: карточка заказа «{o.Order?.Title}» ({o.Order?.Units} {o.Order?.GoodsPlural}, {o.Order?.Transport})");
+                if (level == 0) { ScreenCapture.CaptureScreenshot(Path.Combine(Application.persistentDataPath, "smoke_order_offer.png")); yield return null; }
+                int moneyBefore = prog.Money;
+                o.Accept();
+                yield return new WaitForSeconds(1.2f); // дыни улеглись в тачке, ишак встал
+                Check(o.State == ChorsuOrders.Phase.Active && o.Limit > 0f && o.Distance > 5f,
+                    $"уровень {level + 1}: заказ взят, путь {o.Distance:0} м, срок {ChorsuOrders.Clock(o.Limit)}");
+                if (level == 0) { ScreenCapture.CaptureScreenshot(Path.Combine(Application.persistentDataPath, "smoke_order_active.png")); yield return null; }
+                o.TeleportCarrierToTarget();
+                for (float t = 0; t < 6f && o.State == ChorsuOrders.Phase.Active; t += Time.deltaTime) yield return null;
+                Check(o.State == ChorsuOrders.Phase.Result && o.LastStars > 0 && prog.Money > moneyBefore && prog.Completed == level + 1,
+                    $"уровень {level + 1}: сдано {o.LastDelivered}/{o.Order.Units}, звёзд {o.LastStars}, оплата {o.LastPay}, кошелёк {prog.Money}, пройдено {prog.Completed}");
+                if (level == 0) { ScreenCapture.CaptureScreenshot(Path.Combine(Application.persistentDataPath, "smoke_order_result.png")); yield return null; }
+            }
+
+            // сохранение: новый объект прогресса читает то же из PlayerPrefs
+            var again = new Posht.Gameplay.Economy.PlayerProgress(new PlayerPrefsStore(), o.SavePrefix);
+            Check(again.Money == prog.Money && again.Completed == prog.Completed && again.Xp == prog.Xp,
+                $"прогресс сохраняется: кошелёк {again.Money}, опыт {again.Xp}, ур. {again.Level}, заказов {again.Completed}");
+            o.Next();
+            yield return null;
+            Check(o.State == ChorsuOrders.Phase.Offer && o.Order.Index == 3 && !o.Order.Tutorial, $"после обучения — обычный заказ: «{o.Order.Title}»");
+            var rideCtl = installer.Riding ? installer.Riding.Ride : null;
+            if (rideCtl != null && rideCtl.Riding != null) rideCtl.Dismount();
         }
 
         // ------------------------------------------------------------ Фаза 7: езда на базаре
