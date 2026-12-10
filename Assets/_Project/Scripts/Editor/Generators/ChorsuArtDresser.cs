@@ -89,6 +89,8 @@ namespace Posht.EditorTools.Generators
             ChorsuPropsDresser.Dress(art, rep);
             // --- оптовка: модели на месте серых коробок greybox
             ChorsuWholesaleDresser.Dress(greyboxRoot, art, rep);
+            // --- оптовые ряды, бахча, двор, кафешки
+            ChorsuBazaarDresser.Dress(art, rep);
             // --- задний план: город за краем карты
             ChorsuBackdropDresser.Dress(greyboxRoot, art, rep);
 

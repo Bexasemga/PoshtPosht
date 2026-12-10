@@ -237,7 +237,7 @@ namespace Posht.EditorTools.Generators
         }
 
         /// <summary>BoxCollider по габаритам LOD0 в локальных координатах модели.</summary>
-        static void AddBoundsCollider(GameObject go)
+        internal static void AddBoundsCollider(GameObject go)
         {
             var inv = go.transform.worldToLocalMatrix;
             bool any = false;
