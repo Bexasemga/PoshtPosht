@@ -320,6 +320,9 @@ namespace Posht.Riding
                                        * Quaternion.Euler(0f, _yaw, 0f) * Quaternion.Euler(0f, 0f, _lean);
         }
 
+        /// <summary>Телепорт (автопрогон, выход из сцены): задать направление без поворота.</summary>
+        public void ResetYaw(float yaw) { _yaw = yaw; _speed = 0f; }
+
         /// <summary>Угостить морковкой (кнопка/точка на полигоне): +доверие, обида проходит.</summary>
         public void Treat()
         {

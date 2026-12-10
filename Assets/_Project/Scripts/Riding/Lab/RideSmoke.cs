@@ -129,6 +129,23 @@ namespace Posht.Riding
             RideInput.Instance.ScriptMove = Vector2.zero;
             yield return new WaitForSeconds(2.5f);
 
+            // горка и узкий проулок на обратной прямой: едем на юг рысью — должен подняться и проехать, не застрять
+            var rb = donkey.GetComponent<Rigidbody>();
+            rb.position = new Vector3(44f, 0.05f, 118f);
+            rb.rotation = Quaternion.Euler(0, 180f, 0);
+            donkey.ResetYaw(180f);
+            yield return new WaitForFixedUpdate();
+            lab.Cam.SetTarget(donkey, true); // камера сразу за спину — стик «вперёд» = на юг
+            float maxY = 0f;
+            for (float t = 0; t < 15f && donkey.transform.position.z > 74f; t += Time.deltaTime) { RideInput.Instance.ScriptMove = new Vector2(0f, 0.8f); maxY = Mathf.Max(maxY, donkey.transform.position.y); yield return null; }
+            Check(maxY > 1.8f, $"въехал на горку (высота {maxY:0.0} м)");
+            Check(donkey.transform.position.z < 75f, $"съехал с горки (z={donkey.transform.position.z:0})");
+            Shot("08_hill");
+            for (float t = 0; t < 20f && donkey.transform.position.z > 12f; t += Time.deltaTime) { RideInput.Instance.ScriptMove = new Vector2(0f, 0.8f); yield return null; }
+            Check(donkey.transform.position.z < 16f, $"проехал узкий проулок 3 м (z={donkey.transform.position.z:0})");
+            RideInput.Instance.ScriptMove = Vector2.zero;
+            yield return new WaitForSeconds(1f);
+
             // морковка у дороги: проехать через неё — доверие растёт, обида проходит
             var carrot = Object.FindFirstObjectByType<CarrotPickup>();
             float trust = donkey.Brain.Trust;
@@ -137,7 +154,7 @@ namespace Posht.Riding
                 donkey.GetComponent<Rigidbody>().position = carrot.transform.position + Vector3.back * 0.5f;
                 yield return new WaitForSeconds(0.4f);
                 Check(donkey.Brain.Trust > trust && !donkey.Brain.Sulking, $"морковка: доверие {trust:0} → {donkey.Brain.Trust:0}");
-                Shot("08_carrot");
+                Shot("09_carrot");
             }
             else Check(false, "морковки на трассе");
 

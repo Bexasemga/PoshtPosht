@@ -7,7 +7,35 @@ namespace Posht.Riding
     {
         DonkeyRide _ride;
 
-        public void Init(DonkeyRide ride) => _ride = ride;
+        LineRenderer _reins;
+        Transform _head;
+
+        public void Init(DonkeyRide ride)
+        {
+            _ride = ride;
+            foreach (var t in ride.Visual.GetComponentsInChildren<Transform>())
+                if (t.name.StartsWith("head_LOD0") || (!_head && t.name.StartsWith("head"))) _head = t;
+            var go = new GameObject("Reins");
+            go.transform.SetParent(transform, false);
+            _reins = go.AddComponent<LineRenderer>();
+            _reins.positionCount = 3;
+            _reins.widthMultiplier = 0.018f;
+            _reins.numCapVertices = 2;
+            _reins.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var sh = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
+            _reins.sharedMaterial = new Material(sh) { color = new Color(0.28f, 0.16f, 0.08f) };
+            if (_reins.sharedMaterial.HasProperty("_BaseColor")) _reins.sharedMaterial.SetColor("_BaseColor", new Color(0.28f, 0.16f, 0.08f));
+            _reins.enabled = false;
+        }
+
+        void LateUpdate()
+        {
+            if (!_reins.enabled || Grips is not { } g) return;
+            var bit = _head ? _head.position + transform.forward * 0.25f - Vector3.up * 0.1f : _ride.Seat.position + transform.forward * 1f;
+            _reins.SetPosition(0, g.left);
+            _reins.SetPosition(1, bit);
+            _reins.SetPosition(2, g.right);
+        }
 
         public Vector3 MountPoint => transform.position;
         public float MountRadius => 2.6f;
@@ -34,6 +62,7 @@ namespace Posht.Riding
         public void SetRider(bool riding, Transform rider)
         {
             _ride.Controlled = riding;
+            _reins.enabled = riding;
             _ride.HideInFirstPerson = riding ? rider.GetComponentsInChildren<Renderer>(true) : System.Array.Empty<Renderer>();
             if (!riding) _ride.OnFirstPerson(false);
         }
