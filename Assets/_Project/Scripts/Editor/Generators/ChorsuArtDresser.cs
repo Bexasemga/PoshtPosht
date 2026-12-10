@@ -87,6 +87,8 @@ namespace Posht.EditorTools.Generators
 
             // --- декор (растения, фонари, ярмарка, оптовка, жизнь): свои коллайдеры, до запекания NavMesh
             ChorsuPropsDresser.Dress(art, rep);
+            // --- оптовка: модели на месте серых коробок greybox
+            ChorsuWholesaleDresser.Dress(greyboxRoot, art, rep);
 
             SetStatic(art.gameObject);
             return rep;
