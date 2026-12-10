@@ -81,6 +81,8 @@ namespace Posht.EditorTools.Generators
 
             // Толпа базара и продавцы (этап 7)
             var crowd = BuildCrowd(palette, spawn.position);
+            // Жизнь оптовки и кафе: сценки торга, грузчики, повара (вне толпы, без NavMesh-агентов)
+            ChorsuAmbientLifeBuilder.Build();
 
             var overlay = new GameObject("[PhysicsDebugOverlay]").AddComponent<PhysicsDebugOverlay>();
 
@@ -317,7 +319,7 @@ namespace Posht.EditorTools.Generators
         static Vector3 Flat(Vector3 v) => new(v.x, 0, v.z);
 
         /// <summary>Модель персонажа внутри Visual: Animator с общим контроллером, вне кадра не считается.</summary>
-        static bool AddCharacterModel(Transform visual, string modelName, RuntimeAnimatorController ac, int layer)
+        internal static bool AddCharacterModel(Transform visual, string modelName, RuntimeAnimatorController ac, int layer)
         {
             var model = modelName == null ? null : AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Project/Art/Models/Characters/SK_{modelName}.fbx");
             if (!model || !ac) return false;
@@ -361,7 +363,7 @@ namespace Posht.EditorTools.Generators
             return prefab;
         }
 
-        static GameObject BuildSellerPrefab(string modelName, RuntimeAnimatorController ac)
+        internal static GameObject BuildSellerPrefab(string modelName, RuntimeAnimatorController ac)
         {
             var root = new GameObject($"P_Seller_{modelName}") { layer = ProjectLayers.NPC };
             var visual = new GameObject("Visual").transform;

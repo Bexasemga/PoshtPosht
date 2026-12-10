@@ -28,6 +28,7 @@ namespace Posht.EditorTools.Tools
             ("15_wholesale_rows",  new Vector3(-124, 2.0f, 44), new Vector3(-125, 1.2f, 75)),
             ("16_bakhcha",         new Vector3(-62, 2.4f, 33), new Vector3(-90, 0.6f, 40)),
             ("17_food_court",      new Vector3(-48, 2.2f, 70), new Vector3(-34, 1.2f, 86)),
+            ("18_bargain_closeup", new Vector3(-125.5f, 1.7f, 64), new Vector3(-117.5f, 1.0f, 69)),
             ("11_top_wholesale", new Vector3(-70, 150, 79.9f), new Vector3(-70, 0, 80)),
             ("12_top_map",       new Vector3(0, 330, -0.1f),   new Vector3(0, 0, 0)),
             ("10_wholesale_transport", new Vector3(-40, 3.5f, 66), new Vector3(-48, 0.8f, 74)),

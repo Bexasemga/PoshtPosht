@@ -92,6 +92,8 @@ namespace Posht.EditorTools.Generators
                 {
                     bool tower = rng.NextDouble() < 0.55;
                     var name = tower ? "Backdrop_Tower" : "Backdrop_Panel9";
+                    // юг — за куполом со стороны спауна: купол должен стоять на фоне неба, там только пятиэтажки
+                    if (side == 1) name = "Backdrop_Panel5";
                     var (pos, yaw) = OnSide(side, t, Half + 34f + (float)rng.NextDouble() * 14f);
                     if (ChorsuArtDresser.Place($"{Folder}/SM_{name}.fbx", row2, pos, yaw + (float)(rng.NextDouble() * 10 - 5), rep)) rep.Backdrop++;
                     t += (tower ? 30f : 44f) + (float)rng.NextDouble() * 22f;
