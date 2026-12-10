@@ -251,16 +251,78 @@ namespace Posht.EditorTools.Generators
             probe.importance = 1;
             probe.intensity = 1f;
             probe.cullingMask = ~(1 << LayerMask.NameToLayer("UI"));
+            // Без видеокарты (-nographics) Unity «запекает» мусор: почти все пиксели = 65504 (максимум half),
+            // и в игре вся геометрия становится белой. Такой запуск отражения не перезапекает.
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
+            {
+                var keep = AssetDatabase.LoadAssetAtPath<Cubemap>(ReflectionPath);
+                if (keep && !IsSaneReflection(ReflectionPath)) keep = null;
+                Debug.LogWarning("[ChorsuLightingSetup] -nographics: отражения не запекаются " +
+                                 (keep ? "(оставлены прежние)" : "(взяты от неба)") +
+                                 " — запечь заново: Tools/Posht/Bake Reflections (с графикой)");
+                UseReflection(probe, keep);
+                return;
+            }
             if (!Lightmapping.BakeReflectionProbe(probe, ReflectionPath))
             {
                 Debug.LogWarning("[ChorsuLightingSetup] reflection probe не запёкся");
                 return;
             }
             AssetDatabase.ImportAsset(ReflectionPath, ImportAssetOptions.ForceSynchronousImport);
-            var cube = AssetDatabase.LoadAssetAtPath<Cubemap>(ReflectionPath);
+            if (!IsSaneReflection(ReflectionPath))
+            {
+                Debug.LogError("[ChorsuLightingSetup] запечённые отражения пересвечены — беру отражения от неба");
+                UseReflection(probe, null);
+                return;
+            }
+            UseReflection(probe, AssetDatabase.LoadAssetAtPath<Cubemap>(ReflectionPath));
+        }
+
+        /// <summary>Меню / batch (без -nographics!): открыть Chorsu, запечь отражения, сохранить сцену.</summary>
+        [MenuItem("Tools/Posht/Bake Reflections")]
+        public static void BakeReflectionsInScene()
+        {
+            var scene = EditorSceneManager.OpenScene(ChorsuSceneGenerator.ChorsuScenePath, OpenSceneMode.Single);
+            BakeReflections();
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+        }
+
+        /// <summary>Отражения в разумных пределах: средняя яркость кубмапы ≤ 8 и нет inf/NaN.</summary>
+        public static bool IsSaneReflection(string path)
+        {
+            var imp = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (!imp) return false;
+            bool wasReadable = imp.isReadable;
+            if (!wasReadable) { imp.isReadable = true; imp.SaveAndReimport(); }
+            try
+            {
+                var cube = AssetDatabase.LoadAssetAtPath<Cubemap>(path);
+                if (!cube) return false;
+                double sum = 0; int n = 0;
+                for (int f = 0; f < 6; f++)
+                    foreach (var c in cube.GetPixels((CubemapFace)f))
+                    {
+                        float v = (c.r + c.g + c.b) / 3f;
+                        if (float.IsNaN(v) || float.IsInfinity(v)) return false;
+                        sum += v; n++;
+                    }
+                double mean = sum / Mathf.Max(1, n);
+                Debug.Log($"[ChorsuLightingSetup] отражения {path}: средняя яркость {mean:0.###}");
+                return mean <= 8.0;
+            }
+            finally
+            {
+                if (!wasReadable) { imp.isReadable = false; imp.SaveAndReimport(); }
+            }
+        }
+
+        static void UseReflection(ReflectionProbe probe, Cubemap cube)
+        {
             probe.customBakedTexture = cube;
-            // объекты вне коробки пробы тоже отражают рынок, а не серое «ничто»
-            RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
+            probe.enabled = cube;
+            // объекты вне коробки пробы тоже отражают рынок, а не серое «ничто»; без запечённой карты — небо
+            RenderSettings.defaultReflectionMode = cube ? DefaultReflectionMode.Custom : DefaultReflectionMode.Skybox;
             RenderSettings.customReflectionTexture = cube;
             RenderSettings.reflectionIntensity = 0.85f;
         }

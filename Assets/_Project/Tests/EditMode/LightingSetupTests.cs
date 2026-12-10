@@ -47,5 +47,13 @@ namespace Posht.Tests
             Assert.NotNull(sky, "материал неба");
             Assert.AreEqual("Skybox/Procedural", sky.shader.name);
         }
+
+        [Test]
+        public void Reflections_NotBlownOut()
+        {
+            // запекание без видеокарты (-nographics) давало кубмапу из 65504 — вся сцена в билде была белой
+            Assert.IsTrue(ChorsuLightingSetup.IsSaneReflection(ChorsuLightingSetup.ReflectionPath),
+                "RP_Market.exr пересвечен — запечь заново: Tools/Posht/Bake Reflections (с графикой)");
+        }
     }
 }

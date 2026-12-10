@@ -254273,7 +254273,7 @@ MonoBehaviour:
     SplineCurvature: 0.5
   RecenteringTarget: 2
   HorizontalAxis:
-    Value: 195.3616
+    Value: -164.6384
     Center: 0
     Range: {x: -180, y: 180}
     Wrap: 1
