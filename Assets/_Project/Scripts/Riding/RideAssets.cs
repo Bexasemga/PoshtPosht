@@ -10,7 +10,10 @@ namespace Posht.Riding
     {
         public GameObject DonkeyModel;
         public GameObject MinivanModel;
+        public TextAsset MinivanRig;
         public Material CarGlass;
+        /// <summary>Светящийся материал-образец (фары, приборы): его копии получают цвет и яркость.</summary>
+        public Material LampGlow;
 
         public static RideAssets Load() => Resources.Load<RideAssets>("Riding/RideAssets");
     }

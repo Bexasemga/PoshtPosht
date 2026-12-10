@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import posht_lib as L  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 from generate_props import D, tris, min_y, fresh_col, _sack, b_bicycle  # noqa: E402
+import car_kit as CK  # noqa: E402
 
 OUT_DIR = os.path.join(L.UNITY_MODELS, "Environment", "Props")
 RENDER_SUB = "transport"
@@ -607,7 +608,12 @@ ASSETS = {
     "Trike_Cargo": (b_trike_cargo, 2, "moto"),
     "Bicycle_Loaded": (b_bicycle_loaded, 2, "moto"),
     "Minivan": (b_minivan, 2, "car"),
+    # детальные машины (car_kit): хэтч «Шаҳар», седан «Ипак», микровэн «Карвон»
+    "Car_Hatch": (lambda d: CK.build(d, CK.SPECS["Hatch"]), 2, "car"),
+    "Car_Sedan": (lambda d: CK.build(d, CK.SPECS["Sedan"]), 2, "car"),
+    "Car_Van": (lambda d: CK.build(d, CK.SPECS["Minivan"]), 2, "car"),
 }
+CAR_SPEC = {"Car_Hatch": "Hatch", "Car_Sedan": "Sedan", "Car_Van": "Minivan"}
 
 
 RIGS = {
@@ -617,6 +623,7 @@ RIGS = {
     "HorseCart_Hay": horse_cart_pivots,
     "Horse_Saddled": lambda: horse_pivots(0.0),
     "Minivan": minivan_pivots,
+    "Car_Hatch": None, "Car_Sedan": None, "Car_Van": None,   # pivot'ы зависят от LOD: car_kit.pivots
 }
 
 
@@ -626,7 +633,7 @@ def build(col, name, lod, flat=False):
         d = D(lod=lod, seed=zlib.crc32(name.encode()))
         ASSETS[name][0](d)
         return d.finish_obj(f"SM_{name}_LOD{lod}", col)
-    pv = RIGS[name]()
+    pv = CK.pivots(CK.SPECS[CAR_SPEC[name]], lod) if name in CAR_SPEC else RIGS[name]()
     objs = {}
     for part in ["body"] + list(pv):
         d = D(lod=lod, seed=zlib.crc32(name.encode()))
@@ -666,12 +673,49 @@ def stats(names=None):
         print(f"{name:24s} " + " ".join(f"{x:6d}" for x in t) + f"  {my:+.3f}  ({dm.x:.2f},{dm.z:.2f},{dm.y:.2f})")
 
 
-def export_all(names=None):
+def export_all(names=None, out_dir=None):
+    out_dir = out_dir or OUT_DIR
     for name in names or ASSETS:
         col = fresh_col("Transport")
         objs = [build(col, name, lod, flat=True) for lod in range(ASSETS[name][1])]
-        L.export_fbx([c for o in objs for c in all_objs(o)], os.path.join(OUT_DIR, f"SM_{name}.fbx"))
+        L.export_fbx([c for o in objs for c in all_objs(o)], os.path.join(out_dir, f"SM_{name}.fbx"))
+        if name in CAR_SPEC:  # параметры для Unity (оси приборов, коллайдеры, места) — рядом с FBX
+            CK.write_rig(CK.SPECS[CAR_SPEC[name]], os.path.join(out_dir, f"SM_{name}.rig.json"))
     print("EXPORTED", len(names or ASSETS))
+
+
+def render_cars(names=None, sub=None):
+    """Превью машин: снаружи 3/4 спереди, 3/4 сзади, салон с места водителя."""
+    import render_previews as RP
+    out = []
+    for name in names or list(CAR_SPEC):
+        sp = CK.SPECS[CAR_SPEC[name]]
+        for view in ("front", "back", "cabin"):
+            RP.fresh()
+            col = L.reset_collection("Preview")
+            RP.studio(col, 12.0)
+            ob = build(col, name, 0, flat=False)
+            ob.name = name
+            if view == "cabin":  # стекло в превью непрозрачное — убрать; подсветить салон
+                for c in list(ob.children_recursive):
+                    if c.name.startswith("glass"):
+                        bpy.data.objects.remove(c)
+                e = sp.eye
+                li = bpy.data.lights.new("CabinFill", "POINT")
+                li.energy = 60
+                lo = bpy.data.objects.new("CabinFill", li)
+                col.objects.link(lo)
+                lo.location = L.U(e[0] + 0.3, e[1] + 0.1, e[2] + 0.3)
+            base = f"{sub or RENDER_SUB}/car_{name}_{view}"
+            if view == "front":
+                out += RP.shoot(base, L.U(3.4, 1.7, 4.6), L.U(0, 0.75, 0.2), lens=40, res=(1400, 900), clay=False)
+            elif view == "back":
+                out += RP.shoot(base, L.U(-3.2, 1.9, -4.8), L.U(0, 0.75, -0.3), lens=40, res=(1400, 900), clay=False)
+            else:
+                e = sp.eye
+                out += RP.shoot(base, L.U(e[0], e[1], e[2]), L.U(e[0] + 0.12, e[1] - 0.22, e[2] + 1.0), lens=18,
+                                res=(1400, 900), clay=False)
+    return out
 
 
 def render():
@@ -718,6 +762,10 @@ if __name__ == "__main__":
     if cmd == "export":
         stats(rest)
         export_all(rest)
+    elif cmd == "export_to":      # -- export_to <папка> [имена]: выгрузка вне проекта (проверка)
+        export_all(rest[1:] or None, rest[0])
+    elif cmd == "render_cars":
+        print("RENDERS", render_cars(rest))
     elif cmd == "render":
         print("RENDERS", render())
     else:

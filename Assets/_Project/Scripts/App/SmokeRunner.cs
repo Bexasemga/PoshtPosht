@@ -117,6 +117,7 @@ namespace Posht.App
                 string gc = PerfStats.DevCountersAvailable ? $"{gcSum / n / 1024f:0.0} / {gcMax / 1024f:0.0}" : "н/д (не Development)";
                 perfRows.Add($"| {tier} | {cpuSum / n:0.0} | {rtSum / n:0.0} | {gpuSum / n:0.0} | {dcSum / n} | {trisSum / n / 1000}k | {shadowSum / n} | {(System.GC.CollectionCount(0) - gcCollect0) / SecondsPerTier:0.0} | {gc} |");
                 Log($"{tier}: средний кадр {avg:0.0} мс ({1000f / avg:0} FPS без ограничения), p95 {p95:0.0} мс");
+                if (tier == GraphicsTier.Medium) _breakdown = Breakdown();
             }
             input.Move = Vector2.zero;
             float travelled = Vector3.Distance(Flat(startPos), Flat(motor.transform.position));
@@ -147,6 +148,8 @@ namespace Posht.App
             _report.AppendLine("|---|---|---|---|---|---|---|---|---|");
             foreach (var r in perfRows) _report.AppendLine(r);
 
+            _report.AppendLine();
+            _report.Append(_breakdown);
             _report.AppendLine();
             _report.AppendLine("## Транспорт на базаре (Фаза 7)");
             _report.AppendLine();
@@ -210,14 +213,15 @@ namespace Posht.App
             yield return new WaitForSeconds(0.8f);
             Check(ctl.Riding == null && brain.enabled && !rideCam.enabled && installer.CartController.enabled,
                 $"слез с ишака: Cinemachine снова вкл — {(brain.enabled ? "да" : "НЕТ")}, ввод базара вкл — {(installer.CartController.enabled ? "да" : "НЕТ")}");
-            Check(jump < 1.5f, $"камера без рывка при высадке (сдвиг за 2 кадра {jump:0.00} м)");
+            Check(jump < 0.5f, $"камера без рывка при высадке (сдвиг за 2 кадра {jump:0.00} м, порог 0.5)");
             Check(ctl.Player.position.y > -0.5f && ctl.Player.parent == null, $"игрок на земле (y={ctl.Player.position.y:0.00})");
             ScreenCapture.CaptureScreenshot(Path.Combine(Application.persistentDataPath, "smoke_ride_donkey_exit.png"));
             yield return new WaitForSeconds(0.3f);
 
             // ---- микровэн
             var van = cr.Van;
-            Check(van, "микровэн на улице у оптовки");
+            Check(van && cr.VanSpotPath >= ChorsuRiding.VanFreePath - 0.01f,
+                $"микровэн на улице у оптовки: {(van ? cr.VanSpot.ToString("F1") : "—")}, свободно впереди {cr.VanSpotPath:0} м");
             if (van)
             {
                 var car = van.GetComponent<Posht.Riding.ArcadeCar>();
@@ -229,19 +233,23 @@ namespace Posht.App
                 if (rideCam.FirstPerson) rideCam.ToggleView();
                 var c0 = van.transform.position;
                 for (float t = 0; t < 2.5f; t += Time.deltaTime) { input.ScriptMove = new Vector2(0f, 1f); yield return null; }
+                int resets0 = car.Resets;
                 yield return MeasureRide("Микровэн по улице, 3-е лицо", 1.5f, stats, perf, () => input.ScriptMove = new Vector2(0f, 0.6f));
                 ScreenCapture.CaptureScreenshot(Path.Combine(Application.persistentDataPath, "smoke_ride_van_third.png"));
                 yield return null;
-                rideCam.ToggleView();
-                yield return new WaitForSeconds(0.6f);
-                yield return MeasureRide("Микровэн, салон (1-е лицо)", 1.5f, stats, perf, () => input.ScriptMove = new Vector2(0f, 0.3f));
-                ScreenCapture.CaptureScreenshot(Path.Combine(Application.persistentDataPath, "smoke_ride_van_interior.png"));
-                yield return null;
                 float driven = Flat(van.transform.position - c0).magnitude;
-                Check(driven > 15f && Vector3.Angle(van.transform.up, Vector3.up) < 20f, $"проехал по улице {driven:0} м, на колёсах, скорость {car.Speed * 3.6f:0} км/ч");
-                // тормоз и стоп: салон стоя — замер для каждого профиля, с выключением SSAO в салоне и без (как было)
+                float kmh = car.Speed * 3.6f;
+                Check(driven >= 25f && kmh > 15f && car.Resets == resets0 && Vector3.Angle(van.transform.up, Vector3.up) < 20f,
+                    $"проехал по улице {driven:0} м, на колёсах, скорость {kmh:0} км/ч, сбросов «застряла» {car.Resets - resets0}");
+                // тормоз и стоп, дальше салон
                 for (float t = 0; t < 5f && Mathf.Abs(car.Speed) > 0.5f; t += Time.deltaTime) { input.ScriptMove = new Vector2(0f, car.Speed > 0 ? -1f : 0f); yield return null; }
                 input.ScriptMove = Vector2.zero;
+                rideCam.ToggleView();
+                yield return new WaitForSeconds(0.6f);
+                yield return MeasureRide("Микровэн, салон (1-е лицо)", 1.5f, stats, perf, null);
+                ScreenCapture.CaptureScreenshot(Path.Combine(Application.persistentDataPath, "smoke_ride_van_interior.png"));
+                yield return null;
+                // салон стоя — замер для каждого профиля, с выключением SSAO в салоне и без (как было)
                 var config = GraphicsConfig.Load();
                 foreach (var t in new[] { GraphicsTier.Low, GraphicsTier.Medium, GraphicsTier.High })
                 {
@@ -264,6 +272,7 @@ namespace Posht.App
                 GraphicsProfileService.ApplyStart();
                 rideCam.ToggleView();
                 yield return new WaitForSeconds(0.6f);
+                yield return BollardStep(car, input, Check);
                 ctl.Dismount();
                 yield return new WaitForSeconds(0.8f);
                 float side = Vector3.Dot(ctl.Player.position - van.transform.position, van.transform.right);
@@ -276,7 +285,34 @@ namespace Posht.App
             r.AppendLine("|---|---|---|---|---|---|");
             foreach (var row in perf) r.AppendLine(row);
             r.AppendLine();
-            r.AppendLine("Скриншоты: smoke_ride_donkey_third/first/exit.png, smoke_ride_van_third/interior.png, smoke_ride_van_interior_oldssao.png");
+            r.AppendLine("Скриншоты: smoke_ride_donkey_third/first/exit.png, smoke_ride_van_third/interior/bollards.png, smoke_ride_van_interior_oldssao.png");
+        }
+
+        /// <summary>
+        /// Столбики на въезде в ряды тканей (северный пандус): машину ставим в 14 м к северу носом на юг и даём полный газ 3 с.
+        /// Микровэн (1.6 м) не должен проехать за линию столбиков (просвет 1.4 м — только для ишака, аравы и тачки).
+        /// </summary>
+        IEnumerator BollardStep(Posht.Riding.ArcadeCar car, Posht.Riding.RideInput input, System.Action<bool, string> check)
+        {
+            const float lineZ = ChorsuBollardsInfo.TextilesNorthLineZ;
+            var start = new Vector3(ChorsuBollardsInfo.TextilesCenterX, 0.05f, lineZ + 14f);
+            var rot = Quaternion.Euler(0f, 180f, 0f);
+            bool clear = !Physics.BoxCast(start + Vector3.up * 1.0f + Vector3.back * 2.1f, new Vector3(0.95f, 0.7f, 0.3f), Vector3.back, out var hit, rot,
+                                           9f, ChorsuRiding.ObstacleMask, QueryTriggerInteraction.Ignore);
+            car.ResetTo(start, rot);
+            yield return new WaitForSeconds(0.3f);
+            float front = float.MaxValue;
+            for (float t = 0; t < 3f; t += Time.deltaTime)
+            {
+                input.ScriptMove = new Vector2(0f, 1f);
+                front = Mathf.Min(front, car.transform.position.z - 2.1f);
+                yield return null;
+            }
+            input.ScriptMove = Vector2.zero;
+            ScreenCapture.CaptureScreenshot(Path.Combine(Application.persistentDataPath, "smoke_ride_van_bollards.png"));
+            yield return null;
+            check(front > lineZ - 0.6f, $"микровэн упёрся в столбики у рядов тканей: нос не дальше {lineZ - front:0.00} м за линией (дорога к ним {(clear ? "свободна" : "занята: " + hit.collider.name)})");
+            for (float t = 0; t < 2f && Mathf.Abs(car.Speed) > 0.3f; t += Time.deltaTime) yield return null;
         }
 
         static IEnumerator MeasureRide(string label, float seconds, PerfStats stats, List<string> rows, System.Action each)
@@ -295,6 +331,56 @@ namespace Posht.App
             float avg = frames.Average();
             rows.Add($"| {label} | {avg:0.0} | {1000f / avg:0} | {frames[(int)(frames.Count * 0.95f)]:0.0} | {frames[^1]:0.0} | {gpu / System.Math.Max(1, n):0.0} |");
             Log($"ride perf {label}: {avg:0.0} мс, GPU {gpu / System.Math.Max(1, n):0.0}");
+        }
+
+        string _breakdown = "";
+
+        /// <summary>
+        /// Что рисуется в кадре (профиль Medium, точка замера тачки): видимые рендереры (вкл. тени) по группам иерархии
+        /// и по мешам — чтобы понять, что даёт draw calls и треугольники.
+        /// </summary>
+        static string Breakdown()
+        {
+            var byGroup = new Dictionary<string, (int n, long tris, int shadow)>();
+            var byMesh = new Dictionary<string, (int n, long tris)>();
+            int total = 0, visible = 0;
+            foreach (var r in FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            {
+                total++;
+                if (!r.enabled || !r.isVisible) continue;
+                visible++;
+                Mesh m = r is SkinnedMeshRenderer smr ? smr.sharedMesh : r.TryGetComponent<MeshFilter>(out var mf) ? mf.sharedMesh : null;
+                long tris = 0;
+                if (m) for (int i = 0; i < m.subMeshCount; i++) tris += m.GetIndexCount(i) / 3;
+                var t = r.transform; var path = new List<string>();
+                while (t) { path.Insert(0, t.name); t = t.parent; }
+                string key = path.Count > 2 ? path[0] + "/" + path[1] + "/" + Trim(path[2]) : string.Join("/", path);
+                var g = byGroup.TryGetValue(key, out var x) ? x : default;
+                byGroup[key] = (g.n + 1, g.tris + tris, g.shadow + (r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off ? 1 : 0));
+                string mk = m ? m.name : r.GetType().Name;
+                var y = byMesh.TryGetValue(mk, out var z) ? z : default;
+                byMesh[mk] = (y.n + 1, y.tris + tris);
+            }
+            var sb = new StringBuilder();
+            sb.AppendLine($"### Что в кадре (Medium): рендереров в сцене {total}, видимых (с тенями) {visible}");
+            sb.AppendLine();
+            sb.AppendLine("| Группа | Рендереров | Треуг. | С тенью |");
+            sb.AppendLine("|---|---|---|---|");
+            foreach (var kv in byGroup.OrderByDescending(k => k.Value.n).Take(25))
+                sb.AppendLine($"| {kv.Key} | {kv.Value.n} | {kv.Value.tris / 1000f:0.0}k | {kv.Value.shadow} |");
+            sb.AppendLine();
+            sb.AppendLine("| Меш | Экземпляров | Треуг. всего |");
+            sb.AppendLine("|---|---|---|");
+            foreach (var kv in byMesh.OrderByDescending(k => k.Value.tris).Take(20))
+                sb.AppendLine($"| {kv.Key} | {kv.Value.n} | {kv.Value.tris / 1000f:0.0}k |");
+            return sb.ToString();
+
+            static string Trim(string n)
+            {
+                int i = n.Length;
+                while (i > 0 && (char.IsDigit(n[i - 1]) || n[i - 1] == '_' || n[i - 1] == ' ' || n[i - 1] == '(' || n[i - 1] == ')')) i--;
+                return i > 0 ? n.Substring(0, i) : n;
+            }
         }
 
         static int CountBrokenMaterials(out string list)

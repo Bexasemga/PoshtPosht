@@ -1,3 +1,4 @@
+using Posht.Core;
 using Posht.Core.Events;
 using Posht.Gameplay.Cart;
 using Posht.Gameplay.Player;
@@ -20,9 +21,66 @@ namespace Posht.App
         /// <summary>Ишак — у западного пандуса фруктовых рядов, мордой к улице на юг.</summary>
         public static readonly Vector3 DonkeyPos = new(40.5f, 0f, 60f);
         public const float DonkeyYaw = 180f;
-        /// <summary>Микровэн — на улице между оптовкой и куполом, носом на юг (ряды тканей — справа впереди).</summary>
-        public static readonly Vector3 VanPos = new(-38f, 0.05f, 78f);
-        public const float VanYaw = 180f;
+        /// <summary>
+        /// Микровэн — на улице между оптовкой (север) и рядами тканей (юг), носом на восток, к площади купола.
+        /// Это желаемая точка: при старте <see cref="FindFreeSpot"/> ищет рядом свободное место (раньше машина вставала
+        /// между столиками кафе и не могла тронуться).
+        /// </summary>
+        public static readonly Vector3 VanPos = new(-62f, 0.05f, 38f);
+        public const float VanYaw = 90f;
+        /// <summary>Сколько свободной дороги нужно перед машиной на старте, м.</summary>
+        public const float VanFreePath = 45f;
+        /// <summary>Где в итоге встал микровэн и сколько свободного пути перед ним (для smoke-отчёта).</summary>
+        public Vector3 VanSpot { get; private set; }
+        public float VanSpotPath { get; private set; }
+
+        /// <summary>Чем может мешать машине: всё, кроме игрока, тачки и транспорта, груза, людей и триггеров.</summary>
+        public static readonly int ObstacleMask = ~((1 << ProjectLayers.Player) | (1 << ProjectLayers.Cart) | (1 << ProjectLayers.Cargo)
+                                                    | (1 << ProjectLayers.NPC) | (1 << ProjectLayers.Triggers) | (1 << 2));
+
+        /// <summary>
+        /// Ищет ближайшее к <paramref name="preferred"/> место на уровне улицы, где кузов (габариты + запас) ни с чем
+        /// не пересекается и перед носом свободно <paramref name="needPath"/> м. Кольца по 2 м до 40 м, 4 направления
+        /// (сначала желаемое). Ничего не нашлось — вернёт false и желаемую точку.
+        /// </summary>
+        public static bool FindFreeSpot(Vector3 preferred, float preferredYaw, float needPath, out Vector3 pos, out float yaw, out float freePath)
+        {
+            var half = new Vector3(0.95f, 0.75f, 2.4f);      // 1.6 × 1.9 × 4.2 м + запас по 15–30 см
+            var castHalf = new Vector3(0.95f, 0.7f, 0.3f);
+            float[] yaws = { preferredYaw, preferredYaw + 180f, preferredYaw + 90f, preferredYaw - 90f };
+            for (float r = 0f; r <= 40f; r += 2f)
+            {
+                int steps = r < 0.1f ? 1 : Mathf.CeilToInt(2f * Mathf.PI * r / 2f);
+                for (int i = 0; i < steps; i++)
+                {
+                    float a = i * Mathf.PI * 2f / steps;
+                    var p = preferred + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * r;
+                    if (!StreetLevel(p, out float y)) continue;
+                    p.y = y;
+                    foreach (var yw in yaws)
+                    {
+                        var rot = Quaternion.Euler(0f, yw, 0f);
+                        if (Physics.CheckBox(p + Vector3.up * 1.05f, half, rot, ObstacleMask, QueryTriggerInteraction.Ignore)) continue;
+                        var fwd = rot * Vector3.forward;
+                        float free = Physics.BoxCast(p + Vector3.up * 1.0f + fwd * 2.1f, castHalf, fwd, out var hit, rot, needPath, ObstacleMask,
+                                                     QueryTriggerInteraction.Ignore) ? hit.distance : needPath;
+                        if (free < needPath || !StreetLevel(p + fwd * needPath, out _)) continue;
+                        pos = p + Vector3.up * 0.05f; yaw = yw; freePath = free;
+                        return true;
+                    }
+                }
+            }
+            pos = preferred; yaw = preferredYaw; freePath = 0f;
+            return false;
+
+            static bool StreetLevel(Vector3 at, out float y)
+            {
+                y = 0f;
+                if (!Physics.Raycast(at + Vector3.up * 6f, Vector3.down, out var h, 8f, ObstacleMask, QueryTriggerInteraction.Ignore)) return false;
+                y = h.point.y;
+                return h.normal.y > 0.98f && h.point.y > -0.1f && h.point.y < 0.08f; // асфальт, не тротуар рядов (+0.15) и не платформа
+            }
+        }
 
         public static ChorsuRiding Current { get; private set; }
 
@@ -74,7 +132,7 @@ namespace Posht.App
             r._ride.AddVehicle(r.Donkey);
             if (assets.MinivanModel)
             {
-                r.Van = CarFactory.Spawn(assets.MinivanModel, assets.CarGlass, VanPos, VanYaw, r._rideCam, r._ui);
+                r.Van = CarFactory.Spawn(assets.MinivanModel, assets.CarGlass, VanPos, VanYaw, r._rideCam, r._ui, assets.MinivanRig);
                 r.Van.transform.SetParent(go.transform, true);
                 r._ride.AddVehicle(r.Van);
             }
@@ -84,9 +142,22 @@ namespace Posht.App
 
         void Awake() => Current = this;
 
+        /// <summary>Коллайдеры сцены к этому моменту точно на месте — переставляем микровэн на свободное место.</summary>
+        void Start()
+        {
+            if (!Van) return;
+            bool found = FindFreeSpot(VanPos, VanYaw, VanFreePath, out var p, out float yaw, out float free);
+            Van.GetComponent<ArcadeCar>().ResetTo(p, Quaternion.Euler(0f, yaw, 0f));
+            Physics.SyncTransforms();
+            VanSpot = p;
+            VanSpotPath = free;
+            if (!found) Debug.LogWarning($"[ChorsuRiding] не нашли свободного места для микровэна рядом с {VanPos} — стоит как есть");
+        }
+
         void OnDestroy()
         {
             RideEvents.Honk -= OnHonk;
+            if (_blendHooked) CinemachineCore.CameraUpdatedEvent.RemoveListener(OnBrainUpdated);
             if (Current == this) Current = null;
         }
 
@@ -96,6 +167,7 @@ namespace Posht.App
 
         void OnMounted(IMountable v)
         {
+            _blendT = -1f;
             if (_cart && _cart.IsHarnessed) _cart.ToggleHarness(); // тачку отпускаем — она остаётся на месте
             if (_input) _input.enabled = false;
             if (_cart) _cart.enabled = false;
@@ -115,8 +187,31 @@ namespace Posht.App
             if (_input) _input.enabled = true;
             if (_cart) _cart.enabled = true;
             if (_hudGroup) { _hudGroup.alpha = 1f; _hudGroup.blocksRaycasts = true; _hudGroup.interactable = true; }
-            if (_vcam) _vcam.ForceCameraPosition(pos, rot); // Cinemachine продолжает с места камеры езды
+            if (_vcam) _vcam.ForceCameraPosition(pos, rot); // орбита Cinemachine поворачивается туда, где была камера езды
             if (_brain) _brain.enabled = true;
+            // Орбита пешком (радиус ~4–5 м) не дотягивается до точки камеры езды — без перехода кадр прыгал на ~5 м.
+            // Поэтому первые BlendSeconds камера плавно едет от позы камеры езды к позе Cinemachine.
+            _blendFromPos = pos;
+            _blendFromRot = rot;
+            _blendT = 0f;
+            if (!_blendHooked) { CinemachineCore.CameraUpdatedEvent.AddListener(OnBrainUpdated); _blendHooked = true; }
+        }
+
+        const float BlendSeconds = 0.6f;
+        Vector3 _blendFromPos;
+        Quaternion _blendFromRot;
+        float _blendT = -1f;
+        bool _blendHooked;
+
+        /// <summary>После того как Cinemachine поставил камеру — смешать с позой камеры езды (переход после высадки).</summary>
+        void OnBrainUpdated(CinemachineBrain brain)
+        {
+            if (_blendT < 0f || brain != _brain) return;
+            _blendT += Time.deltaTime / BlendSeconds;
+            if (_blendT >= 1f) { _blendT = -1f; return; }
+            float k = Mathf.SmoothStep(0f, 1f, _blendT);
+            var t = brain.transform;
+            t.SetPositionAndRotation(Vector3.Lerp(_blendFromPos, t.position, k), Quaternion.Slerp(_blendFromRot, t.rotation, k));
         }
     }
 }

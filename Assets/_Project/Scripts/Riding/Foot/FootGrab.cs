@@ -33,6 +33,8 @@ namespace Posht.Riding
         public Grabbable Held => _held;
         public HandsState State => _m.State;
         public FpvHands Hands => _hands;
+        /// <summary>Как положили последний предмет (для отчёта автопрогона).</summary>
+        public string LastPlace { get; private set; } = "";
 
         /// <summary>Подключить руки и столик с предметами к полигону (одна строка в RidingLab.Awake).</summary>
         public static void Install(RidingLab lab)
@@ -155,11 +157,29 @@ namespace Posht.Riding
             var rot = Quaternion.LookRotation(flat);
             var feet = _lab.Player.position + flat * 0.6f;
             RaycastHit h = default;
-            bool hit = !forceFeet && Physics.Raycast(cam.position, cam.forward, out h, Feel.Walk.reach, PlaceMask, QueryTriggerInteraction.Ignore);
+            float reach = Feel.Walk.reach;
+            bool hit = !forceFeet && Physics.Raycast(cam.position, cam.forward, out h, reach, PlaceMask, QueryTriggerInteraction.Ignore);
+            string how = forceFeet ? "у ног" : hit ? $"взгляд → {h.collider.name} (n.y {h.normal.y:0.00}, {h.distance:0.00} м)" : $"взгляд мимо (дальше {reach:0.0} м)";
+            if (!forceFeet && !(hit && h.normal.y > 0.6f))
+            {
+                // Луч взгляда кончился в воздухе или упёрся в бок (край стола, другой предмет): ищем ровную поверхность
+                // прямо под концом луча — «кладу туда, куда смотрю», а не бросок на землю. Раньше при взгляде чуть дальше
+                // края стола (дальность руки 1.8 м) лепёшка улетала на землю.
+                var end = hit ? h.point - cam.forward * 0.05f : cam.position + cam.forward * reach;
+                if (Physics.Raycast(end + Vector3.up * 0.3f, Vector3.down, out var d, 2.5f, PlaceMask, QueryTriggerInteraction.Ignore) && d.normal.y > 0.6f)
+                {
+                    h = d; hit = true;
+                    how += $"; под концом луча → {d.collider.name} (y {d.point.y:0.00})";
+                }
+            }
             if (forceFeet || (hit && h.normal.y > 0.6f))
                 g.Put(GrabLogic.PlacePoint(hit, hit ? h.point : default, hit ? h.normal : Vector3.up, g.HalfHeight, feet), rot, Vector3.zero);
             else
+            {
                 g.Put(g.transform.position, rot, cam.forward * Feel.Walk.dropSpeed); // некуда положить — аккуратно бросить
+                how += "; бросил";
+            }
+            LastPlace = how;
             Haptics.Pulse(8, 0.3f);
         }
     }

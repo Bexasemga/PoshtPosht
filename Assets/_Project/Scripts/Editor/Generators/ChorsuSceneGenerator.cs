@@ -71,6 +71,7 @@ namespace Posht.EditorTools.Generators
             // Эталоны масштаба (капсула 1.75 м, кубы) нужны только серому прототипу — в игровом кадре их не видно
             var ruler = result.Root.transform.Find("Ruler_Scale");
             if (ruler) ruler.gameObject.SetActive(false);
+            ChorsuBollards.Build(result.Root); // Ф7.1: столбики у рядов и купола — до NavMesh (толпа их обходит)
             SetupLighting();
             SetupCamera(result.Spawn);
             BakeNavMesh(result.Root);

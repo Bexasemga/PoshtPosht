@@ -13,5 +13,7 @@ MonoBehaviour:
   m_Name: RideAssets
   m_EditorClassIdentifier: Posht.Riding::Posht.Riding.RideAssets
   DonkeyModel: {fileID: 919132149155446097, guid: 6877f7bb7c5954e1e9fbfe52803c6997, type: 3}
-  MinivanModel: {fileID: 919132149155446097, guid: d7883a010a16c4d1ea6299f93da7a1b0, type: 3}
+  MinivanModel: {fileID: 919132149155446097, guid: 3d6f8e63b25e74a4ab5656333652a61f, type: 3}
+  MinivanRig: {fileID: 4900000, guid: 4ea1a9d53df8a40c4acc1f7fa4b56f27, type: 3}
   CarGlass: {fileID: 2100000, guid: 8e7cc649173f846968263cd6544961e4, type: 2}
+  LampGlow: {fileID: 2100000, guid: 557e13573362943b0bfb261cd82801aa, type: 2}

@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 namespace Posht.Riding
 {
     /// <summary>
-    /// Аркадный микровэн. Rigidbody 1100 кг, 4 точки подвески на SphereCast (бордюры — мягко), тяга по передачам,
+    /// Аркадная машина (микровэн, хэтч, седан — размеры из <see cref="CarRig"/>, ощущения из своего CarFeel). Rigidbody 1100 кг, 4 точки подвески на SphereCast (бордюры — мягко), тяга по передачам,
     /// боковое сцепление гасит занос, руль задаёт скорость рыскания (аркадно, не по шинам). Дрифт — держать «ДРИФТ»
     /// с рулём: сцепление падает, нос доворачивает, копится мини-турбо 3 уровней. Помощь: стабилизатор крена,
     /// прижим, сброс при перевороте и при застревании (газ нажат, стоит).
@@ -13,12 +13,15 @@ namespace Posht.Riding
     [RequireComponent(typeof(Rigidbody))]
     public sealed class ArcadeCar : MonoBehaviour, IRideCameraTarget
     {
-        public const float WheelRadius = 0.27f, WheelX = 0.6f, WheelZ = 1.06f, Wheelbase = 2 * WheelZ;
+        float WheelRadius = 0.27f, WheelX = 0.6f, WheelZF = 1.06f, WheelZB = -1.06f, Wheelbase = 2.12f;
         const float CastRadius = 0.2f;
-        static readonly Vector3 SteerAxisLocal = new Vector3(0f, 0.5f, -0.866f).normalized;
+        Vector3 SteerAxisLocal = new Vector3(0f, 0.5f, -0.866f).normalized;
         static readonly int GroundMask = (1 << 0) | (1 << ProjectLayers.Environment);
 
         public Transform Visual;
+        /// <summary>Размеры модели и пресет ощущений — ставит CarFactory до Awake (null — микровэн Фазы 5).</summary>
+        [System.NonSerialized] public CarRig Rig;
+        [System.NonSerialized] public CarFeel FeelPreset;
         [System.NonSerialized] public Renderer[] HideInFirstPerson = System.Array.Empty<Renderer>();
 
         /// <summary>Автопрогон: подмена кнопки дрифта (null — обычный ввод).</summary>
@@ -54,12 +57,20 @@ namespace Posht.Riding
         public int Gear => _gear.Gear;
         public int Resets { get; private set; }
         public bool Grounded => _grounded >= 2;
+        public float Rpm01 => _gear.Rpm01;
+        public float Throttle => _throttle;
+        public float SteerInput => _steerIn;
+        public CarFeel FeelData => _f;
+        /// <summary>Переключение вверх (для «кивка» тахометра).</summary>
+        public event System.Action Shifted;
+        /// <summary>Вид от 1-го лица включён/выключен (салон показывается только в нём).</summary>
+        public event System.Action<bool> FirstPersonChanged;
 
         // ---- IRideCameraTarget
         public RideContext Context => RideContext.Car;
         public Transform Body => transform;
         public Vector3 Velocity => _rb ? _rb.linearVelocity : Vector3.zero;
-        public Vector3 EyeLocal => new(-0.33f, _f.fpEyeHeight, _f.fpEyeForward);
+        public Vector3 EyeLocal => Rig != null && Rig.name != "Minivan" ? Rig.Eye : new(-0.33f, _f.fpEyeHeight, _f.fpEyeForward);
         public float ThirdDistance => _f.camDistance;
         public float ThirdHeight => _f.camHeight;
         public float FovBoost => _f.fovSpeed * Mathf.Clamp01(Mathf.Abs(Speed) / _f.maxSpeed) + (_drift.Boosting ? _f.fovBoost : 0f);
@@ -70,21 +81,26 @@ namespace Posht.Riding
         public void OnFirstPerson(bool fp)
         {
             foreach (var r in HideInFirstPerson) if (r) r.shadowCastingMode = fp ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
+            FirstPersonChanged?.Invoke(fp);
         }
 
         void Awake()
         {
-            _f = Feel.Car;
+            _f = FeelPreset ? FeelPreset : Feel.Car;
+            Rig ??= CarRig.Default;
+            WheelRadius = Rig.wheelRadius; WheelX = Rig.wheelX; WheelZF = Rig.wheelZFront; WheelZB = Rig.wheelZBack;
+            Wheelbase = Mathf.Max(1f, WheelZF - WheelZB);
+            SteerAxisLocal = Rig.SteerAxis;
             _drift = new DriftCharge(_f);
             _rb = GetComponent<Rigidbody>();
-            _rb.mass = 1100f;
+            _rb.mass = _f.mass;
             _rb.linearDamping = 0.05f;
             _rb.angularDamping = 0.8f;
             _rb.interpolation = RigidbodyInterpolation.Interpolate;
             _rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
             _rb.centerOfMass = new Vector3(0f, 0.45f, 0.05f);
             int i = 0;
-            foreach (var z in new[] { WheelZ, -WheelZ })
+            foreach (var z in new[] { WheelZF, WheelZB })
                 foreach (var x in new[] { -WheelX, WheelX })
                     _anchors[i++] = new Vector3(x, WheelRadius + _f.travel * 0.7f, z);
             _goodPos = transform.position;
@@ -131,7 +147,7 @@ namespace Posht.Riding
         {
             var go = new GameObject("DriftSparks");
             go.transform.SetParent(transform, false);
-            go.transform.localPosition = new Vector3(0f, 0.1f, -WheelZ);
+            go.transform.localPosition = new Vector3(0f, 0.1f, WheelZB);
             var ps = go.AddComponent<ParticleSystem>();
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = ps.main;
@@ -311,6 +327,7 @@ namespace Posht.Riding
             if (_gear.Tick(fwdSpeed, _f.maxSpeed, _f.gears) && _throttle > 0.3f && Controlled)
             {
                 _rb.AddForce(fwd * _f.shiftKick, ForceMode.VelocityChange);
+                Shifted?.Invoke();
                 Cam?.Kick(new Vector3(0f, -0.15f, -0.7f));
                 Haptics.Pulse(15, 0.4f);
             }

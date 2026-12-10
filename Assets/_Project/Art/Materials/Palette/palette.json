@@ -748,6 +748,55 @@
    "roughness": 0.9,
    "metallic": 0.0,
    "emission": 0.0
+  },
+  {
+   "key": "CarPlastic",
+   "hex": "#2C2D30",
+   "roughness": 0.75,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "LensClear",
+   "hex": "#DCE4E8",
+   "roughness": 0.1,
+   "metallic": 0.2,
+   "emission": 0.0
+  },
+  {
+   "key": "LensRed",
+   "hex": "#9E1B22",
+   "roughness": 0.2,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "LensAmber",
+   "hex": "#E08A1C",
+   "roughness": 0.25,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Plush",
+   "hex": "#8C8073",
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Headliner",
+   "hex": "#CFC6B6",
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Carpet",
+   "hex": "#3A3634",
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emission": 0.0
   }
  ]
 }

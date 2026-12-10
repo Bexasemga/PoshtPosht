@@ -13,6 +13,26 @@ namespace Posht.Riding
         public static CameraComfort Comfort => _comfort ? _comfort : _comfort = TuningStore.Register(Load<CameraComfort>("CameraComfort"), "Камера и комфорт");
         public static WalkFeel Walk => _walk ? _walk : _walk = TuningStore.Register(Load<WalkFeel>("WalkFeel"), "Пешком");
 
+        static CarFeel _hatch, _sedan;
+
+        /// <summary>Пресет машины по модели из rig.json: Minivan — «Машина», Hatch/Sedan — свои вкладки.</summary>
+        public static CarFeel CarFor(string model) => model switch
+        {
+            "Hatch" => _hatch ? _hatch : _hatch = TuningStore.Register(LoadCar("CarHatch", "Hatch"), "Машина · Шаҳар"),
+            "Sedan" => _sedan ? _sedan : _sedan = TuningStore.Register(LoadCar("CarSedan", "Sedan"), "Машина · Ипак"),
+            _ => Car,
+        };
+
+        static CarFeel LoadCar(string name, string model)
+        {
+            var a = Resources.Load<CarFeel>("Feel/" + name);
+            if (a) return a;
+            a = ScriptableObject.CreateInstance<CarFeel>();
+            a.name = name;
+            a.ApplyPreset(model);
+            return a;
+        }
+
         /// <summary>Зарегистрировать все пресеты сразу (чтобы панель показывала все вкладки).</summary>
         public static void RegisterAll() { _ = Donkey; _ = Car; _ = Comfort; _ = Walk; }
 

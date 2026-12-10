@@ -2,15 +2,18 @@ using UnityEngine;
 
 namespace Posht.Riding
 {
-    /// <summary>Посадка в микровэн: водительская дверь слева, место за рулём, выход — налево от машины.</summary>
+    /// <summary>Посадка в машину: водительская дверь слева, место за рулём, выход — налево (точки — из CarRig).</summary>
     public sealed class CarMount : MonoBehaviour, IMountable
     {
         ArcadeCar _car;
         public Transform SeatT;
 
-        public void Init(ArcadeCar car, Transform seat) { _car = car; SeatT = seat; }
+        CarRig _rig = CarRig.Default;
 
-        public Vector3 MountPoint => transform.position - transform.right * 1.1f + transform.forward * 0.4f;
+        public void Init(ArcadeCar car, Transform seat, CarRig rig = null) { _car = car; SeatT = seat; _rig = rig ?? CarRig.Default; }
+
+        float SeatZ => _rig.Seat.z;
+        public Vector3 MountPoint => transform.position - transform.right * (_rig.width * 0.5f + 0.4f) + transform.forward * SeatZ;
         public float MountRadius => 2.4f;
         public string MountLabel => "В МАШИНУ";
         public string BoostLabel => "ДРИФТ";
@@ -19,7 +22,7 @@ namespace Posht.Riding
         public Vector3 SeatOffset => new(0f, -0.92f, 0f);
         public bool SeatedPose => true;
         public bool CanDismount => Mathf.Abs(_car.Speed) < 2f;
-        public Vector3 ExitPoint => transform.position - transform.right * 1.45f + transform.forward * 0.4f;
+        public Vector3 ExitPoint => transform.TransformPoint(new Vector3(_rig.Exit.x, 0f, _rig.Exit.z));
         public IRideCameraTarget CameraTarget => _car;
 
         public (Vector3 left, Vector3 right)? Grips
@@ -27,8 +30,9 @@ namespace Posht.Riding
             get
             {
                 // руки на ободе руля (ось колонки наклонена к водителю)
-                var c = transform.TransformPoint(new Vector3(-0.33f, 1.1f, 1.02f));
-                return (c - transform.right * 0.16f, c + transform.right * 0.16f);
+                var c = transform.TransformPoint(_rig.Steer);
+                float r = _rig.steerRadius * 0.85f;
+                return (c - transform.right * r, c + transform.right * r);
             }
         }
 

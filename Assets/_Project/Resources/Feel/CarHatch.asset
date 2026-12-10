@@ -1,0 +1,64 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d6bdcdff5209746839f4d6f5ff94a716, type: 3}
+  m_Name: CarHatch
+  m_EditorClassIdentifier: Posht.Riding::Posht.Riding.CarFeel
+  maxSpeed: 16.5
+  acceleration: 6.8
+  brake: 17
+  reverseSpeed: 6
+  gears: 4
+  shiftKick: 0.4
+  mass: 820
+  steerLow: 37
+  steerHigh: 14
+  grip: 8.5
+  driftGrip: 1.2
+  driftYaw: 64
+  driftMinSpeed: 6
+  boost1Time: 0.7
+  boost2Time: 1.5
+  boost3Time: 2.4
+  boostSpeed: 5
+  boost1Duration: 0.7
+  boost2Duration: 1.2
+  boost3Duration: 1.8
+  spring: 27000
+  damper: 2300
+  travel: 0.2
+  uprightAssist: 6
+  downforce: 2
+  fovSpeed: 16
+  fovBoost: 6
+  camDistance: 4.8
+  camHeight: 1.8
+  engineVolume: 0.55
+  fpEyeHeight: 1.5
+  fpEyeForward: 0.42
+  flipResetTime: 1.5
+  stuckResetTime: 2.5
+  stabilityAssist: 0.45
+  needleFreq: 2.2
+  needleDamping: 0.6
+  tachoKick: 9
+  dashGlow: 1.6
+  headLow: 9
+  headHigh: 20
+  headRange: 26
+  blinkHz: 1.5
+  radioVolume: 0.55
+  plushLength: 0.16
+  plushDamping: 0.9
+  plushGain: 1.3
+  idleShake: 0.35
+  sunStripe: 0.16
+  fuelPerKm: 0.012

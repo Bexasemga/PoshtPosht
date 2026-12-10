@@ -66,7 +66,7 @@ namespace Posht.Riding
             g.PressGrab();
             yield return new WaitForSeconds(1.2f);
             s.Check(g.State == HandsState.Empty && item && !item.Held && item.transform.position.y > 0.85f,
-                $"положил на столик (y={(item ? item.transform.position.y : 0f):0.00})");
+                $"положил на столик (y={(item ? item.transform.position.y : 0f):0.00}; {g.LastPlace}; взгляд {lab.Cam.transform.forward:F2}, глаз y {lab.Cam.transform.position.y:0.00})");
             s.Shot("13_fpv_placed");
 
             // идём с пустыми руками — руки качаются, не пропадают

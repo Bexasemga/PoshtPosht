@@ -12,6 +12,7 @@ namespace Posht.Riding
         [Tooltip("Назад, м/с"), Range(2f, 12f)] public float reverseSpeed = 6f;
         [Tooltip("Передач"), Range(2, 6)] public int gears = 4;
         [Tooltip("Пинок при переключении, м/с"), Range(0f, 2f)] public float shiftKick = 0.6f;
+        [Tooltip("Масса, кг"), Range(500f, 2200f)] public float mass = 1100f;
         [Header("Руль и сцепление")]
         [Tooltip("Руль на месте, °"), Range(10f, 45f)] public float steerLow = 32f;
         [Tooltip("Руль на максимуме, °"), Range(3f, 30f)] public float steerHigh = 12f;
@@ -45,5 +46,41 @@ namespace Posht.Riding
         [Tooltip("Сброс, если перевернулась, с"), Range(0.5f, 5f)] public float flipResetTime = 1.5f;
         [Tooltip("Сброс, если застряла (газ, стоит), с"), Range(1f, 6f)] public float stuckResetTime = 2.5f;
         [Tooltip("Помощь против заноса"), Range(0f, 1f)] public float stabilityAssist = 0.5f;
+        [Header("Салон: приборы, свет, радио, брелок")]
+        [Tooltip("Стрелки: частота, Гц (меньше — ленивее)"), Range(0.5f, 8f)] public float needleFreq = 2.2f;
+        [Tooltip("Стрелки: затухание (меньше — качаются)"), Range(0.1f, 1.5f)] public float needleDamping = 0.6f;
+        [Tooltip("Тахометр: кивок при переключении"), Range(0f, 20f)] public float tachoKick = 9f;
+        [Tooltip("Подсветка приборов (яркость)"), Range(0f, 4f)] public float dashGlow = 1.6f;
+        [Tooltip("Фары: ближний, яркость"), Range(0f, 30f)] public float headLow = 9f;
+        [Tooltip("Фары: дальний, яркость"), Range(0f, 60f)] public float headHigh = 20f;
+        [Tooltip("Фары: дальность ближнего, м"), Range(5f, 60f)] public float headRange = 26f;
+        [Tooltip("Поворотник: миганий в секунду"), Range(0.5f, 3f)] public float blinkHz = 1.5f;
+        [Tooltip("Радио: громкость"), Range(0f, 1f)] public float radioVolume = 0.55f;
+        [Tooltip("Ишак-брелок: длина нитки, м (больше — медленнее)"), Range(0.04f, 0.5f)] public float plushLength = 0.16f;
+        [Tooltip("Ишак-брелок: затухание"), Range(0.05f, 5f)] public float plushDamping = 0.9f;
+        [Tooltip("Ишак-брелок: чувствительность к рывкам"), Range(0f, 3f)] public float plushGain = 1.3f;
+        [Tooltip("Дрожь руля на холостых, °"), Range(0f, 2f)] public float idleShake = 0.35f;
+        [Tooltip("Солнечная полоса на торпедо (яркость)"), Range(0f, 0.6f)] public float sunStripe = 0.16f;
+        [Tooltip("Бензин: расход, доля бака на км"), Range(0f, 0.2f)] public float fuelPerKm = 0.012f;
+
+        /// <summary>Значения «по умолчанию» для лёгкого хэтча и тяжёлого седана (микровэн — значения полей выше).</summary>
+        public void ApplyPreset(string model)
+        {
+            switch (model)
+            {
+                case "Hatch": // лёгкий, вёрткий, слабый
+                    maxSpeed = 16.5f; acceleration = 6.8f; brake = 17f; gears = 4; shiftKick = 0.4f; mass = 820f;
+                    steerLow = 37f; steerHigh = 14f; grip = 8.5f; driftYaw = 64f; driftMinSpeed = 6f;
+                    spring = 27000f; damper = 2300f; travel = 0.2f; camDistance = 4.8f; camHeight = 1.8f;
+                    engineVolume = 0.55f; stabilityAssist = 0.45f;
+                    break;
+                case "Sedan": // тяжелее, устойчивый, быстрее
+                    maxSpeed = 23f; acceleration = 8.6f; brake = 15f; gears = 5; shiftKick = 0.5f; mass = 1250f;
+                    steerLow = 30f; steerHigh = 10f; grip = 10f; driftYaw = 48f; driftMinSpeed = 8f;
+                    spring = 42000f; damper = 3700f; travel = 0.2f; camDistance = 6f; camHeight = 1.9f;
+                    stabilityAssist = 0.7f; uprightAssist = 7f;
+                    break;
+            }
+        }
     }
 }

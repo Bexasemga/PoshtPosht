@@ -15,10 +15,12 @@ namespace Posht.EditorTools.Generators
     public static class RidingLabGenerator
     {
         const string FeelFolder = "Assets/_Project/Resources/Feel";
+        const string Props = "Assets/_Project/Art/Models/Environment/Props/";
 
         [MenuItem("Tools/Posht/Generate Riding Lab")]
         public static void Generate()
         {
+            Posht.EditorTools.Art.PaletteMaterials.BuildAndFixModels(); // цвета машин (фары, плюш, салон) — до загрузки моделей
             EnsurePresets();
             var palette = GreyboxPalette.LoadOrCreateAssets();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
@@ -60,9 +62,13 @@ namespace Posht.EditorTools.Generators
             lab.Stall = palette.Stall;
             // Фаза 5: микровэн
             var car = lab.gameObject.AddComponent<CarLabSpawner>();
-            car.Model = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Art/Models/Environment/Props/SM_Minivan.fbx");
+            // «Детальные машины»: микровэн «Карвон» (основной), хэтч «Шаҳар», седан «Ипак» — модели и rig.json из car_kit.py
+            car.Model = AssetDatabase.LoadAssetAtPath<GameObject>(Props + "SM_Car_Van.fbx");
+            car.Rig = AssetDatabase.LoadAssetAtPath<TextAsset>(Props + "SM_Car_Van.rig.json");
+            car.ExtraModels = new[] { "Hatch", "Sedan" }.Select(n => AssetDatabase.LoadAssetAtPath<GameObject>(Props + $"SM_Car_{n}.fbx")).ToArray();
+            car.ExtraRigs = new[] { "Hatch", "Sedan" }.Select(n => AssetDatabase.LoadAssetAtPath<TextAsset>(Props + $"SM_Car_{n}.rig.json")).ToArray();
             car.Glass = CarGlass();
-            if (!car.Model) Debug.LogError("[RidingLab] нет SM_Minivan.fbx");
+            if (!car.Model || !car.Rig || car.ExtraModels.Any(m => !m)) Debug.LogError("[RidingLab] нет моделей SM_Car_*.fbx / rig.json");
             if (!lab.PlayerPrefab) Debug.LogError("[RidingLab] нет P_Player.prefab");
             if (!lab.DonkeyModel) Debug.LogError("[RidingLab] нет SM_Donkey_Khurjun.fbx");
 
@@ -106,6 +112,8 @@ namespace Posht.EditorTools.Generators
             GreyboxPalette.EnsureFolder(FeelFolder);
             Make<DonkeyFeel>("Donkey");
             Make<CarFeel>("Car");
+            MakeCar("CarHatch", "Hatch");
+            MakeCar("CarSedan", "Sedan");
             Make<CameraComfort>("Comfort");
             Make<WalkFeel>("Walk");
             EnsureRideAssets();
@@ -119,10 +127,22 @@ namespace Posht.EditorTools.Generators
             var a = AssetDatabase.LoadAssetAtPath<RideAssets>(path);
             if (!a) { a = ScriptableObject.CreateInstance<RideAssets>(); AssetDatabase.CreateAsset(a, path); }
             a.DonkeyModel = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Art/Models/Environment/Props/SM_Donkey_Khurjun.fbx");
-            a.MinivanModel = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Art/Models/Environment/Props/SM_Minivan.fbx");
+            a.MinivanModel = AssetDatabase.LoadAssetAtPath<GameObject>(Props + "SM_Car_Van.fbx");
+            a.MinivanRig = AssetDatabase.LoadAssetAtPath<TextAsset>(Props + "SM_Car_Van.rig.json");
             a.CarGlass = CarGlass();
+            a.LampGlow = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/Palette/M_PAL_BulbGlow.mat");
             EditorUtility.SetDirty(a);
             AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>Пресет машины со значениями модели (хэтч лёгкий и вёрткий, седан тяжёлый и быстрый).</summary>
+        static void MakeCar(string name, string model)
+        {
+            string path = $"{FeelFolder}/{name}.asset";
+            if (AssetDatabase.LoadAssetAtPath<CarFeel>(path)) return;
+            var f = ScriptableObject.CreateInstance<CarFeel>();
+            f.ApplyPreset(model);
+            AssetDatabase.CreateAsset(f, path);
         }
 
         static void Make<T>(string name) where T : ScriptableObject
