@@ -40,8 +40,26 @@ namespace Posht.Gameplay.World
 
         public float Speed => _speed;
 
+        /// <summary>Сустав → родитель. В FBX все части — дети тела (экспорт портит 3-й уровень), здесь собираем цепочки.</summary>
+        static readonly (string child, string parent)[] Chains =
+        {
+            ("shin_FL", "leg_FL"), ("shin_FR", "leg_FR"), ("shin_BL", "leg_BL"), ("shin_BR", "leg_BR"),
+            ("ear_L", "head"), ("ear_R", "head"),
+        };
+
         void Awake()
         {
+            var all = GetComponentsInChildren<Transform>(true);
+            foreach (var t in all)
+                foreach (var (child, parent) in Chains)
+                {
+                    if (!t.name.StartsWith(child + "_LOD")) continue;
+                    var want = parent + t.name.Substring(child.Length);
+                    if (t.parent != null && t.parent.name == want) break;
+                    foreach (var j in all)
+                        if (j.name == want && j.parent == t.parent) { t.SetParent(j, true); break; }
+                    break;
+                }
             foreach (var t in GetComponentsInChildren<Transform>(true))
             {
                 if (t == transform || t.parent == null) continue;

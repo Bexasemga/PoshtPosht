@@ -119,5 +119,52 @@ namespace Posht.Tests
                 Object.Destroy(go);
             }
         }
+    
+        /// <summary>
+        /// Видео шага для глаз (не входит в обычный прогон): упряжка на оптовке, камера едет сбоку на уровне ног.
+        /// Кадры по 1/24 с игрового времени → Screenshots/Donkey/video/f_###.png (склейка — BlenderScripts/make_video.py).
+        /// </summary>
+        [UnityTest, Explicit("съёмка видео, запускать вручную")]
+        public IEnumerator Donkey_WalkVideo()
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) Assert.Ignore("без графики");
+            yield return SceneManager.LoadSceneAsync(SceneNames.Chorsu, LoadSceneMode.Single);
+            yield return null;
+            var walker = GameObject.Find("DonkeyCart_Walker");
+            Assert.NotNull(walker);
+            var fl = FindPart(walker.transform, "leg_FL");
+            var bl = FindPart(walker.transform, "leg_BL");
+
+            var dir = System.IO.Path.Combine(Application.dataPath, "../Screenshots/Donkey/video");
+            if (System.IO.Directory.Exists(dir)) System.IO.Directory.Delete(dir, true);
+            System.IO.Directory.CreateDirectory(dir);
+            var cam = new GameObject("DonkeyVideoCam").AddComponent<Camera>();
+            cam.fieldOfView = 38f;
+            const int W = 1280, H = 720;
+            var rt = new RenderTexture(W, H, 24) { antiAliasing = 4 };
+            cam.targetTexture = rt;
+            var tex = new Texture2D(W, H, TextureFormat.RGB24, false);
+
+            Time.captureFramerate = 24;
+            for (int f = 0; f < 24 * 6; f++)
+            {
+                yield return null;
+                var w = walker.transform;
+                var body = (fl.position + bl.position) * 0.5f;
+                body.y = w.position.y;
+                cam.transform.position = body + w.right * 3.0f + w.forward * 0.6f + Vector3.up * 0.75f;
+                cam.transform.LookAt(body + Vector3.up * 0.55f);
+                cam.Render();
+                RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, W, H), 0, 0);
+                tex.Apply();
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, $"f_{f:000}.png"), tex.EncodeToPNG());
+            }
+            Time.captureFramerate = 0;
+            RenderTexture.active = null;
+            Object.Destroy(tex);
+            Object.Destroy(rt);
+            Object.Destroy(cam.gameObject);
+        }
     }
 }

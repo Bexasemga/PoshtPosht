@@ -392,7 +392,7 @@ RIGS = {
 }
 
 
-def build(col, name, lod):
+def build(col, name, lod, flat=False):
     """Корень SM_<name>_LOD<n> (= часть body). Для ишаков — дочерние части с pivot в шарнирах."""
     if name not in RIGS:
         d = D(lod=lod, seed=zlib.crc32(name.encode()))
@@ -409,6 +409,10 @@ def build(col, name, lod):
     for part, (p, parent) in pv.items():
         ob = objs[part]
         pp = Vector(p)
+        # flat: в FBX все части — прямые дети тела. bake_space_transform экспортёра FBX портит узлы 3-го уровня
+        # (голень под ногой, ухо под головой) — в Unity их на место вешает DonkeyAnimator.Awake.
+        if flat:
+            parent = "body"
         par = Vector((0, 0, 0)) if parent == "body" else Vector(pv[parent][0])
         ob.data.transform(Matrix.Translation(-L.U(*pp)))
         ob.parent = objs[parent]
@@ -437,7 +441,7 @@ def stats(names=None):
 def export_all(names=None):
     for name in names or ASSETS:
         col = fresh_col("Transport")
-        objs = [build(col, name, lod) for lod in range(ASSETS[name][1])]
+        objs = [build(col, name, lod, flat=True) for lod in range(ASSETS[name][1])]
         L.export_fbx([c for o in objs for c in all_objs(o)], os.path.join(OUT_DIR, f"SM_{name}.fbx"))
     print("EXPORTED", len(names or ASSETS))
 
