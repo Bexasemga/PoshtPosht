@@ -51,6 +51,7 @@ namespace Posht.Riding
             SpawnPlayer(new Vector3(0f, 0f, -6f));
             SpawnDonkey(new Vector3(2.2f, 0f, -3f), 0f);
             _cam.SetTarget(_foot, true);
+            FootGrab.Install(this); // Фаза 6: руки от первого лица и столик с предметами
         }
 
         void OnDestroy() { if (Current == this) Current = null; }
