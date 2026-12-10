@@ -14,6 +14,18 @@ namespace Posht.Gameplay.Economy
         public string TargetSpot;     // куда везти
         public string Goods;          // «дыня», «мешок специй»
         public string GoodsPlural;    // «дынь», «мешков специй»
+        public string GoodsFew;       // 2–4: «дыни», «мешка специй»
+
+        /// <summary>«9 дынь», «4 мешка специй», «1 дыня».</summary>
+        public string Amount
+        {
+            get
+            {
+                int n = Units % 100, d = n % 10;
+                string w = n is >= 11 and <= 14 ? GoodsPlural : d == 1 ? Goods : d is >= 2 and <= 4 ? (GoodsFew ?? GoodsPlural) : GoodsPlural;
+                return $"{Units} {w}";
+            }
+        }
         public int Units;
         public int WholesalePrice;    // за единицу — для штрафа за потерю
         public OrderKind Kind;
@@ -58,7 +70,7 @@ namespace Posht.Gameplay.Economy
                     return new OrderDef
                     {
                         Index = 0, Title = "Уровень 1 · Первая доставка", Giver = "Карим-ака", Customer = "Саид-ака",
-                        GiverSpot = Spots.Metro, TargetSpot = Spots.SaidStall, Goods = "дыня", GoodsPlural = "дынь",
+                        GiverSpot = Spots.Metro, TargetSpot = Spots.SaidStall, Goods = "дыня", GoodsPlural = "дынь", GoodsFew = "дыни",
                         Units = 9, WholesalePrice = MelonWholesale, Kind = OrderKind.Normal, Transport = TransportRef.Cart,
                         Intro = "Ассалому алейкум, ука! Отвези эти 9 дынь Саид-аке к куполу. Шагом — дыни нежные!",
                         Thanks = "Молодец, ука! Вот твои деньги. Завтра приходи ещё.",
@@ -67,7 +79,7 @@ namespace Posht.Gameplay.Economy
                     return new OrderDef
                     {
                         Index = 1, Title = "Уровень 2 · Сквозь толпу", Giver = "Карим-ака", Customer = "Нигора-хола",
-                        GiverSpot = Spots.Metro, TargetSpot = Spots.FruitRows, Goods = "дыня", GoodsPlural = "дынь",
+                        GiverSpot = Spots.Metro, TargetSpot = Spots.FruitRows, Goods = "дыня", GoodsPlural = "дынь", GoodsFew = "дыни",
                         Units = 9, WholesalePrice = MelonWholesale, Kind = OrderKind.Fragile, Transport = TransportRef.Cart,
                         Intro = "Нигора-хола ждёт спелые дыни во фруктовых рядах. Там толпа — кричи «Пошт!», не толкай людей.",
                         Thanks = "Вой, какие дыни! Спасибо, болам.",
@@ -76,7 +88,7 @@ namespace Posht.Gameplay.Economy
                     return new OrderDef
                     {
                         Index = 2, Title = "Уровень 3 · Срочно, на ишаке", Giver = "Карим-ака", Customer = "Анвар-ака",
-                        GiverSpot = Spots.DonkeyPost, TargetSpot = Spots.Textiles, Goods = "мешок специй", GoodsPlural = "мешков специй",
+                        GiverSpot = Spots.DonkeyPost, TargetSpot = Spots.Textiles, Goods = "мешок специй", GoodsPlural = "мешков специй", GoodsFew = "мешка специй",
                         Units = 4, WholesalePrice = SpiceWholesale, Kind = OrderKind.Urgent, Transport = TransportRef.Donkey, LentTransport = true,
                         Intro = "Анвар-ака в рядах тканей остался без зиры! Бери моего ишака, хурджун уже на нём. Быстро, но не гони по толпе.",
                         Thanks = "Вовремя, ука! Зира пахнет — значит, плов будет.",
@@ -108,7 +120,7 @@ namespace Posht.Gameplay.Economy
                 return new OrderDef
                 {
                     Index = index, Title = $"Заказ {index + 1} · Свадебный котёл", Giver = "Бахтиёр-ака", Customer = "Ҳасан-бобо",
-                    GiverSpot = Spots.VanStreet, TargetSpot = Spots.Kukeldash, Goods = "мешок риса", GoodsPlural = "мешков риса",
+                    GiverSpot = Spots.VanStreet, TargetSpot = Spots.Kukeldash, Goods = "мешок риса", GoodsPlural = "мешков риса", GoodsFew = "мешка риса",
                     Units = 20, WholesalePrice = 15_000, Kind = OrderKind.Bulk, Transport = TransportRef.Van,
                     Intro = "Свадьба! 20 мешков риса к чайхане у Кукельдаша. Микровэн — по улице, в ряды не заезжай.",
                     Thanks = "Плов будет на всю махаллю! Рахмат!",
@@ -120,7 +132,7 @@ namespace Posht.Gameplay.Economy
                 return new OrderDef
                 {
                     Index = index, Title = $"Заказ {index + 1} · {(ownsArava ? "На араве" : "На ишаке")}", Giver = "Карим-ака", Customer = t.customer,
-                    GiverSpot = Spots.DonkeyPost, TargetSpot = t.spot, Goods = "мешок", GoodsPlural = "мешков",
+                    GiverSpot = Spots.DonkeyPost, TargetSpot = t.spot, Goods = "мешок", GoodsPlural = "мешков", GoodsFew = "мешка",
                     Units = units, WholesalePrice = SpiceWholesale, Kind = kind, Transport = TransportRef.Donkey,
                     Intro = $"{t.customer} ждёт {units} мешков. Садись на ишака и вези!",
                     Thanks = "Рахмат, ука!",
@@ -130,7 +142,7 @@ namespace Posht.Gameplay.Economy
             return new OrderDef
             {
                 Index = index, Title = $"Заказ {index + 1} · Тачка", Giver = "Карим-ака", Customer = c.customer,
-                GiverSpot = Spots.Metro, TargetSpot = c.spot, Goods = "дыня", GoodsPlural = "дынь",
+                GiverSpot = Spots.Metro, TargetSpot = c.spot, Goods = "дыня", GoodsPlural = "дынь", GoodsFew = "дыни",
                 Units = 9, WholesalePrice = MelonWholesale, Kind = kind, Transport = TransportRef.Cart,
                 Intro = kind == OrderKind.Fragile ? $"Спелые дыни для: {c.customer}. Не растряси!"
                       : kind == OrderKind.Urgent ? $"Срочно! {c.customer} ждёт дыни." : $"9 дынь — {c.customer}.",

@@ -17,3 +17,4 @@ MonoBehaviour:
   MinivanRig: {fileID: 4900000, guid: 4ea1a9d53df8a40c4acc1f7fa4b56f27, type: 3}
   CarGlass: {fileID: 2100000, guid: 8e7cc649173f846968263cd6544961e4, type: 2}
   LampGlow: {fileID: 2100000, guid: 557e13573362943b0bfb261cd82801aa, type: 2}
+  ArbaModel: {fileID: 919132149155446097, guid: 6e553a8aeda244a1297d4aab16f275a7, type: 3}

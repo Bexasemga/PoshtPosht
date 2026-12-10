@@ -96,6 +96,30 @@ namespace Posht.App
         Transform _player;
 
         public RideController Ride => _ride;
+        /// <summary>Тележка-арава за ишаком (куплена в лавке транспорта) — видна ли сейчас.</summary>
+        public bool AravaAttached => _arava && _arava.activeSelf;
+        GameObject _arava;
+
+        /// <summary>
+        /// Прицепить/убрать араву за ишаком. Только визуал (без своих коллайдеров и колёс): оглобли у плеч ишака,
+        /// кузов позади. Физика ишака не меняется — упрощение Ф9, записано в отчёте.
+        /// </summary>
+        public void SetArava(bool on)
+        {
+            if (!Donkey) return;
+            if (on && !_arava)
+            {
+                var assets = RideAssets.Load();
+                if (!assets || !assets.ArbaModel) { Debug.LogWarning("[ChorsuRiding] нет модели аравы в RideAssets"); return; }
+                _arava = Instantiate(assets.ArbaModel, Donkey.transform);
+                _arava.name = "Arava";
+                foreach (var c in _arava.GetComponentsInChildren<Collider>()) Destroy(c);
+                // концы оглобель модели — z ≈ +2.05 м от оси колёс; ставим их к плечам ишака (z ≈ +0.35)
+                _arava.transform.localPosition = new Vector3(0f, 0.1f, -1.7f);
+                _arava.transform.localRotation = Quaternion.identity;
+            }
+            if (_arava) _arava.SetActive(on);
+        }
         public DonkeyMount Donkey { get; private set; }
         public CarMount Van { get; private set; }
 

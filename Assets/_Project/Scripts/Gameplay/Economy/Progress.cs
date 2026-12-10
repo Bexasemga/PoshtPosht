@@ -107,6 +107,13 @@ namespace Posht.Gameplay.Economy
             Persist();
         }
 
+        /// <summary>Отладка/смоук: добавить опыта.</summary>
+        public void AddXp(int v)
+        {
+            Xp = Math.Max(0, Xp + v);
+            Persist();
+        }
+
         /// <summary>Отладка/смоук: начать заново.</summary>
         public void ResetAll()
         {

@@ -117,6 +117,8 @@ namespace Posht.App
             Record(_cart.Body);
             foreach (var m in _melons) if (m) Record(m.Body);
             BuildBeacon();
+            BuildShop();
+            if (_riding) _riding.SetArava(Progress.Owns(OwnedTransport.Arava));
             ShowOffer(Progress.Completed);
         }
 
@@ -149,7 +151,7 @@ namespace Posht.App
             var est = DeliveryPay.Compute(dist, o.Units, o.Transport, o.Kind, limit, 1f, 0, o.WholesalePrice, 0.5f, 0f, priceMultiplier);
             string kind = o.Kind switch { OrderKind.Fragile => " · хрупкое", OrderKind.Urgent => " · срочно", OrderKind.Bulk => " · крупный", _ => "" };
             string how = o.Transport switch { TransportRef.Donkey => o.LentTransport ? "ишак (дают на время)" : "ишак", TransportRef.Van => "микровэн", _ => "тачка" };
-            return $"{o.Units} {o.GoodsPlural} → {o.Customer} · ~{dist:0} м · срок {Clock(limit)} · {how}{kind}\nОплата в срок: ~{PlayerProgress.FormatSum(est.Total)}";
+            return $"{o.Amount} → {o.Customer} · ~{dist:0} м · срок {Clock(limit)} · {how}{kind}\nОплата в срок: ~{PlayerProgress.FormatSum(est.Total)}";
         }
 
         void EstimateRoute(OrderDef o, out float dist, out float limit)
@@ -211,7 +213,7 @@ namespace Posht.App
             ShowBeacon(Target);
             PlaceCustomer(Target, from);
             State = Phase.Active;
-            _events?.Publish(new HintMessage($"Заказ принят: {Order.Units} {Order.GoodsPlural} → {Order.Customer}"));
+            _events?.Publish(new HintMessage($"Заказ принят: {Order.Amount} → {Order.Customer}"));
             Accepted?.Invoke(Order);
             RefreshQuest();
         }
@@ -484,7 +486,7 @@ namespace Posht.App
             if (_questBody && Order != null)
                 _questBody.text = State switch
                 {
-                    Phase.Active => $"Вези {Order.Units} {Order.GoodsPlural}: {Order.Customer}. Иди к золотому столбу.",
+                    Phase.Active => $"Вези {Order.Amount}: {Order.Customer}. Иди к золотому столбу.",
                     Phase.Result => "Готово! Жми «Дальше».",
                     _ => $"{Order.Giver} даёт заказ. Жми «Взять заказ».",
                 };
@@ -511,6 +513,97 @@ namespace Posht.App
             return null;
         }
 
+        // ------------------------------------------------------------ лавка транспорта (П2)
+
+        GameObject _shop;
+        readonly List<(ShopEntry e, Button b, Text label)> _shopRows = new();
+        Text _shopWallet;
+        public bool ShopVisible => _shop && _shop.activeSelf;
+
+        void BuildShop()
+        {
+            var open = _ui.MakeButton(_ui.Root, "ТРАНСПОРТ", OrderUi.Blue, ToggleShop, 26);
+            OrderUi.Place((RectTransform)open.transform, new Vector2(1f, 1f), new Vector2(-36f, -160f), new Vector2(250f, 62f), new Vector2(1f, 1f));
+
+            var dim = _ui.Box(_ui.Root, "TransportShop", new Color(0f, 0f, 0f, 0.45f));
+            OrderUi.Stretch(dim, Vector2.zero, Vector2.zero);
+            dim.GetComponent<Image>().raycastTarget = true;
+            _shop = dim.gameObject;
+            var card = _ui.Box(dim, "Card", OrderUi.Panel);
+            OrderUi.Place(card, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1000f, 660f), new Vector2(0.5f, 0.5f));
+            var title = _ui.Label(card, "ЛАВКА ТРАНСПОРТА", 38, TextAnchor.UpperCenter, OrderUi.Gold, FontStyle.Bold);
+            OrderUi.Stretch(title.rectTransform, new Vector2(20, 0), new Vector2(-20, -22), top: 50);
+            _shopWallet = _ui.Label(card, "", 26, TextAnchor.UpperCenter, Color.white);
+            OrderUi.Stretch(_shopWallet.rectTransform, new Vector2(20, 0), new Vector2(-20, -74), top: 36);
+            for (int i = 0; i < TransportShop.Catalog.Length; i++)
+            {
+                var e = TransportShop.Catalog[i];
+                var row = _ui.Box(card, "Row_" + e.Transport, new Color(1f, 1f, 1f, 0.06f));
+                OrderUi.Place(row, new Vector2(0.5f, 1f), new Vector2(0f, -126f - i * 140f), new Vector2(940f, 126f), new Vector2(0.5f, 1f));
+                var name = _ui.Label(row, $"{e.Name} — {PlayerProgress.FormatSum(e.Price)}", 30, TextAnchor.UpperLeft, OrderUi.Gold, FontStyle.Bold);
+                OrderUi.Stretch(name.rectTransform, new Vector2(20, 0), new Vector2(-330, -12), top: 40);
+                var blurb = _ui.Label(row, e.Blurb, 23, TextAnchor.UpperLeft, Color.white);
+                blurb.horizontalOverflow = HorizontalWrapMode.Wrap;
+                OrderUi.Stretch(blurb.rectTransform, new Vector2(20, 8), new Vector2(-330, -56));
+                var entry = e;
+                var b = _ui.MakeButton(row, "КУПИТЬ", OrderUi.Green, () => Buy(entry.Transport), 25);
+                OrderUi.Place((RectTransform)b.transform, new Vector2(1f, 0.5f), new Vector2(-16f, 0f), new Vector2(300f, 90f), new Vector2(1f, 0.5f));
+                _shopRows.Add((e, b, b.GetComponentInChildren<Text>()));
+            }
+            var close = _ui.MakeButton(card, "ЗАКРЫТЬ", OrderUi.Red, ToggleShop, 28);
+            OrderUi.Place((RectTransform)close.transform, new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(320f, 72f), new Vector2(0.5f, 0f));
+            _shop.SetActive(false);
+            Progress.Changed += RefreshShop;
+        }
+
+        public void ToggleShop()
+        {
+            if (!_shop) return;
+            _shop.SetActive(!_shop.activeSelf);
+            if (_shop.activeSelf) RefreshShop();
+        }
+
+        void RefreshShop()
+        {
+            if (!_shop || !_shop.activeSelf) return;
+            _shopWallet.text = $"В кошельке: {PlayerProgress.FormatSum(Progress.Money)} · ур. {Progress.Level}";
+            foreach (var (e, b, label) in _shopRows)
+            {
+                string block = TransportShop.Block(Progress, e);
+                b.interactable = block == null;
+                label.text = block == null ? "КУПИТЬ" : Progress.Owns(e.Transport) ? "ТВОЙ" : block.ToUpperInvariant();
+                b.GetComponent<Image>().color = block == null ? OrderUi.Green : Progress.Owns(e.Transport) ? new Color(0.25f, 0.4f, 0.28f) : new Color(0.3f, 0.3f, 0.3f);
+            }
+        }
+
+        /// <summary>Купить транспорт (кнопка лавки и автопрогон). Арава сразу цепляется к ишаку.</summary>
+        public bool Buy(OwnedTransport t)
+        {
+            if (!TransportShop.TryBuy(Progress, t)) return false;
+            var e = TransportShop.Get(t);
+            _events?.Publish(new HintMessage($"Куплено: {e.Name}! {e.Blurb}"));
+            if (t == OwnedTransport.Arava && _riding) _riding.SetArava(true);
+            RefreshShop();
+            return true;
+        }
+
+        /// <summary>
+        /// Можно ли сесть на этот транспорт: свой — да; ишак ещё и на время учебного заказа «на ишаке».
+        /// Текст — на кнопку посадки вместо «СЕСТЬ».
+        /// </summary>
+        public string MountBlock(IMountable v)
+        {
+            if (!_riding || v == null) return null;
+            if (ReferenceEquals(v, _riding.Donkey))
+            {
+                if (Progress.Owns(OwnedTransport.Donkey)) return null;
+                if (State == Phase.Active && Order != null && Order.Transport == TransportRef.Donkey) return null;
+                return "ЧУЖОЙ ИШАК";
+            }
+            if (ReferenceEquals(v, _riding.Van)) return Progress.Owns(OwnedTransport.Van) ? null : "НЕ ТВОЯ";
+            return null;
+        }
+
         // ------------------------------------------------------------ отладка и автопрогон
 
         void DevKeys()
@@ -524,6 +617,12 @@ namespace Posht.App
             }
             if (!Debug.isDebugBuild && !Application.isEditor) return;
             if (kb.f8Key.wasPressedThisFrame && State == Phase.Active) TeleportCarrierToTarget(); // F8 — «довезти» (проверка цикла)
+            if (kb.f7Key.wasPressedThisFrame) // F7 — +500 000 сум и +1000 опыта (проверка лавки)
+            {
+                Progress.AddMoney(500_000);
+                Progress.AddXp(1000);
+                _events?.Publish(new HintMessage($"Отладка: кошелёк {PlayerProgress.FormatSum(Progress.Money)}, ур. {Progress.Level}"));
+            }
         }
 
         /// <summary>Перенести транспорт с грузом к покупателю (автопрогон и F8 в dev-сборке). Тачку — вместе с дынями.</summary>

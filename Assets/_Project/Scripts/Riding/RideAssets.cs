@@ -14,6 +14,8 @@ namespace Posht.Riding
         public Material CarGlass;
         /// <summary>Светящийся материал-образец (фары, приборы): его копии получают цвет и яркость.</summary>
         public Material LampGlow;
+        /// <summary>Тележка-арава, цепляется за купленным ишаком (Ф9, лавка транспорта).</summary>
+        public GameObject ArbaModel;
 
         public static RideAssets Load() => Resources.Load<RideAssets>("Riding/RideAssets");
     }

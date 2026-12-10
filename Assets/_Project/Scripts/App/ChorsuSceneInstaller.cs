@@ -114,6 +114,8 @@ namespace Posht.App
             // Заказы (Ф9): старая зона доставки у Саид-аки больше не нужна — сдачу считает ChorsuOrders
             deliveryZone.enabled = false;
             Orders = ChorsuOrders.Install(events, cart, initialCargo, cartController, Riding, npcDirector, hud);
+            // П2: транспорт за деньги — садиться можно только на свой (ишак ещё и на время учебного заказа)
+            if (Riding && Orders) Riding.Ride.MountBlock = Orders.MountBlock;
         }
 
         void ApplyCrowdBudget(GraphicsProfile p)

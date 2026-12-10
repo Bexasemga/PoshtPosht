@@ -40,6 +40,7 @@ namespace Posht.EditorTools.Tools
             PlayerSettings.defaultScreenHeight = 900;
             PlayerSettings.resizableWindow = true;
             PlayerSettings.enableFrameTimingStats = true; // CPU/GPU-время кадра для панели производительности (F4)
+            Generators.RidingLabGenerator.EnsureRideAssets(); // модели транспорта базара (Resources/Riding/RideAssets) — всегда свежие
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {

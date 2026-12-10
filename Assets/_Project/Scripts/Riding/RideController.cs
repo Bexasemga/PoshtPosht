@@ -30,6 +30,8 @@ namespace Posht.Riding
         public bool FootOnRideCamera = true;
         /// <summary>Можно ли садиться сейчас (например, не с товаром в руках).</summary>
         public Func<bool> CanMountNow;
+        /// <summary>Почему нельзя сесть именно на этот транспорт (не куплен и т.п.): null — можно. Текст идёт на кнопку.</summary>
+        public Func<IMountable, string> MountBlock;
         /// <summary>Сразу после посадки / высадки (игрок уже в седле / уже на земле).</summary>
         public event Action<IMountable> Mounted, Dismounted;
 
@@ -89,8 +91,9 @@ namespace Posht.Riding
             if (_riding == null)
             {
                 var near = Nearest(out float d);
-                bool can = near != null && d < near.MountRadius && (CanMountNow == null || CanMountNow());
-                _ui.SetButton(RideTouchControls.Btn.Mount, can ? near.MountLabel : "СЕСТЬ", can);
+                string block = near != null && d < near.MountRadius ? MountBlock?.Invoke(near) : null;
+                bool can = near != null && d < near.MountRadius && block == null && (CanMountNow == null || CanMountNow());
+                _ui.SetButton(RideTouchControls.Btn.Mount, can ? near.MountLabel : block ?? "СЕСТЬ", can || block != null);
                 if (FootOnRideCamera)
                 {
                     _ui.SetButton(RideTouchControls.Btn.Grab, "ВЗЯТЬ", false); // руки — FootGrab (Фаза 6)

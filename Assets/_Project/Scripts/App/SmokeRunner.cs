@@ -192,7 +192,7 @@ namespace Posht.App
                 if (o.State == ChorsuOrders.Phase.Result) o.Next();
                 yield return null;
                 Check(o.State == ChorsuOrders.Phase.Offer && o.Order != null && o.Order.Index == level && o.Ui.OfferVisible,
-                    $"уровень {level + 1}: карточка заказа «{o.Order?.Title}» ({o.Order?.Units} {o.Order?.GoodsPlural}, {o.Order?.Transport})");
+                    $"уровень {level + 1}: карточка заказа «{o.Order?.Title}» ({o.Order?.Amount}, {o.Order?.Transport})");
                 if (level == 0) { ScreenCapture.CaptureScreenshot(Path.Combine(Application.persistentDataPath, "smoke_order_offer.png")); yield return null; }
                 int moneyBefore = prog.Money;
                 o.Accept();
@@ -216,6 +216,64 @@ namespace Posht.App
             Check(o.State == ChorsuOrders.Phase.Offer && o.Order.Index == 3 && !o.Order.Tutorial, $"после обучения — обычный заказ: «{o.Order.Title}»");
             var rideCtl = installer.Riding ? installer.Riding.Ride : null;
             if (rideCtl != null && rideCtl.Riding != null) rideCtl.Dismount();
+            yield return null;
+
+            // П2: лавка транспорта — ишак → арава → «Карвон», чужой транспорт не берём
+            var cr = installer.Riding;
+            if (!cr || rideCtl == null) { Check(false, "нет транспорта на базаре — лавку не проверить"); yield break; }
+            string blockDonkey = o.MountBlock(cr.Donkey), blockVan = o.MountBlock(cr.Van);
+            Check(blockDonkey != null && blockVan != null, $"некупленный транспорт закрыт: ишак — «{blockDonkey}», микровэн — «{blockVan}»");
+            var donkeyEntry = Posht.Gameplay.Economy.TransportShop.Get(Posht.Gameplay.Economy.OwnedTransport.Donkey);
+            string early = Posht.Gameplay.Economy.TransportShop.Block(prog, donkeyEntry);
+            bool earlyBuy = o.Buy(Posht.Gameplay.Economy.OwnedTransport.Donkey);
+            Check(!earlyBuy && early != null, $"на ур. {prog.Level} с {prog.Money} сум ишака не продают: «{early}»");
+            prog.AddMoney(3_000_000);
+            prog.AddXp(8_000);
+            int before = prog.Money;
+            o.ToggleShop();
+            yield return null;
+            ScreenCapture.CaptureScreenshot(Path.Combine(Application.persistentDataPath, "smoke_shop.png"));
+            yield return null;
+            bool vanFirst = o.Buy(Posht.Gameplay.Economy.OwnedTransport.Arava);
+            Check(!vanFirst, "араву без ишака не продают");
+            bool b1 = o.Buy(Posht.Gameplay.Economy.OwnedTransport.Donkey);
+            bool b2 = o.Buy(Posht.Gameplay.Economy.OwnedTransport.Arava);
+            bool b3 = o.Buy(Posht.Gameplay.Economy.OwnedTransport.Van);
+            int spent = before - prog.Money;
+            Check(b1 && b2 && b3 && spent == 2_950_000 && cr.AravaAttached && o.MountBlock(cr.Donkey) == null && o.MountBlock(cr.Van) == null,
+                $"купили ишака, араву и «Карвон» (ур. {prog.Level}): списано {spent} сум, арава прицеплена — {(cr.AravaAttached ? "да" : "НЕТ")}, сесть можно");
+            yield return null;
+            ScreenCapture.CaptureScreenshot(Path.Combine(Application.persistentDataPath, "smoke_shop_bought.png"));
+            yield return null;
+            o.ToggleShop();
+            var saved = new Posht.Gameplay.Economy.PlayerProgress(new PlayerPrefsStore(), o.SavePrefix);
+            Check(saved.Owns(Posht.Gameplay.Economy.OwnedTransport.Donkey) && saved.Owns(Posht.Gameplay.Economy.OwnedTransport.Arava) && saved.Owns(Posht.Gameplay.Economy.OwnedTransport.Van),
+                "покупки сохраняются между запусками");
+            int aravaOrder = -1, vanOrder = -1;
+            for (int i = 3; i < 12; i++)
+            {
+                var d = Posht.Gameplay.Economy.OrderTable.Get(i, true, true, true);
+                if (aravaOrder < 0 && d.Transport == Posht.Gameplay.Economy.TransportRef.Donkey && d.Units == 12) aravaOrder = i;
+                if (vanOrder < 0 && d.Transport == Posht.Gameplay.Economy.TransportRef.Van) vanOrder = i;
+            }
+            Check(aravaOrder > 0 && vanOrder > 0, $"с покупками появились заказы на араве (12 мест, №{aravaOrder + 1}) и на «Карвоне» (№{vanOrder + 1})");
+            if (aravaOrder > 0)
+            {
+                o.ShowOffer(aravaOrder);
+                yield return null;
+                o.Accept();
+                yield return new WaitForSeconds(0.5f);
+                rideCtl.Mount(cr.Donkey);
+                if (rideCtl.Cam.FirstPerson) rideCtl.Cam.ToggleView();
+                yield return new WaitForSeconds(1.2f);
+                ScreenCapture.CaptureScreenshot(Path.Combine(Application.persistentDataPath, "smoke_arava.png"));
+                yield return null;
+                o.TeleportCarrierToTarget();
+                for (float t = 0; t < 6f && o.State == ChorsuOrders.Phase.Active; t += Time.deltaTime) yield return null;
+                Check(o.State == ChorsuOrders.Phase.Result && o.LastStars > 0, $"заказ на араве сдан: {o.Order.Amount}, звёзд {o.LastStars}, оплата {o.LastPay}");
+                for (float t = 0; t < 4f && rideCtl.Riding != null && !rideCtl.Riding.CanDismount; t += Time.deltaTime) yield return null;
+                if (rideCtl.Riding != null) rideCtl.Dismount();
+            }
         }
 
         // ------------------------------------------------------------ Фаза 7: езда на базаре
