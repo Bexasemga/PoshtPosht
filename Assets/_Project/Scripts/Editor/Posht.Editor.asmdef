@@ -17,7 +17,8 @@
         "Posht.Gameplay.NPC",
         "Posht.Graphics",
         "Unity.RenderPipelines.Universal.Runtime",
-        "Unity.RenderPipelines.Core.Runtime"
+        "Unity.RenderPipelines.Core.Runtime",
+        "Posht.Riding"
     ],
     "includePlatforms": [
         "Editor"

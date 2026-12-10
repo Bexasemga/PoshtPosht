@@ -1,0 +1,13 @@
+{
+    "name": "Posht.Riding",
+    "rootNamespace": "Posht.Riding",
+    "references": [
+        "Posht.Core",
+        "Posht.DevTools",
+        "Posht.Gameplay.World",
+        "Posht.Gameplay.Player",
+        "Unity.InputSystem",
+        "UnityEngine.UI"
+    ],
+    "autoReferenced": true
+}

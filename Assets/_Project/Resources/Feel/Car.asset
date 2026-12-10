@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d6bdcdff5209746839f4d6f5ff94a716, type: 3}
+  m_Name: Car
+  m_EditorClassIdentifier: Posht.Riding::Posht.Riding.CarFeel
+  maxSpeed: 19
+  acceleration: 8
+  brake: 16
+  reverseSpeed: 6
+  gears: 4
+  shiftKick: 0.6
+  steerLow: 32
+  steerHigh: 12
+  grip: 8
+  driftGrip: 1.2
+  driftYaw: 55
+  driftMinSpeed: 7
+  boost1Time: 0.7
+  boost2Time: 1.5
+  boost3Time: 2.4
+  boostSpeed: 5
+  boost1Duration: 0.7
+  boost2Duration: 1.2
+  boost3Duration: 1.8
+  spring: 38000
+  damper: 3200
+  travel: 0.22
+  uprightAssist: 6
+  downforce: 2
+  fovSpeed: 16
+  fovBoost: 6
+  camDistance: 5.5
+  camHeight: 2.1
+  engineVolume: 0.6
+  stabilityAssist: 0.5

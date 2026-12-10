@@ -27,6 +27,8 @@ namespace Posht.Gameplay.Player
         float _ik, _ikVel;
 
         public float IkWeight => _ik;
+        /// <summary>Сидит верхом (ишак, машина): скорость для аниматора — 0, позу ног задаёт RiderPose.</summary>
+        public bool Seated { get; set; }
 
         public void Init(PlayerMotor motor, Func<bool> pushing, Func<bool> carrying, Func<(Vector3 left, Vector3 right)?> grips)
         {
@@ -41,7 +43,7 @@ namespace Posht.Gameplay.Player
         void Update()
         {
             if (_motor == null) return;
-            _anim.SetFloat(SpeedId, _motor.HorizontalSpeed, speedDamp, Time.deltaTime);
+            _anim.SetFloat(SpeedId, Seated ? 0f : _motor.HorizontalSpeed, speedDamp, Time.deltaTime);
             _anim.SetBool(PushingId, _pushing != null && _pushing());
             _anim.SetBool(CarryingId, _carrying != null && _carrying());
             float goal = _grips?.Invoke() != null ? 1f : 0f;

@@ -19,6 +19,8 @@ $u -batchmode -projectPath . -runTests -testPlatform PlayMode -testResults resul
 # Генерация сцен Boot и Chorsu
 $u -batchmode -nographics -quit -projectPath . -executeMethod Posht.EditorTools.Generators.ChorsuSceneGenerator.GenerateAll -logFile gen.log
 # Отражения (нужна графика): Posht.EditorTools.Generators.ChorsuLightingSetup.BakeReflectionsInScene
+# Полигон езды отдельно: Posht.EditorTools.Generators.RidingLabGenerator.Generate (входит в GenerateAll)
+# Автопрогон полигона: собранная игра с аргументом -ridesmoke → ~/Library/Application Support/com.posht.chorsu/ride_smoke.md + ride_smoke/*.png
 # Скриншоты: Posht.EditorTools.Tools.SceneCapture.Capture
 # Сборки: Posht.EditorTools.Tools.DesktopBuilder.BuildMacBatch / -buildTarget Android ... AndroidBuilder.BuildBatch
 ```
@@ -102,3 +104,13 @@ cd "$P/BlenderScripts" && $B -b -P render_previews.py -- scene  # превью (
 - Координаты в скриптах — Unity-метры через `posht_lib.U(x, y, z)` (Blender = (-x, -z, y)); FBX: -Z forward, Y up, bake space transform. Проверено `SM_AxisTest`.
 - Цвета — только `posht_lib.PALETTE` → материалы `M_PAL_*` (Unity подменяет `PAL_*` при импорте). Новый цвет = ключ в палитре + `Build Palette Materials`.
 - Визуал не меняет физику: размеры тачки/дыни/игрока задают фабрики (`CartRigFactory`, `CargoFactory`, `PlayerRigFactory`), модели подгоняются под них.
+
+## Езда, камеры, ползунки (промпт v2, Фаза 3+)
+- Код — `Scripts/Riding` (asmdef `Posht.Riding`). Сцена `Scenes/RidingLab.unity` — только `[RidingLab]` со ссылками; трасса собирается при запуске (`RidingLab.BuildTrack`).
+- Ощущения — ScriptableObject-пресеты `DonkeyFeel`, `CarFeel`, `CameraComfort`, `WalkFeel` в `Resources/Feel` (генератор создаёт только отсутствующие — настройки не затираются). Доступ — `Feel.Donkey` и т.д.
+- Панель ползунков `DevTools/TuningPanel` (F1 или кнопка «⚙ Настройки» из `DevMenu` сверху): значения в PlayerPrefs `tune.<пресет>.<поле>`, «Экспорт» кладёт JSON в буфер. Новое поле пресета появляется в панели само ([Tooltip] — подпись, [Range] — пределы, [Header] — группа).
+- Ввод езды — `RideInput` (свой InputActionMap в коде: WASD/стик, Space/Юг — рывок/турбо, Q — «Иа!»/гудок, C — вид, E — сесть/слезть, R/ЛКМ — взять). `ScriptMove` — подмена стика для автопрогона.
+- Камера езды — `RideCamera` (не Cinemachine): 3-е/1-е лицо на каждый контекст (`RideContext`), запоминается в PlayerPrefs. Цели — `IRideCameraTarget` (ишак, машина, пешком). В 1-м лице нет крена, качание слабее, FOV-эффект ×0.5.
+- Ишак: `DonkeyBrain` (чистая логика: аллюры, рывок/оценка такта, морковки, обида, доверие) + `DonkeyRide` (Rigidbody, движение, звуки, пыль) + `DonkeyAnimator` (процедурные ноги, событие `Footfall`, уши/голова). Такт = постановка левой задней ноги.
+- Звуки синтезируются в `ProcAudio` (без скачиваний), вибрация — `Haptics.Pulse`.
+- Посадка — `IMountable` (`DonkeyMount`, машина из Ф5), поза верхом — `RiderPose`.

@@ -50,6 +50,7 @@ namespace Posht.EditorTools.Generators
             GraphicsProfilesBuilder.Build(); // этап 10: профили LOW/MEDIUM/HIGH
             GenerateBoot();
             GenerateChorsu();
+            RidingLabGenerator.Generate(); // Фаза 3: полигон езды (ишак, машина, камеры)
         }
 
         public static void GenerateChorsu()
@@ -146,10 +147,12 @@ namespace Posht.EditorTools.Generators
             return existing;
         }
 
-        static void UpdateBuildSettings()
+        public const string RidingLabScenePath = ScenesFolder + "/RidingLab.unity";
+
+        public static void UpdateBuildSettings()
         {
             var list = new System.Collections.Generic.List<EditorBuildSettingsScene>();
-            foreach (var p in new[] { BootScenePath, ChorsuScenePath })
+            foreach (var p in new[] { BootScenePath, ChorsuScenePath, RidingLabScenePath })
                 if (File.Exists(p)) list.Add(new EditorBuildSettingsScene(p, true));
             EditorBuildSettings.scenes = list.ToArray();
         }

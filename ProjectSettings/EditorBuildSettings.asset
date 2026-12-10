@@ -11,5 +11,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/_Project/Scenes/Chorsu.unity
     guid: 7ab56a2ddc5c09544986cdc2cd2b9557
+  - enabled: 1
+    path: Assets/_Project/Scenes/RidingLab.unity
+    guid: 4a5c905c184184e6f9bcdb9454bf266e
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 82ac633802483734eb6688bd34a4cb99, type: 3}

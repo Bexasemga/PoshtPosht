@@ -45,6 +45,23 @@ namespace Posht.Gameplay.World
 
         public float Speed => _speed;
 
+        // ---- управление для езды (ишак под седлом): DonkeyRide задаёт аллюр, уши, взгляд
+        /// <summary>Длина шага, м (0 — своя strideLength). Чем быстрее аллюр, тем длиннее шаг: ноги не мельтешат.</summary>
+        [System.NonSerialized] public float StrideOverride;
+        /// <summary>0 — шаг в 4 такта, 1 — галоп (задние почти вместе, передние почти вместе).</summary>
+        [System.NonSerialized] public float GallopBlend;
+        /// <summary>Уши прижаты назад (рывок), 0..1.</summary>
+        [System.NonSerialized] public float EarsBack;
+        /// <summary>Уши опущены (грусть/обида), 0..1.</summary>
+        [System.NonSerialized] public float EarsDown;
+        /// <summary>Голова смотрит в сторону поворота, градусы.</summary>
+        [System.NonSerialized] public float HeadYaw;
+        /// <summary>Постановка копыта (начало опоры): 0 — левая задняя (такт), 1 — левая передняя, 2 — правая задняя, 3 — правая передняя.</summary>
+        public event System.Action<int> Footfall;
+        /// <summary>Фаза цикла шага (обороты): для покачивания камеры в такт.</summary>
+        public float Cycle => _gait / (Mathf.PI * 2f);
+        float _prevCycle;
+
         /// <summary>Сустав → родитель. В FBX все части — дети тела (экспорт портит 3-й уровень), здесь собираем цепочки.</summary>
         static readonly (string child, string parent)[] Chains =
         {
@@ -106,7 +123,8 @@ namespace Posht.Gameplay.World
             _lastPos = p;
             _speed = Mathf.Lerp(_speed, fwd / dt, 1f - Mathf.Exp(-8f * dt));
             float moving = Mathf.Clamp01(Mathf.Abs(_speed) / 0.4f);
-            _gait += fwd / strideLength * Mathf.PI * 2f;
+            float stride = StrideOverride > 0.01f ? StrideOverride : strideLength;
+            _gait += fwd / stride * Mathf.PI * 2f;
             _wheelAngle += fwd / wheelRadius * Mathf.Rad2Deg;
 
             // --- случайные события (стоя — чаще)
@@ -136,13 +154,14 @@ namespace Posht.Gameplay.World
 
             // --- голова: дыхание/покачивание, кивок в такт шагу, взгляд, «пасётся»
             float nod = Mathf.Sin(t * 0.9f) * 2.5f + Mathf.Sin(_gait * 2f) * 5f * moving + _graze * 28f;
-            Apply("head", nod, _look, Mathf.Sin(t * 0.6f) * 2f);
+            Apply("head", nod - EarsBack * 6f + EarsDown * 14f, _look + HeadYaw, Mathf.Sin(t * 0.6f) * 2f);
 
             // --- уши: медленно «сканируют», резко дёргаются назад-вбок; в шаге прижаты чуть назад
             float scan = Mathf.Sin(t * 0.7f) * 8f;
             float flickL = Flick(_earL), flickR = Flick(_earR);
-            Apply("ear_L", -10f * moving - flickL * 35f, scan + flickL * 10f, 6f + flickL * 25f);
-            Apply("ear_R", -10f * moving - flickR * 35f, -scan * 0.8f - flickR * 10f, -6f - flickR * 25f);
+            float back = EarsBack * 55f, down = EarsDown * 50f;
+            Apply("ear_L", -10f * moving - flickL * 35f - back, scan + flickL * 10f, 6f + flickL * 25f + down);
+            Apply("ear_R", -10f * moving - flickR * 35f - back, -scan * 0.8f - flickR * 10f, -6f - flickR * 25f - down);
 
             // --- хвост: ленивое покачивание + взмах (отгоняет мух)
             float swat = Mathf.Sin(_swat * Mathf.PI * 3f) * _swat * 45f;
@@ -153,15 +172,27 @@ namespace Posht.Gameplay.World
             // остальное — перенос: сустав сгибается, нога быстро выносится вперёд. Стоя — изредка «отставляет» заднюю ногу.
             float cyc = _gait / (Mathf.PI * 2f);
             float rest = (1f - moving) * Mathf.Max(0f, Mathf.Sin(t * 0.21f));
-            Leg("BL", "leg_BL", "shin_BL", cyc + 0.00f, moving, 0f);
-            Leg("FL", "leg_FL", "shin_FL", cyc + 0.25f, moving, 0f);
-            Leg("BR", "leg_BR", "shin_BR", cyc + 0.50f, moving, rest);
-            Leg("FR", "leg_FR", "shin_FR", cyc + 0.75f, moving, 0f);
+            float g = GallopBlend;
+            float oFL = Mathf.Lerp(0.25f, 0.50f, g), oBR = Mathf.Lerp(0.50f, 0.10f, g), oFR = Mathf.Lerp(0.75f, 0.60f, g);
+            Leg("BL", "leg_BL", "shin_BL", cyc, moving, 0f);
+            Leg("FL", "leg_FL", "shin_FL", cyc + oFL, moving, 0f);
+            Leg("BR", "leg_BR", "shin_BR", cyc + oBR, moving, rest);
+            Leg("FR", "leg_FR", "shin_FR", cyc + oFR, moving, 0f);
+            if (Footfall != null && moving > 0.3f && cyc > _prevCycle)
+            {
+                if (Crossed(_prevCycle, cyc, 0f)) Footfall(0);
+                if (Crossed(_prevCycle, cyc, oFL)) Footfall(1);
+                if (Crossed(_prevCycle, cyc, oBR)) Footfall(2);
+                if (Crossed(_prevCycle, cyc, oFR)) Footfall(3);
+            }
+            _prevCycle = cyc;
 
             // --- колёса
             Apply("wheel_L", _wheelAngle, 0, 0);
             Apply("wheel_R", _wheelAngle, 0, 0);
         }
+
+        static bool Crossed(float a, float b, float offset) => Mathf.Floor(a + offset) != Mathf.Floor(b + offset);
 
         const float Duty = 0.62f;       // доля цикла, когда копыто на земле
 
