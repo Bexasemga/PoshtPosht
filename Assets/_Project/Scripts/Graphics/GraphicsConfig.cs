@@ -19,8 +19,6 @@ namespace Posht.Graphics
         public GraphicsStartMode startMode = GraphicsStartMode.Auto;
         [Tooltip("Auto на телефоне: ОЗУ меньше — LOW")]
         public int lowMemoryMb = 3500;
-        [Tooltip("Auto на телефоне: ОЗУ меньше — MEDIUM, иначе HIGH")]
-        public int mediumMemoryMb = 7000;
 
         public GraphicsProfile Get(GraphicsTier tier) => tier switch
         {
@@ -31,13 +29,14 @@ namespace Posht.Graphics
 
         public static GraphicsConfig Load() => Resources.Load<GraphicsConfig>(ResourcePath);
 
-        /// <summary>Профиль «Auto»: ПК/редактор — HIGH, телефон — по объёму ОЗУ.</summary>
+        /// <summary>Профиль «Auto»: ПК/редактор — HIGH; телефон — LOW при малой ОЗУ, иначе MEDIUM.
+        /// HIGH на телефоне сам не включается (Фаза 1, цель 60 FPS везде): объём ОЗУ не говорит о мощности GPU,
+        /// а MSAA 4× + SSAO + 4 каскада теней на телефоне 60 FPS не держат. Вручную HIGH выбрать можно.</summary>
         public GraphicsTier AutoTier(bool mobile, int memoryMb)
         {
             if (!mobile) return GraphicsTier.High;
             if (memoryMb < lowMemoryMb) return GraphicsTier.Low;
-            if (memoryMb < mediumMemoryMb) return GraphicsTier.Medium;
-            return GraphicsTier.High;
+            return GraphicsTier.Medium;
         }
     }
 }

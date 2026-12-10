@@ -19,7 +19,7 @@ MonoBehaviour:
   fogEnd: 420
   bloom: 1
   vignette: 1
-  targetFrameRate: 60
+  targetFrameRate: 0
   npcPoolSize: 18
   npcMaxActive: 16
   npcActiveRadius: 45

@@ -102,7 +102,17 @@ namespace Posht.EditorTools.Generators
                 foreach (var mover in art.GetComponentsInChildren(type, true))
                     foreach (var t in mover.GetComponentsInChildren<Transform>(true))
                         GameObjectUtility.SetStaticEditorFlags(t.gameObject, 0);
+            NoShadowsOnTinyParts(art);
             return rep;
+        }
+
+        /// <summary>Фаза 1: предметы меньше <see cref="TinyShadowSize"/> м (части голубей, мелкий декор) не отбрасывают тень —
+        /// в карте теней они почти не видны, а каждый — лишний draw call в проходе теней.</summary>
+        public const float TinyShadowSize = 0.5f;
+        static void NoShadowsOnTinyParts(Transform art)
+        {
+            foreach (var r in art.GetComponentsInChildren<MeshRenderer>(true))
+                if (r.bounds.size.magnitude < TinyShadowSize) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
         // ================================================================= дома
@@ -145,6 +155,7 @@ namespace Posht.EditorTools.Generators
                 var roofPos = new Vector3(c.x, h, c.z) + right * (float)(rng.NextDouble() * 4 - 2) - inward * 1.5f;
                 PlaceQuiet($"{Facades}/SM_Roof_Props.fbx", house, roofPos, yaw + rng.Next(4) * 90, rep);
             }
+            FacadeCombiner.Combine(house); // модули дома → один меш на LOD (draw calls, Фаза 1)
         }
 
         // ================================================================= рынок

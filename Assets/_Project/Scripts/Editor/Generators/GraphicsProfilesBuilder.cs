@@ -32,15 +32,15 @@ namespace Posht.EditorTools.Generators
         {
             new() { tier = GraphicsTier.Low, srcAsset = "Assets/Settings/Mobile_RPAsset.asset", srcRenderer = "Assets/Settings/Mobile_Renderer.asset",
                 shadowDistance = 30, cascades = 1, shadowRes = 1024, softShadows = false, msaa = 1, renderScale = 0.8f, hdr = false, ssao = 0, renderingMode = 0,
-                lodBias = 0.6f, far = 300, fogEnd = 280, bloom = false, vignette = false, fps = 30,
+                lodBias = 0.6f, far = 300, fogEnd = 280, bloom = false, vignette = false, fps = 0,
                 npcPool = 12, npcMax = 10, npcRadius = 35, npcNear = 15, npcFarHz = 2, npcAnim = 25 },
             new() { tier = GraphicsTier.Medium, srcAsset = "Assets/Settings/Mobile_RPAsset.asset", srcRenderer = "Assets/Settings/Mobile_Renderer.asset",
-                shadowDistance = 50, cascades = 2, shadowRes = 1024, softShadows = true, msaa = 2, renderScale = 0.9f, hdr = true, ssao = 1, renderingMode = 0,
-                lodBias = 1f, far = 450, fogEnd = 420, bloom = true, vignette = true, fps = 60,
+                shadowDistance = 50, cascades = 2, shadowRes = 1024, softShadows = true, msaa = 2, renderScale = 0.9f, hdr = true, ssao = 0, renderingMode = 0, // SSAO выкл: дорогой на телефоне (Фаза 1)
+                lodBias = 1f, far = 450, fogEnd = 420, bloom = true, vignette = true, fps = 0,
                 npcPool = 18, npcMax = 16, npcRadius = 45, npcNear = 25, npcFarHz = 4, npcAnim = 40 },
             new() { tier = GraphicsTier.High, srcAsset = "Assets/Settings/PC_RPAsset.asset", srcRenderer = "Assets/Settings/PC_Renderer.asset",
                 shadowDistance = 80, cascades = 4, shadowRes = 2048, softShadows = true, msaa = 4, renderScale = 1f, hdr = true, ssao = 2, renderingMode = 2,
-                lodBias = 1.5f, far = 800, fogEnd = 520, bloom = true, vignette = true, fps = 60,
+                lodBias = 1.5f, far = 800, fogEnd = 520, bloom = true, vignette = true, fps = 0,
                 npcPool = 24, npcMax = 22, npcRadius = 55, npcNear = 30, npcFarHz = 6, npcAnim = 999 },
         };
 

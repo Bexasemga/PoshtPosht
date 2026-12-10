@@ -34,3 +34,6 @@
 *.otf  filter=lfs diff=lfs merge=lfs -text
 *.mp4  filter=lfs diff=lfs merge=lfs -text
 *.zip  filter=lfs diff=lfs merge=lfs -text
+
+# Сгенерированные меши (склейка фасадов) — большие YAML
+Assets/_Project/Art/Generated/**/*.asset filter=lfs diff=lfs merge=lfs -text

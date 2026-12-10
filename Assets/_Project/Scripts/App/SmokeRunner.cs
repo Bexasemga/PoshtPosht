@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using Posht.DevTools;
 using Posht.Gameplay.Cart;
 using Posht.Gameplay.Player;
 using Posht.Graphics;
@@ -84,6 +85,8 @@ namespace Posht.App
             // Без ограничения кадров — меряем запас, а не vsync
             var config = GraphicsConfig.Load();
             var rows = new List<string>();
+            var perfRows = new List<string>();
+            using var stats = new PerfStats();
             foreach (var tier in new[] { GraphicsTier.Low, GraphicsTier.Medium, GraphicsTier.High })
             {
                 var p = config ? config.Get(tier) : null;
@@ -92,10 +95,15 @@ namespace Posht.App
                 Application.targetFrameRate = 1000;
                 yield return new WaitForSeconds(1f); // прогрев (шейдеры, LOD)
                 var frames = new List<float>();
+                long dcSum = 0, trisSum = 0, shadowSum = 0, gcSum = 0, gcMax = 0; double cpuSum = 0, rtSum = 0, gpuSum = 0; int n = 0;
+                int gcCollect0 = System.GC.CollectionCount(0);
                 for (float t = 0; t < SecondsPerTier; t += Time.unscaledDeltaTime)
                 {
                     yield return null;
                     frames.Add(Time.unscaledDeltaTime * 1000f);
+                    stats.Tick(Time.unscaledDeltaTime);
+                    dcSum += stats.DrawCalls; trisSum += stats.Triangles; shadowSum += stats.ShadowCasters;
+                    gcSum += stats.GcBytesThisFrame; gcMax = System.Math.Max(gcMax, stats.GcBytesThisFrame); cpuSum += stats.CpuMainMs; rtSum += stats.CpuRenderMs; gpuSum += stats.GpuMs; n++;
                     // Маршрут: ~30 м от метро к куполу и стоп (дальше — стена купола, тачка бы упёрлась)
                     if (Vector3.Distance(Flat(startPos), Flat(motor.transform.position)) > 30f) input.Move = Vector2.zero;
                 }
@@ -105,6 +113,9 @@ namespace Posht.App
                 ScreenCapture.CaptureScreenshot(Path.Combine(dir, shot));
                 yield return null;
                 rows.Add($"| {tier} | {avg:0.0} | {1000f / avg:0} | {p95:0.0} | {(p ? p.targetFrameRate : 0)} | {shot} |");
+                n = System.Math.Max(n, 1);
+                string gc = PerfStats.DevCountersAvailable ? $"{gcSum / n / 1024f:0.0} / {gcMax / 1024f:0.0}" : "н/д (не Development)";
+                perfRows.Add($"| {tier} | {cpuSum / n:0.0} | {rtSum / n:0.0} | {gpuSum / n:0.0} | {dcSum / n} | {trisSum / n / 1000}k | {shadowSum / n} | {(System.GC.CollectionCount(0) - gcCollect0) / SecondsPerTier:0.0} | {gc} |");
                 Log($"{tier}: средний кадр {avg:0.0} мс ({1000f / avg:0} FPS без ограничения), p95 {p95:0.0} мс");
             }
             input.Move = Vector2.zero;
@@ -126,6 +137,10 @@ namespace Posht.App
             _report.AppendLine("| Профиль | Кадр, мс | FPS без ограничения | p95, мс | Цель FPS в игре | Скриншот |");
             _report.AppendLine("|---|---|---|---|---|---|");
             foreach (var r in rows) _report.AppendLine(r);
+            _report.AppendLine();
+            _report.AppendLine("| Профиль | CPU, мс | CPU рендер, мс | GPU, мс | Draw calls | Треуг. | Тени (объектов) | Сборок GC в сек | GC КБ/кадр сред./пик |");
+            _report.AppendLine("|---|---|---|---|---|---|---|---|---|");
+            foreach (var r in perfRows) _report.AppendLine(r);
 
             bool ok = pink == 0 && _errors.Count == 0 && harnessed && travelled > 5f && melonsEnd >= melonsStart - 2;
             Finish(ok, ok ? "всё в порядке" : "есть проблемы — см. отчёт");

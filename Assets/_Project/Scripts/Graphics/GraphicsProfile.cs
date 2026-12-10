@@ -26,7 +26,8 @@ namespace Posht.Graphics
         public float fogEnd = 520f;
         public bool bloom = true;
         public bool vignette = true;
-        public int targetFrameRate = 60;
+        [Tooltip("Лимит FPS; 0 — без ограничения (телефон: частота экрана, ПК: без предела)")]
+        public int targetFrameRate = 0;
 
         [Header("Толпа")]
         public int npcPoolSize = 20;

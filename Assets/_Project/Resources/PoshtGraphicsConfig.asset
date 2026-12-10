@@ -17,4 +17,3 @@ MonoBehaviour:
   high: {fileID: 11400000, guid: 12a81e241a86e4e30bdd650e45f10a06, type: 2}
   startMode: 0
   lowMemoryMb: 3500
-  mediumMemoryMb: 7000

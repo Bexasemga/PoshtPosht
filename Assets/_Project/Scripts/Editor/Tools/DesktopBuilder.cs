@@ -39,6 +39,7 @@ namespace Posht.EditorTools.Tools
             PlayerSettings.defaultScreenWidth = 1600;
             PlayerSettings.defaultScreenHeight = 900;
             PlayerSettings.resizableWindow = true;
+            PlayerSettings.enableFrameTimingStats = true; // CPU/GPU-время кадра для панели производительности (F4)
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
@@ -46,7 +47,7 @@ namespace Posht.EditorTools.Tools
                 locationPathName = path,
                 target = target,
                 targetGroup = BuildTargetGroup.Standalone,
-                options = BuildOptions.None,
+                options = AndroidBuilder.DevOptions(),
             });
             Debug.Log($"[DesktopBuilder] {target}: {report.summary.result}, {report.summary.totalSize / (1024f * 1024f):0.0} МБ, ошибок {report.summary.totalErrors} → {path}");
             return report;

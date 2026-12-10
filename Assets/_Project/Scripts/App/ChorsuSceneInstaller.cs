@@ -49,6 +49,7 @@ namespace Posht.App
 
         void Awake()
         {
+            PerfOverlay.TierName ??= () => GraphicsProfileService.Current ? GraphicsProfileService.Current.tier.ToString() : "—";
             var boot = GameBootstrap.EnsureExists();
             EventBus events = boot.Events;
             _events = events;

@@ -136,31 +136,31 @@ namespace Posht.Gameplay.World
 
             // --- голова: дыхание/покачивание, кивок в такт шагу, взгляд, «пасётся»
             float nod = Mathf.Sin(t * 0.9f) * 2.5f + Mathf.Sin(_gait * 2f) * 5f * moving + _graze * 28f;
-            Apply("head", q => Rot(q, nod, _look, Mathf.Sin(t * 0.6f) * 2f));
+            Apply("head", nod, _look, Mathf.Sin(t * 0.6f) * 2f);
 
             // --- уши: медленно «сканируют», резко дёргаются назад-вбок; в шаге прижаты чуть назад
             float scan = Mathf.Sin(t * 0.7f) * 8f;
             float flickL = Flick(_earL), flickR = Flick(_earR);
-            Apply("ear_L", q => Rot(q, -10f * moving - flickL * 35f, scan + flickL * 10f, 6f + flickL * 25f));
-            Apply("ear_R", q => Rot(q, -10f * moving - flickR * 35f, -scan * 0.8f - flickR * 10f, -6f - flickR * 25f));
+            Apply("ear_L", -10f * moving - flickL * 35f, scan + flickL * 10f, 6f + flickL * 25f);
+            Apply("ear_R", -10f * moving - flickR * 35f, -scan * 0.8f - flickR * 10f, -6f - flickR * 25f);
 
             // --- хвост: ленивое покачивание + взмах (отгоняет мух)
             float swat = Mathf.Sin(_swat * Mathf.PI * 3f) * _swat * 45f;
-            Apply("tail", q => Rot(q, 4f + 10f * moving + _swat * 15f, 0f, Mathf.Sin(t * 1.3f) * 6f + swat));
+            Apply("tail", 4f + 10f * moving + _swat * 15f, 0f, Mathf.Sin(t * 1.3f) * 6f + swat);
 
             // --- ноги: шаг в 4 такта (как у лошадей и ослов): левая задняя → левая передняя → правая задняя → правая передняя,
             // сдвиг четверть цикла. Каждая нога ~62% цикла опирается (копыто стоит, нога уходит назад со скоростью хода),
             // остальное — перенос: сустав сгибается, нога быстро выносится вперёд. Стоя — изредка «отставляет» заднюю ногу.
             float cyc = _gait / (Mathf.PI * 2f);
             float rest = (1f - moving) * Mathf.Max(0f, Mathf.Sin(t * 0.21f));
-            Leg("BL", cyc + 0.00f, moving, 0f);
-            Leg("FL", cyc + 0.25f, moving, 0f);
-            Leg("BR", cyc + 0.50f, moving, rest);
-            Leg("FR", cyc + 0.75f, moving, 0f);
+            Leg("BL", "leg_BL", "shin_BL", cyc + 0.00f, moving, 0f);
+            Leg("FL", "leg_FL", "shin_FL", cyc + 0.25f, moving, 0f);
+            Leg("BR", "leg_BR", "shin_BR", cyc + 0.50f, moving, rest);
+            Leg("FR", "leg_FR", "shin_FR", cyc + 0.75f, moving, 0f);
 
             // --- колёса
-            Apply("wheel_L", q => Rot(q, _wheelAngle, 0, 0));
-            Apply("wheel_R", q => Rot(q, _wheelAngle, 0, 0));
+            Apply("wheel_L", _wheelAngle, 0, 0);
+            Apply("wheel_R", _wheelAngle, 0, 0);
         }
 
         const float Duty = 0.62f;       // доля цикла, когда копыто на земле
@@ -169,7 +169,7 @@ namespace Posht.Gameplay.World
         /// Поза одной ноги. pitch > 0 — копыто назад. Передний нижний сустав (запястье) складывается копытом назад,
         /// задний (скакательный) — копытом вперёд, как у настоящих копытных.
         /// </summary>
-        void Leg(string side, float phase, float moving, float rest)
+        void Leg(string side, string legKey, string shinKey, float phase, float moving, float rest)
         {
             bool front = side[0] == 'F';
             phase -= Mathf.Floor(phase);
@@ -192,8 +192,8 @@ namespace Posht.Gameplay.World
             hip *= moving; joint *= moving;
             hip -= rest * 4f;                                                  // отставленная нога чуть вперёд,
             joint -= rest * 22f;                                               // скакательный сустав согнут, копыто на зацепе
-            Apply("leg_" + side, q => Rot(q, hip, 0, 0));
-            Apply("shin_" + side, q => Rot(q, joint, 0, 0));
+            Apply(legKey, hip, 0, 0);
+            Apply(shinKey, joint, 0, 0);
         }
 
         /// <summary>Быстрый рывок и плавный возврат: 0 → 1 → 0 за время события.</summary>
@@ -202,10 +202,11 @@ namespace Posht.Gameplay.World
         static Quaternion Rot(Part q, float pitch, float yaw, float roll) =>
             Quaternion.AngleAxis(yaw, q.Yaw) * Quaternion.AngleAxis(pitch, q.Pitch) * Quaternion.AngleAxis(roll, q.Roll) * q.Base;
 
-        void Apply(string key, System.Func<Part, Quaternion> f)
+        // Без лямбд и склейки строк: Update вызывается каждый кадр у каждого осла, замыкания давали ~9 КБ мусора за кадр.
+        void Apply(string key, float pitch, float yaw, float roll)
         {
             if (!_parts.TryGetValue(key, out var list)) return;
-            foreach (var part in list) part.T.localRotation = f(part);
+            for (int i = 0; i < list.Count; i++) list[i].T.localRotation = Rot(list[i], pitch, yaw, roll);
         }
     }
 }

@@ -21,7 +21,8 @@ namespace Posht.Tests
             Assert.Less(l.npcMaxActive, m.npcMaxActive); Assert.Less(m.npcMaxActive, h.npcMaxActive);
             Assert.LessOrEqual(l.npcMaxActive, l.npcPoolSize);
             Assert.IsFalse(l.bloom, "LOW без bloom");
-            Assert.AreEqual(30, l.targetFrameRate, "LOW — 30 FPS (бриф: бюджетные устройства)");
+            Assert.AreEqual(0, l.targetFrameRate, "FPS без ограничения (решение продюсера)");
+            Assert.AreEqual(0, m.targetFrameRate); Assert.AreEqual(0, h.targetFrameRate);
             var lp = (UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)l.pipeline;
             var hp = (UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)h.pipeline;
             Assert.Less(lp.shadowDistance, hp.shadowDistance, "тени: LOW короче HIGH");
@@ -35,7 +36,7 @@ namespace Posht.Tests
             Assert.AreEqual(GraphicsTier.High, c.AutoTier(false, 2000), "ПК/редактор — HIGH");
             Assert.AreEqual(GraphicsTier.Low, c.AutoTier(true, 3000));
             Assert.AreEqual(GraphicsTier.Medium, c.AutoTier(true, 6000));
-            Assert.AreEqual(GraphicsTier.High, c.AutoTier(true, 8000));
+            Assert.AreEqual(GraphicsTier.Medium, c.AutoTier(true, 12000), "телефон сам HIGH не выбирает");
             Object.DestroyImmediate(c);
         }
     }

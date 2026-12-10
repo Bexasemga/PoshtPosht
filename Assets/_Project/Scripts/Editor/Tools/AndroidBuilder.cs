@@ -36,6 +36,8 @@ namespace Posht.EditorTools.Tools
             PlayerSettings.allowedAutorotateToLandscapeRight = true;
             PlayerSettings.allowedAutorotateToPortrait = false;
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+            PlayerSettings.enableFrameTimingStats = true; // CPU/GPU-время кадра для панели производительности
+            PlayerSettings.Android.optimizedFramePacing = true; // Swappy: ровный интервал кадров при targetFrameRate
             PlayerSettings.Android.renderOutsideSafeArea = true; // вырезы экрана обрабатывает SafeAreaFitter HUD
             EditorUserBuildSettings.buildAppBundle = false;
             AssetDatabase.SaveAssets();
@@ -57,11 +59,18 @@ namespace Posht.EditorTools.Tools
                 locationPathName = apk,
                 target = BuildTarget.Android,
                 targetGroup = BuildTargetGroup.Android,
-                options = BuildOptions.None,
+                options = DevOptions(),
             });
             WriteReport(report, scenes, apk);
             return report;
         }
+
+        /// <summary>Аргумент <c>-devbuild</c> в командной строке Unity → Development-сборка с подключением Profiler
+        /// (для замеров: счётчики GC Alloc работают только в ней). Без аргумента — обычная сборка.</summary>
+        public static BuildOptions DevOptions() =>
+            System.Environment.GetCommandLineArgs().Any(a => a == "-devbuild")
+                ? BuildOptions.Development | BuildOptions.ConnectWithProfiler
+                : BuildOptions.None;
 
         public static void BuildBatch()
         {

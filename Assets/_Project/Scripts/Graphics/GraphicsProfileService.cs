@@ -48,7 +48,7 @@ namespace Posht.Graphics
             SaveOriginals();
             if (p.pipeline) QualitySettings.renderPipeline = p.pipeline;
             QualitySettings.lodBias = p.lodBias;
-            Application.targetFrameRate = p.targetFrameRate;
+            Application.targetFrameRate = ResolveFrameRate(p.targetFrameRate);
 
             var cam = Camera.main;
             if (cam) cam.farClipPlane = p.cameraFar;
@@ -63,6 +63,19 @@ namespace Posht.Graphics
             Current = p;
             Changed?.Invoke(p);
             return p;
+        }
+
+        /// <summary>
+        /// targetFrameRate профиля: число — жёсткий лимит; 0 — «без ограничения» (решение продюсера, Фаза 1):
+        /// ПК — без лимита (-1, vSync выключен); телефон — частота экрана (60/90/120 Гц): выше экран не покажет,
+        /// а значение -1 на Android означает 30 FPS.
+        /// </summary>
+        public static int ResolveFrameRate(int profileFps)
+        {
+            if (profileFps > 0) return profileFps;
+            if (!Application.isMobilePlatform) return -1;
+            int hz = Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value);
+            return Mathf.Max(60, hz);
         }
 
         static void ApplyVolume(GraphicsProfile p)

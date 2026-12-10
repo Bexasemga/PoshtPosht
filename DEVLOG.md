@@ -659,3 +659,13 @@
 (~6000 рендереров, ~6400 отбрасывают тень, батчинг выключен, SSAO на Medium, GC 57–100 КБ/кадр, Swappy выключен),
 подозреваемые в лагах и инструкция по Development Build + Profiler. На телефоне ещё не мерили — ждём модель телефона.
 CLAUDE.md: пути и команды переведены на Mac.
+
+## Фаза 1 — уборка лагов (10.12.2026)
+Решение продюсера: FPS без ограничения (телефон — по частоте экрана). Полный отчёт с таблицей до/после — `Docs/PERF_F1.md`.
+- Мусор GC: `DonkeyAnimator` без замыканий (~9 КБ/кадр). Low 18 → 5 КБ/кадр.
+- Профили: targetFrameRate 0 = без лимита (`GraphicsProfileService.ResolveFrameRate`), SSAO на Medium выкл, телефон сам не берёт High, Swappy и FrameTimingStats включены в сборщиках.
+- `FacadeCombiner`: модули фасадов → 1 меш на LOD на дом (меши в `Art/Generated/Facades`, LFS).
+- Тени выключены у рендереров < 0.5 м (`ChorsuArtDresser.NoShadowsOnTinyParts`).
+- `PerfOverlay` + `PerfStats` (3 пальца / F4), smoke-отчёт пишет CPU/GPU/draw calls/GC; `-devbuild` для Development-сборок.
+- Medium на M2: кадр 7.0 → 2.0 мс, draw calls 1937 → 1046. Тесты: EditMode 61/61, PlayMode 27/27 (+2 skipped). APK (Development) 58 МБ.
+- На телефоне не мерили. Главный остаток — ~500 видимых прилавков (draw calls).
