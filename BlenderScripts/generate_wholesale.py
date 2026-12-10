@@ -274,6 +274,26 @@ def b_booth(d):
         d.bx((0, H + 0.1, -0.8), (0.7, 0.4, 0.5), "ClothWhite")           # кондиционер
         for s in (-1, 1):
             d.sp((s * 1.0, 0.25, S / 2 + 0.55), 0.3, "Burlap", segs=6, rings=4, sc=(1, 0.85, 0.8), floor=0.0)
+    # --- задняя и боковые стенки (видны с дороги); всё в пределах коллайдера greybox (|x|, |z| <= 1.5)
+    zb = -0.15 - (S - 0.4) / 2           # задняя стена корпуса (-1.45)
+    d.bx((0, 0.25, zb - 0.01), (S - 0.1, 0.3, 0.02), "ConcreteDark")     # цокольная полоса
+    for s in (-1, 1):
+        d.bx((s * (S / 2 - 0.04), 0.25, -0.15), (0.02, 0.3, S - 0.4), "ConcreteDark")
+    d.bx((-0.45, 1.55, zb - 0.02), (0.8, 0.6, 0.03), "WoodLight")        # окошко: рама
+    d.bx((-0.45, 1.55, zb - 0.035), (0.68, 0.48, 0.01), "GlassDark")
+    if lod < 2:
+        d.bx((0.6, 1.95, zb - 0.03), (0.7, 0.45, 0.05), "ClothWhite")     # внешний блок кондиционера
+        d.tb((-1.2, 0.4, zb - 0.04), (-1.2, H + 0.45, zb - 0.04), 0.05, 6, "Metal")  # труба буржуйки
+        d.bx((0.95, 1.2, zb - 0.03), (0.3, 0.4, 0.05), "Metal")           # электрощиток
+    if lod == 0:
+        d.bx((-0.45, 1.23, zb - 0.05), (0.9, 0.05, 0.08), "WoodLight")    # подоконник
+        for k in range(5):                                               # решётка кондиционера
+            d.bx((0.6, 1.79 + k * 0.08, zb - 0.06), (0.62, 0.015, 0.01), "Metal")
+        d.bx((-1.2, H + 0.5, zb - 0.04), (0.2, 0.05, 0.2), "CastIron")    # колпак трубы
+        d.tb((0.95, 1.4, zb - 0.06), (0.95, H - 0.1, zb - 0.06), 0.012, 3, "Rubber")  # кабель
+        d.bx((0.95, 1.2, zb - 0.06), (0.12, 0.12, 0.01), "ChalkYellow")   # знак на щитке
+        for s in (-1, 1):                                                # плакаты на боках без текста
+            d.bx((s * (S / 2 - 0.035), 1.5, 0.6 if s > 0 else 0.3), (0.01, 0.7, 0.5), "ClothYellow" if s < 0 else "ClothBlue")
 
 
 # ===================================================================== реестр
@@ -353,6 +373,16 @@ def render():
         ob.location = L.U(x, 0, z)
         ob.rotation_euler = (0, 0, math.radians(-yaw))
     out += RP.shoot(f"{RENDER_SUB}/02_closeup", L.U(1.0, 4.5, 15.0), L.U(0.5, 1.2, 1.5), lens=30, res=(1400, 900), clay=False)
+    # будка сзади и сбоку
+    RP.fresh()
+    col = L.reset_collection("Preview")
+    RP.studio(col, 8.0)
+    for i, (x, yaw) in enumerate(((-2.0, 180), (2.0, 90))):
+        ob = build(col, "SupplierBooth", 0)
+        ob.name = f"Booth_{i}"
+        ob.location = L.U(x, 0, 0)
+        ob.rotation_euler = (0, 0, math.radians(-yaw))
+    out += RP.shoot(f"{RENDER_SUB}/03_booth_back", L.U(1.5, 3.2, 9.0), L.U(0, 1.3, 0), lens=35, res=(1200, 800), clay=False)
     return out
 
 
