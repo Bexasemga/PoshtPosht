@@ -68,7 +68,18 @@ namespace Posht.EditorTools.Generators
             sm.defaultState = loco;
 
             // ходьба с тачкой / с ящиком: темп клипа = Speed / скорость шага
-            var push = Moving(sm, "PushCart", clips["PushCart"], new Vector3(600, -120));
+            // с тачкой стоя — Idle (кисти держит IK на ручках), иначе стоя замирали в позе шага
+            var push = sm.AddState("PushCart", new Vector3(600, -120));
+            var pushTree = new BlendTree { name = "PushCart", blendType = BlendTreeType.Simple1D, blendParameter = "Speed", useAutomaticThresholds = false, hideFlags = HideFlags.HideInHierarchy };
+            AssetDatabase.AddObjectToAsset(pushTree, ac);
+            pushTree.AddChild(clips["Idle"], 0f);
+            pushTree.AddChild(clips["PushCart"], 0.35f);
+            pushTree.AddChild(clips["PushCart"], RunSpeed);
+            var kids = pushTree.children;
+            kids[1].timeScale = 0.35f / WalkSpeed;  // медленный шаг — медленный клип
+            kids[2].timeScale = RunSpeed / WalkSpeed; // темп шагов растёт со скоростью
+            pushTree.children = kids;
+            push.motion = pushTree;
             var carry = Moving(sm, "CarryBox", clips["CarryBox"], new Vector3(600, 120));
             var talk = sm.AddState("Talk", new Vector3(0, -120)); talk.motion = clips["Talk"];
             var sell = sm.AddState("Sell", new Vector3(0, 120)); sell.motion = clips["Sell"];

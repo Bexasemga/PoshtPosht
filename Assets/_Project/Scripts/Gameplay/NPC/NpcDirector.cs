@@ -80,22 +80,36 @@ namespace Posht.Gameplay.NPC
                 if (poiSellers != null && i < poiSellers.Length && poiSellers[i]) _sellerPois.Add(i);
             }
 
+            // пул создаётся под выключенным контейнером: иначе NavMeshAgent каждого NPC сразу пытается встать
+            // на NavMesh в точке директора (её там нет) — в логе сборки «Failed to create agent…» на каждого
+            var holder = new GameObject("[NpcPoolSpawn]");
+            holder.SetActive(false);
             for (int i = 0; i < poolSize && prefabs.Length > 0; i++)
             {
-                var npc = Instantiate(prefabs[i % prefabs.Length], transform.position, Quaternion.identity, transform);
+                var npc = Instantiate(prefabs[i % prefabs.Length], transform.position, Quaternion.identity, holder.transform);
                 npc.name = $"NPC_{i:00}_{prefabs[i % prefabs.Length].name}";
                 npc.gameObject.SetActive(false);
+                npc.transform.SetParent(transform, true);
                 npc.Init(events, seed * 100 + i);
                 npc.Attach(this);
                 _pool.Push(npc);
             }
-            // стартовое заполнение: сразу вокруг игрока
-            for (int i = 0; i < maxActive; i++) SpawnOne(3f, activeRadius);
+            Destroy(holder);
+            // стартовое заполнение — в первом Update: Init зовётся из Awake установщика, а NavMeshSurface
+            // регистрирует сетку в своём OnEnable позже — агенты, включённые раньше, не вставали на NavMesh и стояли
+            _initialFill = true;
         }
+
+        bool _initialFill;
 
         void Update()
         {
             if (_player == null) return;
+            if (_initialFill)
+            {
+                _initialFill = false;
+                for (int i = 0; i < maxActive; i++) SpawnOne(3f, activeRadius); // сразу вокруг игрока
+            }
             float now = Time.time;
             var pp = _player.position;
 
