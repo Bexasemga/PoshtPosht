@@ -161,7 +161,7 @@ def _spec_hatch():
            floor=0.32, cushion=0.55, seat_z=-0.18, eye=(-0.36, 1.16, -0.26), seat_x=0.36,
            steer=(-0.36, 0.93, 0.38), steer_axis=(0.0, 0.48, -0.88), steer_r=0.175,
            cluster=(-0.36, 1.0, 0.60), dash_rear=0.52, rear_seat_z=-0.98, shelf=True,
-           speed_max=160, rpm_max=7, crank=True)
+           speed_max=160, rpm_max=7, crank=True, trim="TrimGrey")
     return s
 
 
@@ -182,7 +182,7 @@ def _spec_sedan():
            floor=0.30, cushion=0.53, seat_z=-0.10, eye=(-0.40, 1.15, -0.20), seat_x=0.40,
            steer=(-0.40, 0.90, 0.44), steer_axis=(0.0, 0.42, -0.91), steer_r=0.185,
            cluster=(-0.40, 1.01, 0.68), dash_rear=0.60, rear_seat_z=-0.84, shelf=True,
-           speed_max=220, rpm_max=8, crank=False)
+           speed_max=220, rpm_max=8, crank=False, trim="TrimBeige")
     return s
 
 
@@ -200,7 +200,7 @@ def _spec_van():
            floor=0.47, cushion=0.68, seat_z=0.42, eye=(-0.33, 1.50, 0.42), seat_x=0.33,
            steer=(-0.33, 1.10, 1.12), steer_axis=(0.0, 0.5, -0.866), steer_r=0.175,
            cluster=(-0.33, 1.15, 1.36), dash_rear=1.30, rear_seat_z=-0.75, shelf=False,
-           speed_max=140, rpm_max=7, crank=True)
+           speed_max=140, rpm_max=7, crank=True, trim="TrimGrey")
     return s
 
 
@@ -328,7 +328,7 @@ def build_body(d, s, lod):
                 for i in range(len(inner) - 1):
                     a, b = inner[i], inner[i + 1]
                     for j in range(len(a) - 1):
-                        key = "CarPlastic" if j < len(a) - 2 else s.paint
+                        key = (s.trim if j >= 1 else "CarPlastic") if j < len(a) - 2 else s.paint
                         out = (-sx, 0, 0) if j < len(a) - 2 else (0, 1, 0)
                         quad(d, [a[j], a[j + 1], b[j + 1], b[j]], key, out)
     if lod == 0:
@@ -845,9 +845,10 @@ def build_interior(d, s, lod):
     zf, zr = s.cowl - 0.04, s.dash_rear
     prof = [(zf, dy + 0.01), (zr + 0.08, dy + 0.045), (zr, dy + 0.02), (zr - 0.01, dy - 0.12), (zr + 0.06, dy - 0.34),
             (zf - 0.15, dy - 0.40)]
-    extrude_x(d, prof, -wi, wi, "CarPlastic")
+    extrude_x(d, prof, -wi, wi, s.trim)
+    d.bx((0, dy + 0.02, (zf + zr) / 2), (wi * 2 - 0.02, 0.03, zf - zr), "CarPlastic")       # тёмный верх торпедо (не бликует в стекле)
     # мягкая накладка-полоса по торпедо
-    d.bx((0, dy + 0.035, zr + 0.11), (wi * 2 - 0.04, 0.012, 0.16), "Headliner" if s.name == "Minivan" else "CapGrey")
+    d.bx((0, dy + 0.035, zr + 0.11), (wi * 2 - 0.04, 0.012, 0.16), "CarPlastic")
     # козырёк приборов
     c, n, u, v = cluster_frame(s)
     hb = c + n * 0.03
@@ -872,6 +873,7 @@ def build_interior(d, s, lod):
     ru, rv, _ = basis(rn)
     d.obox(rc - rn * 0.01, [ru * 0.1, rv * 0.035, rn * 0.012], "CarPlastic")                # корпус магнитолы
     d.obox(rc - rn * 0.004, [ru * 0.105, rv * 0.04, rn * 0.004], "Silver")                   # рамка
+    d.obox(rc - rn * 0.008 - rv * 0.07, [ru * 0.115, rv * 0.11, rn * 0.004], "PianoBlack")     # глянцевая панель консоли
     for k in range(6):
         d.obox(rc + ru * (-0.075 + k * 0.03) - rv * 0.026 + rn * 0.004, [ru * 0.011, rv * 0.006, rn * 0.004], "CapGrey")
     for sx in (-1, 1):
@@ -893,7 +895,7 @@ def build_interior(d, s, lod):
     d.bx((wi * 0.5, dy - 0.125, zr + 0.04), (0.36, 0.006, 0.004), "CastIron")
     # консоль-тоннель, рычаг КПП, ручник
     if s.name != "Minivan":
-        d.bx((0, fl + 0.2, zr - 0.12), (0.18, 0.24, 0.22), "CarPlastic")
+        d.bx((0, fl + 0.2, zr - 0.12), (0.18, 0.24, 0.22), s.trim)
         gp = Vector((0, fl + 0.32, zr - 0.2))
     else:
         gp = Vector((-0.05, 0.86, 1.18))
@@ -937,6 +939,7 @@ def build_interior(d, s, lod):
             zc = (zz0 + zz1) / 2
             x_in = sx * (w_at(s, zc) * 0.93 - 0.075)
             d.bx((x_in, cu + 0.08, zc), (0.06, 0.04, abs(zz0 - zz1) * 0.6), "CarPlastic")              # подлокотник
+            d.bx((x_in + sx * 0.03, cu + 0.0, zc), (0.012, 0.16, abs(zz0 - zz1) * 0.75), s.seat_ins)    # тканевая вставка
             d.bx((x_in + sx * 0.012, cu + 0.22, zc + abs(zz0 - zz1) * 0.25), (0.02, 0.03, 0.1), "Silver")  # ручка
             d.tb(Vector((x_in + sx * 0.02, fl + 0.18, zc + 0.1)), Vector((x_in - sx * 0.0, fl + 0.18, zc + 0.1)), 0.07, 12,
                  "CastIron")                                                                                 # динамик

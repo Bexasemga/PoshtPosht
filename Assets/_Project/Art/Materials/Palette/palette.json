@@ -797,6 +797,27 @@
    "roughness": 0.95,
    "metallic": 0.0,
    "emission": 0.0
+  },
+  {
+   "key": "TrimGrey",
+   "hex": "#76777A",
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "TrimBeige",
+   "hex": "#A89E8C",
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "PianoBlack",
+   "hex": "#121314",
+   "roughness": 0.25,
+   "metallic": 0.0,
+   "emission": 0.0
   }
  ]
 }

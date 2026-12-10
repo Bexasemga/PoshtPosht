@@ -652,6 +652,9 @@ def build(col, name, lod, flat=False):
         ob.data.transform(Matrix.Translation(-L.U(*pp)))
         ob.parent = objs[parent]
         ob.location = L.U(*(pp - par))
+    if name in CAR_SPEC:  # машины: сглаживание по углу — кузов не «гранёный», рёбра остаются острыми
+        for ob in objs.values():
+            L.shade(ob, 32)
     root = objs["body"]
     root["parts"] = [objs[p] for p in pv]
     return root
