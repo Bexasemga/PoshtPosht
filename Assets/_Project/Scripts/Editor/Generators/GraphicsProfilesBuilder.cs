@@ -32,11 +32,11 @@ namespace Posht.EditorTools.Generators
         {
             new() { tier = GraphicsTier.Low, srcAsset = "Assets/Settings/Mobile_RPAsset.asset", srcRenderer = "Assets/Settings/Mobile_Renderer.asset",
                 shadowDistance = 30, cascades = 1, shadowRes = 1024, softShadows = false, msaa = 1, renderScale = 0.8f, hdr = false, ssao = 0, renderingMode = 0,
-                lodBias = 0.6f, far = 300, fogEnd = 280, bloom = false, vignette = false, fps = 0,
+                lodBias = 0.5f, far = 300, fogEnd = 280, bloom = false, vignette = false, fps = 0,
                 npcPool = 12, npcMax = 10, npcRadius = 35, npcNear = 15, npcFarHz = 2, npcAnim = 25 },
             new() { tier = GraphicsTier.Medium, srcAsset = "Assets/Settings/Mobile_RPAsset.asset", srcRenderer = "Assets/Settings/Mobile_Renderer.asset",
                 shadowDistance = 50, cascades = 2, shadowRes = 1024, softShadows = true, msaa = 2, renderScale = 0.9f, hdr = true, ssao = 0, renderingMode = 0, // SSAO выкл: дорогой на телефоне (Фаза 1)
-                lodBias = 1f, far = 450, fogEnd = 420, bloom = true, vignette = true, fps = 0,
+                lodBias = 0.8f, far = 450, fogEnd = 420, bloom = true, vignette = true, fps = 0,
                 npcPool = 18, npcMax = 16, npcRadius = 45, npcNear = 25, npcFarHz = 4, npcAnim = 40 },
             new() { tier = GraphicsTier.High, srcAsset = "Assets/Settings/PC_RPAsset.asset", srcRenderer = "Assets/Settings/PC_Renderer.asset",
                 // ночь Ф9: 4 каскада → 2 и 80 → 60 м — проход теней был больше половины draw calls HIGH (2270)

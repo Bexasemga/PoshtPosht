@@ -583,7 +583,7 @@ namespace Posht.App
         {
             if (!TransportShop.TryBuy(Progress, t)) return false;
             var e = TransportShop.Get(t);
-            _events?.Publish(new HintMessage($"Куплено: {e.Name}! {e.Blurb}"));
+            _events?.Publish(new HintMessage($"Куплено: {e.Name}!")); // коротко: длинная подсказка наезжала на панель лавки
             if (t == OwnedTransport.Arava && _riding) _riding.SetArava(true);
             RefreshShop();
             return true;

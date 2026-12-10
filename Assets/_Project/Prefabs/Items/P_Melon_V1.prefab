@@ -103,6 +103,7 @@ MonoBehaviour:
   jostleSpeed: 1.6
   jostleDamagePerMs: 0.06
   jostleCooldown: 0.3
+  smashSpeed: 0
 --- !u!1001 &715383815721506692
 PrefabInstance:
   m_ObjectHideFlags: 0

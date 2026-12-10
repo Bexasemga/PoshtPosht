@@ -63,8 +63,9 @@ namespace Posht.Tests
             foreach (var r in required)
                 Assert.IsTrue(blocks.Any(b => b.name == r), $"в HUD есть блок {r}");
             var texts = hud.GetComponentsInChildren<Text>(true).Select(t => t.text).ToList();
-            Assert.IsTrue(texts.Any(t => t.Contains("ЗАДАНИЕ НАСТАВНИКА")), "панель задания");
-            Assert.IsTrue(texts.Any(t => t.Contains("Саид-ака")), "текст задания");
+            // с Ф9 заголовок панели задания ставят заказы («УРОВЕНЬ 1 ИЗ 3» / «ЗАКАЗ 5»), без них — наставник
+            Assert.IsTrue(texts.Any(t => t.Contains("ЗАДАНИЕ НАСТАВНИКА") || t.Contains("УРОВЕНЬ") || t.Contains("ЗАКАЗ")), "панель задания");
+            Assert.IsTrue(texts.Any(t => t.Contains("Саид-ака") || t.Contains("Карим-ака")), "текст задания"); // с Ф9 — «Карим-ака даёт заказ…»
             Assert.IsTrue(texts.Any(t => t == "07:35"), "часы показывают 07:35 на старте");
             Assert.IsTrue(texts.Any(t => t == "Утро"), "время суток");
             Assert.IsTrue(texts.Any(t => t.Contains("сум")), "сумы");

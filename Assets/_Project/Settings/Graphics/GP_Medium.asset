@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Posht.Graphics::Posht.Graphics.GraphicsProfile
   tier: 1
   pipeline: {fileID: 11400000, guid: 8761a960421454d1c94c26fa8d766920, type: 2}
-  lodBias: 1
+  lodBias: 0.8
   cameraFar: 450
   fogEnd: 420
   bloom: 1
