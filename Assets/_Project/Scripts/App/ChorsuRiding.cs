@@ -197,7 +197,7 @@ namespace Posht.App
             if (!_blendHooked) { CinemachineCore.CameraUpdatedEvent.AddListener(OnBrainUpdated); _blendHooked = true; }
         }
 
-        const float BlendSeconds = 0.6f;
+        const float BlendSeconds = 0.8f;
         Vector3 _blendFromPos;
         Quaternion _blendFromRot;
         float _blendT = -1f;
@@ -207,7 +207,9 @@ namespace Posht.App
         void OnBrainUpdated(CinemachineBrain brain)
         {
             if (_blendT < 0f || brain != _brain) return;
-            _blendT += Time.deltaTime / BlendSeconds;
+            // Кадр высадки бывает долгим (включается Cinemachine, ввод, HUD): с честным deltaTime за 2 кадра переход
+            // проскакивал четверть пути (~1.5 м). Шаг ограничен 1/30 с — переход всегда идёт плавно, без скачка.
+            _blendT += Mathf.Min(Time.unscaledDeltaTime, 1f / 30f) / BlendSeconds;
             if (_blendT >= 1f) { _blendT = -1f; return; }
             float k = Mathf.SmoothStep(0f, 1f, _blendT);
             var t = brain.transform;
