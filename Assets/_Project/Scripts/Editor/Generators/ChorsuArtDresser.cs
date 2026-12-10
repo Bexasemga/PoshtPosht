@@ -30,10 +30,10 @@ namespace Posht.EditorTools.Generators
 
         public sealed class Report
         {
-            public int Placed, Hidden, Facades, Trees, Stalls, Props;
+            public int Placed, Hidden, Facades, Trees, Stalls, Props, Backdrop;
             public readonly List<string> Missing = new();
             public override string ToString() =>
-                $"арт: размещено {Placed}, спрятано рендеров greybox {Hidden}, модулей фасадов {Facades}, деревьев {Trees}, прилавков {Stalls}, декора {Props}" +
+                $"арт: размещено {Placed}, спрятано рендеров greybox {Hidden}, модулей фасадов {Facades}, деревьев {Trees}, прилавков {Stalls}, декора {Props}, заднего плана {Backdrop}" +
                 (Missing.Count > 0 ? $"; НЕТ МОДЕЛЕЙ: {string.Join(", ", Missing)}" : "");
         }
 
@@ -89,6 +89,8 @@ namespace Posht.EditorTools.Generators
             ChorsuPropsDresser.Dress(art, rep);
             // --- оптовка: модели на месте серых коробок greybox
             ChorsuWholesaleDresser.Dress(greyboxRoot, art, rep);
+            // --- задний план: город за краем карты
+            ChorsuBackdropDresser.Dress(greyboxRoot, art, rep);
 
             SetStatic(art.gameObject);
             // подвижные упряжки — не статика (иначе static batching «приклеит» меши к месту)

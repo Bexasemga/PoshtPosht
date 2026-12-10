@@ -1,0 +1,222 @@
+"""Задний план Чорсу: ташкентские панельки и башни за краем карты, ворота в проулках.
+
+Ставятся снаружи границы карты (ChorsuBackdropDresser): без коллайдеров, видны только фасадом внутрь.
+Поэтому детали только на лицевой стороне (+Z) и торцах, тыл — гладкий.
+
+Запуск (headless):
+  Blender -b -P generate_backdrop.py                -- stats
+  Blender -b -P generate_backdrop.py -- export       (FBX -> Assets/_Project/Art/Models/Environment/Backdrop/)
+  Blender -b -P generate_backdrop.py -- render       (превью -> Blender/Renders/backdrop/)
+
+Соглашения — как в generate_props: координаты Unity, фасад смотрит в +Z, pivot на земле в центре основания,
+цвета — существующие ключи палитры, LOD0..LOD2, SM_<Имя>_LOD<n>.
+"""
+import math
+import os
+import random
+import sys
+import zlib
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import posht_lib as L  # noqa: E402
+from generate_props import D, tris, min_y, fresh_col  # noqa: E402
+
+OUT_DIR = os.path.join(L.UNITY_MODELS, "Environment", "Backdrop")
+RENDER_SUB = "backdrop"
+
+
+def _block(d, W, H, Dp, floors, bay, wall, accent, seed, loggia_rate=0.35, mosaic=False, shops=False):
+    """Панельный дом: коробка, межпанельные швы, сетка окон с лоджиями, лестничная клетка, парапет, крыша."""
+    lod = d.lod
+    rng = random.Random(seed)
+    hz = Dp / 2
+    fh = (H - 0.8) / floors
+    d.bx((0, 0.4, 0), (W + 0.1, 0.8, Dp + 0.1), "ConcreteDark")            # цоколь
+    d.bx((0, 0.8 + (H - 0.8) / 2, 0), (W, H - 0.8, Dp), wall)              # коробка
+    d.bx((0, H + 0.35, 0), (W + 0.2, 0.7, Dp + 0.2), "Concrete")           # парапет
+    cols = int(W / bay)
+    x0 = -(cols - 1) * bay / 2
+    core = cols // 2                                                         # лестничная клетка по центру
+    if lod == 2:
+        # дальний LOD: только полосы окон по этажам
+        for f in range(floors):
+            y = 0.8 + f * fh + fh * 0.55
+            d.bx((0, y, hz + 0.02), (W - 1.2, fh * 0.42, 0.04), "GlassDark")
+        return
+    for f in range(floors):
+        y = 0.8 + f * fh
+        if lod == 0 and f > 0:
+            d.bx((0, y, hz + 0.015), (W, 0.06, 0.03), "ConcreteDark")       # горизонтальный шов
+        for k in range(cols):
+            x = x0 + k * bay
+            if k == core:
+                d.bx((x, y + fh * 0.5, hz + 0.03), (0.9, fh * 0.35, 0.06), "GlassDark")  # окно лестницы
+                continue
+            ground_shop = shops and f == 0
+            if ground_shop:
+                d.bx((x, y + 1.3, hz + 0.03), (bay - 0.6, 2.2, 0.06), "GlassDark")
+                if lod == 0:
+                    d.bx((x, y + 2.7, hz + 0.2), (bay - 0.3, 0.12, 0.45), rng.choice(("MarketBlue", "ClothRed", "ClothGreen", "Orange")))
+                continue
+            loggia = f > 0 and rng.random() < loggia_rate
+            if loggia:
+                # лоджия: плита, экран, частично застеклена или с бельём
+                d.bx((x, y + 0.08, hz + 0.6), (bay - 0.4, 0.16, 1.2), "Concrete")
+                d.bx((x, y + 0.6, hz + 1.18), (bay - 0.4, 1.0, 0.06), accent if rng.random() < 0.5 else "Concrete")
+                d.bx((x, y + fh * 0.55, hz + 0.02), (bay - 0.9, fh * 0.55, 0.04), "GlassDark")
+                if lod == 0:
+                    if rng.random() < 0.5:
+                        d.bx((x, y + 1.45, hz + 1.17), (bay - 0.45, 0.7, 0.03), "GlassDark")  # застеклили
+                    elif rng.random() < 0.6:
+                        cl = rng.choice(("ClothWhite", "ClothBlue", "ClothRed", "ClothYellow"))
+                        d.bx((x - 0.3, y + 1.35, hz + 1.0), (0.5, 0.4, 0.02), cl)          # бельё
+            else:
+                ww = bay * 0.48
+                d.bx((x, y + fh * 0.55, hz + 0.02), (ww, fh * 0.5, 0.04), "GlassDark")
+                if lod == 0:
+                    d.bx((x, y + fh * 0.28, hz + 0.08), (ww + 0.2, 0.08, 0.16), "Concrete")  # подоконник
+                    if f > 0 and rng.random() < 0.18:                                       # кондиционер
+                        d.bx((x + ww / 2 + 0.35, y + fh * 0.45, hz + 0.22), (0.7, 0.45, 0.4), "ClothWhite")
+    # лестничная клетка: выступ по всей высоте + козырёк подъезда
+    xc = x0 + core * bay
+    d.bx((xc, 0.8 + (H - 0.8) / 2, hz + 0.25), (bay * 0.55, H - 0.8, 0.5), accent)
+    if not shops:
+        d.bx((xc, 1.5, hz + 0.51), (1.3, 2.1, 0.04), "WoodDark")           # дверь
+        d.bx((xc, 2.75, hz + 1.0), (2.4, 0.15, 1.6), "Concrete")            # козырёк
+    if mosaic:
+        # торец-мозаика: абстрактный орнамент из плиток (как ташкентские панно 70-х), без надписей
+        tiles = ("Turquoise", "Cobalt", "Gold", "Cream", "RishtanTurq")
+        side = W / 2 + 0.03
+        n = 6 if lod == 0 else 3
+        span = (Dp - 2.0) / n
+        for i in range(n):
+            for j in range(n * 2):
+                key = tiles[(i * 3 + j * 2 + (i * j) % 3) % len(tiles)]
+                zz = -Dp / 2 + 1.0 + (i + 0.5) * span
+                yy = H * 0.3 + (j + 0.5) * (H * 0.6 / (n * 2))
+                d.bx((side, yy, zz), (0.04, H * 0.6 / (n * 2) - 0.05, span - 0.05), key)
+    if lod == 0:
+        # крыша: будки выхода, антенны, бак
+        d.bx((W * 0.25, H + 1.4, -1.0), (2.4, 2.0, 2.4), "Concrete")
+        d.bx((-W * 0.3, H + 1.2, 0.5), (1.6, 1.4, 1.6), "Concrete")
+        for i in range(3):
+            xa = rng.uniform(-W / 2 + 2, W / 2 - 2)
+            d.beam((xa, H + 0.7, rng.uniform(-2, 2)), (xa, H + 2.8, 0), 0.05, 0.05, "CastIron")
+        for i in range(2):                                                   # спутниковые тарелки
+            xa = rng.uniform(-W / 2 + 3, W / 2 - 3)
+            d.bx((xa, H + 1.0, hz - 0.6), (0.7, 0.7, 0.08), "ClothWhite")
+
+
+def b_panel9(d):
+    """Девятиэтажка 36 м: кремовая, бирюзовые лоджии, мозаика на торце."""
+    _block(d, 36.0, 28.0, 12.0, 9, 3.0, "Cream", "Turquoise", 11, mosaic=True)
+
+
+def b_panel9b(d):
+    """Девятиэтажка 36 м: песочная, терракотовые экраны лоджий, магазины на первом этаже."""
+    _block(d, 36.0, 28.0, 12.0, 9, 3.0, "Sand", "Terracotta", 23, loggia_rate=0.5, shops=True)
+
+
+def b_panel5(d):
+    """Пятиэтажка 40 м: терракотовая с кремовыми лоджиями."""
+    _block(d, 40.0, 15.5, 12.0, 5, 3.2, "Terracotta", "Cream", 37, loggia_rate=0.45)
+
+
+def b_panel5b(d):
+    """Пятиэтажка 30 м: оранжевая, магазины внизу, мозаика."""
+    _block(d, 30.0, 15.5, 12.0, 5, 3.0, "Orange", "Cream", 41, shops=True, mosaic=True)
+
+
+def b_tower(d):
+    """Башня 16 этажей 18 м: для силуэта горизонта, ставится во второй ряд."""
+    _block(d, 18.0, 46.0, 16.0, 16, 3.0, "Cream", "MarketBlue", 53, loggia_rate=0.25)
+    if d.lod < 2:
+        d.bx((0, 47.6, 0), (6.0, 2.5, 6.0), "Concrete")                    # машинное отделение лифта
+
+
+def b_alley_gate(d):
+    """Ворота в тупике проулка 3 м: кирпичная стена, железная калитка, виноград сверху."""
+    lod = d.lod
+    W, H = 3.4, 4.6
+    d.bx((0, H / 2, 0), (W, H, 0.4), "Terracotta")
+    d.bx((0, H + 0.1, 0), (W + 0.1, 0.2, 0.5), "Concrete")
+    d.bx((0, 1.1, 0.21), (1.2, 2.2, 0.04), "MarketBlue")                    # калитка
+    if lod == 0:
+        for k in range(5):
+            d.bx((-0.5 + k * 0.25, 1.1, 0.24), (0.04, 2.1, 0.03), "CastIron")
+        d.bx((0.45, 1.1, 0.25), (0.06, 0.12, 0.05), "Gold")                # ручка
+        for y in (0.6, 1.4, 2.2, 3.0, 3.8):                                 # кирпичные пояса
+            d.bx((0, y, 0.205), (W, 0.04, 0.02), "ClayDark")
+    # виноград по верху стены
+    rng = random.Random(7)
+    n = 7 if lod == 0 else 3
+    for i in range(n):
+        d.bl((-W / 2 + (i + 0.5) * W / n, H + 0.35, rng.uniform(-0.1, 0.3)), 0.45, "Leaf" if i % 2 else "LeafDeep", sub=1 if lod == 0 else 0)
+
+
+# ===================================================================== реестр
+ASSETS = {
+    "Backdrop_Panel9": (b_panel9, 3),
+    "Backdrop_Panel9B": (b_panel9b, 3),
+    "Backdrop_Panel5": (b_panel5, 3),
+    "Backdrop_Panel5B": (b_panel5b, 3),
+    "Backdrop_Tower": (b_tower, 3),
+    "Alley_Gate": (b_alley_gate, 2),
+}
+
+
+def build(col, name, lod):
+    d = D(lod=lod, seed=zlib.crc32(name.encode()))
+    ASSETS[name][0](d)
+    return d.finish_obj(f"SM_{name}_LOD{lod}", col)
+
+
+def stats(names=None):
+    print(f"{'asset':24s} {'LOD0':>6s} {'LOD1':>6s} {'LOD2':>6s}  minY")
+    for name in names or ASSETS:
+        col = fresh_col("Backdrop")
+        objs = [build(col, name, lod) for lod in range(ASSETS[name][1])]
+        t = [tris(o) for o in objs]
+        my = min(min_y(o) for o in objs)
+        flag = "" if abs(my) < 0.01 else "  <-- minY!"
+        print(f"{name:24s} " + " ".join(f"{x:6d}" for x in t + [0] * (3 - len(t))) + f"  {my:+.3f}{flag}")
+
+
+def export_all(names=None):
+    written = []
+    for name in names or ASSETS:
+        col = fresh_col("Backdrop")
+        objs = [build(col, name, lod) for lod in range(ASSETS[name][1])]
+        path = os.path.join(OUT_DIR, f"SM_{name}.fbx")
+        L.export_fbx(objs, path)
+        written.append((os.path.relpath(path, L.ROOT), [tris(o) for o in objs]))
+    print("EXPORTED", len(written))
+    for p, t in written:
+        print("  ", p, t)
+
+
+def render():
+    import render_previews as RP
+    RP.fresh()
+    col = L.reset_collection("Preview")
+    RP.studio(col, 90.0)
+    items = [("Backdrop_Panel9", -40, 0), ("Backdrop_Panel5", 0, 0), ("Backdrop_Panel9B", 40, 0),
+             ("Backdrop_Tower", -20, -22), ("Backdrop_Panel5B", 20, -22), ("Alley_Gate", 0, 14)]
+    for i, (name, x, z) in enumerate(items):
+        ob = build(col, name, 0)
+        ob.name = f"{name}_{i}"
+        ob.location = L.U(x, 0, z)
+    return RP.shoot(f"{RENDER_SUB}/01_blocks", L.U(25, 22, 75), L.U(0, 14, -5), lens=28, res=(1400, 900), clay=False)
+
+
+if __name__ == "__main__":
+    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    cmd = args[0] if args else "stats"
+    rest = args[1:] or None
+    if cmd == "export":
+        stats(rest)
+        export_all(rest)
+    elif cmd == "render":
+        print("RENDERS", render())
+    else:
+        stats(rest)
