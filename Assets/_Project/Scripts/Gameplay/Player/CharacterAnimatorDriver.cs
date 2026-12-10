@@ -29,6 +29,8 @@ namespace Posht.Gameplay.Player
         public float IkWeight => _ik;
         /// <summary>Сидит верхом (ишак, машина): скорость для аниматора — 0, позу ног задаёт RiderPose.</summary>
         public bool Seated { get; set; }
+        /// <summary>Хват поверх источника из Init (поводья/руль, пока игрок в транспорте); null — обычный.</summary>
+        public Func<(Vector3 left, Vector3 right)?> GripsOverride { get; set; }
 
         public void Init(PlayerMotor motor, Func<bool> pushing, Func<bool> carrying, Func<(Vector3 left, Vector3 right)?> grips)
         {
@@ -38,6 +40,8 @@ namespace Posht.Gameplay.Player
             _grips = grips;
         }
 
+        (Vector3 left, Vector3 right)? Grips() => GripsOverride != null ? GripsOverride() : _grips?.Invoke();
+
         void Awake() => _anim = GetComponent<Animator>();
 
         void Update()
@@ -46,13 +50,13 @@ namespace Posht.Gameplay.Player
             _anim.SetFloat(SpeedId, Seated ? 0f : _motor.HorizontalSpeed, speedDamp, Time.deltaTime);
             _anim.SetBool(PushingId, _pushing != null && _pushing());
             _anim.SetBool(CarryingId, _carrying != null && _carrying());
-            float goal = _grips?.Invoke() != null ? 1f : 0f;
+            float goal = Grips() != null ? 1f : 0f;
             _ik = Mathf.SmoothDamp(_ik, goal, ref _ikVel, ikBlendTime);
         }
 
         void OnAnimatorIK(int layer)
         {
-            var g = _grips?.Invoke();
+            var g = Grips();
             if (_ik < 0.01f || g == null) return;
             Set(AvatarIKGoal.LeftHand, g.Value.left);
             Set(AvatarIKGoal.RightHand, g.Value.right);

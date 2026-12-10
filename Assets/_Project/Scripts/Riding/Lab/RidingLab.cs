@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Posht.Core;
 using Posht.Gameplay.Player;
 using Posht.Gameplay.World;
@@ -24,20 +23,16 @@ namespace Posht.Riding
 
         RideCamera _cam;
         RideTouchControls _ui;
+        RideController _ride;
         PlayerMotor _motor;
-        Rigidbody _playerRb;
-        Collider _playerCol;
-        CharacterAnimatorDriver _animDriver;
-        RiderPose _riderPose;
         FootRideTarget _foot;
         Transform _player;
-        readonly List<IMountable> _vehicles = new();
-        IMountable _riding;
-        float _mountBlend;
 
-        public IMountable Riding => _riding;
+        public IMountable Riding => _ride.Riding;
         public RideCamera Cam => _cam;
         public Transform Player => _player;
+        public RideTouchControls Ui => _ui;
+        public RideController Ride => _ride;
 
         void Awake()
         {
@@ -49,7 +44,10 @@ namespace Posht.Riding
             _cam = (Camera.main ? Camera.main.gameObject : new GameObject("Main Camera", typeof(Camera)) { tag = "MainCamera" }).AddComponent<RideCamera>();
             _ui = RideTouchControls.Create();
             SpawnPlayer(new Vector3(0f, 0f, -6f));
-            SpawnDonkey(new Vector3(2.2f, 0f, -3f), 0f);
+            _ride = gameObject.AddComponent<RideController>();
+            _ride.Init(_player, _cam, _ui);
+            _ride.Dismounted += _ => _cam.SetTarget(_foot, false);
+            _ride.AddVehicle(DonkeyFactory.Spawn(DonkeyModel, new Vector3(2.2f, 0f, -3f), 0f, _cam, _ui));
             _cam.SetTarget(_foot, true);
             FootGrab.Install(this); // Фаза 6: руки от первого лица и столик с предметами
         }
@@ -66,148 +64,23 @@ namespace Posht.Riding
                 if (mb is not PlayerMotor) mb.enabled = false; // ввод/тачка/крик базара здесь не нужны
             _motor = go.GetComponent<PlayerMotor>() ?? PlayerRigFactory.Build(go);
             _motor.Init(new RideMoveInput(), _cam.transform);
-            _playerRb = go.GetComponent<Rigidbody>();
-            _playerCol = go.GetComponent<Collider>();
             _player = go.transform;
-            _animDriver = go.GetComponentInChildren<CharacterAnimatorDriver>(true);
-            if (_animDriver)
+            var animDriver = go.GetComponentInChildren<CharacterAnimatorDriver>(true);
+            if (animDriver)
             {
-                _animDriver.enabled = true;
-                _animDriver.Init(_motor, () => false, () => false, Grips);
-                _riderPose = _animDriver.gameObject.AddComponent<RiderPose>();
+                animDriver.enabled = true;
+                animDriver.Init(_motor, () => false, () => false, null);
             }
             _foot = go.AddComponent<FootRideTarget>();
             _foot.Init(_motor, go.GetComponentsInChildren<Renderer>(true));
         }
 
-        (Vector3 left, Vector3 right)? Grips()
-        {
-            if (_riding == null || _mountBlend < 0.5f) return null;
-            return _riding.Grips;
-        }
-
-        void SpawnDonkey(Vector3 pos, float yaw)
-        {
-            var root = new GameObject("Donkey") { layer = ProjectLayers.Cart };
-            root.transform.SetPositionAndRotation(pos, Quaternion.Euler(0, yaw, 0));
-            var visual = DonkeyModel ? Instantiate(DonkeyModel, root.transform) : GameObject.CreatePrimitive(PrimitiveType.Cube);
-            visual.name = "Visual";
-            visual.transform.SetParent(root.transform, false);
-            visual.transform.localPosition = Vector3.zero;
-            visual.transform.localRotation = Quaternion.identity;
-            foreach (var c in visual.GetComponentsInChildren<Collider>()) Destroy(c);
-            var anim = visual.AddComponent<DonkeyAnimator>();
-            anim.Configure(Feel.Donkey.strideWalk, 0.62f);
-
-            var b = Bounds(visual);
-            var col = root.AddComponent<CapsuleCollider>();
-            col.direction = 2;
-            col.radius = Mathf.Max(0.25f, Mathf.Min(b.extents.x, 0.42f));
-            col.height = Mathf.Max(1f, b.size.z * 0.9f);
-            col.center = root.transform.InverseTransformPoint(b.center) + Vector3.up * 0.05f;
-            col.center = new Vector3(0f, Mathf.Max(col.radius + 0.25f, b.size.y * 0.5f), col.center.z);
-            var rb = root.AddComponent<Rigidbody>();
-            rb.mass = 180f;
-
-            var seat = new GameObject("Seat").transform;
-            seat.SetParent(root.transform, false);
-            seat.localPosition = new Vector3(0f, b.size.y * 0.66f, root.transform.InverseTransformPoint(b.center).z - b.size.z * 0.05f);
-
-            var ride = root.AddComponent<DonkeyRide>();
-            ride.Visual = visual.transform;
-            ride.Seat = seat;
-            ride.Cam = _cam;
-            ride.Ui = _ui;
-            var m = root.AddComponent<DonkeyMount>();
-            m.Init(ride);
-            _vehicles.Add(m);
-        }
-
-        static Bounds Bounds(GameObject go)
-        {
-            var rs = go.GetComponentsInChildren<Renderer>();
-            if (rs.Length == 0) return new Bounds(go.transform.position + Vector3.up * 0.6f, new Vector3(0.5f, 1.2f, 1.6f));
-            var b = rs[0].bounds;
-            foreach (var r in rs) b.Encapsulate(r.bounds);
-            return b;
-        }
+        static Bounds Bounds(GameObject go) => DonkeyFactory.Bounds(go);
 
         /// <summary>Регистрирует транспорт, созданный не полигоном (машина из Фазы 5).</summary>
-        public void AddVehicle(IMountable v) => _vehicles.Add(v);
-        public RideTouchControls Ui => _ui;
-
-        IMountable Nearest(out float dist)
-        {
-            IMountable best = null;
-            dist = float.MaxValue;
-            foreach (var v in _vehicles)
-            {
-                float d = Vector3.Distance(v.MountPoint, _player.position);
-                if (d < dist) { dist = d; best = v; }
-            }
-            return best;
-        }
-
-        void Update()
-        {
-            var input = RideInput.Instance;
-            if (input.CameraPressed) _cam.ToggleView();
-            _ui.SetButton(RideTouchControls.Btn.Grab, "ВЗЯТЬ", false); // руки — Фаза 6
-
-            if (_riding == null)
-            {
-                var near = Nearest(out float d);
-                bool can = near != null && d < near.MountRadius;
-                _ui.SetButton(RideTouchControls.Btn.Mount, can ? near.MountLabel : "СЕСТЬ", can);
-                _ui.SetButton(RideTouchControls.Btn.Boost, "РЫВОК", false);
-                _ui.SetButton(RideTouchControls.Btn.Horn, "ИА!", false);
-                _ui.SetStatus(can ? "" : $"пешком  {(_motor ? _motor.HorizontalSpeed * 3.6f : 0f):0} км/ч");
-                if (can && input.MountPressed) Mount(near);
-            }
-            else
-            {
-                _ui.SetButton(RideTouchControls.Btn.Mount, "СЛЕЗТЬ", true);
-                _ui.SetButton(RideTouchControls.Btn.Boost, _riding.BoostLabel, true);
-                _ui.SetButton(RideTouchControls.Btn.Horn, _riding.HornLabel, true);
-                if (input.MountPressed && _riding.CanDismount) Dismount();
-            }
-            _mountBlend = Mathf.MoveTowards(_mountBlend, _riding != null ? 1f : 0f, Time.deltaTime * 4f);
-            if (_riderPose) _riderPose.Weight = _riding is { SeatedPose: true } ? _mountBlend : 0f;
-        }
-
-        public void Mount(IMountable v)
-        {
-            _riding = v;
-            _motor.enabled = false;
-            _playerRb.isKinematic = true;
-            _playerRb.interpolation = RigidbodyInterpolation.None;
-            _playerCol.enabled = false;
-            _player.SetParent(v.Seat, false);
-            _player.localPosition = v.SeatOffset;
-            _player.localRotation = Quaternion.identity;
-            if (_animDriver) _animDriver.Seated = true;
-            v.SetRider(true, _player);
-            _cam.SetTarget(v.CameraTarget, false);
-            Haptics.Pulse(20, 0.5f);
-        }
-
-        public void Dismount()
-        {
-            var v = _riding;
-            _riding = null;
-            v.SetRider(false, _player);
-            _player.SetParent(null, true);
-            var exit = v.ExitPoint;
-            if (Physics.Raycast(exit + Vector3.up * 2f, Vector3.down, out var hit, 5f, ~0, QueryTriggerInteraction.Ignore)) exit.y = hit.point.y;
-            _player.SetPositionAndRotation(exit, Quaternion.Euler(0f, v.CameraTarget.Body.eulerAngles.y, 0f));
-            _playerCol.enabled = true;
-            _playerRb.isKinematic = false;
-            _playerRb.interpolation = RigidbodyInterpolation.Interpolate;
-            _playerRb.linearVelocity = Vector3.zero;
-            _motor.enabled = true;
-            if (_animDriver) _animDriver.Seated = false;
-            _cam.SetTarget(_foot, false);
-        }
+        public void AddVehicle(IMountable v) => _ride.AddVehicle(v);
+        public void Mount(IMountable v) => _ride.Mount(v);
+        public void Dismount() => _ride.Dismount();
 
         // ------------------------------------------------------------ трасса
 

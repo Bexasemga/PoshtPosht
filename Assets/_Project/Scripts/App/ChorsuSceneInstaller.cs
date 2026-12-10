@@ -44,6 +44,8 @@ namespace Posht.App
         public PlayerCartController CartController => cartController;
         public CartPhysics Cart => cart;
         public CargoItem[] InitialCargo => initialCargo;
+        /// <summary>Транспорт на базаре (Фаза 7): ишак и микровэн.</summary>
+        public ChorsuRiding Riding { get; private set; }
 
         EventBus _events;
 
@@ -103,6 +105,9 @@ namespace Posht.App
             hud.GraphicsTapped -= CycleGraphics;
             hud.GraphicsTapped += CycleGraphics;
             debugOverlay.Register(cart);
+
+            // Транспорт (Фаза 7): ишак у фруктовых рядов, микровэн у оптовки
+            Riding = ChorsuRiding.Install(events, mainCamera, playerInput, playerMotor, cartController, playerCamera, hud);
         }
 
         void ApplyCrowdBudget(GraphicsProfile p)

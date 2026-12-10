@@ -108,6 +108,21 @@ namespace Posht.EditorTools.Generators
             Make<CarFeel>("Car");
             Make<CameraComfort>("Comfort");
             Make<WalkFeel>("Walk");
+            EnsureRideAssets();
+        }
+
+        /// <summary>Resources/Riding/RideAssets — модели ишака и микровэна для базара (ссылки обновляются при каждом запуске).</summary>
+        public static void EnsureRideAssets()
+        {
+            const string folder = "Assets/_Project/Resources/Riding", path = folder + "/RideAssets.asset";
+            GreyboxPalette.EnsureFolder(folder);
+            var a = AssetDatabase.LoadAssetAtPath<RideAssets>(path);
+            if (!a) { a = ScriptableObject.CreateInstance<RideAssets>(); AssetDatabase.CreateAsset(a, path); }
+            a.DonkeyModel = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Art/Models/Environment/Props/SM_Donkey_Khurjun.fbx");
+            a.MinivanModel = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Art/Models/Environment/Props/SM_Minivan.fbx");
+            a.CarGlass = CarGlass();
+            EditorUtility.SetDirty(a);
+            AssetDatabase.SaveAssets();
         }
 
         static void Make<T>(string name) where T : ScriptableObject

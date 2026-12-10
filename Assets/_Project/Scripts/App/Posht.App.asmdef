@@ -11,7 +11,9 @@
                        "Posht.Gameplay.Items",
                        "Posht.Gameplay.NPC",
                        "Unity.InputSystem",
-                       "Posht.Graphics"
+                       "Posht.Graphics",
+                       "Posht.Riding",
+                       "Unity.Cinemachine"
                    ],
     "autoReferenced":  true
 }

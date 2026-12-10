@@ -57,6 +57,7 @@ namespace Posht.Riding
         public float ViewYaw => _blend > 0.5f && _target != null && _target.FreeLookYaw ? _fpYaw : transform.eulerAngles.y;
 
         void Awake() => _cam = GetComponent<Camera>();
+        void OnDisable() => SsaoGuard.Want(false);
 
         public void SetTarget(IRideCameraTarget target, bool snap = true)
         {
@@ -149,6 +150,7 @@ namespace Posht.Riding
             _fov = _snap ? fov : Mathf.Lerp(_fov, fov, 1f - Mathf.Exp(-6f * dt));
             _cam.fieldOfView = _fov;
             _cam.nearClipPlane = b > 0.5f ? 0.05f : 0.2f;
+            SsaoGuard.Want(b > 0.5f && _target.Context != RideContext.OnFoot);
             _snap = false;
         }
 

@@ -25,6 +25,8 @@ namespace Posht.Riding
         RectTransform _carrotRow;
         readonly List<Image> _carrots = new();
         float _beat, _hintTimer;
+        GameObject _look, _stick;
+        bool _minimal;
 
         public static RideTouchControls Create(Transform parent = null)
         {
@@ -45,11 +47,30 @@ namespace Posht.Riding
         public void SetButton(Btn b, string label, bool visible = true)
         {
             if (!_buttons.TryGetValue(b, out var x)) return;
-            x.go.SetActive(visible);
+            x.go.SetActive(visible && (!_minimal || b == Btn.Mount));
             if (label != null) x.label.text = label;
         }
 
         public void SetStatus(string text) => _status.text = text;
+
+        /// <summary>
+        /// Пешком на базаре: свой стик и кнопки у HUD базара — здесь видна только кнопка «СЕСТЬ» (и вспышки).
+        /// В транспорте — полный набор.
+        /// </summary>
+        public void SetMinimal(bool minimal)
+        {
+            _minimal = minimal;
+            _look.SetActive(!minimal);
+            _stick.SetActive(!minimal);
+            _beatRing.gameObject.SetActive(!minimal);
+            _status.gameObject.SetActive(!minimal);
+            if (minimal) _carrotRow.gameObject.SetActive(false);
+            foreach (var (b, x) in _buttons)
+                if (b != Btn.Mount) x.go.SetActive(!minimal && x.go.activeSelf);
+            if (!minimal && _buttons.TryGetValue(Btn.Camera, out var cam)) cam.go.SetActive(true);
+        }
+
+        public bool Minimal => _minimal;
 
         /// <summary>Короткая надпись по центру (например «ИДЕАЛЬНО!»), гаснет сама.</summary>
         public void Flash(string text, Color color, float seconds = 0.9f)
@@ -62,7 +83,7 @@ namespace Posht.Riding
 
         public void SetCarrots(float value, int max)
         {
-            _carrotRow.gameObject.SetActive(max > 0);
+            _carrotRow.gameObject.SetActive(max > 0 && !_minimal);
             while (_carrots.Count < max)
             {
                 var img = Img(_carrotRow, "Carrot", _circle, new Color(1f, 0.55f, 0.1f));
@@ -108,6 +129,7 @@ namespace Posht.Riding
             look.raycastTarget = true;
             Anchor(look.rectTransform, new Vector2(0.42f, 0), new Vector2(1, 0.85f), Vector2.zero, Vector2.zero);
             look.gameObject.AddComponent<LookForwarder>().Owner = this;
+            _look = look.gameObject;
 
             // стик
             var stickBase = Img(transform, "StickBase", _ring, new Color(1, 1, 1, 0.55f));
@@ -119,6 +141,7 @@ namespace Posht.Riding
             stick.controlPath = "<Gamepad>/leftStick";
             stick.movementRange = 110;
             knob.gameObject.SetActive(true);
+            _stick = stickBase.gameObject;
 
             // кнопки справа
             _beatRing = Img(transform, "BeatRing", _ring, new Color(1f, 0.85f, 0.3f, 0.2f));
