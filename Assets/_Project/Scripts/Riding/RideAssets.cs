@@ -16,6 +16,9 @@ namespace Posht.Riding
         public Material LampGlow;
         /// <summary>Тележка-арава, цепляется за купленным ишаком (Ф9, лавка транспорта).</summary>
         public GameObject ArbaModel;
+        /// <summary>Машины потока на улицах вокруг базара (ночь Ф9, п.4): хэтч «Шаҳар» и седан «Ипак».</summary>
+        public GameObject HatchModel, SedanModel;
+        public TextAsset HatchRig, SedanRig;
 
         public static RideAssets Load() => Resources.Load<RideAssets>("Riding/RideAssets");
     }

@@ -18,3 +18,7 @@ MonoBehaviour:
   CarGlass: {fileID: 2100000, guid: 8e7cc649173f846968263cd6544961e4, type: 2}
   LampGlow: {fileID: 2100000, guid: 557e13573362943b0bfb261cd82801aa, type: 2}
   ArbaModel: {fileID: 919132149155446097, guid: 6e553a8aeda244a1297d4aab16f275a7, type: 3}
+  HatchModel: {fileID: 919132149155446097, guid: b47ccb175c1d1465bbbf06ad044450b7, type: 3}
+  SedanModel: {fileID: 919132149155446097, guid: 7cc7e3be7d5a343e88bfb3def1bdd108, type: 3}
+  HatchRig: {fileID: 4900000, guid: a4e0f21b2b23546ff80a84dd13cd8980, type: 3}
+  SedanRig: {fileID: 4900000, guid: 883e125df0b5247de8b480f18a807b3d, type: 3}

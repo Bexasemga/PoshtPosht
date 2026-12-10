@@ -136,6 +136,11 @@ namespace Posht.App
             bool ordersOk = true;
             yield return OrdersSteps(installer, orders, ok => ordersOk &= ok);
 
+            // ночь Ф9, п.4: машины на улицах
+            var traffic = new StringBuilder();
+            bool trafficOk = true;
+            yield return TrafficSteps(installer, traffic, ok => trafficOk &= ok);
+
             _report.AppendLine($"# Smoke test — {Application.platform}");
             _report.AppendLine();
             _report.AppendLine($"- Устройство: {SystemInfo.deviceModel}; GPU: {SystemInfo.graphicsDeviceName} ({SystemInfo.graphicsDeviceType}); RAM {SystemInfo.systemMemorySize} МБ; экран {Screen.width}×{Screen.height}");
@@ -163,9 +168,76 @@ namespace Posht.App
             _report.AppendLine("## Заказы и прогресс (Ф9)");
             _report.AppendLine();
             _report.Append(orders);
+            _report.AppendLine();
+            _report.AppendLine("## Машины на улицах (ночь Ф9)");
+            _report.AppendLine();
+            _report.Append(traffic);
 
-            bool ok = pink == 0 && _errors.Count == 0 && harnessed && travelled > 5f && melonsEnd >= melonsStart - 2 && rideOk && ordersOk;
+            bool ok = pink == 0 && _errors.Count == 0 && harnessed && travelled > 5f && melonsEnd >= melonsStart - 2 && rideOk && ordersOk && trafficOk;
             Finish(ok, ok ? "всё в порядке" : "есть проблемы — см. отчёт");
+        }
+
+        // ------------------------------------------------------------ ночь Ф9: машины на улицах
+
+        IEnumerator TrafficSteps(ChorsuSceneInstaller installer, StringBuilder r, System.Action<bool> result)
+        {
+            void Check(bool ok, string what) { r.AppendLine($"- {(ok ? "✅" : "❌")} {what}"); if (!ok) result(false); Log($"traffic {(ok ? "OK" : "FAIL")} {what}"); }
+            var tr = installer.Traffic;
+            Check(tr, "поток машин поставлен (StreetTraffic)");
+            if (!tr) yield break;
+            for (float t = 0; t < 3f && !tr.Ready; t += Time.deltaTime) yield return null;
+            Check(tr.Ready && tr.Cars.Count >= 2, $"{tr.RouteInfo}; машин {tr.Cars.Count} ({string.Join(", ", tr.Cars.Select(c => c.Title))})");
+            if (!tr.Ready || tr.Cars.Count == 0) yield break;
+
+            // едут: за 4 с каждая прошла заметный путь
+            var s0 = tr.Cars.Select(c => c.Odometer).ToArray();
+            yield return new WaitForSeconds(4f);
+            var moved = tr.Cars.Select((c, i) => c.Odometer - s0[i]).ToArray();
+            Check(moved.Count(m => m > 8f) >= tr.Cars.Count - 1, "машины едут: за 4 с " + string.Join(", ", moved.Select(m => $"{m:0} м")));
+
+            // «пешеход» (кинематическая коробка на слое Player) в 14 м перед первой машиной: тормозит, не наезжает, сигналит
+            TrafficCar car = null;
+            for (float t = 0; t < 10f && car == null; t += 0.25f)
+            {
+                car = tr.Cars.FirstOrDefault(c => !c.Hidden && c.Speed > 3f && c.Lane.Length - c.S > 30f);
+                if (car == null) yield return new WaitForSeconds(0.25f);
+            }
+            Check(car != null, "нашлась машина на ходу с запасом полосы ≥ 30 м");
+            if (car == null) yield break;
+            var bp = car.Lane.At(car.S + 16f); var bf = car.Lane.Dir;
+            var block = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            block.name = "SmokeTrafficBlock";
+            block.layer = Posht.Core.ProjectLayers.Player;
+            block.transform.SetPositionAndRotation(bp + Vector3.up * 0.9f, Quaternion.LookRotation(bf));
+            block.transform.localScale = new Vector3(0.6f, 1.8f, 0.4f);
+            var brb = block.AddComponent<Rigidbody>(); brb.isKinematic = true;
+            int stops0 = car.Stops, honks0 = tr.Honks;
+            yield return new WaitForSeconds(5f);
+            bool respect = Posht.Gameplay.World.RespectZone.Contains(car.transform.position);
+            float gap = car.LastGap;
+            Check(car.Speed < 0.3f && car.Stops > stops0, $"{car.Title} остановился перед «пешеходом»: скорость {car.Speed * 3.6f:0} км/ч, зазор {gap:0.0} м");
+            Check(gap > 0.3f && gap < 3.5f, $"зазор до препятствия {gap:0.00} м (0.3…3.5)");
+            Check(respect ? tr.Honks == honks0 : tr.Honks > honks0, respect ? "в зоне уважения — не сигналит" : $"постоял — посигналил ({tr.Honks - honks0} раз)");
+
+            // снимок: временная камера сбоку от машины
+            var camGo = new GameObject("SmokeTrafficCam");
+            var cam = camGo.AddComponent<Camera>();
+            cam.depth = 100f; cam.fieldOfView = 50f;
+            var side = Vector3.Cross(Vector3.up, car.transform.forward);
+            camGo.transform.position = car.transform.position + side * 7f - car.transform.forward * 4f + Vector3.up * 2.5f;
+            camGo.transform.LookAt(car.transform.position + car.transform.forward * 3f + Vector3.up * 0.8f);
+            yield return null; yield return new WaitForEndOfFrame();
+            ScreenCapture.CaptureScreenshot(Path.Combine(Application.persistentDataPath, "smoke_traffic.png"));
+            yield return null; yield return null;
+            Destroy(camGo);
+
+            // убрали — поехал дальше
+            float sBefore = car.S;
+            Destroy(block);
+            yield return new WaitForSeconds(3f);
+            Check(car.S - sBefore > 5f, $"препятствие ушло — поехал дальше ({car.S - sBefore:0} м за 3 с)");
+            r.AppendLine();
+            r.AppendLine("Скриншот: smoke_traffic.png");
         }
 
         // ------------------------------------------------------------ Ф9: заказы
