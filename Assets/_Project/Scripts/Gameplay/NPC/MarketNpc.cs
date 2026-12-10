@@ -258,6 +258,7 @@ namespace Posht.Gameplay.NPC
             if (l != ProjectLayers.Cart && l != ProjectLayers.Player) return;
             if (_state == State.Stagger) return;
             StaggerCount++;
+            _events?.Publish(new CrowdBumped(transform.position, l == ProjectLayers.Cart));
             LeaveActivity();
             if (_agent.isOnNavMesh)
             {

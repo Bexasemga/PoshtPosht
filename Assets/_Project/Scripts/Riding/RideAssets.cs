@@ -19,6 +19,8 @@ namespace Posht.Riding
         /// <summary>Машины потока на улицах вокруг базара (ночь Ф9, п.4): хэтч «Шаҳар» и седан «Ипак».</summary>
         public GameObject HatchModel, SedanModel;
         public TextAsset HatchRig, SedanRig;
+        /// <summary>Куски разбитой дыни (ночь Ф9): корка и мякоть — палитровые материалы.</summary>
+        public Material MelonRind, MelonFlesh;
 
         public static RideAssets Load() => Resources.Load<RideAssets>("Riding/RideAssets");
     }

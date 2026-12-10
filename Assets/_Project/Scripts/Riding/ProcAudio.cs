@@ -10,13 +10,13 @@ namespace Posht.Riding
     {
         const int Rate = 22050;
         static AudioClip[] _hooves;
-        static AudioClip _wind, _bray, _sulk, _engine, _tires, _horn, _ding, _whoosh;
+        static AudioClip _wind, _bray, _sulk, _engine, _tires, _horn, _ding, _whoosh, _splat;
         static System.Random _rng = new(7);
 
         /// <summary>Синтез всех звуков заранее (при загрузке сцены), чтобы не было рывка кадра при первом звуке.</summary>
         public static void Warm()
         {
-            Hoof(0); _ = Wind; _ = Tires; _ = Bray; _ = Sulk; _ = Engine; _ = Horn; _ = Ding; _ = Whoosh;
+            Hoof(0); _ = Wind; _ = Tires; _ = Bray; _ = Sulk; _ = Engine; _ = Horn; _ = Ding; _ = Whoosh; _ = Splat;
         }
 
         public static AudioClip Hoof(int i) { _hooves ??= new[] { MakeHoof(0), MakeHoof(1), MakeHoof(2) }; return _hooves[i % 3]; }
@@ -28,6 +28,8 @@ namespace Posht.Riding
         public static AudioClip Horn => _horn ? _horn : _horn = MakeHorn();
         public static AudioClip Ding => _ding ? _ding : _ding = MakeDing();
         public static AudioClip Whoosh => _whoosh ? _whoosh : _whoosh = MakeWhoosh();
+        /// <summary>«Шмяк» разбитой дыни: глухой удар + мокрый шум.</summary>
+        public static AudioClip Splat => _splat ? _splat : _splat = MakeSplat();
 
         static float Noise() => (float)_rng.NextDouble() * 2f - 1f;
 
@@ -141,6 +143,22 @@ namespace Posht.Riding
                 d[i] = (Mathf.Sin(2f * Mathf.PI * 880f * t) + 0.6f * Mathf.Sin(2f * Mathf.PI * 1320f * t)) * Mathf.Exp(-t * 7f) * 0.35f;
             }
             return Clip("ding", d);
+        }
+
+        static AudioClip MakeSplat()
+        {
+            int n = (int)(0.35f * Rate);
+            var d = new float[n];
+            float lp = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)Rate;
+                lp += (Noise() - lp) * 0.18f;
+                float thud = Mathf.Sin(2f * Mathf.PI * 90f * t * (1f - t)) * Mathf.Exp(-t * 22f);
+                float wet = lp * Mathf.Exp(-t * 9f) * (0.6f + 0.4f * Mathf.Sin(2f * Mathf.PI * 31f * t));
+                d[i] = (thud * 0.8f + wet * 1.1f) * 0.8f;
+            }
+            return Clip("splat", d);
         }
 
         static AudioClip MakeWhoosh()

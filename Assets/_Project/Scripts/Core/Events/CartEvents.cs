@@ -27,6 +27,23 @@ namespace Posht.Core.Events
         public CargoBruised(string itemId, Vector3 position, float damage) { ItemId = itemId; Position = position; Damage = damage; }
     }
 
+    /// <summary>Товар разбился о землю (дыня, ночь Ф9): предмет выключен, нужны куски и «шмяк».</summary>
+    public readonly struct CargoSmashed
+    {
+        public readonly string ItemId;
+        public readonly Vector3 Position;
+        public readonly float Speed;
+        public CargoSmashed(string itemId, Vector3 position, float speed) { ItemId = itemId; Position = position; Speed = speed; }
+    }
+
+    /// <summary>Прохожего задели тачкой/транспортом (ByVehicle) или плечом — для реплик толпы.</summary>
+    public readonly struct CrowdBumped
+    {
+        public readonly Vector3 Position;
+        public readonly bool ByVehicle;
+        public CrowdBumped(Vector3 position, bool byVehicle) { Position = position; ByVehicle = byVehicle; }
+    }
+
     /// <summary>Игрок крикнул «Пошт!».</summary>
     public readonly struct PoshtShouted
     {

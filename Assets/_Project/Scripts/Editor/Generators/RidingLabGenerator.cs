@@ -135,6 +135,8 @@ namespace Posht.EditorTools.Generators
             a.HatchRig = AssetDatabase.LoadAssetAtPath<TextAsset>(Props + "SM_Car_Hatch.rig.json");
             a.SedanModel = AssetDatabase.LoadAssetAtPath<GameObject>(Props + "SM_Car_Sedan.fbx");
             a.SedanRig = AssetDatabase.LoadAssetAtPath<TextAsset>(Props + "SM_Car_Sedan.rig.json");
+            a.MelonRind = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/Palette/M_PAL_MelonNet.mat");
+            a.MelonFlesh = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/Palette/M_PAL_MelonYellow.mat");
             a.LampGlow = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/Palette/M_PAL_BulbGlow.mat");
             EditorUtility.SetDirty(a);
             AssetDatabase.SaveAssets();

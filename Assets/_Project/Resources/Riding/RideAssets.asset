@@ -22,3 +22,5 @@ MonoBehaviour:
   SedanModel: {fileID: 919132149155446097, guid: 7cc7e3be7d5a343e88bfb3def1bdd108, type: 3}
   HatchRig: {fileID: 4900000, guid: a4e0f21b2b23546ff80a84dd13cd8980, type: 3}
   SedanRig: {fileID: 4900000, guid: 883e125df0b5247de8b480f18a807b3d, type: 3}
+  MelonRind: {fileID: 2100000, guid: 65321deef7d4547db813ca11259f08e1, type: 2}
+  MelonFlesh: {fileID: 2100000, guid: cadf1ae94923e43ab8d52584bbdd6e73, type: 2}

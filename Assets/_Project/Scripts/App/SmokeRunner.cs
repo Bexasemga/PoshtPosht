@@ -141,6 +141,11 @@ namespace Posht.App
             bool trafficOk = true;
             yield return TrafficSteps(installer, traffic, ok => trafficOk &= ok);
 
+            // ночь Ф9, п.5: торг, реплики толпы, дыни бьются
+            var lively = new StringBuilder();
+            bool livelyOk = true;
+            yield return LivelySteps(installer, lively, ok => livelyOk &= ok);
+
             _report.AppendLine($"# Smoke test — {Application.platform}");
             _report.AppendLine();
             _report.AppendLine($"- Устройство: {SystemInfo.deviceModel}; GPU: {SystemInfo.graphicsDeviceName} ({SystemInfo.graphicsDeviceType}); RAM {SystemInfo.systemMemorySize} МБ; экран {Screen.width}×{Screen.height}");
@@ -172,8 +177,12 @@ namespace Posht.App
             _report.AppendLine("## Машины на улицах (ночь Ф9)");
             _report.AppendLine();
             _report.Append(traffic);
+            _report.AppendLine();
+            _report.AppendLine("## Торг, толпа, дыни (ночь Ф9)");
+            _report.AppendLine();
+            _report.Append(lively);
 
-            bool ok = pink == 0 && _errors.Count == 0 && harnessed && travelled > 5f && melonsEnd >= melonsStart - 2 && rideOk && ordersOk && trafficOk;
+            bool ok = pink == 0 && _errors.Count == 0 && harnessed && travelled > 5f && melonsEnd >= melonsStart - 2 && rideOk && ordersOk && trafficOk && livelyOk;
             Finish(ok, ok ? "всё в порядке" : "есть проблемы — см. отчёт");
         }
 
@@ -238,6 +247,114 @@ namespace Posht.App
             Check(car.S - sBefore > 5f, $"препятствие ушло — поехал дальше ({car.S - sBefore:0} м за 3 с)");
             r.AppendLine();
             r.AppendLine("Скриншот: smoke_traffic.png");
+        }
+
+        // ------------------------------------------------------------ ночь Ф9, п.5: торг, толпа, дыни
+
+        IEnumerator LivelySteps(ChorsuSceneInstaller installer, StringBuilder r, System.Action<bool> result)
+        {
+            void Check(bool ok, string what) { r.AppendLine($"- {(ok ? "✅" : "❌")} {what}"); if (!ok) result(false); Log($"lively {(ok ? "OK" : "FAIL")} {what}"); }
+            string dir = Application.persistentDataPath;
+
+            // --- торг
+            var o = installer.Orders; var h = installer.Haggle;
+            Check(o && h != null, "торг подключён к заказам (OrderHaggle)");
+            if (o && h != null)
+            {
+                int idx = Mathf.Max(o.Progress.Completed, Posht.Gameplay.Economy.OrderTable.TutorialCount);
+                o.ShowOffer(idx);
+                h.Roll = () => 0.0;
+                h.Ask(Posht.Gameplay.Economy.HaggleAsk.Little);
+                Check(Mathf.Abs(o.PriceMultiplier - 1.15f) < 0.001f && !string.IsNullOrEmpty(h.LastLine),
+                    $"«+15%», продавец согласен: цена ×{o.PriceMultiplier:0.00}, «{h.LastLine}»");
+                yield return null;
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, "smoke_haggle.png"));
+                yield return null; yield return null;
+                o.ShowOffer(idx);
+                Check(Mathf.Abs(o.PriceMultiplier - 1f) < 0.001f, "новая карточка — цена снова ×1.00");
+                h.Roll = () => 0.99;
+                h.Ask(Posht.Gameplay.Economy.HaggleAsk.Lot);
+                Check(Mathf.Abs(o.PriceMultiplier - 0.9f) < 0.001f, $"«+30%», продавец обиделся: цена ×{o.PriceMultiplier:0.00}, «{h.LastLine}»");
+                int before = o.Order.Index;
+                o.Skip();
+                Check(o.Order.Index == before + 1 && Mathf.Abs(o.PriceMultiplier - 1f) < 0.001f, $"«ДРУГОЙ ЗАКАЗ» — №{o.Order.Index + 1}, цена ×1.00");
+                h.Roll = null;
+                Check(Mathf.Abs(Posht.Gameplay.Economy.Haggle.Chance(Posht.Gameplay.Economy.HaggleAsk.Little, 1) - 0.7f) < 0.001f
+                      && Posht.Gameplay.Economy.Haggle.Chance(Posht.Gameplay.Economy.HaggleAsk.Lot, 8) > Posht.Gameplay.Economy.Haggle.Chance(Posht.Gameplay.Economy.HaggleAsk.Lot, 1),
+                    "шанс торга: +15% на ур.1 — 70%, с уровнем растёт");
+                o.Ui.HideOffer();
+            }
+
+            // --- толпа
+            var crowd = installer.Crowd;
+            var motor = FindAnyObjectByType<PlayerMotor>();
+            var npc = FindObjectsByType<Posht.Gameplay.NPC.MarketNpc>(FindObjectsInactive.Exclude)
+                .FirstOrDefault(n => !Posht.Gameplay.World.RespectZone.Contains(n.transform.position) && n.Current != Posht.Gameplay.NPC.MarketNpc.State.Stagger);
+            Check(crowd && npc && motor, "реплики толпы подключены, прохожий найден");
+            if (crowd && npc && motor)
+            {
+                yield return new WaitForSecondsRealtime(2.6f);
+                int said = crowd.Said;
+                npc.SendMessage("OnTriggerEnter", motor.GetComponent<Collider>(), SendMessageOptions.DontRequireReceiver);
+                yield return null;
+                Check(crowd.Said == said + 1, $"задел прохожего — ворчит: «{crowd.LastLine}»");
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, "smoke_crowd_line.png"));
+                yield return null; yield return null;
+                var mosque = new Vector3(70f, 1f, -122f);
+                if (Posht.Gameplay.World.RespectZone.Contains(mosque))
+                {
+                    yield return new WaitForSecondsRealtime(2.6f);
+                    int sil = crowd.Silenced; said = crowd.Said;
+                    crowd.Hear(new Posht.Core.Events.CrowdBumped(mosque, true));
+                    Check(crowd.Silenced == sil + 1 && crowd.Said == said, "у мечети (зона уважения) — молчат");
+                }
+                else Check(false, "точка у мечети не в зоне уважения — проверка пропущена");
+            }
+
+            // --- дыни бьются
+            var smash = installer.Smash;
+            var melons = installer.InitialCargo.Where(m => m && m.itemId == "melon").ToArray();
+            Check(smash && melons.Length >= 4 && melons.All(m => m.smashSpeed > 0f), $"дыни бьются (порог {(melons.Length > 0 ? melons[0].smashSpeed : 0):0.0} м/с)");
+            if (smash && melons.Length >= 4)
+            {
+                // открытая площадка у метро: 3 м над асфальтом, вниз 8 м/с
+                var at = motor ? motor.transform.position + new Vector3(4f, 0f, -4f) : new Vector3(29f, 0f, 87f);
+                if (Physics.Raycast(at + Vector3.up * 10f, Vector3.down, out var gh, 20f, 1 << Posht.Core.ProjectLayers.Environment)) at = gh.point;
+                Drop(melons[0], at + Vector3.up * 3f);
+                int smashed0 = smash.Smashed;
+                yield return new WaitForSeconds(1f);
+                Check(smash.Smashed == smashed0 + 1 && !melons[0].gameObject.activeSelf && smash.ActivePieces > 0,
+                    $"дыня упала с 3 м — разбилась: кусков {smash.ActivePieces}, лужиц {smash.ActiveSplats}, предмет выключен");
+                var camGo = new GameObject("SmokeMelonCam");
+                var cam = camGo.AddComponent<Camera>(); cam.depth = 100f; cam.fieldOfView = 45f;
+                camGo.transform.position = at + new Vector3(2.2f, 1.6f, -2.2f);
+                camGo.transform.LookAt(at);
+                yield return null; yield return new WaitForEndOfFrame();
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, "smoke_melon_smash.png"));
+                yield return null; yield return null;
+                Destroy(camGo);
+                // четыре разом — кусков не больше предела
+                for (int i = 1; i < 4; i++) Drop(melons[i], at + new Vector3(i * 0.7f, 3f, 0f));
+                yield return new WaitForSeconds(1f);
+                Check(smash.ActivePieces <= MelonSmash.MaxPieces, $"ещё три разом — кусков {smash.ActivePieces} (не больше {MelonSmash.MaxPieces})");
+                yield return new WaitForSeconds(5.5f);
+                Check(smash.ActivePieces == 0, $"через 6 с куски убраны (осталось {smash.ActivePieces})");
+                foreach (var m in melons.Take(4)) { m.gameObject.SetActive(true); m.ResetState(); }
+                Check(melons.Take(4).All(m => m.gameObject.activeSelf && !m.IsSmashed), "дыни вернулись (как при новом заказе)");
+            }
+            r.AppendLine();
+            r.AppendLine("Скриншоты: smoke_haggle.png, smoke_crowd_line.png, smoke_melon_smash.png");
+
+            static void Drop(Posht.Gameplay.Items.CargoItem m, Vector3 p)
+            {
+                m.gameObject.SetActive(true);
+                m.ResetState();
+                m.transform.SetParent(null, true);
+                var rb = m.GetComponent<Rigidbody>();
+                rb.isKinematic = false;
+                rb.position = p; m.transform.position = p;
+                rb.linearVelocity = Vector3.down * 8f; rb.angularVelocity = Vector3.zero;
+            }
         }
 
         // ------------------------------------------------------------ Ф9: заказы

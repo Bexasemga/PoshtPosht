@@ -32,6 +32,9 @@ namespace Posht.Gameplay.Items
 
         /// <summary>0 — целый, 1 — испорчен.</summary>
         public float Damage { get; private set; }
+        /// <summary>Удар о землю с такой скоростью (м/с) — разбился (ночь Ф9). 0 — не бьётся; дыням ставит App/MelonSmash.</summary>
+        public float smashSpeed;
+        public bool IsSmashed { get; private set; }
         public bool IsCarried { get; private set; }
         /// <summary>Лежит на земле после падения (не положен игроком).</summary>
         public bool IsSpilled { get; private set; }
@@ -51,6 +54,7 @@ namespace Posht.Gameplay.Items
         {
             Damage = 0f;
             IsSpilled = false;
+            IsSmashed = false;
             _intentionalDrop = false;
         }
 
@@ -86,11 +90,22 @@ namespace Posht.Gameplay.Items
             int layer = c.gameObject.layer;
             if (layer == ProjectLayers.Cart || layer == ProjectLayers.Cargo) { Jostle(c); return; }
             if (layer != ProjectLayers.Environment) return;
-            if (c.relativeVelocity.magnitude > bruiseSpeed) Damage = Mathf.Min(1f, Damage + spillDamage * 0.5f);
-            if (_intentionalDrop || IsSpilled) return;
-            IsSpilled = true;
-            Damage = Mathf.Min(1f, Damage + spillDamage);
-            _events?.Publish(new CargoSpilled(itemId, transform.position));
+            float v = c.relativeVelocity.magnitude;
+            if (v > bruiseSpeed) Damage = Mathf.Min(1f, Damage + spillDamage * 0.5f);
+            if (_intentionalDrop) return;
+            if (!IsSpilled)
+            {
+                IsSpilled = true;
+                Damage = Mathf.Min(1f, Damage + spillDamage);
+                _events?.Publish(new CargoSpilled(itemId, transform.position));
+            }
+            if (smashSpeed > 0f && !IsSmashed && !IsCarried && v >= smashSpeed)
+            {
+                IsSmashed = true;
+                Damage = 1f;
+                _events?.Publish(new CargoSmashed(itemId, transform.position, v));
+                gameObject.SetActive(false); // вернёт новый заказ (ChorsuOrders.Accept)
+            }
         }
 
         /// <summary>Удар в кузове: товар не выпал, но помялся (вариант «В»: высокие борта + цена за тряску).</summary>

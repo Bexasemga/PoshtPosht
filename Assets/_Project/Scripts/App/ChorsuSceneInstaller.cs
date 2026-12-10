@@ -50,6 +50,10 @@ namespace Posht.App
         public ChorsuOrders Orders { get; private set; }
         /// <summary>Машины на улицах вокруг базара (ночь Ф9, п.4).</summary>
         public StreetTraffic Traffic { get; private set; }
+        /// <summary>Ночь Ф9, п.5: торг за заказ, реплики толпы, бьющиеся дыни.</summary>
+        public OrderHaggle Haggle { get; private set; }
+        public CrowdLines Crowd { get; private set; }
+        public MelonSmash Smash { get; private set; }
 
         EventBus _events;
 
@@ -117,6 +121,10 @@ namespace Posht.App
             deliveryZone.enabled = false;
             Traffic = StreetTraffic.Install(events);
             Orders = ChorsuOrders.Install(events, cart, initialCargo, cartController, Riding, npcDirector, hud);
+            if (Orders) Haggle = OrderHaggle.Install(Orders);
+            Crowd = CrowdLines.Install(events, hud);
+            Smash = MelonSmash.Install(events, hud);
+            foreach (var item in initialCargo) if (item && item.itemId == "melon") item.smashSpeed = 4.5f;
             // П2: транспорт за деньги — садиться можно только на свой (ишак ещё и на время учебного заказа)
             if (Riding && Orders) Riding.Ride.MountBlock = Orders.MountBlock;
         }

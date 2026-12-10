@@ -183,7 +183,7 @@ namespace Posht.App
                         body.transform.SetPositionAndRotation(pos, rot);
                         if (!body.isKinematic) { body.linearVelocity = Vector3.zero; body.angularVelocity = Vector3.zero; }
                     }
-                    foreach (var m in _melons) if (m) { m.ResetState(); _cargo.Track(m); }
+                    foreach (var m in _melons) if (m) { if (!m.gameObject.activeSelf) m.gameObject.SetActive(true); m.ResetState(); _cargo.Track(m); }
                     break;
                 case TransportRef.Donkey when _riding && _riding.Donkey:
                     if (ride.Riding == null)
@@ -374,6 +374,8 @@ namespace Posht.App
             RefreshQuest();
         }
 
+        /// <summary>Отказаться от предложенного заказа (после неудачного торга) — следующий по списку.</summary>
+        public void Skip() { if (State == Phase.Offer && Order != null) ShowOffer(Order.Index + 1); }
         public void Next() { if (State == Phase.Result) ShowOffer(Progress.Completed); }
         public void Retry() { if (State == Phase.Result) ShowOffer(Order.Index); }
 
@@ -612,7 +614,7 @@ namespace Posht.App
             if (kb == null) return;
             if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame)
             {
-                if (State == Phase.Offer && CustomOffer == null) Accept();
+                if (State == Phase.Offer) Accept(); // Enter — взять по текущей цене (и с торгом)
                 else if (State == Phase.Result) { if (LastStars > 0) Next(); else Retry(); }
             }
             if (!Debug.isDebugBuild && !Application.isEditor) return;

@@ -44,7 +44,7 @@ namespace Posht.Gameplay.Cart
             int n = 0; mass = 0f; damaged = 0;
             foreach (var it in _tracked)
             {
-                if (!it || it.IsCarried || !Contains(it.transform.position)) continue;
+                if (!it || !it.gameObject.activeInHierarchy || it.IsCarried || !Contains(it.transform.position)) continue;
                 n++;
                 mass += it.Mass;
                 if (it.Damage > 0f) damaged++;
@@ -60,7 +60,7 @@ namespace Posht.Gameplay.Cart
             int n = 0; float sum = 0f;
             foreach (var it in _tracked)
             {
-                if (!it || it.IsCarried || !Contains(it.transform.position)) continue;
+                if (!it || !it.gameObject.activeInHierarchy || it.IsCarried || !Contains(it.transform.position)) continue;
                 n++;
                 sum += 1f - it.Damage;
             }
