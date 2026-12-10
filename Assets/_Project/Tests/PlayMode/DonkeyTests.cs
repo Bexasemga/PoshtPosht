@@ -24,6 +24,14 @@ namespace Posht.Tests
             }
         }
 
+        static Transform FindPart(Transform root, string part)
+        {
+            foreach (var t in root.GetComponentsInChildren<Transform>())
+                if (t.name.StartsWith(part + "_LOD0")) return t;
+            Assert.Fail($"{root.name}: нет части {part}");
+            return null;
+        }
+
         static Quaternion Rot(Transform root, string part)
         {
             foreach (var t in root.GetComponentsInChildren<Transform>())
@@ -42,7 +50,7 @@ namespace Posht.Tests
             Assert.GreaterOrEqual(donkeys.Length, 3, "Ишаки в сцене: упряжка на улице, на оптовке и с хурджунами");
             foreach (var d in donkeys)
             {
-                foreach (var part in new[] { "head", "ear_L", "ear_R", "tail", "leg_FL", "leg_BR" })
+                foreach (var part in new[] { "head", "ear_L", "ear_R", "tail", "leg_FL", "leg_BR", "shin_FL", "shin_BR" })
                     Assert.IsTrue(d.HasPart(part), $"{d.name}: часть {part}");
                 var lod = d.GetComponent<LODGroup>();
                 Assert.NotNull(lod, $"{d.name}: LODGroup");
@@ -61,7 +69,16 @@ namespace Posht.Tests
             var tailIdle = Rot(idle.transform, "tail");
             var headIdle = Rot(idle.transform, "head");
 
-            yield return new WaitForSeconds(3f);
+            // колено: голень поворачивается относительно бедра (сгиб в фазе переноса ноги)
+            var shin = FindPart(walker.transform, "shin_FL");
+            var shinStart = shin.localRotation;
+            float maxKnee = 0f;
+            for (float tt = 0f; tt < 3f; tt += Time.deltaTime)
+            {
+                maxKnee = Mathf.Max(maxKnee, Quaternion.Angle(shinStart, shin.localRotation));
+                yield return null;
+            }
+            Assert.Greater(maxKnee, 20f, $"Колено сгибается в шаге (макс. {maxKnee:0} °)");
 
             float moved = Vector3.Distance(walker.transform.position, start);
             Assert.Greater(moved, 1.5f, $"Упряжка идёт (прошла {moved:0.00} м за 3 с)");

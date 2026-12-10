@@ -5,9 +5,9 @@ namespace Posht.Gameplay.World
 {
     /// <summary>
     /// Процедурное оживление ишака (модели BlenderScripts/generate_transport.py: части head, ear_L/R, tail,
-    /// leg_FL/FR/BL/BR, wheel_L/R с pivot в шарнирах; во всех LOD одни и те же имена с суффиксом _LODn).
+    /// leg_FL/FR/BL/BR с голенями shin_* (шарнир в колене), wheel_L/R с pivot в шарнирах; во всех LOD одни и те же имена с суффиксом _LODn).
     /// Стоя: уши подёргиваются и поворачиваются, хвост помахивает и иногда отгоняет мух, голова покачивается,
-    /// иногда оглядывается или опускается. В движении (скорость считается по смещению корня): диагональный шаг,
+    /// иногда оглядывается или опускается. В движении (скорость считается по смещению корня): шаг в 4 такта с опорой и переносом ноги,
     /// кивок головой в такт, колёса повозки катятся без проскальзывания.
     /// Оси вращения заданы в пространстве корня модели и пересчитаны в пространство родителя каждой части,
     /// поэтому не зависят от того, как FBX-импорт повернул узлы.
@@ -16,10 +16,11 @@ namespace Posht.Gameplay.World
     public sealed class DonkeyAnimator : MonoBehaviour
     {
         [Tooltip("Длина шага, м: за это расстояние ноги делают полный цикл.")]
-        [SerializeField] float strideLength = 1.1f;
+        [SerializeField] float strideLength = 0.9f;
         [Tooltip("Радиус колёс повозки, м (generate_transport.ARAVA_R).")]
         [SerializeField] float wheelRadius = 0.52f;
-        [SerializeField] float legSwing = 24f;
+        [Tooltip("Максимальный сгиб колена при переносе ноги, градусы.")]
+        [SerializeField] float kneeBend = 70f;
 
         sealed class Part
         {
@@ -124,17 +125,53 @@ namespace Posht.Gameplay.World
             float swat = Mathf.Sin(_swat * Mathf.PI * 3f) * _swat * 45f;
             Apply("tail", q => Rot(q, 4f + 10f * moving + _swat * 15f, 0f, Mathf.Sin(t * 1.3f) * 6f + swat));
 
-            // --- ноги: диагональная рысь шагом (FL+BR, FR+BL); стоя — изредка переносит вес на заднюю ногу
-            float a = Mathf.Sin(_gait) * legSwing * moving;
-            float rest = (1f - moving) * Mathf.Max(0f, Mathf.Sin(t * 0.21f)) * 6f;
-            Apply("leg_FL", q => Rot(q, a, 0, 0));
-            Apply("leg_BR", q => Rot(q, a + rest, 0, 0));
-            Apply("leg_FR", q => Rot(q, -a, 0, 0));
-            Apply("leg_BL", q => Rot(q, -a, 0, 0));
+            // --- ноги: шаг в 4 такта (как у лошадей и ослов): левая задняя → левая передняя → правая задняя → правая передняя,
+            // сдвиг четверть цикла. Каждая нога ~62% цикла опирается (копыто стоит, нога уходит назад со скоростью хода),
+            // остальное — перенос: сустав сгибается, нога быстро выносится вперёд. Стоя — изредка «отставляет» заднюю ногу.
+            float cyc = _gait / (Mathf.PI * 2f);
+            float rest = (1f - moving) * Mathf.Max(0f, Mathf.Sin(t * 0.21f));
+            Leg("BL", cyc + 0.00f, moving, 0f);
+            Leg("FL", cyc + 0.25f, moving, 0f);
+            Leg("BR", cyc + 0.50f, moving, rest);
+            Leg("FR", cyc + 0.75f, moving, 0f);
 
             // --- колёса
             Apply("wheel_L", q => Rot(q, _wheelAngle, 0, 0));
             Apply("wheel_R", q => Rot(q, _wheelAngle, 0, 0));
+        }
+
+        const float Duty = 0.62f;       // доля цикла, когда копыто на земле
+        const float LegLength = 0.78f;  // от плечевого/тазобедренного шарнира до земли, м
+
+        /// <summary>
+        /// Поза одной ноги. pitch > 0 — копыто назад. Передний нижний сустав (запястье) складывается копытом назад,
+        /// задний (скакательный) — копытом вперёд, как у настоящих копытных.
+        /// </summary>
+        void Leg(string side, float phase, float moving, float rest)
+        {
+            bool front = side[0] == 'F';
+            phase -= Mathf.Floor(phase);
+            // размах бедра такой, чтобы копыто на опоре проходило ровно путь корпуса — без скольжения
+            float sweep = Mathf.Asin(Mathf.Clamp(strideLength * Duty / (2f * LegLength), 0f, 0.9f)) * Mathf.Rad2Deg;
+            float hip, joint;
+            if (phase < Duty)
+            {
+                float u = phase / Duty;
+                hip = Mathf.Lerp(-sweep, sweep, u);
+                joint = front ? 0f : -6f * Mathf.Sin(u * Mathf.PI);          // задняя чуть пружинит под весом
+            }
+            else
+            {
+                float s = (phase - Duty) / (1f - Duty);
+                hip = Mathf.Lerp(sweep, -sweep, Mathf.SmoothStep(0f, 1f, s));
+                float lift = Mathf.Sin(Mathf.Pow(s, 0.8f) * Mathf.PI);       // сгиб раньше, разгиб к постановке
+                joint = front ? kneeBend * lift : -kneeBend * 0.55f * lift;
+            }
+            hip *= moving; joint *= moving;
+            hip -= rest * 4f;                                                  // отставленная нога чуть вперёд,
+            joint -= rest * 22f;                                               // скакательный сустав согнут, копыто на зацепе
+            Apply("leg_" + side, q => Rot(q, hip, 0, 0));
+            Apply("shin_" + side, q => Rot(q, joint, 0, 0));
         }
 
         /// <summary>Быстрый рывок и плавный возврат: 0 → 1 → 0 за время события.</summary>
