@@ -22,6 +22,8 @@ namespace Posht.EditorTools.Tools
             ("04_fruit_rows",    new Vector3(40, 3f, 38),    new Vector3(80, 1, 50)),
             ("05_kukeldash",     new Vector3(10, 4f, -70),   new Vector3(0, 8, -110)),
             ("06_wholesale",     new Vector3(-40, 8f, 55),   new Vector3(-75, 0, 85)),
+            ("09_donkey_street", new Vector3(80.5f, 2.4f, 20.5f), new Vector3(86, 0.7f, 16.5f)),
+            ("10_wholesale_transport", new Vector3(-40, 3.5f, 66), new Vector3(-48, 0.8f, 74)),
         };
 
         [MenuItem("Tools/Posht/Capture Chorsu Screenshots")]

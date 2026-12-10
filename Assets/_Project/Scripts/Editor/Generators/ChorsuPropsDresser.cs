@@ -141,6 +141,9 @@ namespace Posht.EditorTools.Generators
             Put("Signpost", new Vector3(44f, 0, 22f), 225);
             Put("Pigeons_Group", new Vector3(60f, 0, 17f), 30);
             Put("Bicycle", new Vector3(103.8f, 0, 22f), 90);
+            // транспорт: ишак с арбузами на улице между фруктами и лепёшками, велосипед с нонами у лепёшек
+            Put("DonkeyCart_Melons", new Vector3(86f, 0, 16.5f), 80);
+            Put("Bicycle_Loaded", new Vector3(80f, 0, -23.2f), 90);
         }
 
         // ---------------------------------------------------------------- арык у рядов тканей (с разрывом у пандуса)
@@ -168,6 +171,7 @@ namespace Posht.EditorTools.Generators
             Put("Bicycle", m + new Vector3(6.6f, 0, -2f), 0);
             Put("Bicycle", m + new Vector3(7.4f, 0, -1.2f), 0);
             Put("Moped", m + new Vector3(-6.6f, 0, -1.5f), 0);
+            Put("Motorcycle", m + new Vector3(-7.9f, 0, -0.8f), 0);
             Put("Bin", m + new Vector3(-4.8f, 0, -6.8f), 0);
             Put("StreetLamp", m + new Vector3(-6.5f, 0, -6.5f), 180);
             Put("StreetLamp", m + new Vector3(6.5f, 0, -6.5f), 0);
@@ -191,6 +195,11 @@ namespace Posht.EditorTools.Generators
             Put("Pigeons_Group", c + new Vector3(11f, 0, 6f), 120);
             Put("Bicycle", c + new Vector3(28f, 0, -22f), 90);
             Put("Moped", c + new Vector3(28f, 0, -19.5f), 90);
+            // транспорт поставщиков: ишак с мешками и ишак с хурджунами у будок, мотоцикл с люлькой, грузовой трицикл
+            Put("DonkeyCart_Sacks", c + new Vector3(27.5f, 0, -6f), 0);
+            Put("Donkey_Khurjun", c + new Vector3(27f, 0, 10f), -90);
+            Put("Motorcycle_Sidecar", c + new Vector3(27.5f, 0, -12.5f), 180);
+            Put("Trike_Cargo", c + new Vector3(-10f, 0, -20f), 90);
         }
 
         // ---------------------------------------------------------------- утилиты
