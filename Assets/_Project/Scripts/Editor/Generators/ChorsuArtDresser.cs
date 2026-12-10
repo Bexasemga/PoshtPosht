@@ -96,9 +96,12 @@ namespace Posht.EditorTools.Generators
 
             SetStatic(art.gameObject);
             // подвижные упряжки — не статика (иначе static batching «приклеит» меши к месту)
-            foreach (var mover in art.GetComponentsInChildren<Posht.Gameplay.World.DonkeyCartRoute>(true))
-                foreach (var t in mover.GetComponentsInChildren<Transform>(true))
-                    GameObjectUtility.SetStaticEditorFlags(t.gameObject, 0);
+            // и животные с подвижными частями (ишаки, кошки, голуби)
+            foreach (var type in new[] { typeof(Posht.Gameplay.World.DonkeyCartRoute), typeof(Posht.Gameplay.World.DonkeyAnimator),
+                                         typeof(Posht.Gameplay.World.CatAnimator), typeof(Posht.Gameplay.World.PigeonFlock) })
+                foreach (var mover in art.GetComponentsInChildren(type, true))
+                    foreach (var t in mover.GetComponentsInChildren<Transform>(true))
+                        GameObjectUtility.SetStaticEditorFlags(t.gameObject, 0);
             return rep;
         }
 

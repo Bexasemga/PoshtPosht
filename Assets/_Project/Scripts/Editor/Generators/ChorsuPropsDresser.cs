@@ -18,7 +18,7 @@ namespace Posht.EditorTools.Generators
 
         static readonly HashSet<string> NoCollider = new()
         {
-            "Garland_Flags_8m", "Garland_Bulbs_8m", "Pigeons_Group", "Cat_Sleeping", "Aivan_Grape", "Aryq_Bridge",
+            "Garland_Flags_8m", "Garland_Bulbs_8m", "Pigeon", "Cat_Sleeping", "Aivan_Grape", "Aryq_Bridge",
         };
 
         static Transform _parent;
@@ -55,7 +55,7 @@ namespace Posht.EditorTools.Generators
             Put("Bench", new Vector3(-9.5f, 0, 41.6f), Yaw(Vector3.right));
             Put("Bin", new Vector3(-9.6f, 0, 46f), 0);
             Put("DrinkFountain", new Vector3(-12.5f, 0, 42.8f), 90);
-            Put("Cat_Sleeping", new Vector3(-10.6f, 0, 39.4f), 30);
+            Put("Cat_Sleeping", new Vector3(-10.6f, 0, 39.4f), 30)?.AddComponent<CatAnimator>();
             Put("Signpost", new Vector3(-6.5f, 0, 47.5f), 200);
             // восточный и западный порталы: по скамейке с урной на каждой стороне
             foreach (float a in new[] { 90f, 270f })
@@ -68,9 +68,9 @@ namespace Posht.EditorTools.Generators
                 }
             }
             // голуби на мощении
-            Put("Pigeons_Group", new Vector3(-6f, 0, 43.5f), 20);
-            Put("Pigeons_Group", new Vector3(41f, 0, -12f), 140);
-            Put("Pigeons_Group", new Vector3(-42f, 0, 14f), 260);
+            Flock(new Vector3(-6f, 0, 43.5f), 20);
+            Flock(new Vector3(41f, 0, -12f), 140);
+            Flock(new Vector3(-42f, 0, 14f), 260);
             // фонари по кругу площади (между деревьями r=50 и порталами)
             foreach (float a in new[] { 30f, 60f, 120f, 150f, 210f, 240f, 300f, 330f })
                 Put("StreetLamp", Dir(a) * 46f, a + 90f);
@@ -102,7 +102,7 @@ namespace Posht.EditorTools.Generators
             Put("StreetLamp", new Vector3(-4.3f, 0, -53.5f), 180);
             Put("StreetLamp", new Vector3(4.3f, 0, -53.5f), 0);
             Put("Garland_Bulbs_8m", new Vector3(-4.2f, 3.2f, -53.5f), 0, sx: 8.4f / 8f);
-            Put("Pigeons_Group", new Vector3(3f, 0, -41f), 80);
+            Flock(new Vector3(3f, 0, -41f), 80);
         }
 
         // ---------------------------------------------------------------- открытые ряды
@@ -140,7 +140,7 @@ namespace Posht.EditorTools.Generators
             Put("Aivan_Grape", new Vector3(-106.5f, 0, -20f), 90);
             Put("Bench", new Vector3(106.5f, 0, -15.2f), 0);
             Put("Signpost", new Vector3(44f, 0, 22f), 225);
-            Put("Pigeons_Group", new Vector3(60f, 0, 17f), 30);
+            Flock(new Vector3(60f, 0, 17f), 30);
             Put("Bicycle", new Vector3(103.8f, 0, 22f), 90);
             // транспорт: ишак с арбузами на улице между фруктами и лепёшками, велосипед с нонами у лепёшек
             Put("DonkeyCart_Melons", new Vector3(86f, 0, 16.5f), 80)?.AddComponent<DonkeyAnimator>();
@@ -160,7 +160,7 @@ namespace Posht.EditorTools.Generators
                 Put("Bush_Boxwood", new Vector3(x + 2.0f, 0, z), 0);
             Put("Tree_Mulberry", new Vector3(x + 3.2f, 0, -29.5f), 40);
             Put("Tree_Mulberry", new Vector3(x + 3.2f, 0, 20.5f), 200);
-            Put("Cat_Sleeping", new Vector3(x + 1.3f, 0, -5f), 160);
+            Put("Cat_Sleeping", new Vector3(x + 1.3f, 0, -5f), 160)?.AddComponent<CatAnimator>();
         }
 
         // ---------------------------------------------------------------- метро
@@ -193,7 +193,7 @@ namespace Posht.EditorTools.Generators
             Put("Pallet_Sacks", c + new Vector3(14.5f, 0, 13f), -6);
             Put("FloorScale", c + new Vector3(17f, 0, -8f), 0);
             Put("Arba_Cart", c + new Vector3(25f, 0, 15f), 200);
-            Put("Pigeons_Group", c + new Vector3(11f, 0, 6f), 120);
+            Flock(c + new Vector3(11f, 0, 6f), 120);
             Put("Bicycle", c + new Vector3(28f, 0, -22f), 90);
             Put("Moped", c + new Vector3(28f, 0, -19.5f), 90);
             // транспорт поставщиков: ишак с мешками и ишак с хурджунами у будок, мотоцикл с люлькой, грузовой трицикл
@@ -226,6 +226,23 @@ namespace Posht.EditorTools.Generators
             if (!Mathf.Approximately(sx, 1f)) go.transform.localScale = new Vector3(sx, 1f, 1f);
             if (!NoCollider.Contains(name)) AddBoundsCollider(go);
             return go;
+        }
+
+        /// <summary>Стайка из 5 голубей (живые, PigeonFlock): модели SM_Pigeon вокруг точки, без коллайдеров.</summary>
+        static void Flock(Vector3 pos, float yaw)
+        {
+            var root = new GameObject("Pigeons_Flock").transform;
+            root.SetParent(_parent, false);
+            root.SetPositionAndRotation(pos, Quaternion.Euler(0, yaw, 0));
+            var rng = new System.Random(Mathf.RoundToInt(pos.x * 31f + pos.z * 7f) & 0x7fffffff);
+            for (int i = 0; i < 5; i++)
+            {
+                float a = i * 72f + (float)rng.NextDouble() * 40f, r = 0.35f + (float)rng.NextDouble() * 0.9f;
+                var p = pos + Quaternion.Euler(0, a, 0) * Vector3.forward * r;
+                var go = ChorsuArtDresser.Place($"{Props}/SM_Pigeon.fbx", root, p, yaw + (float)rng.NextDouble() * 360f, _rep);
+                if (go != null) _rep.Props++;
+            }
+            root.gameObject.AddComponent<PigeonFlock>();
         }
 
         /// <summary>Модель без коллайдера (подвижные объекты получают его в рантайме).</summary>

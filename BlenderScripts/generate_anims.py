@@ -47,26 +47,65 @@ def _merge(*ds):
     return out
 
 
-def legs_cycle(t, stride, knee, bob=0.02, lift=1.0):
-    """Фаза t∈[0,1): левая нога впереди при t=0. Возвращает позу ног + покачивание таза."""
-    a = math.sin(2 * math.pi * t)
+def curve(keys, t):
+    """Плавная кривая по ключам [(фаза, значение)], фаза 0..1 (зациклена, последний ключ = первому)."""
+    t %= 1.0
+    for (t0, v0), (t1, v1) in zip(keys, keys[1:]):
+        if t0 <= t <= t1:
+            u = 0.0 if t1 == t0 else (t - t0) / (t1 - t0)
+            u = u * u * (3 - 2 * u)
+            return v0 + (v1 - v0) * u
+    return keys[-1][1]
+
+
+# Кривые шага по клиническим графикам походки (фаза 0 — удар пяткой этой ноги, опора ~60% цикла):
+# бедро (+ — вперёд), колено (сгиб, градусы), стопа в мире (+ — носок вверх).
+WALK = {
+    "hip": [(0, 25), (0.15, 22), (0.5, -6), (0.6, -10), (0.75, 14), (0.87, 28), (1, 25)],
+    # пружина под весом ~15% → почти прямое в середине опоры → сгиб на отталкивании → ~60° в махе → прямое к удару
+    "knee": [(0, 4), (0.15, 18), (0.4, 5), (0.6, 38), (0.73, 62), (0.87, 30), (0.97, 4), (1, 4)],
+    # пятка → стопа плашмя → перекат → отталкивание носком → носок поднят в махе (не цепляет землю)
+    "foot": [(0, 15), (0.08, 0), (0.42, 0), (0.52, -10), (0.62, -35), (0.72, -12), (0.88, 6), (1, 15)],
+}
+# Бег: опора ~35%, затем полёт; колено в махе складывается сильнее.
+RUN = {
+    "hip": [(0, 30), (0.35, -16), (0.55, 10), (0.8, 46), (1, 30)],
+    "knee": [(0, 18), (0.12, 38), (0.33, 22), (0.6, 105), (0.85, 42), (1, 18)],
+    "foot": [(0, 6), (0.1, 0), (0.28, -10), (0.38, -32), (0.6, -12), (0.85, 10), (1, 6)],
+}
+
+
+def legs_cycle(t, stride=1.0, knee=1.0, bob=0.025, lift=1.0, gait=None, run=False):
+    """Фаза t∈[0,1): удар левой пяткой при t=0, правой при t=0.5. stride/knee — масштаб размаха бедра и сгиба
+    колена относительно нормы (1.0). Таз: ниже всего в двойной опоре, выше всего в середине опоры
+    (у бега наоборот — выше всего в полёте); поворот вслед за ногой и наклон на сторону маховой ноги."""
+    g = gait or (RUN if run else WALK)
     out = {}
     for P, ph in (("Left", 0.0), ("Right", 0.5)):
-        s = math.sin(2 * math.pi * (t + ph) + math.pi / 2)        # +1 — нога впереди
-        sw = max(0.0, math.sin(2 * math.pi * (t + ph)))          # фаза переноса (нога в воздухе)
-        out[P + "UpLeg"] = (stride * s + knee * 0.35 * sw * lift, 0.0, 0.0)
-        out[P + "Leg"] = (-knee * (0.15 + sw * lift), 0.0, 0.0)
-        out[P + "Foot"] = (-8 * s * (1 - sw), 0.0, 0.0)
-    out["Hips"] = {"rot": (0.0, 4 * a, 0.0), "loc": (0.0, -bob * abs(math.cos(2 * math.pi * t)), 0.0)}
+        tt = (t - ph) % 1.0
+        hip = curve(g["hip"], tt) * stride
+        kn = curve(g["knee"], tt) * knee * (lift if tt > (0.35 if run else 0.6) else 1.0)
+        foot_w = curve(g["foot"], tt)
+        out[P + "UpLeg"] = (hip, 0.0, 0.0)
+        out[P + "Leg"] = (-kn, 0.0, 0.0)
+        out[P + "Foot"] = (foot_w - hip + kn, 0.0, 0.0)      # стопа в мире = бедро − колено + голеностоп
+        out[P + "ToeBase"] = (max(0.0, -foot_w - 8) * 0.8 if tt < 0.65 else 0.0, 0.0, 0.0)  # носок гнётся при отталкивании
+    c4 = math.cos(4 * math.pi * t)
+    h = (-bob * (c4 + 1) / 2) if not run else (-bob * (1 - c4) / 2)
+    out["Hips"] = {"rot": (0.0, 5 * math.sin(2 * math.pi * t + math.pi / 2), 3 * math.sin(2 * math.pi * t)),
+                   "loc": (0.0, h, 0.0)}
     return out
 
 
 def arms_swing(t, amp, elbow, inv=True):
+    """Руки — в противофазе ногам: левая рука впереди, когда впереди правая нога (t=0.5)."""
     out = {}
-    for P, ph in (("Left", 0.5), ("Right", 0.0)):  # рука противоположна ноге
-        s = math.sin(2 * math.pi * (t + ph) + math.pi / 2)
-        out[P + "Arm"] = (amp * s, 0.0, (4 if P == "Left" else -4))
-        out[P + "ForeArm"] = (elbow + amp * 0.3 * max(0.0, s), 0.0, 0.0)
+    for P, ph in (("Left", 0.5), ("Right", 0.0)):
+        s = math.cos(2 * math.pi * (t - ph))                     # +1 — рука впереди
+        lag = math.cos(2 * math.pi * (t - ph) - 0.5)             # кисть отстаёт от плеча
+        out[P + "Arm"] = (amp * s - amp * 0.15, 0.0, (5 if P == "Left" else -5))
+        out[P + "ForeArm"] = (elbow + amp * 0.45 * max(0.0, lag), 0.0, 0.0)
+        out[P + "Hand"] = (-4 * lag, 0.0, 0.0)
     return out
 
 
@@ -82,23 +121,26 @@ def clip_idle(n):
 
 
 def clip_walk(n):
-    for f in range(0, n + 1, 3):
+    for f in range(0, n + 1, 1):
         t = f / n
-        yield f, _merge(legs_cycle(t, 24, 40, 0.025), arms_swing(t, 18, 12),
-                        {"Spine": (4, -4 * math.sin(2 * math.pi * t), 0), "Head": (-3, 2 * math.sin(2 * math.pi * t), 0)})
+        # плечи поворачиваются навстречу тазу, голова держит взгляд прямо
+        yield f, _merge(legs_cycle(t), arms_swing(t, 20, 14),
+                        {"Spine": (3, -3 * math.cos(2 * math.pi * t), 0), "Spine1": (1, -4 * math.cos(2 * math.pi * t), 0),
+                         "Head": (-2, 2 * math.cos(2 * math.pi * t), 0)})
 
 
 def clip_run(n):
     for f in range(0, n + 1, 2):
         t = f / n
-        yield f, _merge(legs_cycle(t, 38, 75, 0.05, 1.2), arms_swing(t, 38, 70),
-                        {"Spine": (12, -7 * math.sin(2 * math.pi * t), 0), "Head": (-10, 0, 0)})
+        yield f, _merge(legs_cycle(t, bob=0.045, run=True), arms_swing(t, 34, 78),
+                        {"Spine": (10, -6 * math.cos(2 * math.pi * t), 0), "Spine1": (2, -6 * math.cos(2 * math.pi * t), 0),
+                         "Head": (-8, 3 * math.cos(2 * math.pi * t), 0)})
 
 
 def clip_push(n):
     for f in range(0, n + 1, 3):
         t = f / n
-        yield f, _merge(legs_cycle(t, 20, 38, 0.02),
+        yield f, _merge(legs_cycle(t, 0.8, 0.95, 0.018),
                         {"Spine": (14, 0, 0), "Spine1": (6, 0, 0), "Head": (-16, 0, 0),
                          "LeftArm": (52 + 2 * math.sin(2 * math.pi * t), 0, 6), "RightArm": (52 - 2 * math.sin(2 * math.pi * t), 0, -6),
                          "LeftForeArm": (28, 0, 0), "RightForeArm": (28, 0, 0),
@@ -108,7 +150,7 @@ def clip_push(n):
 def clip_carry(n):
     for f in range(0, n + 1, 3):
         t = f / n
-        yield f, _merge(legs_cycle(t, 20, 36, 0.025),
+        yield f, _merge(legs_cycle(t, 0.8, 0.9, 0.022),
                         {"Spine": (-4, 0, 0), "Head": (2, 0, 0),
                          "LeftArm": (48, 0, 14), "RightArm": (48, 0, -14),
                          "LeftForeArm": (62, 0, -6), "RightForeArm": (62, 0, 6),

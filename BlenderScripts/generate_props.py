@@ -1108,8 +1108,7 @@ ASSETS = {
     "Arba_Cart": (b_arba, 2, "wholesale"),
     "Bicycle": (b_bicycle, 2, "life"),
     "Moped": (b_moped, 2, "life"),
-    "Cat_Sleeping": (b_cat, 2, "life"),
-    "Pigeons_Group": (b_pigeons, 2, "life"),
+    # Cat_Sleeping и голуби — живые, из частей: generate_animals.py
 }
 # pivot не на земле (подвес) — не проверяем minY
 HANGING = {"Garland_Flags_8m", "Garland_Bulbs_8m"}
@@ -1183,8 +1182,7 @@ LAYOUTS = {
     "wholesale": ([("Truck_Small", -2.6, -0.6, 120), ("Arba_Cart", 1.5, -1.6, -30), ("Crates_Empty_A", 0.8, 1.4, 0),
                    ("Crates_Empty_B", 2.7, 0.9, -15), ("FloorScale", -0.6, 1.9, 20), ("Pallet_Sacks", 3.6, -1.4, 10)],
                   ((2.5, 3.0, 7.5), (0.4, 0.6, -0.3)), 32, 12.0),
-    "life": ([("Bicycle", -1.1, 0.0, 70), ("Moped", 0.3, -0.3, 100), ("Cat_Sleeping", 1.3, 0.7, -20),
-              ("Pigeons_Group", 1.9, -0.2, 0), ("Bench", 0.2, -1.5, 0)],
+    "life": ([("Bicycle", -1.1, 0.0, 70), ("Moped", 0.3, -0.3, 100), ("Bench", 0.2, -1.5, 0)],
              ((1.2, 1.5, 3.6), (0.4, 0.4, -0.2)), 34, 6.0),
 }
 

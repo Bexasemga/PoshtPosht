@@ -1,0 +1,171 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Posht.Gameplay.World
+{
+    /// <summary>
+    /// Стайка голубей (дети — модели SM_Pigeon из BlenderScripts/generate_animals.py: части head, leg_L/R, wing_L/R).
+    /// Каждый голубь бродит вокруг места стаи: шаг с характерным «кивком» (голова стоит на месте, пока тело
+    /// догоняет, затем рывком вперёд), клюёт, оглядывается. Если игрок подошёл ближе fleeRadius — вспархивает
+    /// с хлопаньем крыльев и садится в нескольких метрах подальше от него, потом стая потихоньку возвращается.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class PigeonFlock : MonoBehaviour
+    {
+        [SerializeField] float wanderRadius = 2.5f;
+        [SerializeField] float fleeRadius = 3.5f;
+        [SerializeField] float walkSpeed = 0.35f;
+        [SerializeField] float stepLength = 0.065f;
+        [SerializeField] float activeRadius = 45f;   // дальше от камеры — замирают
+
+        enum State { Idle, Walk, Peck, Fly }
+
+        sealed class Bird
+        {
+            public Transform T;
+            public AnimalParts P;
+            public State S;
+            public float Timer, Step, Yaw, LookYaw, LookTarget, Peck, FlyT, FlyDur, Flap;
+            public Vector3 Target, From;
+        }
+
+        readonly List<Bird> _birds = new();
+        Transform _player;
+        System.Random _rng;
+        float _groundY;
+
+        public int Count => _birds.Count;
+        public int Flying { get { int n = 0; foreach (var b in _birds) if (b.S == State.Fly) n++; return n; } }
+
+        void Awake()
+        {
+            var p = transform.position;
+            _groundY = p.y;
+            _rng = new System.Random(Mathf.RoundToInt(Mathf.Abs(p.x * 131f + p.z * 17f)) + 7);
+            foreach (Transform c in transform)
+            {
+                var b = new Bird
+                {
+                    T = c, P = new AnimalParts(c), Yaw = c.eulerAngles.y,
+                    S = State.Idle, Timer = R(0.2f, 2f), Step = R(0f, 2f),
+                };
+                _birds.Add(b);
+            }
+        }
+
+        float R(float a, float b) => a + (float)_rng.NextDouble() * (b - a);
+
+        void Update()
+        {
+            float dt = Time.deltaTime;
+            if (dt <= 0f) return;
+            if (_player == null) { var go = GameObject.FindWithTag("Player"); if (go != null) _player = go.transform; }
+            // далеко от игрока (или от камеры, если игрока нет) — не считаем
+            var eye = _player != null ? _player : (Camera.main != null ? Camera.main.transform : null);
+            if (eye != null && (eye.position - transform.position).sqrMagnitude > activeRadius * activeRadius) return;
+            foreach (var b in _birds) Tick(b, dt);
+        }
+
+        void Tick(Bird b, float dt)
+        {
+            var pos = b.T.position;
+            // --- испуг: игрок рядом — взлетаем прочь от него
+            if (b.S != State.Fly && _player != null)
+            {
+                var away = pos - _player.position; away.y = 0f;
+                if (away.sqrMagnitude < fleeRadius * fleeRadius) StartFlight(b, away, _player.position);
+            }
+
+            b.Timer -= dt;
+            float headShift = 0f, pecking = 0f, legL = 0f, legR = 0f, wing = 0f;
+            switch (b.S)
+            {
+                case State.Idle:
+                    if (_rng.NextDouble() < dt * 1.5) b.LookTarget = R(-50f, 50f);   // резкие повороты головы
+                    if (b.Timer <= 0f) NextAction(b);
+                    break;
+                case State.Peck:
+                    b.Peck += dt * 3.2f;                                              // ~3 клевка в секунду
+                    pecking = Mathf.Pow(Mathf.Max(0f, Mathf.Sin(b.Peck * Mathf.PI * 2f)), 0.6f);
+                    if (b.Timer <= 0f) { b.Peck = 0f; NextAction(b); }
+                    break;
+                case State.Walk:
+                {
+                    var to = b.Target - pos; to.y = 0f;
+                    float d = to.magnitude;
+                    if (d < 0.05f || b.Timer <= 0f) { NextAction(b); break; }
+                    float want = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
+                    b.Yaw = Mathf.MoveTowardsAngle(b.Yaw, want, 260f * dt);
+                    float turn = Mathf.Abs(Mathf.DeltaAngle(b.Yaw, want));
+                    float step = walkSpeed * dt * Mathf.Clamp01(1.2f - turn / 90f);
+                    b.T.position = pos + Quaternion.Euler(0, b.Yaw, 0) * Vector3.forward * Mathf.Min(step, d);
+                    b.Step += step / stepLength;
+                    // кивок: 70% шага голова неподвижна в мире (тело уезжает вперёд), 30% — рывок вперёд
+                    float s = b.Step - Mathf.Floor(b.Step);
+                    const float A = 0.022f;
+                    headShift = s < 0.7f ? Mathf.Lerp(A, -A, s / 0.7f) : Mathf.Lerp(-A, A, Mathf.SmoothStep(0f, 1f, (s - 0.7f) / 0.3f));
+                    float ph = b.Step * Mathf.PI;                                     // два кивка — полный цикл лап
+                    legL = Mathf.Sin(ph) * 28f; legR = -legL;
+                    b.LookTarget = 0f;
+                    break;
+                }
+                case State.Fly:
+                {
+                    b.FlyT += dt / b.FlyDur;
+                    float u = Mathf.Clamp01(b.FlyT);
+                    var p = Vector3.Lerp(b.From, b.Target, Mathf.SmoothStep(0f, 1f, u));
+                    p.y = _groundY + Mathf.Sin(u * Mathf.PI) * Mathf.Min(1.8f, b.FlyDur * 0.9f);
+                    b.T.position = p;
+                    b.Flap += dt * 9f;
+                    // хлопанье: на взлёте и посадке — широко, в полёте — короче
+                    float amp = Mathf.Lerp(75f, 45f, Mathf.Sin(u * Mathf.PI));
+                    wing = 20f + Mathf.Sin(b.Flap * Mathf.PI * 2f) * amp;
+                    legL = legR = -55f * Mathf.Sin(Mathf.Clamp01(u * 1.2f) * Mathf.PI);   // лапки поджаты
+                    if (u >= 1f) { b.S = State.Idle; b.Timer = R(0.6f, 1.5f); var g = b.T.position; g.y = _groundY; b.T.position = g; }
+                    break;
+                }
+            }
+            b.T.rotation = Quaternion.Euler(0f, b.Yaw, 0f);
+            b.LookYaw = Mathf.MoveTowards(b.LookYaw, b.LookTarget, 400f * dt);            // голубь вертит головой рывками
+            b.P.Shift("head", headShift);
+            b.P.Rotate("head", pecking * 55f + (b.S == State.Fly ? -10f : 0f), b.LookYaw);
+            b.P.Rotate("leg_L", legL, 0f);
+            b.P.Rotate("leg_R", legR, 0f);
+            b.P.Rotate("wing_L", 0f, 0f, -wing);
+            b.P.Rotate("wing_R", 0f, 0f, wing);
+        }
+
+        void NextAction(Bird b)
+        {
+            double r = _rng.NextDouble();
+            var home = transform.position;
+            var off = b.T.position - home; off.y = 0f;
+            if (off.magnitude > wanderRadius || r < 0.45)
+            {
+                // к случайной точке; если отбился от стаи — обратно к ней
+                var c = off.magnitude > wanderRadius ? home : b.T.position;
+                float a = R(0f, Mathf.PI * 2f), rad = R(0.3f, 1.2f);
+                b.Target = c + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * rad;
+                var fromHome = b.Target - home; fromHome.y = 0f;
+                if (fromHome.magnitude > wanderRadius) b.Target = home + fromHome.normalized * wanderRadius * 0.8f;
+                b.S = State.Walk; b.Timer = 6f;
+            }
+            else if (r < 0.8) { b.S = State.Peck; b.Timer = R(0.6f, 1.8f); }
+            else { b.S = State.Idle; b.Timer = R(0.8f, 2.5f); }
+        }
+
+        void StartFlight(Bird b, Vector3 away, Vector3 threat)
+        {
+            var dir = away.sqrMagnitude > 1e-4f ? away.normalized : Vector3.forward;
+            dir = Quaternion.Euler(0f, R(-35f, 35f), 0f) * dir;
+            b.From = b.T.position;
+            // садимся за пределами зоны испуга, считая от игрока (иначе тут же взлетим снова)
+            threat.y = _groundY;
+            b.Target = threat + dir * (fleeRadius + R(1.2f, 3f));
+            b.Yaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
+            b.FlyDur = Mathf.Max(0.8f, (b.Target - b.From).magnitude / 3.2f);
+            b.FlyT = 0f; b.Flap = R(0f, 1f);
+            b.S = State.Fly;
+        }
+    }
+}
