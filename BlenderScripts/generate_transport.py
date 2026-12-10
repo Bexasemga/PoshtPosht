@@ -15,84 +15,119 @@ import os
 import sys
 import zlib
 
+import bpy
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import posht_lib as L  # noqa: E402
-from mathutils import Vector  # noqa: E402
+from mathutils import Matrix, Vector  # noqa: E402
 from generate_props import D, tris, min_y, fresh_col, _sack, b_bicycle  # noqa: E402
 
 OUT_DIR = os.path.join(L.UNITY_MODELS, "Environment", "Props")
 RENDER_SUB = "transport"
 
 
-# ===================================================================== ишак
+# ===================================================================== ишак (по частям для оживления)
+# Модель собирается из частей: body (туловище, шея, сбруя, повозка) + head (с ушами ear_L/ear_R) + tail
+# + ноги leg_FL/FR/BL/BR + колёса wheel_L/wheel_R. У каждой части pivot в шарнире — Unity-скрипт
+# DonkeyAnimator крутит их вокруг осей. L = −X (левый бок), F = передние ноги.
+def want(d, part):
+    return getattr(d, "part", None) in (None, part)
+
+
+def donkey_pivots(z0):
+    """Шарниры частей ишака (Unity-координаты модели) и родитель каждой части."""
+    pv = {
+        "head": ((0, 1.2, z0 + 0.62), "body"),
+        "ear_L": ((-0.05, 1.32, z0 + 0.72), "head"),
+        "ear_R": ((0.05, 1.32, z0 + 0.72), "head"),
+        "tail": ((0, 0.96, z0 - 0.56), "body"),
+    }
+    for zn, z in (("F", 0.36), ("B", -0.36)):
+        for sn, sx in (("L", -1), ("R", 1)):
+            pv[f"leg_{zn}{sn}"] = ((sx * 0.1, 0.76, z0 + z), "body")
+    return pv
+
+
 def _donkey(d, z0=0.0):
-    """Ишак стоя, мордой в +Z; z0 — сдвиг всей фигуры по Z. Серый, светлое брюхо и морда, тёмная грива и «крест»."""
+    """Ишак стоя, мордой в +Z; z0 — сдвиг всей фигуры по Z. Серый, светлое брюхо и морда, тёмная грива."""
     lod = d.lod
     sg = (10, 7)[lod]
     G, Lt, Dk = "Stone", "HairGrey", "Hair"
     with d.at((0, 0, z0)):
-        d.sp((0, 0.82, 0), 1.0, G, segs=sg, rings=6, sc=(0.21, 0.24, 0.52))          # туловище
-        d.sp((0, 0.74, 0.02), 1.0, Lt, segs=sg, rings=5, sc=(0.17, 0.16, 0.42))      # светлое брюхо
-        d.sp((0, 0.86, -0.38), 1.0, G, segs=sg, rings=5, sc=(0.2, 0.22, 0.2))        # круп
-        d.sp((0, 0.88, 0.36), 1.0, G, segs=sg, rings=5, sc=(0.18, 0.22, 0.2))        # плечи
-        # ноги: передние у z=+0.36, задние у z=-0.36
-        for z, k in ((0.36, 1.0), (-0.36, 1.08)):
-            for s in (-1, 1):
+        if want(d, "body"):
+            d.sp((0, 0.82, 0), 1.0, G, segs=sg, rings=6, sc=(0.21, 0.24, 0.52))          # туловище
+            d.sp((0, 0.74, 0.02), 1.0, Lt, segs=sg, rings=5, sc=(0.17, 0.16, 0.42))      # светлое брюхо
+            d.sp((0, 0.86, -0.38), 1.0, G, segs=sg, rings=5, sc=(0.2, 0.22, 0.2))        # круп
+            d.sp((0, 0.88, 0.36), 1.0, G, segs=sg, rings=5, sc=(0.18, 0.22, 0.2))        # плечи
+            d.tb((0, 0.92, 0.42), (0, 1.22, 0.66), 0.13, 7, G, r1=0.085)                 # шея
+            d.beam((0, 1.3, 0.66), (0, 1.0, 0.36), 0.04, 0.09, Dk)                        # грива щёткой
+            if lod == 0:
+                d.beam((0, 1.065, 0.3), (0, 1.075, -0.3), 0.03, 0.012, Dk)               # тёмный «ремень» по спине
+        # ноги: передние у z=+0.36, задние у z=-0.36 (бедро у самого туловища — шарнир внутри)
+        for zn, z, k in (("F", 0.36, 1.0), ("B", -0.36, 1.08)):
+            for sn, s in (("L", -1), ("R", 1)):
+                if not want(d, f"leg_{zn}{sn}"):
+                    continue
                 x = s * 0.1
-                d.tb((x, 0.76, z), (x, 0.36, z + 0.01 * k), 0.07 * k, 6, G, r1=0.05)
+                d.tb((x, 0.8, z), (x, 0.36, z + 0.01 * k), 0.07 * k, 6, G, r1=0.05)
                 d.tb((x, 0.36, z + 0.01 * k), (x, 0.06, z), 0.045, 6, G, r1=0.04)
-                d.tb((x, 0.07, z), (x, 0.0, z), 0.05, 6, "ShoeDark")                  # копыто
-        # шея и голова (опущена немного вперёд)
-        d.tb((0, 0.92, 0.42), (0, 1.22, 0.66), 0.13, 7, G, r1=0.085)
-        d.sp((0, 1.24, 0.74), 1.0, G, segs=sg, rings=5, sc=(0.1, 0.12, 0.13))        # затылок/лоб
-        d.tb((0, 1.2, 0.76), (0, 1.06, 0.96), 0.09, 7, G, r1=0.075)                  # переносица
-        d.sp((0, 1.04, 0.98), 1.0, Lt, segs=sg, rings=5, sc=(0.085, 0.08, 0.09))     # светлая морда
-        for s in (-1, 1):
-            d.tb((s * 0.05, 1.32, 0.72), (s * 0.13, 1.6, 0.66), 0.04, 5, G, r1=0.012)   # длинные уши
+                d.tb((x, 0.07, z), (x, 0.0, z), 0.05, 6, "ShoeDark")                      # копыто
+        if want(d, "head"):
+            d.sp((0, 1.24, 0.74), 1.0, G, segs=sg, rings=5, sc=(0.1, 0.12, 0.13))        # затылок/лоб
+            d.sp((0, 1.2, 0.66), 1.0, G, segs=sg, rings=5, sc=(0.085, 0.09, 0.09))       # «шарнир» — прячет стык с шеей
+            d.tb((0, 1.2, 0.76), (0, 1.06, 0.96), 0.09, 7, G, r1=0.075)                  # переносица
+            d.sp((0, 1.04, 0.98), 1.0, Lt, segs=sg, rings=5, sc=(0.085, 0.08, 0.09))     # светлая морда
+            if lod == 0:
+                for s in (-1, 1):
+                    d.bx((s * 0.085, 1.2, 0.84), (0.02, 0.03, 0.035), "EyeDark")         # глаза
+                    d.bx((s * 0.035, 1.0, 1.06), (0.015, 0.02, 0.01), "EyeDark")         # ноздри
+                d.tb((-0.09, 1.1, 0.88), (0.09, 1.1, 0.88), 0.012, 4, "Leather")        # недоуздок
+                for s in (-1, 1):
+                    d.tb((s * 0.09, 1.1, 0.88), (s * 0.08, 1.28, 0.74), 0.01, 3, "Leather")
+        for sn, s in (("L", -1), ("R", 1)):
+            if not want(d, f"ear_{sn}"):
+                continue
+            d.tb((s * 0.05, 1.3, 0.72), (s * 0.13, 1.6, 0.66), 0.04, 5, G, r1=0.012)       # длинные уши
             if lod == 0:
                 d.tb((s * 0.055, 1.35, 0.73), (s * 0.12, 1.56, 0.68), 0.022, 4, Dk, r1=0.006)  # тёмные кончики
-                d.bx((s * 0.085, 1.2, 0.84), (0.02, 0.03, 0.035), "EyeDark")             # глаза
-                d.bx((s * 0.035, 1.0, 1.06), (0.015, 0.02, 0.01), "EyeDark")             # ноздри
-        # грива щёткой и хвост с кисточкой
-        d.beam((0, 1.34, 0.7), (0, 1.0, 0.36), 0.04, 0.09, Dk)
-        d.tb((0, 0.96, -0.56), (0, 0.5, -0.62), 0.022, 4, G)
-        d.sp((0, 0.48, -0.62), 1.0, Dk, segs=6, rings=4, sc=(0.04, 0.09, 0.04))
-        if lod == 0:
-            d.beam((0, 1.065, 0.3), (0, 1.075, -0.3), 0.03, 0.012, Dk)               # тёмный «ремень» по спине
-            # недоуздок
-            d.tb((-0.09, 1.1, 0.88), (0.09, 1.1, 0.88), 0.012, 4, "Leather")
-            for s in (-1, 1):
-                d.tb((s * 0.09, 1.1, 0.88), (s * 0.08, 1.28, 0.74), 0.01, 3, "Leather")
+        if want(d, "tail"):
+            d.tb((0, 0.97, -0.54), (0, 0.5, -0.62), 0.024, 4, G)
+            d.sp((0, 0.48, -0.62), 1.0, Dk, segs=6, rings=4, sc=(0.04, 0.09, 0.04))
 
 
 def _harness(d, z0, shaft_x):
-    """Хомут с дугой, попона, оглобли до плеч. Оглобли от аравы приходят в (±shaft_x, 0.86, z0+0.32)."""
+    """Хомут, попона, постромки к оглоблям (всё — часть body)."""
+    if not want(d, "body"):
+        return
     lod = d.lod
     with d.at((0, 0, z0)):
-        # хомут на основании шеи
         d.ring((0, 1.0, 0.46), 0.15, 0.04, (10, 7)[lod], "Leather", sides=4, axis="z")
         if lod == 0:
             d.ring((0, 1.0, 0.46), 0.15, 0.018, 10, "Gold", sides=3, axis="z")          # медные бляхи
-        # попона с бахромой
-        d.bx((0, 1.07, -0.05), (0.46, 0.03, 0.5), "Bordo")
+        d.bx((0, 1.07, -0.05), (0.46, 0.03, 0.5), "Bordo")                              # попона с бахромой
         for s in (-1, 1):
             d.bx((s * 0.215, 0.92, -0.05), (0.02, 0.3, 0.5), "Bordo")
             if lod == 0:
                 d.bx((s * 0.225, 0.78, -0.05), (0.01, 0.04, 0.5), "Gold")
                 d.bx((s * 0.22, 0.95, -0.05), (0.012, 0.06, 0.12), "Turquoise")        # вышитый ромбик
-        # подпруга и постромки к оглоблям
-        d.bx((0, 0.82, 0.12), (0.47, 0.5, 0.05), "Leather") if lod == 0 else None
+        if lod == 0:
+            d.bx((0, 0.82, 0.12), (0.47, 0.5, 0.05), "Leather")                          # подпруга
         for s in (-1, 1):
             d.tb((s * 0.15, 0.98, 0.44), (s * shaft_x, 0.86, 0.32), 0.015, 4, "Leather")
 
 
 # ===================================================================== арава (двухколёсная повозка)
+ARAVA_R, ARAVA_AY = 0.52, 0.52
+
+
 def _arava(d, z_front, load):
-    """Кузов от z_front-1.9 до z_front, ось посередине, оглобли вперёд к хомуту ишака."""
+    """Кузов от z_front-1.9 до z_front, ось посередине, оглобли вперёд к хомуту ишака. Колёса — wheel_L/R."""
     lod = d.lod
-    R, ay = 0.52, 0.52
+    R, ay = ARAVA_R, ARAVA_AY
     zc = z_front - 0.95
-    for s in (-1, 1):
+    for sn, s in (("L", -1), ("R", 1)):
+        if not want(d, f"wheel_{sn}"):
+            continue
         x = s * 0.74
         if lod == 0:
             d.ring((x, ay, zc), R - 0.04, 0.04, 12, "WoodDark", sides=4, axis="x")
@@ -103,7 +138,11 @@ def _arava(d, z_front, load):
                 d.beam(Vector((x, ay, zc)) - p, Vector((x, ay, zc)) + p, 0.03, 0.03, "WoodMid", up=(1, 0, 0))
         else:
             d.wheel((x, ay, zc), R, 0.07, 8, "WoodDark")
+            d.bx((x, ay, zc), (0.075, 0.06, R * 1.6), "WoodMid")                          # спица — видно вращение
         d.tb((x - 0.07, ay, zc), (x + 0.07, ay, zc), 0.075, 6, "WoodMid")
+    shaft_x = 0.29
+    if not want(d, "body"):
+        return shaft_x
     d.tb((-0.8, ay, zc), (0.8, ay, zc), 0.03, 5, "CastIron")
     by = 0.66
     d.bx((0, by, zc), (1.24, 0.05, 1.9), "WoodLight")                                 # настил
@@ -111,9 +150,7 @@ def _arava(d, z_front, load):
         d.bx((s * 0.6, by + 0.15, zc), (0.04, 0.26, 1.9), "WoodMid")                  # борта
     d.bx((0, by + 0.15, z_front - 1.9 + 0.02), (1.24, 0.26, 0.04), "WoodMid")
     d.bx((0, by + 0.15, z_front - 0.02), (1.24, 0.26, 0.04), "WoodMid")
-    # оглобли: от передних углов кузова к хомуту
-    shaft_x = 0.29
-    for s in (-1, 1):
+    for s in (-1, 1):  # оглобли: от передних углов кузова к хомуту
         d.beam((s * 0.45, by - 0.04, zc - 0.5), (s * 0.45, by - 0.04, z_front), 0.06, 0.06, "WoodDark")
         d.beam((s * 0.45, by - 0.04, z_front), (s * shaft_x, 0.86, z_front + 0.75), 0.055, 0.055, "WoodDark")
     if lod == 0:
@@ -122,7 +159,6 @@ def _arava(d, z_front, load):
                 d.bx((s * 0.62, by + 0.15, z), (0.02, 0.3, 0.04), "WoodDark")         # стойки бортов
         d.bx((0, by + 0.31, z_front - 0.15), (1.0, 0.06, 0.3), "Bordo")               # сиденье-курпача возницы
         d.bx((0, by + 0.345, z_front - 0.15), (0.96, 0.01, 0.26), "Gold")
-    # груз
     top = by + 0.03
     if load == "melons":
         spots = [(-0.3, -0.55), (0.28, -0.6), (-0.02, -0.95), (-0.32, -1.3), (0.3, -1.25), (0.0, -1.6),
@@ -149,13 +185,22 @@ def _arava(d, z_front, load):
     return shaft_x
 
 
+CART_Z_FRONT = 0.05
+CART_Z0 = CART_Z_FRONT + 0.75 + 0.18      # центр ишака: хомут (z0+0.46) чуть впереди концов оглобель
+
+
 def b_donkey_cart(d, load):
-    # ишак: туловище z0..; повозка позади. Общая длина ~3.9 м, центр следа ≈ 0.
-    z_front = 0.05                       # перед кузова
-    z0 = z_front + 0.75 + 0.18           # центр ишака: хомут (z0+0.46) чуть впереди концов оглобель
-    shaft_x = _arava(d, z_front, load)
-    _donkey(d, z0)
-    _harness(d, z0, shaft_x)
+    shaft_x = _arava(d, CART_Z_FRONT, load)
+    _donkey(d, CART_Z0)
+    _harness(d, CART_Z0, shaft_x)
+
+
+def cart_pivots():
+    pv = donkey_pivots(CART_Z0)
+    zc = CART_Z_FRONT - 0.95
+    pv["wheel_L"] = ((-0.74, ARAVA_AY, zc), "body")
+    pv["wheel_R"] = ((0.74, ARAVA_AY, zc), "body")
+    return pv
 
 
 def b_donkey_cart_melons(d): b_donkey_cart(d, "melons")
@@ -165,6 +210,8 @@ def b_donkey_cart_sacks(d): b_donkey_cart(d, "sacks")
 def b_donkey(d):
     """Отдельный ишак, привязанный (без повозки) — с перемётными сумами-хурджунами."""
     _donkey(d, 0.0)
+    if not want(d, "body"):
+        return
     lod = d.lod
     d.bx((0, 1.07, -0.05), (0.44, 0.03, 0.46), "AdrasPurple")
     for s in (-1, 1):
@@ -318,10 +365,41 @@ ASSETS = {
 }
 
 
+RIGS = {
+    "DonkeyCart_Melons": cart_pivots,
+    "DonkeyCart_Sacks": cart_pivots,
+    "Donkey_Khurjun": lambda: donkey_pivots(0.0),
+}
+
+
 def build(col, name, lod):
-    d = D(lod=lod, seed=zlib.crc32(name.encode()))
-    ASSETS[name][0](d)
-    return d.finish_obj(f"SM_{name}_LOD{lod}", col)
+    """Корень SM_<name>_LOD<n> (= часть body). Для ишаков — дочерние части с pivot в шарнирах."""
+    if name not in RIGS:
+        d = D(lod=lod, seed=zlib.crc32(name.encode()))
+        ASSETS[name][0](d)
+        return d.finish_obj(f"SM_{name}_LOD{lod}", col)
+    pv = RIGS[name]()
+    objs = {}
+    for part in ["body"] + list(pv):
+        d = D(lod=lod, seed=zlib.crc32(name.encode()))
+        d.part = part
+        ASSETS[name][0](d)
+        ob = d.finish_obj(f"SM_{name}_LOD{lod}" if part == "body" else f"{part}_LOD{lod}", col)
+        objs[part] = ob
+    for part, (p, parent) in pv.items():
+        ob = objs[part]
+        pp = Vector(p)
+        par = Vector((0, 0, 0)) if parent == "body" else Vector(pv[parent][0])
+        ob.data.transform(Matrix.Translation(-L.U(*pp)))
+        ob.parent = objs[parent]
+        ob.location = L.U(*(pp - par))
+    root = objs["body"]
+    root["parts"] = [objs[p] for p in pv]
+    return root
+
+
+def all_objs(root):
+    return [root] + list(root.children_recursive)
 
 
 def stats(names=None):
@@ -329,8 +407,9 @@ def stats(names=None):
     for name in names or ASSETS:
         col = fresh_col("Transport")
         objs = [build(col, name, lod) for lod in range(ASSETS[name][1])]
-        t = [tris(o) for o in objs]
-        my = min(min_y(o) for o in objs)
+        t = [sum(tris(c) for c in all_objs(o)) for o in objs]
+        bpy.context.view_layer.update()
+        my = min(min((c.matrix_world @ v.co).z for c in all_objs(o) for v in c.data.vertices) for o in objs)
         dm = objs[0].dimensions
         print(f"{name:24s} " + " ".join(f"{x:6d}" for x in t) + f"  {my:+.3f}  ({dm.x:.2f},{dm.z:.2f},{dm.y:.2f})")
 
@@ -339,7 +418,7 @@ def export_all(names=None):
     for name in names or ASSETS:
         col = fresh_col("Transport")
         objs = [build(col, name, lod) for lod in range(ASSETS[name][1])]
-        L.export_fbx(objs, os.path.join(OUT_DIR, f"SM_{name}.fbx"))
+        L.export_fbx([c for o in objs for c in all_objs(o)], os.path.join(OUT_DIR, f"SM_{name}.fbx"))
     print("EXPORTED", len(names or ASSETS))
 
 

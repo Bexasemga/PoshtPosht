@@ -9,6 +9,7 @@
                        "Posht.Gameplay.Cart",
                        "Posht.Gameplay.Items",
                        "Posht.Gameplay.NPC",
+                       "Posht.Gameplay.World",
                        "Unity.AI.Navigation",
                        "Posht.UI",
                        "UnityEngine.UI",

@@ -91,6 +91,10 @@ namespace Posht.EditorTools.Generators
             ChorsuWholesaleDresser.Dress(greyboxRoot, art, rep);
 
             SetStatic(art.gameObject);
+            // подвижные упряжки — не статика (иначе static batching «приклеит» меши к месту)
+            foreach (var mover in art.GetComponentsInChildren<Posht.Gameplay.World.DonkeyCartRoute>(true))
+                foreach (var t in mover.GetComponentsInChildren<Transform>(true))
+                    GameObjectUtility.SetStaticEditorFlags(t.gameObject, 0);
             return rep;
         }
 

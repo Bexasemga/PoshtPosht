@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Posht.Gameplay.World;
 using UnityEngine;
 
 namespace Posht.EditorTools.Generators
@@ -142,7 +143,7 @@ namespace Posht.EditorTools.Generators
             Put("Pigeons_Group", new Vector3(60f, 0, 17f), 30);
             Put("Bicycle", new Vector3(103.8f, 0, 22f), 90);
             // транспорт: ишак с арбузами на улице между фруктами и лепёшками, велосипед с нонами у лепёшек
-            Put("DonkeyCart_Melons", new Vector3(86f, 0, 16.5f), 80);
+            Put("DonkeyCart_Melons", new Vector3(86f, 0, 16.5f), 80)?.AddComponent<DonkeyAnimator>();
             Put("Bicycle_Loaded", new Vector3(80f, 0, -23.2f), 90);
         }
 
@@ -196,8 +197,20 @@ namespace Posht.EditorTools.Generators
             Put("Bicycle", c + new Vector3(28f, 0, -22f), 90);
             Put("Moped", c + new Vector3(28f, 0, -19.5f), 90);
             // транспорт поставщиков: ишак с мешками и ишак с хурджунами у будок, мотоцикл с люлькой, грузовой трицикл
-            Put("DonkeyCart_Sacks", c + new Vector3(27.5f, 0, -6f), 0);
-            Put("Donkey_Khurjun", c + new Vector3(27f, 0, 10f), -90);
+            Put("Donkey_Khurjun", c + new Vector3(27f, 0, 10f), -90)?.AddComponent<DonkeyAnimator>();
+            // упряжка с мешками ходит кругом по свободной части двора (вне паллет, будок и грузовиков),
+            // стоит у будок поставщиков и у паллет — «разгружается»
+            var walker = Place("DonkeyCart_Sacks", c + new Vector3(8f, 0, -11f), 90);
+            if (walker != null)
+            {
+                walker.name = "DonkeyCart_Walker";
+                walker.AddComponent<DonkeyAnimator>();
+                walker.AddComponent<DonkeyCartRoute>().Configure(new[]
+                {
+                    c + new Vector3(1f, 0, -11f), c + new Vector3(16f, 0, -11f),
+                    c + new Vector3(16f, 0, -21f), c + new Vector3(1f, 0, -21f),
+                }, new[] { 1, 3 }, new Vector3(0, 0.8f, 0.1f), new Vector3(1.6f, 1.6f, 3.9f));
+            }
             Put("Motorcycle_Sidecar", c + new Vector3(27.5f, 0, -12.5f), 180);
             Put("Trike_Cargo", c + new Vector3(-10f, 0, -20f), 90);
         }
@@ -206,13 +219,21 @@ namespace Posht.EditorTools.Generators
         static Vector3 Dir(float yawDeg) => Quaternion.Euler(0, yawDeg, 0) * Vector3.forward;
         static float Yaw(Vector3 facing) => Mathf.Atan2(facing.x, facing.z) * Mathf.Rad2Deg;
 
-        static void Put(string name, Vector3 pos, float yaw, float sx = 1f)
+        static GameObject Put(string name, Vector3 pos, float yaw, float sx = 1f)
         {
-            var go = ChorsuArtDresser.Place($"{Props}/SM_{name}.fbx", _parent, pos, yaw, _rep);
-            if (go == null) return;
+            var go = Place(name, pos, yaw);
+            if (go == null) return null;
             if (!Mathf.Approximately(sx, 1f)) go.transform.localScale = new Vector3(sx, 1f, 1f);
             if (!NoCollider.Contains(name)) AddBoundsCollider(go);
-            _rep.Props++;
+            return go;
+        }
+
+        /// <summary>Модель без коллайдера (подвижные объекты получают его в рантайме).</summary>
+        static GameObject Place(string name, Vector3 pos, float yaw)
+        {
+            var go = ChorsuArtDresser.Place($"{Props}/SM_{name}.fbx", _parent, pos, yaw, _rep);
+            if (go != null) _rep.Props++;
+            return go;
         }
 
         /// <summary>BoxCollider по габаритам LOD0 в локальных координатах модели.</summary>
