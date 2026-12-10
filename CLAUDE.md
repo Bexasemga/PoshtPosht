@@ -114,3 +114,4 @@ cd "$P/BlenderScripts" && $B -b -P render_previews.py -- scene  # превью (
 - Ишак: `DonkeyBrain` (чистая логика: аллюры, рывок/оценка такта, морковки, обида, доверие) + `DonkeyRide` (Rigidbody, движение, звуки, пыль) + `DonkeyAnimator` (процедурные ноги, событие `Footfall`, уши/голова). Такт = постановка левой задней ноги.
 - Звуки синтезируются в `ProcAudio` (без скачиваний), вибрация — `Haptics.Pulse`.
 - Посадка — `IMountable` (`DonkeyMount`, машина из Ф5), поза верхом — `RiderPose`.
+- Машина (Ф5) — `Riding/Car`: `DriftCharge`/`FakeGearbox` (чистая логика, тесты `CarLogicTests`) + `ArcadeCar` (Rigidbody 1100 кг, 4 SphereCast-подвески, руль = скорость рыскания, дрифт кнопкой «ДРИФТ», сброс при перевороте/застревании) + `CarMount` (выход налево). На полигон её ставит `CarLabSpawner` (кладёт генератор сцены, модель `SM_Minivan.fbx`, стекло `Art/Materials/M_CarGlass.mat`). Шаги автопрогона — `CarSmoke` через `RideSmoke.ExtraSteps`.

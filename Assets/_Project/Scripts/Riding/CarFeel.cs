@@ -39,6 +39,11 @@ namespace Posht.Riding
         [Tooltip("Камера сзади, м"), Range(3f, 12f)] public float camDistance = 5.5f;
         [Tooltip("Камера выше, м"), Range(0.5f, 5f)] public float camHeight = 2.1f;
         [Tooltip("Громкость мотора"), Range(0f, 1f)] public float engineVolume = 0.6f;
+        [Tooltip("1-е лицо: высота глаз, м"), Range(1f, 1.9f)] public float fpEyeHeight = 1.5f;
+        [Tooltip("1-е лицо: глаза вперёд, м"), Range(-0.3f, 0.9f)] public float fpEyeForward = 0.42f;
+        [Header("Помощь")]
+        [Tooltip("Сброс, если перевернулась, с"), Range(0.5f, 5f)] public float flipResetTime = 1.5f;
+        [Tooltip("Сброс, если застряла (газ, стоит), с"), Range(1f, 6f)] public float stuckResetTime = 2.5f;
         [Tooltip("Помощь против заноса"), Range(0f, 1f)] public float stabilityAssist = 0.5f;
     }
 }

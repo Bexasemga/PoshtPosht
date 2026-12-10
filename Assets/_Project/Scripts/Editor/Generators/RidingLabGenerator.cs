@@ -58,6 +58,11 @@ namespace Posht.EditorTools.Generators
             lab.Accent = palette.WallAccent;
             lab.Kerb = palette.Crate;
             lab.Stall = palette.Stall;
+            // Фаза 5: микровэн
+            var car = lab.gameObject.AddComponent<CarLabSpawner>();
+            car.Model = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Art/Models/Environment/Props/SM_Minivan.fbx");
+            car.Glass = CarGlass();
+            if (!car.Model) Debug.LogError("[RidingLab] нет SM_Minivan.fbx");
             if (!lab.PlayerPrefab) Debug.LogError("[RidingLab] нет P_Player.prefab");
             if (!lab.DonkeyModel) Debug.LogError("[RidingLab] нет SM_Donkey_Khurjun.fbx");
 
@@ -65,6 +70,34 @@ namespace Posht.EditorTools.Generators
             ChorsuSceneGenerator.UpdateBuildSettings();
             AssetDatabase.SaveAssets();
             Debug.Log($"[RidingLab] сцена {ChorsuSceneGenerator.RidingLabScenePath}: людей {lab.PeoplePrefabs.Length}, лотков {lab.StallModels.Length}");
+        }
+
+        /// <summary>Прозрачное стекло машины (ассет — чтобы прозрачный вариант шейдера попал в сборку).</summary>
+        static Material CarGlass()
+        {
+            const string path = "Assets/_Project/Art/Materials/M_CarGlass.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (!m)
+            {
+                m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                AssetDatabase.CreateAsset(m, path);
+            }
+            var c = new Color(0.62f, 0.75f, 0.8f, 0.28f);
+            m.SetColor("_BaseColor", c);
+            m.SetFloat("_Surface", 1f);
+            m.SetFloat("_Blend", 0f);
+            m.SetFloat("_Smoothness", 0.92f);
+            m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
+            m.SetFloat("_DstBlendAlpha", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_ZWrite", 0f);
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            m.SetShaderPassEnabled("ShadowCaster", false);
+            EditorUtility.SetDirty(m);
+            return m;
         }
 
         /// <summary>Пресеты ощущений в Resources/Feel — создаются, только если их нет (настройки не затираются).</summary>

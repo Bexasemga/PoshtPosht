@@ -513,6 +513,88 @@ def b_bicycle_loaded(d):
     d.tb((-0.09, 0.8, -0.44), (0.09, 0.8, -0.44), 0.008, 3, "Rope")
 
 
+# ===================================================================== микровэн (езда, Фаза 5)
+# Белый леворульный (как в Узбекистане) микровэн без марки — силуэт «маршрутки»: короткий нос,
+# большое лобовое стекло, сдвижная дверь справа. Части: body, колёса wheel_FL/FR/BL/BR,
+# руль steer (pivot в центре руля, ось руля — VAN_STEER_AXIS), стёкла glass (в Unity — прозрачный материал).
+VAN_W, VAN_L, VAN_R, VAN_ZW, VAN_XW = 1.36, 3.4, 0.27, 1.06, 0.6
+VAN_BELT, VAN_ROOF = 1.02, 1.9
+VAN_STEER = (-0.33, 1.1, 1.12)
+VAN_STEER_AXIS = (0.0, 0.5, -0.866)   # от центра руля к водителю (Unity)
+
+
+def minivan_pivots():
+    pv = {"steer": (VAN_STEER, "body"), "glass": ((0, 1.45, 0), "body")}
+    for zn, z in (("F", VAN_ZW), ("B", -VAN_ZW)):
+        for sn, sx in (("L", -1), ("R", 1)):
+            pv[f"wheel_{zn}{sn}"] = ((sx * VAN_XW, VAN_R, z), "body")
+    return pv
+
+
+def b_minivan(d):
+    lod = d.lod
+    W, Lh = VAN_W, VAN_L / 2
+    body, dark, trim = "Porcelain", "CastIron", "Rubber"
+    if want(d, "body"):
+        d.bx((0, 0.42, 0), (W, 0.1, VAN_L), dark)                                          # пол/днище
+        for s in (-1, 1):
+            d.bx((s * W / 2, 0.73, 0), (0.05, 0.6, VAN_L), body)                           # борта до пояса
+            d.bx((s * (W / 2 + 0.01), 0.44, 0), (0.04, 0.12, VAN_L - 0.2), trim)            # порог
+            for z in (VAN_ZW, -VAN_ZW):
+                d.bx((s * (W / 2 + 0.015), 0.5, z), (0.03, 0.14, 0.72), dark)               # арки
+            d.tb((s * (W / 2 - 0.03), VAN_BELT, Lh - 0.05), (s * (W / 2 - 0.05), VAN_ROOF, Lh - 0.42), 0.035, 4, body)
+            for z in (0.55, -0.5, -Lh + 0.04):
+                d.bx((s * (W / 2 - 0.02), (VAN_BELT + VAN_ROOF) / 2, z), (0.05, VAN_ROOF - VAN_BELT, 0.07), body)
+            d.bx((s * (W / 2 - 0.02), VAN_BELT + 0.02, 0), (0.06, 0.05, VAN_L), body)      # пояс под окнами
+            d.bx((s * (W / 2 - 0.02), VAN_ROOF - 0.04, -0.1), (0.06, 0.06, VAN_L - 0.6), body)
+            d.bx((s * 0.46, 0.84, Lh + 0.03), (0.24, 0.14, 0.02), "ChalkYellow")           # фары
+            d.bx((s * 0.52, 0.86, -Lh - 0.03), (0.14, 0.24, 0.02), "ClothRed")              # фонари
+            if lod == 0:
+                d.bx((s * (W / 2 + 0.07), 1.12, Lh - 0.12), (0.04, 0.12, 0.08), dark)       # зеркала
+                d.tb((s * (W / 2), 1.08, Lh - 0.1), (s * (W / 2 + 0.06), 1.1, Lh - 0.12), 0.01, 3, dark)
+        d.bx((0, 0.73, Lh), (W, 0.6, 0.05), body)                                          # нос
+        d.bx((0, VAN_BELT + 0.02, Lh - 0.02), (W, 0.05, 0.08), body)
+        d.bx((0, 0.73, -Lh), (W, 0.6, 0.05), body)                                         # корма
+        d.bx((0, 0.8, Lh + 0.035), (0.5, 0.16, 0.02), dark)                               # решётка
+        d.bx((0, 0.42, Lh + 0.06), (W + 0.04, 0.14, 0.1), trim)                            # бамперы
+        d.bx((0, 0.42, -Lh - 0.06), (W + 0.04, 0.14, 0.1), trim)
+        d.bx((0, VAN_ROOF, -0.12), (W, 0.06, VAN_L - 0.5), body)                           # крыша
+        if lod == 0:
+            d.bx((W / 2 + 0.012, 0.75, 0.0), (0.01, 0.5, 0.01), dark)                      # шов сдвижной двери
+            d.bx((W / 2 + 0.012, 0.75, 0.62), (0.01, 0.5, 0.01), dark)
+            d.bx((W / 2 + 0.03, 0.82, 0.08), (0.02, 0.03, 0.14), dark)                     # ручка
+            d.bx((0, 0.62, -Lh - 0.035), (0.34, 0.11, 0.01), "Cream")                       # место номера (пустое)
+        # салон: торпедо, сиденья, рулевая колонка
+        d.bx((0, 0.98, Lh - 0.25), (W - 0.1, 0.16, 0.36), trim)                           # торпедо
+        d.bx((-0.33, 1.07, Lh - 0.3), (0.34, 0.05, 0.14), dark)                            # щиток приборов
+        d.tb((-0.33, 0.9, Lh - 0.2), VAN_STEER, 0.025, 5, dark)                            # рулевая колонка
+        for x in (-0.33, 0.33):
+            d.bx((x, 0.62, 0.42), (0.46, 0.12, 0.46), "Leather")                           # сиденье
+            d.bx((x, 0.95, 0.17), (0.46, 0.6, 0.09), "Leather")                            # спинка
+        d.bx((0, 0.62, -0.75), (W - 0.12, 0.12, 0.46), "Leather")                          # задний диван
+        d.bx((0, 0.95, -1.0), (W - 0.12, 0.6, 0.09), "Leather")
+    if want(d, "glass"):
+        d.card([(-W / 2 + 0.03, VAN_BELT + 0.04, Lh - 0.04), (W / 2 - 0.03, VAN_BELT + 0.04, Lh - 0.04),
+                (W / 2 - 0.05, VAN_ROOF - 0.02, Lh - 0.4), (-W / 2 + 0.05, VAN_ROOF - 0.02, Lh - 0.4)], "GlassDark")
+        for s in (-1, 1):
+            for z0, z1 in ((0.6, Lh - 0.45), (-0.45, 0.5), (-Lh + 0.1, -0.55)):
+                x = s * (W / 2 - 0.02)
+                d.card([(x, VAN_BELT + 0.05, z0), (x, VAN_BELT + 0.05, z1), (x, VAN_ROOF - 0.08, z1), (x, VAN_ROOF - 0.08, z0)],
+                       "GlassDark")
+        d.card([(-W / 2 + 0.06, VAN_BELT + 0.05, -Lh - 0.004), (W / 2 - 0.06, VAN_BELT + 0.05, -Lh - 0.004),
+                (W / 2 - 0.06, VAN_ROOF - 0.08, -Lh - 0.004), (-W / 2 + 0.06, VAN_ROOF - 0.08, -Lh - 0.004)], "GlassDark")
+    if want(d, "steer"):
+        ax = Vector(VAN_STEER_AXIS)
+        c = Vector(VAN_STEER)
+        d.tb(c - ax * 0.012, c + ax * 0.012, 0.175, (14, 10)[lod], "Rubber")                # обод (диск)
+        d.tb(c - ax * 0.02, c + ax * 0.02, 0.05, 8, "CastIron")                            # ступица
+        d.bx((VAN_STEER[0], VAN_STEER[1], VAN_STEER[2]), (0.3, 0.03, 0.03), "CastIron")    # спица (видно вращение)
+    for zn, z in (("F", VAN_ZW), ("B", -VAN_ZW)):
+        for sn, sx in (("L", -1), ("R", 1)):
+            if want(d, f"wheel_{zn}{sn}"):
+                d.wheel((sx * VAN_XW, VAN_R, z), VAN_R, 0.17, (14, 9)[lod], "Rubber", "Silver", hub_r=0.13)
+
+
 # ===================================================================== реестр
 ASSETS = {
     "DonkeyCart_Melons": (b_donkey_cart_melons, 2, "donkey"),
@@ -524,6 +606,7 @@ ASSETS = {
     "Motorcycle_Sidecar": (b_motorcycle_sidecar, 2, "moto"),
     "Trike_Cargo": (b_trike_cargo, 2, "moto"),
     "Bicycle_Loaded": (b_bicycle_loaded, 2, "moto"),
+    "Minivan": (b_minivan, 2, "car"),
 }
 
 
@@ -533,6 +616,7 @@ RIGS = {
     "Donkey_Khurjun": lambda: donkey_pivots(0.0),
     "HorseCart_Hay": horse_cart_pivots,
     "Horse_Saddled": lambda: horse_pivots(0.0),
+    "Minivan": minivan_pivots,
 }
 
 
