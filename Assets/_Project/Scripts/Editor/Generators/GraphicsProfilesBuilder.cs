@@ -39,7 +39,8 @@ namespace Posht.EditorTools.Generators
                 lodBias = 1f, far = 450, fogEnd = 420, bloom = true, vignette = true, fps = 0,
                 npcPool = 18, npcMax = 16, npcRadius = 45, npcNear = 25, npcFarHz = 4, npcAnim = 40 },
             new() { tier = GraphicsTier.High, srcAsset = "Assets/Settings/PC_RPAsset.asset", srcRenderer = "Assets/Settings/PC_Renderer.asset",
-                shadowDistance = 80, cascades = 4, shadowRes = 2048, softShadows = true, msaa = 4, renderScale = 1f, hdr = true, ssao = 2, renderingMode = 2,
+                // ночь Ф9: 4 каскада → 2 и 80 → 60 м — проход теней был больше половины draw calls HIGH (2270)
+                shadowDistance = 60, cascades = 2, shadowRes = 2048, softShadows = true, msaa = 4, renderScale = 1f, hdr = true, ssao = 2, renderingMode = 2,
                 lodBias = 1.5f, far = 800, fogEnd = 520, bloom = true, vignette = true, fps = 0,
                 npcPool = 24, npcMax = 22, npcRadius = 55, npcNear = 30, npcFarHz = 6, npcAnim = 999 },
         };

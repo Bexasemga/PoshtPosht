@@ -103,6 +103,7 @@ namespace Posht.EditorTools.Generators
                     foreach (var t in mover.GetComponentsInChildren<Transform>(true))
                         GameObjectUtility.SetStaticEditorFlags(t.gameObject, 0);
             NoShadowsOnTinyParts(art);
+            NoShadowsOnFarLods(art);
             return rep;
         }
 
@@ -113,6 +114,28 @@ namespace Posht.EditorTools.Generators
         {
             foreach (var r in art.GetComponentsInChildren<MeshRenderer>(true))
                 if (r.bounds.size.magnitude < TinyShadowSize) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        /// <summary>
+        /// Ночь Ф9, п.3: у декора и мелочи прилавков (Art_Props, SM_Prop_* в Art_Market) тень только у ближнего LOD0 —
+        /// дальние LOD в проходе теней почти не видны, а на телефоне каждый — лишний draw call на каскад.
+        /// Сами прилавки (SM_Stall_*) тень на LOD1 сохраняют: навесы дают главный рисунок теней в рядах.
+        /// </summary>
+        static void NoShadowsOnFarLods(Transform art)
+        {
+            foreach (var name in new[] { "Art_Props", "Art_Market" })
+            {
+                var root = art.Find(name);
+                if (!root) continue;
+                foreach (var g in root.GetComponentsInChildren<LODGroup>(true))
+                {
+                    if (g.name.StartsWith("SM_Stall_")) continue;
+                    var lods = g.GetLODs();
+                    for (int i = 1; i < lods.Length; i++)
+                        foreach (var r in lods[i].renderers)
+                            if (r) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+            }
         }
 
         // ================================================================= дома
