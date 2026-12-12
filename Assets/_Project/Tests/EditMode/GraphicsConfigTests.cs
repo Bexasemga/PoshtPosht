@@ -27,6 +27,14 @@ namespace Posht.Tests
             var hp = (UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)h.pipeline;
             Assert.Less(lp.shadowDistance, hp.shadowDistance, "тени: LOW короче HIGH");
             Assert.LessOrEqual(lp.renderScale, hp.renderScale);
+            var u = c.ultra;
+            Assert.IsTrue(u && u.pipeline, "ULTRA (ПК)");
+            var up = (UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)u.pipeline;
+            Assert.Less(hp.shadowDistance, up.shadowDistance, "тени: HIGH короче ULTRA");
+            Assert.Greater(up.shadowCascadeCount, hp.shadowCascadeCount);
+            Assert.AreSame(u, c.Get(GraphicsTier.Ultra));
+            Assert.AreEqual(3, GraphicsConfig.TierCount(true), "на телефоне ULTRA нет");
+            Assert.AreEqual(4, GraphicsConfig.TierCount(false));
         }
 
         [Test]

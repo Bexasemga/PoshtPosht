@@ -8,9 +8,9 @@ namespace Posht.Graphics
     /// <summary>
     /// Атмосфера Чорсу поверх освещения: время суток (<see cref="DayCycle"/>), пятна-тени (<see cref="BlobShadows"/>),
     /// пыль в солнечном воздухе вокруг камеры, пар и дым над едой (точки <see cref="AtmosEmitter"/>, включаются только рядом),
-    /// блик солнца в объективе, пятнистый свет под навесами, лужи. Что включено — решает графический профиль:
-    /// LOW — небо, тени облаков, пятна-тени, немного пара; MEDIUM — плюс пыль, блик, рябь в лужах;
-    /// HIGH — плюс объёмный свет и туман, больше частиц. Всё создаёт генератор (ChorsuAtmosphereDresser).
+    /// блик солнца в объективе, лучи солнца, погода (<see cref="Weather"/>: ливень, мокрая земля, лужи). Что включено — решает профиль:
+    /// LOW — небо, тени облаков, пятна-тени, немного пара, редкий дождь; MEDIUM — плюс пыль, блик, рябь, лучи (кроме телефона);
+    /// HIGH — плюс глубина и пена воды, больше частиц; ULTRA — плюс объёмный свет. Всё создаёт генератор (ChorsuAtmosphereDresser).
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class Atmosphere : MonoBehaviour
@@ -20,16 +20,27 @@ namespace Posht.Graphics
         public Material steamMat, smokeMat, dustMat, blobMat;
         public LensFlareComponentSRP sunFlare;
         public AtmosEmitter[] emitters;
+        [Tooltip("Земля, которая темнеет и блестит после дождя (свои материалы M_Ground_*)")]
+        public Renderer[] wetGround;
+        public Material rainMat;
         [Tooltip("Пар и дым живут только ближе этого расстояния до камеры, м")]
         public float emitterRadius = 45f;
 
-        static readonly int Dapple = Shader.PropertyToID("_PoshtDapple");
+        static readonly int WetId = Shader.PropertyToID("_PoshtWet");
+        static readonly int RainId = Shader.PropertyToID("_PoshtRain");
+        static readonly int WaterDepth = Shader.PropertyToID("_PoshtWaterDepth");
+        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        static readonly int SmoothId = Shader.PropertyToID("_Smoothness");
         static readonly int Blob = Shader.PropertyToID("_PoshtBlobStrength");
         static readonly int Puddle = Shader.PropertyToID("_PoshtPuddleQuality");
 
         readonly List<(AtmosEmitter at, ParticleSystem ps)> _live = new();
-        ParticleSystem _dust;
+        ParticleSystem _dust, _rain;
         Camera _cam;
+        System.Func<float> _minutes;
+        MaterialPropertyBlock _mpb;
+        float[] _groundSmooth;
+        float _shaftTier = 1f, _rainRate = 1500f;
         GraphicsTier _tier = GraphicsTier.High;
         float _nextCull;
         int _particleScale = 2;
@@ -37,11 +48,19 @@ namespace Posht.Graphics
         public GraphicsTier Tier => _tier;
         public int ActiveEmitters { get; private set; }
         public ParticleSystem Dust => _dust;
+        public ParticleSystem RainFx => _rain;
+        public Weather Weather { get; } = new();
 
         public void Init(Camera cam, System.Func<float> minutes)
         {
             _cam = cam;
+            _minutes = minutes;
             if (day) day.Init(day.Sun ? day.Sun : RenderSettings.sun, minutes);
+            _mpb = new MaterialPropertyBlock();
+            _groundSmooth = new float[wetGround != null ? wetGround.Length : 0];
+            for (int i = 0; i < _groundSmooth.Length; i++)
+                _groundSmooth[i] = wetGround[i] && wetGround[i].sharedMaterial ? wetGround[i].sharedMaterial.GetFloat(SmoothId) : 0.2f;
+            _rain = BuildRain();
             if (blobs) blobs.Init(blobMat, 1 << Posht.Core.ProjectLayers.Environment, cam);
             foreach (var e in emitters)
                 if (e) _live.Add((e, BuildEmitter(e)));
@@ -55,28 +74,71 @@ namespace Posht.Graphics
         {
             GraphicsProfileService.Changed -= Apply;
             VolumetricLightFeature.RuntimeEnabled = true;
+            SunShaftsFeature.RuntimeEnabled = true;
+            SunShaftsFeature.Strength = 1f;
+            Shader.SetGlobalFloat(WetId, 0f);
+            Shader.SetGlobalFloat(RainId, 0f);
         }
 
         public void Apply(GraphicsProfile p)
         {
             _tier = p ? p.tier : GraphicsTier.High;
-            int t = (int)_tier;
-            Shader.SetGlobalFloat(Dapple, new[] { 0.12f, 0.16f, 0.18f }[t]);
-            Shader.SetGlobalFloat(Blob, new[] { 0.62f, 0.5f, 0.38f }[t]);
+            int t = Mathf.Clamp((int)_tier, 0, 3);
+            bool mobile = Application.isMobilePlatform;
+            Shader.SetGlobalFloat(Blob, new[] { 0.62f, 0.55f, 0.45f, 0.42f }[t]);
             Shader.SetGlobalFloat(Puddle, t >= 1 ? 1f : 0f);
+            Shader.SetGlobalFloat(WaterDepth, t >= 2 ? 1f : 0f); // буфер глубины есть только у HIGH/ULTRA
             _particleScale = t;
-            if (blobs) blobs.MaxDistance = new[] { 25f, 35f, 45f }[t];
-            emitterRadius = new[] { 25f, 40f, 55f }[t];
+            if (blobs) blobs.MaxDistance = new[] { 25f, 35f, 45f, 60f }[t];
+            emitterRadius = new[] { 25f, 40f, 55f, 70f }[t];
             if (sunFlare) sunFlare.enabled = t >= 1;
             if (_dust)
             {
                 var em = _dust.emission;
-                em.rateOverTime = new[] { 0f, 14f, 30f }[t];
+                em.rateOverTime = new[] { 0f, 14f, 30f, 40f }[t];
                 _dust.gameObject.SetActive(t >= 1);
             }
-            VolumetricLightFeature.RuntimeEnabled = t >= 2;
+            _rainRate = new[] { 500f, 1200f, 2500f, 3500f }[t];
+            if (_rain) { var m = _rain.main; m.maxParticles = (int)(_rainRate * 1.1f); }
+            // лучи: на телефоне в MEDIUM выключены (не мерили), объёмный свет — только ULTRA
+            SunShaftsFeature.RuntimeEnabled = t >= 2 || (t == 1 && !mobile);
+            _shaftTier = new[] { 0f, 0.8f, 1f, 1f }[t];
+            VolumetricLightFeature.RuntimeEnabled = t >= 3;
             if (day) day.VolumetricDensity = 1f;
             _nextCull = 0f;
+        }
+
+        /// <summary>Погода → небо, солнце, лучи, лужи, земля, капли (каждый кадр).</summary>
+        void ApplyWeather(Camera cam)
+        {
+            float minutes = _minutes != null ? _minutes() : 455f;
+            Weather.Tick(minutes, Time.deltaTime);
+            float rain = Weather.Rain, wet = Weather.Wet, over = Weather.Overcast;
+            if (day) day.Overcast = over;
+            SunShaftsFeature.Strength = _shaftTier * (1f - over);
+            Shader.SetGlobalFloat(WetId, wet);
+            Shader.SetGlobalFloat(RainId, rain);
+            if (wetGround != null && _mpb != null)
+                for (int i = 0; i < wetGround.Length; i++)
+                {
+                    var r = wetGround[i];
+                    if (!r) continue;
+                    // мокрая земля темнее и блестит, но не зеркало
+                    _mpb.SetColor(BaseColorId, Color.Lerp(Color.white, new Color(0.7f, 0.69f, 0.68f), wet));
+                    _mpb.SetFloat(SmoothId, Mathf.Lerp(_groundSmooth[i], 0.58f, wet));
+                    r.SetPropertyBlock(wet > 0.001f ? _mpb : null);
+                }
+            if (_rain)
+            {
+                bool on = rain > 0.01f;
+                if (on != _rain.gameObject.activeSelf) _rain.gameObject.SetActive(on);
+                if (on)
+                {
+                    _rain.transform.position = cam.transform.position + Vector3.up * 6f + cam.transform.forward * 5f;
+                    var em = _rain.emission;
+                    em.rateOverTime = _rainRate * rain;
+                }
+            }
         }
 
         void Update()
@@ -84,12 +146,13 @@ namespace Posht.Graphics
             var cam = _cam ? _cam : Camera.main;
             if (!cam) return;
             if (_dust) _dust.transform.position = cam.transform.position + cam.transform.forward * 4f;
+            ApplyWeather(cam);
             if (Time.unscaledTime < _nextCull) return;
             _nextCull = Time.unscaledTime + 0.5f;
             var cp = cam.transform.position;
             float r2 = emitterRadius * emitterRadius;
             int active = 0;
-            int budget = new[] { 6, 14, 28 }[_particleScale];
+            int budget = new[] { 6, 14, 28, 36 }[_particleScale];
             foreach (var (at, ps) in _live)
             {
                 if (!ps) continue;
@@ -173,6 +236,47 @@ namespace Posht.Graphics
             r.shadowCastingMode = ShadowCastingMode.Off;
             r.receiveShadows = false;
             r.sortMode = ParticleSystemSortMode.OldestInFront;
+            return ps;
+        }
+
+        /// <summary>Капли — вытянутые штрихи в коробке над камерой (мир, не экран: при повороте не «прилипают»).</summary>
+        ParticleSystem BuildRain()
+        {
+            if (!rainMat) return null;
+            var go = new GameObject("FX_Rain");
+            go.transform.SetParent(transform, false);
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = 0.9f;
+            main.startSpeed = 0f;
+            main.startSize3D = true;
+            main.startSizeX = new ParticleSystem.MinMaxCurve(0.012f, 0.02f);
+            main.startSizeY = new ParticleSystem.MinMaxCurve(0.35f, 0.55f);
+            main.startSizeZ = 1f;
+            main.startColor = new Color(0.78f, 0.84f, 0.9f, 0.38f);
+            main.maxParticles = 2800;
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(26f, 1f, 26f);
+            var vel = ps.velocityOverLifetime;
+            vel.enabled = true;
+            vel.space = ParticleSystemSimulationSpace.World;
+            vel.x = new ParticleSystem.MinMaxCurve(0.6f, 0.9f);
+            vel.y = new ParticleSystem.MinMaxCurve(-12f, -10f);
+            vel.z = new ParticleSystem.MinMaxCurve(0.2f, 0.35f);
+            var em = ps.emission;
+            em.rateOverTime = 0f;
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.sharedMaterial = rainMat;
+            r.renderMode = ParticleSystemRenderMode.Stretch;
+            r.velocityScale = 0.035f;
+            r.lengthScale = 1f;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            go.SetActive(false);
+            ps.Play();
             return ps;
         }
 

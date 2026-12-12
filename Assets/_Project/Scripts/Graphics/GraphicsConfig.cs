@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Posht.Graphics
 {
-    public enum GraphicsStartMode { Auto, Low, Medium, High }
+    public enum GraphicsStartMode { Auto, Low, Medium, High, Ultra }
 
     /// <summary>
     /// Конфигурация графики: три профиля и стартовый режим. Лежит в Resources (PoshtGraphicsConfig),
@@ -16,6 +16,8 @@ namespace Posht.Graphics
         public GraphicsProfile low;
         public GraphicsProfile medium;
         public GraphicsProfile high;
+        [Tooltip("Только ПК: 4 каскада теней, объёмный свет. На телефоне не предлагается.")]
+        public GraphicsProfile ultra;
         public GraphicsStartMode startMode = GraphicsStartMode.Auto;
         [Tooltip("Auto на телефоне: ОЗУ меньше — LOW")]
         public int lowMemoryMb = 3500;
@@ -24,8 +26,12 @@ namespace Posht.Graphics
         {
             GraphicsTier.Low => low,
             GraphicsTier.Medium => medium,
+            GraphicsTier.Ultra => ultra ? ultra : high,
             _ => high,
         };
+
+        /// <summary>Сколько уровней доступно на этой платформе (ULTRA — только ПК).</summary>
+        public static int TierCount(bool mobile) => mobile ? 3 : 4;
 
         public static GraphicsConfig Load() => Resources.Load<GraphicsConfig>(ResourcePath);
 

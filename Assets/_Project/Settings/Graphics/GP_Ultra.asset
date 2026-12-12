@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 04ea202e7b4334a268b26d8343392912, type: 3}
+  m_Name: GP_Ultra
+  m_EditorClassIdentifier: Posht.Graphics::Posht.Graphics.GraphicsProfile
+  tier: 3
+  pipeline: {fileID: 11400000, guid: caab0c374af05466e8b722298ff24a7c, type: 2}
+  lodBias: 2.2
+  cameraFar: 1000
+  fogEnd: 640
+  bloom: 1
+  vignette: 1
+  targetFrameRate: 0
+  npcPoolSize: 28
+  npcMaxActive: 26
+  npcActiveRadius: 65
+  npcNearLogicRadius: 34
+  npcFarLogicHz: 8
+  npcAnimatorDistance: 999

@@ -25,12 +25,13 @@ namespace Posht.Graphics
         /// <summary>Стартовый уровень: выбор игрока → режим конфига → Auto.</summary>
         public static GraphicsTier StartTier(GraphicsConfig config)
         {
-            if (PlayerPrefs.HasKey(PrefsKey)) return (GraphicsTier)Mathf.Clamp(PlayerPrefs.GetInt(PrefsKey), 0, 2);
+            if (PlayerPrefs.HasKey(PrefsKey)) return (GraphicsTier)Mathf.Clamp(PlayerPrefs.GetInt(PrefsKey), 0, GraphicsConfig.TierCount(Application.isMobilePlatform) - 1);
             return config.startMode switch
             {
                 GraphicsStartMode.Low => GraphicsTier.Low,
                 GraphicsStartMode.Medium => GraphicsTier.Medium,
                 GraphicsStartMode.High => GraphicsTier.High,
+                GraphicsStartMode.Ultra => Application.isMobilePlatform ? GraphicsTier.High : GraphicsTier.Ultra,
                 _ => config.AutoTier(Application.isMobilePlatform, SystemInfo.systemMemorySize),
             };
         }

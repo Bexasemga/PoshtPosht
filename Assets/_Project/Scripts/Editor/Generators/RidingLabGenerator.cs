@@ -88,12 +88,17 @@ namespace Posht.EditorTools.Generators
                 m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
                 AssetDatabase.CreateAsset(m, path);
             }
-            var c = new Color(0.62f, 0.75f, 0.8f, 0.28f);
+            // графика по ТЗ: тонированное стекло с премультиплицированной альфой — отражение неба и блик солнца
+            // остаются яркими, а сквозь стекло виден салон (раньше прозрачное стекло было почти невидимым)
+            var c = new Color(0.22f, 0.3f, 0.34f, 0.42f);
             m.SetColor("_BaseColor", c);
             m.SetFloat("_Surface", 1f);
-            m.SetFloat("_Blend", 0f);
-            m.SetFloat("_Smoothness", 0.92f);
-            m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            m.SetFloat("_Blend", 1f);
+            m.SetFloat("_Smoothness", 0.95f);
+            m.SetFloat("_SpecularHighlights", 1f);
+            m.SetFloat("_EnvironmentReflections", 1f);
+            m.EnableKeyword("_ALPHAPREMULTIPLY_ON");
+            m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.One);
             m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
             m.SetFloat("_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
             m.SetFloat("_DstBlendAlpha", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);

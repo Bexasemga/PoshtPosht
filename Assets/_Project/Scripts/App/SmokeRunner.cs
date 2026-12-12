@@ -87,7 +87,9 @@ namespace Posht.App
             var rows = new List<string>();
             var perfRows = new List<string>();
             using var stats = new PerfStats();
-            foreach (var tier in new[] { GraphicsTier.Low, GraphicsTier.Medium, GraphicsTier.High })
+            var tiers = Application.isMobilePlatform ? new[] { GraphicsTier.Low, GraphicsTier.Medium, GraphicsTier.High }
+                : new[] { GraphicsTier.Low, GraphicsTier.Medium, GraphicsTier.High, GraphicsTier.Ultra };
+            foreach (var tier in tiers)
             {
                 var p = config ? config.Get(tier) : null;
                 if (p) GraphicsProfileService.Apply(p);
@@ -125,6 +127,11 @@ namespace Posht.App
 
             // Вернуть профиль запуска (не оставлять принудительный выбор)
             GraphicsProfileService.ApplyStart();
+
+            // Графика по ТЗ: погода — ливень принудительно (на старте всегда ясно), кадр и замер, затем снова сухо
+            var weather = new StringBuilder("\n## Погода (дождь)\n\n");
+            bool weatherOk = true;
+            yield return WeatherSteps(installer, weather, ok => weatherOk &= ok);
 
             // Фаза 7: транспорт на базаре — ишак вдоль фруктовых рядов, микровэн по улице у оптовки
             var ride = new StringBuilder();
@@ -181,9 +188,34 @@ namespace Posht.App
             _report.AppendLine("## Торг, толпа, дыни (ночь Ф9)");
             _report.AppendLine();
             _report.Append(lively);
+            _report.Append(weather);
 
-            bool ok = pink == 0 && _errors.Count == 0 && harnessed && travelled > 5f && melonsEnd >= melonsStart - 2 && rideOk && ordersOk && trafficOk && livelyOk;
+            bool ok = pink == 0 && _errors.Count == 0 && harnessed && travelled > 5f && melonsEnd >= melonsStart - 2 && rideOk && ordersOk && trafficOk && livelyOk && weatherOk;
             Finish(ok, ok ? "всё в порядке" : "есть проблемы — см. отчёт");
+        }
+
+        // ------------------------------------------------------------ графика по ТЗ: погода
+        IEnumerator WeatherSteps(ChorsuSceneInstaller installer, StringBuilder r, System.Action<bool> result)
+        {
+            void Check(bool ok, string what) { r.AppendLine($"- {(ok ? "✅" : "❌")} {what}"); if (!ok) result(false); Log($"weather {(ok ? "OK" : "FAIL")} {what}"); }
+            var atm = installer.Atmosphere;
+            Check(atm, "атмосфера на месте");
+            if (!atm) yield break;
+            var w = atm.Weather;
+            Check(w.Rain == 0f && w.Wet == 0f, $"старт ясный и сухой (дождь {w.Rain:0.00}, мокро {w.Wet:0.00})");
+            w.Snap(true);
+            yield return new WaitForSeconds(1.5f);
+            var frames = new List<float>();
+            for (float t = 0; t < 2f; t += Time.unscaledDeltaTime) { yield return null; frames.Add(Time.unscaledDeltaTime * 1000f); }
+            int drops = atm.RainFx ? atm.RainFx.particleCount : 0;
+            Check(drops > 50, $"ливень: капель {drops}, мокро {w.Wet:0.00}, кадр {frames.Average():0.0} мс ({GraphicsProfileService.Current?.tier})");
+            ScreenCapture.CaptureScreenshot(Path.Combine(Application.persistentDataPath, "smoke_rain.png"));
+            yield return null;
+            w.Snap(false);
+            w.Forced = null;
+            yield return new WaitForSeconds(0.3f);
+            Check(atm.RainFx == null || !atm.RainFx.gameObject.activeSelf, "дождь выключился");
+            r.AppendLine("\nСкриншот: smoke_rain.png");
         }
 
         // ------------------------------------------------------------ ночь Ф9: машины на улицах

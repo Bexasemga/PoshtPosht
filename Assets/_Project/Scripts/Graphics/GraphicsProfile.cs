@@ -3,7 +3,7 @@ using UnityEngine.Rendering;
 
 namespace Posht.Graphics
 {
-    public enum GraphicsTier { Low = 0, Medium = 1, High = 2 }
+    public enum GraphicsTier { Low = 0, Medium = 1, High = 2, Ultra = 3 }
 
     /// <summary>
     /// Графический профиль (бриф, раздел 13). Тени, MSAA, масштаб рендера и SSAO живут в своём URP-ассете профиля

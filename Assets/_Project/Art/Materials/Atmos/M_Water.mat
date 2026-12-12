@@ -7,8 +7,8 @@ Material:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: M_Dapple
-  m_Shader: {fileID: 4800000, guid: 6d5e08b04212f49a5b1073a56193282e, type: 3}
+  m_Name: M_Water
+  m_Shader: {fileID: 4800000, guid: 81cf93a674f67410bbe2d2abe5fc7efb, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -23,12 +23,18 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
-    - _MainTex:
-        m_Texture: {fileID: 2800000, guid: bb320d7500c81430dac026ce3cccd993, type: 3}
+    - _Noise:
+        m_Texture: {fileID: 2800000, guid: 3f518dd1cff3a4f4a823d210a61a98bf, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
-    m_Floats: []
-    m_Colors: []
+    m_Floats:
+    - _DepthMeters: 0.14
+    - _WaveHeight: 0.006
+    m_Colors:
+    - _Deep: {r: 0.059999965, g: 0.29999998, b: 0.35999998, a: 1}
+    - _Flow: {r: 0, g: 0.35, b: 0, a: 0}
+    - _Foam: {r: 0.92, g: 0.96, b: 0.94, a: 1}
+    - _Shallow: {r: 0.29999998, g: 0.7, b: 0.65999997, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

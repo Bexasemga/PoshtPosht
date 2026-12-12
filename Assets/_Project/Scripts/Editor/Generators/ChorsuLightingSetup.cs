@@ -101,9 +101,10 @@ namespace Posht.EditorTools.Generators
         {
             // Трёхцветный ambient считается сразу (без запекания): голубое небо сверху, тёплый песок от земли
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.66f, 0.74f, 0.88f);
-            RenderSettings.ambientEquatorColor = new Color(0.86f, 0.77f, 0.66f);
-            RenderSettings.ambientGroundColor = new Color(0.48f, 0.40f, 0.32f);
+            // ниже и холоднее, чем раньше: тени должны держать объём, а не заливаться тёплым светом
+            RenderSettings.ambientSkyColor = new Color(0.44f, 0.54f, 0.76f);
+            RenderSettings.ambientEquatorColor = new Color(0.54f, 0.52f, 0.5f);
+            RenderSettings.ambientGroundColor = new Color(0.33f, 0.27f, 0.22f);
         }
 
         // ------------------------------------------------------------------ воздушная перспектива
@@ -111,9 +112,9 @@ namespace Posht.EditorTools.Generators
         {
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = new Color(0.82f, 0.83f, 0.85f); // утренняя дымка: светлая, чуть голубоватая
-            RenderSettings.fogStartDistance = 45f;
-            RenderSettings.fogEndDistance = 520f;
+            RenderSettings.fogColor = new Color(0.62f, 0.72f, 0.84f); // цвет горизонта, а не серая пелена
+            RenderSettings.fogStartDistance = 75f;
+            RenderSettings.fogEndDistance = 560f;
         }
 
         // ------------------------------------------------------------------ постобработка
@@ -136,24 +137,30 @@ namespace Posht.EditorTools.Generators
             tone.mode.Override(TonemappingMode.Neutral);
 
             var color = Add<ColorAdjustments>(profile);
-            color.postExposure.Override(0.15f);
-            color.contrast.Override(6f);
-            color.saturation.Override(5f);
+            color.postExposure.Override(0.1f);
+            color.contrast.Override(14f);
+            color.saturation.Override(14f);
 
             var wb = Add<WhiteBalance>(profile);
-            wb.temperature.Override(5f);
+            wb.temperature.Override(4f);
             wb.tint.Override(0f);
 
+            // холодные тени, тёплые света — объём без «грязи»
+            var smh = Add<ShadowsMidtonesHighlights>(profile);
+            smh.shadows.Override(new Vector4(0.94f, 0.98f, 1.08f, -0.02f));
+            smh.midtones.Override(new Vector4(1f, 1f, 1f, 0f));
+            smh.highlights.Override(new Vector4(1.05f, 1.01f, 0.95f, 0f));
+
             var bloom = Add<Bloom>(profile);
-            bloom.threshold.Override(1.05f);
-            bloom.intensity.Override(0.3f);
+            bloom.threshold.Override(1.0f);
+            bloom.intensity.Override(0.35f);
             bloom.scatter.Override(0.6f);
             bloom.highQualityFiltering.Override(false);
             bloom.downscale.Override(BloomDownscaleMode.Quarter);
             bloom.maxIterations.Override(4);
 
             var vignette = Add<Vignette>(profile);
-            vignette.intensity.Override(0.18f);
+            vignette.intensity.Override(0.2f);
             vignette.smoothness.Override(0.45f);
             vignette.color.Override(new Color(0.2f, 0.12f, 0.06f));
 

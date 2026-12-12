@@ -72,8 +72,9 @@ namespace Posht.EditorTools.Art
 
                 ColorUtility.TryParseHtmlString(e.hex, out var c);
                 m.SetColor("_BaseColor", c);
-                m.SetFloat("_Smoothness", Mathf.Clamp01(1f - e.roughness) * 0.8f);
-                m.SetFloat("_Metallic", e.metallic);
+                Surface(e, out float smooth, out float metal);
+                m.SetFloat("_Smoothness", smooth);
+                m.SetFloat("_Metallic", metal);
                 m.enableInstancing = true;
                 if (e.emission > 0)
                 {
@@ -102,6 +103,32 @@ namespace Posht.EditorTools.Art
         /// поэтому многоцветный меш рисуется одним материалом M_PAL_Atlas (1 draw call вместо N).
         /// Albedo (sRGB) + MetallicGloss (linear: R = metallic, A = smoothness). Без сжатия и мипов — цвета не смешиваются.
         /// </summary>
+        /// <summary>
+        /// Стилизованный PBR (графика по ТЗ): по умолчанию матово, как было ((1 − roughness) × 0.8).
+        /// Свои значения только у того, что должно читаться материалом: металл и медь блестят, чугун — тускло,
+        /// стекло и фары — гладкие, пластик машин — полуматовый. Остальное не глянцевое, иначе «всё как мокрое».
+        /// </summary>
+        static void Surface(Entry e, out float smooth, out float metal)
+        {
+            smooth = Mathf.Clamp01(1f - e.roughness) * 0.8f;
+            metal = e.metallic;
+            switch (e.key)
+            {
+                case "Metal": smooth = 0.58f; metal = 0.85f; break;
+                case "Silver": smooth = 0.7f; metal = 0.95f; break;
+                case "Gold": smooth = 0.66f; metal = 0.9f; break;
+                case "Copper": smooth = 0.6f; metal = 0.85f; break;
+                case "CastIron": smooth = 0.32f; metal = 0.6f; break;
+                case "GlassDark": smooth = 0.9f; metal = 0.1f; break;
+                case "LensClear": smooth = 0.92f; metal = 0.1f; break;
+                case "LensRed": case "LensAmber": smooth = 0.85f; break;
+                case "PianoBlack": smooth = 0.82f; break;
+                case "CarPlastic": smooth = 0.3f; break;
+                case "Glint": smooth = 0.9f; break;
+                case "AryqWater": smooth = 0.9f; break;
+            }
+        }
+
         static void BuildAtlas(Root root, Shader shader)
         {
             var a = root.atlas;
@@ -111,7 +138,8 @@ namespace Posht.EditorTools.Art
             {
                 var e = root.colors[i];
                 ColorUtility.TryParseHtmlString(e.hex, out var c);
-                var mc = new Color(e.metallic, 0, 0, Mathf.Clamp01(1f - e.roughness) * 0.8f);
+                Surface(e, out float smooth, out float metal);
+                var mc = new Color(metal, 0, 0, smooth);
                 int cx = (i % a.cols) * a.cell, cy = a.height - (i / a.cols + 1) * a.cell;
                 for (int y = cy; y < cy + a.cell; y++)
                 for (int x = cx; x < cx + a.cell; x++)

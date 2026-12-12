@@ -40,9 +40,15 @@ namespace Posht.EditorTools.Generators
                 npcPool = 18, npcMax = 16, npcRadius = 45, npcNear = 25, npcFarHz = 4, npcAnim = 40 },
             new() { tier = GraphicsTier.High, srcAsset = "Assets/Settings/PC_RPAsset.asset", srcRenderer = "Assets/Settings/PC_Renderer.asset",
                 // ночь Ф9: 4 каскада → 2 и 80 → 60 м — проход теней был больше половины draw calls HIGH (2270)
-                shadowDistance = 60, cascades = 2, shadowRes = 2048, softShadows = true, msaa = 4, renderScale = 1f, hdr = true, ssao = 2, renderingMode = 2,
-                lodBias = 1.5f, far = 800, fogEnd = 520, bloom = true, vignette = true, fps = 0,
+                // графика по ТЗ: 60 → 70 м, каскады те же (2), карта 2048
+                shadowDistance = 70, cascades = 2, shadowRes = 2048, softShadows = true, msaa = 4, renderScale = 1f, hdr = true, ssao = 2, renderingMode = 2,
+                lodBias = 1.5f, far = 800, fogEnd = 560, bloom = true, vignette = true, fps = 0,
                 npcPool = 24, npcMax = 22, npcRadius = 55, npcNear = 30, npcFarHz = 6, npcAnim = 999 },
+            // ULTRA — только ПК (на Android/iOS уровень исключён): 4 каскада 4096 до 110 м, объёмный свет, дальние LOD
+            new() { tier = GraphicsTier.Ultra, srcAsset = "Assets/Settings/PC_RPAsset.asset", srcRenderer = "Assets/Settings/PC_Renderer.asset",
+                shadowDistance = 110, cascades = 4, shadowRes = 4096, softShadows = true, msaa = 4, renderScale = 1f, hdr = true, ssao = 2, renderingMode = 2,
+                lodBias = 2.2f, far = 1000, fogEnd = 640, bloom = true, vignette = true, fps = 0,
+                npcPool = 28, npcMax = 26, npcRadius = 65, npcNear = 34, npcFarHz = 8, npcAnim = 999 },
         };
 
         [MenuItem("Tools/Posht/Build Graphics Profiles")]
@@ -52,7 +58,7 @@ namespace Posht.EditorTools.Generators
             GreyboxPalette.EnsureFolder("Assets/_Project/Resources");
             var pcRenderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>("Assets/Settings/PC_Renderer.asset");
 
-            var profiles = new GraphicsProfile[3];
+            var profiles = new GraphicsProfile[Specs.Length];
             foreach (var s in Specs)
             {
                 string name = s.tier.ToString();
@@ -67,6 +73,11 @@ namespace Posht.EditorTools.Generators
                 so.FindProperty("m_ShadowDistance").floatValue = s.shadowDistance;
                 so.FindProperty("m_ShadowCascadeCount").intValue = s.cascades;
                 so.FindProperty("m_MainLightShadowmapResolution").intValue = s.shadowRes;
+                if (s.cascades == 4)
+                {
+                    so.FindProperty("m_Cascade4Split").vector3Value = new Vector3(0.07f, 0.2f, 0.47f);
+                }
+                if (s.softShadows) so.FindProperty("m_SoftShadowQuality").intValue = s.tier >= GraphicsTier.High ? 3 : 1;
                 so.FindProperty("m_SoftShadowsSupported").boolValue = s.softShadows;
                 so.FindProperty("m_MSAA").intValue = s.msaa;
                 so.FindProperty("m_RenderScale").floatValue = s.renderScale;
@@ -117,9 +128,10 @@ namespace Posht.EditorTools.Generators
             config.low = profiles[0];
             config.medium = profiles[1];
             config.high = profiles[2];
+            config.ultra = profiles[3];
             EditorUtility.SetDirty(config);
             AssetDatabase.SaveAssets();
-            Debug.Log("[GraphicsProfilesBuilder] LOW / MEDIUM / HIGH готовы: " + ConfigPath);
+            Debug.Log("[GraphicsProfilesBuilder] LOW / MEDIUM / HIGH / ULTRA готовы: " + ConfigPath);
             return config;
         }
 
@@ -139,7 +151,7 @@ namespace Posht.EditorTools.Generators
             AssetDatabase.SaveAssets();
         }
 
-        public static readonly string[] LevelNames = { "Low", "Medium", "High" };
+        public static readonly string[] LevelNames = { "Low", "Medium", "High", "Ultra" };
 
         /// <summary>
         /// Уровни качества Low/Medium/High с URP_Low/Medium/High для всех платформ.
@@ -161,7 +173,14 @@ namespace Posht.EditorTools.Generators
                 var e = levels.GetArrayElementAtIndex(i);
                 e.FindPropertyRelative("name").stringValue = LevelNames[i];
                 e.FindPropertyRelative("customRenderPipeline").objectReferenceValue = profiles[i].pipeline;
-                e.FindPropertyRelative("excludedTargetPlatforms").ClearArray();
+                var ex = e.FindPropertyRelative("excludedTargetPlatforms");
+                ex.ClearArray();
+                if (i == 3) // ULTRA — не для телефонов: и шейдеры его пайплайна в APK не тянем
+                    foreach (var platform in new[] { "Android", "iPhone" })
+                    {
+                        ex.InsertArrayElementAtIndex(ex.arraySize);
+                        ex.GetArrayElementAtIndex(ex.arraySize - 1).stringValue = platform;
+                    }
             }
             so.FindProperty("m_CurrentQuality").intValue = 2;
             var map = so.FindProperty("m_PerPlatformDefaultQuality");

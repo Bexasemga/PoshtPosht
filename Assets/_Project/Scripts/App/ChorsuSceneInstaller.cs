@@ -155,13 +155,13 @@ namespace Posht.App
             npcDirector.ApplyBudget(p.npcPoolSize, p.npcMaxActive, p.npcActiveRadius, p.npcNearLogicRadius, p.npcFarLogicHz, p.npcAnimatorDistance);
         }
 
-        /// <summary>F6 или касание инфо-строки HUD — следующий графический профиль (LOW → MEDIUM → HIGH), выбор запоминается.</summary>
+        /// <summary>F6 или касание инфо-строки HUD — следующий графический профиль (LOW → MEDIUM → HIGH → ULTRA на ПК), выбор запоминается.</summary>
         public void CycleGraphics()
         {
             var config = GraphicsConfig.Load();
             if (!config) return;
             var tier = GraphicsProfileService.Current ? GraphicsProfileService.Current.tier : GraphicsTier.High;
-            var next = config.Get((GraphicsTier)(((int)tier + 1) % 3));
+            var next = config.Get((GraphicsTier)(((int)tier + 1) % GraphicsConfig.TierCount(Application.isMobilePlatform)));
             ApplyCrowdBudget(GraphicsProfileService.Apply(next, remember: true));
             _events?.Publish(new HintMessage($"Графика: {next.tier.ToString().ToUpperInvariant()}"));
         }
@@ -170,6 +170,13 @@ namespace Posht.App
         {
             var kb = UnityEngine.InputSystem.Keyboard.current;
             if (kb != null && kb.f6Key.wasPressedThisFrame) CycleGraphics();
+            // F7 — ливень вкл/выкл (отладка погоды), повторно — снова по расписанию (тучи уходят, земля сохнет)
+            if (kb != null && kb.f7Key.wasPressedThisFrame && atmosphere)
+            {
+                var w = atmosphere.Weather;
+                w.Forced = w.Forced == true ? (bool?)null : true;
+                _events?.Publish(new HintMessage(w.Forced == true ? "Погода: ливень" : "Погода: по расписанию"));
+            }
         }
     }
 }

@@ -16,7 +16,7 @@ MonoBehaviour:
   pipeline: {fileID: 11400000, guid: d0289dad3e04146038d938e98347fee9, type: 2}
   lodBias: 1.5
   cameraFar: 800
-  fogEnd: 520
+  fogEnd: 560
   bloom: 1
   vignette: 1
   targetFrameRate: 0

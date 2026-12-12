@@ -55,7 +55,7 @@ namespace Posht.Tests
             var player = Object.FindAnyObjectByType<Posht.Gameplay.Player.PlayerMotor>().transform;
 
             var results = new List<Result>();
-            foreach (var tier in new[] { GraphicsTier.Low, GraphicsTier.Medium, GraphicsTier.High })
+            foreach (var tier in new[] { GraphicsTier.Low, GraphicsTier.Medium, GraphicsTier.High, GraphicsTier.Ultra })
             {
                 var p = GraphicsProfileService.Apply(config.Get(tier));
                 director.ApplyBudget(p.npcPoolSize, p.npcMaxActive, p.npcActiveRadius, p.npcNearLogicRadius, p.npcFarLogicHz, p.npcAnimatorDistance);

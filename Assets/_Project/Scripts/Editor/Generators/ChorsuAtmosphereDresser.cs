@@ -32,7 +32,6 @@ namespace Posht.EditorTools.Generators
             var cookie = Tex("T_CloudCookie", 256, CloudCookie, linear: true);
             var puff = Tex("T_Puff", 128, Puff, linear: false, alpha: true, clamp: true);
             var dot = Tex("T_Dot", 32, Dot, linear: false, alpha: true, clamp: true);
-            var dapple = Tex("T_Dapple", 256, DappleSpots, linear: true);
 
             var sky = Mat("M_SkyClouds", "SkyClouds.shader");
             sky.SetTexture("_CloudNoise", noise);
@@ -40,8 +39,6 @@ namespace Posht.EditorTools.Generators
 
             var blob = Mat("M_BlobShadow", "BlobShadow.shader");
             blob.enableInstancing = true;
-            var dappleMat = Mat("M_Dapple", "Dapple.shader");
-            dappleMat.SetTexture("_MainTex", dapple);
             var puddle = Mat("M_Puddle", "Puddle.shader");
             puddle.SetTexture("_Noise", noise);
             var steam = Mat("M_Steam", "SoftParticle.shader");
@@ -50,6 +47,8 @@ namespace Posht.EditorTools.Generators
             smoke.SetTexture("_MainTex", puff); smoke.SetFloat("_SrcBlend", 5); smoke.SetFloat("_DstBlend", 10); smoke.SetFloat("_Lit", 0.5f);
             var dust = Mat("M_SunDust", "SoftParticle.shader");
             dust.SetTexture("_MainTex", dot); dust.SetFloat("_SrcBlend", 1); dust.SetFloat("_DstBlend", 1); dust.SetFloat("_SunBoost", 5f); dust.SetFloat("_Lit", 1f);
+            var rain = Mat("M_Rain", "SoftParticle.shader");
+            rain.SetTexture("_MainTex", dot); rain.SetFloat("_SrcBlend", 5); rain.SetFloat("_DstBlend", 10); rain.SetFloat("_Lit", 0.6f);
 
             // солнце: тени облаков + блик в объективе
             var sun = RenderSettings.sun;
@@ -70,7 +69,7 @@ namespace Posht.EditorTools.Generators
                 flare.attenuationByLightShape = false;
                 EditorUtility.SetDirty(sun.gameObject);
             }
-            VolumetricInRenderer();
+            RendererFeatures();
 
             // корень атмосферы
             var go = GameObject.Find("[Atmosphere]") ?? new GameObject("[Atmosphere]");
@@ -86,7 +85,12 @@ namespace Posht.EditorTools.Generators
 
             var emitters = PlaceEmitters(root, go.transform);
             atm.emitters = emitters.ToArray();
-            int dapples = BuildDapples(root, go.transform, dappleMat);
+            atm.rainMat = rain;
+            int ground = DressGround(root, atm);
+            var water = Mat("M_Water", "Water.shader");
+            water.SetTexture("_Noise", noise);
+            int waters = BuildWater(root, go.transform, water);
+            int lods = LodCrossFade(root);
             int puddles = BuildPuddles(root, go.transform, puddle);
 
             // installer получает ссылку (композиционный корень раздаёт зависимости)
@@ -99,7 +103,7 @@ namespace Posht.EditorTools.Generators
             }
             EditorUtility.SetDirty(atm);
             AssetDatabase.SaveAssets();
-            return $"атмосфера: частиц {emitters.Count}, пятен света {dapples}, луж {puddles}";
+            return $"атмосфера: частиц {emitters.Count}, земля {ground}, воды {waters}, луж {puddles}, LOD с плавным переходом {lods}";
         }
 
         // ------------------------------------------------------------------ частицы над едой
@@ -135,62 +139,6 @@ namespace Posht.EditorTools.Generators
                 else if (n.StartsWith("SM_Cafe_Chaikhana")) Put(t, new Vector3(0.6f, 1.1f, -1.2f), AtmosEmitter.Kind.Tea, 0.25f);
             }
             return list;
-        }
-
-        // ------------------------------------------------------------------ пятнистый свет
-        /// <summary>Квады под навесами оптовки, зонтами, айванами и деревьями — один меш, один материал.</summary>
-        static int BuildDapples(GameObject root, Transform parent, Material mat)
-        {
-            var old = parent.Find("Dapples");
-            if (old) Object.DestroyImmediate(old.gameObject);
-            var verts = new List<Vector3>(); var uv = new List<Vector2>(); var uv2 = new List<Vector2>();
-            var cols = new List<Color>(); var tris = new List<int>();
-            int count = 0;
-
-            void Quad(Vector3 c, float sx, float sz, float yaw, float height, Color tint)
-            {
-                // земля под квадом
-                if (Physics.Raycast(c + Vector3.up * 0.6f, Vector3.down, out var hit, 2f, 1 << 12, QueryTriggerInteraction.Ignore)) c.y = hit.point.y;
-                var r = Quaternion.Euler(0, yaw, 0);
-                int b = verts.Count;
-                for (int i = 0; i < 4; i++)
-                {
-                    float x = (i & 1) == 0 ? -0.5f : 0.5f, z = (i & 2) == 0 ? -0.5f : 0.5f;
-                    verts.Add(c + r * new Vector3(x * sx, 0.02f, z * sz));
-                    uv.Add(new Vector2(x + 0.5f, z + 0.5f));
-                    uv2.Add(new Vector2(height, 0));
-                    cols.Add(tint);
-                }
-                tris.AddRange(new[] { b, b + 2, b + 1, b + 2, b + 3, b + 1 });
-                count++;
-            }
-
-            foreach (var t in root.GetComponentsInChildren<Transform>(true))
-            {
-                if (!t.gameObject.activeInHierarchy) continue;
-                string n = t.name;
-                var p = t.position;
-                float yaw = t.eulerAngles.y;
-                if (n.StartsWith("SM_WCanopy_")) Quad(p, 5.5f, 4.5f, yaw, 2.8f, new Color(1f, 0.9f, 0.75f, 0.55f));
-                else if (n.StartsWith("SM_Umbrella_")) Quad(p, 2.6f, 2.6f, yaw, 2.2f, new Color(1f, 0.8f, 0.7f, 0.5f));
-                else if (n.StartsWith("SM_Aivan")) Quad(p, 4.5f, 4.5f, yaw, 2.6f, new Color(0.85f, 1f, 0.7f, 0.9f));
-                else if (n.StartsWith("SM_Tree")) Quad(p, 5f, 5f, yaw, 3.5f, new Color(0.9f, 1f, 0.75f, 0.85f));
-            }
-            if (count == 0) return 0;
-            var mesh = new Mesh { name = "Dapples", indexFormat = verts.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
-            mesh.SetVertices(verts); mesh.SetUVs(0, uv); mesh.SetUVs(1, uv2); mesh.SetColors(cols); mesh.SetTriangles(tris, 0);
-            mesh.RecalculateNormals();
-            var b2 = mesh.bounds; b2.Expand(new Vector3(20f, 2f, 20f)); mesh.bounds = b2; // сдвиг вдоль солнца в шейдере
-            var path = "Assets/_Project/Art/Generated/M_Dapples.asset";
-            SaveMesh(mesh, path);
-            var go = new GameObject("Dapples", typeof(MeshFilter), typeof(MeshRenderer));
-            go.transform.SetParent(parent, false);
-            go.GetComponent<MeshFilter>().sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
-            var mr = go.GetComponent<MeshRenderer>();
-            mr.sharedMaterial = mat;
-            mr.shadowCastingMode = ShadowCastingMode.Off;
-            mr.receiveShadows = false;
-            return count;
         }
 
         // ------------------------------------------------------------------ лужи
@@ -260,33 +208,296 @@ namespace Posht.EditorTools.Generators
             return m;
         }
 
-        // ------------------------------------------------------------------ объёмный свет в HIGH
-        static void VolumetricInRenderer()
+        // ------------------------------------------------------------------ фичи рендереров
+        /// <summary>
+        /// Лучи солнца (экранные) — MEDIUM/HIGH/ULTRA; объёмный свет (дорогой марш по теням) — только ULTRA.
+        /// Перезапуск снимает фичи там, где их быть не должно (раньше объёмный свет жил в HIGH).
+        /// </summary>
+        static void RendererFeatures()
         {
-            var data = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(GraphicsProfilesBuilder.Folder + "/Renderer_High.asset");
-            if (!data) { Debug.LogWarning("[Atmosphere] нет Renderer_High"); return; }
-            var f = data.rendererFeatures.OfType<VolumetricLightFeature>().FirstOrDefault();
+            var shafts = AssetDatabase.LoadAssetAtPath<Shader>(ShaderFolder + "/SunShafts.shader");
+            var vol = AssetDatabase.LoadAssetAtPath<Shader>(ShaderFolder + "/VolumetricLight.shader");
+            foreach (var tier in new[] { "Low", "Medium", "High", "Ultra" })
+            {
+                var data = AssetDatabase.LoadAssetAtPath<UniversalRendererData>($"{GraphicsProfilesBuilder.Folder}/Renderer_{tier}.asset");
+                if (!data) { Debug.LogWarning($"[Atmosphere] нет Renderer_{tier}"); continue; }
+                if (tier == "Low") Remove<SunShaftsFeature>(data);
+                else
+                {
+                    var f = Ensure<SunShaftsFeature>(data, "SunShafts");
+                    f.shader = shafts;
+                    f.downsample = tier == "Medium" ? 4 : tier == "High" ? 3 : 2;
+                    f.samples = tier == "Medium" ? 12 : tier == "High" ? 16 : 24;
+                    f.radius = 0.55f;
+                    f.intensity = 0.5f;
+                    EditorUtility.SetDirty(f);
+                }
+                if (tier == "Ultra")
+                {
+                    var v = Ensure<VolumetricLightFeature>(data, "VolumetricLight");
+                    v.shader = vol; v.steps = 24; v.downsample = 2;
+                    EditorUtility.SetDirty(v);
+                }
+                else Remove<VolumetricLightFeature>(data);
+                EditorUtility.SetDirty(data);
+            }
+        }
+
+        static T Ensure<T>(UniversalRendererData data, string name) where T : ScriptableRendererFeature
+        {
+            var f = data.rendererFeatures.OfType<T>().FirstOrDefault();
             if (!f)
             {
-                f = ScriptableObject.CreateInstance<VolumetricLightFeature>();
-                f.name = "VolumetricLight";
+                f = ScriptableObject.CreateInstance<T>();
+                f.name = name;
                 AssetDatabase.AddObjectToAsset(f, data);
                 data.rendererFeatures.Add(f);
-                var dso = new SerializedObject(data);
-                var map = dso.FindProperty("m_RendererFeatureMap");
-                map.arraySize = data.rendererFeatures.Count;
-                for (int i = 0; i < data.rendererFeatures.Count; i++)
-                    if (AssetDatabase.TryGetGUIDAndLocalFileIdentifier(data.rendererFeatures[i], out _, out long id))
-                        map.GetArrayElementAtIndex(i).longValue = id;
-                dso.ApplyModifiedPropertiesWithoutUndo();
+                SyncMap(data);
             }
-            f.shader = AssetDatabase.LoadAssetAtPath<Shader>(ShaderFolder + "/VolumetricLight.shader");
-            f.steps = 24;
-            f.downsample = 2;
             f.SetActive(true);
-            EditorUtility.SetDirty(f);
-            EditorUtility.SetDirty(data);
+            return f;
+        }
+
+        static void Remove<T>(UniversalRendererData data) where T : ScriptableRendererFeature
+        {
+            foreach (var f in data.rendererFeatures.OfType<T>().ToArray())
+            {
+                data.rendererFeatures.Remove(f);
+                AssetDatabase.RemoveObjectFromAsset(f);
+                Object.DestroyImmediate(f, true);
+            }
+            SyncMap(data);
+        }
+
+        static void SyncMap(UniversalRendererData data)
+        {
+            var dso = new SerializedObject(data);
+            var map = dso.FindProperty("m_RendererFeatureMap");
+            map.arraySize = data.rendererFeatures.Count;
+            for (int i = 0; i < data.rendererFeatures.Count; i++)
+                if (AssetDatabase.TryGetGUIDAndLocalFileIdentifier(data.rendererFeatures[i], out _, out long id))
+                    map.GetArrayElementAtIndex(i).longValue = id;
+            dso.ApplyModifiedPropertiesWithoutUndo();
             data.SetDirty();
+        }
+
+        // ------------------------------------------------------------------ земля
+        /// <summary>
+        /// Площадь у купола — плиты «вразбежку» со швами и разными оттенками; улицы — утоптанная земля/старый асфальт
+        /// с камешками и трещинами. Свои материалы M_Ground_* (не палитра: мокнут после дождя только они).
+        /// Цвет — от палитры (PaveLight/PaveDark), крупные пятна — detail-картой на 40 м, чтобы не было видно повтора.
+        /// </summary>
+        static int DressGround(GameObject root, Atmosphere atm)
+        {
+            var macro = Tex("T_Ground_Macro", 256, Macro, linear: false);
+            var plaza = GroundMat("M_Ground_Plaza", Tex("T_Ground_Paving", 512, Paving, linear: false),
+                NormalTex("T_Ground_Paving_N", 512, PavingHeight, 1.6f), macro, 0.22f);
+            var street = GroundMat("M_Ground_Street", Tex("T_Ground_Earth", 512, Earth, linear: false),
+                NormalTex("T_Ground_Earth_N", 512, EarthHeight, 0.7f), macro, 0.16f);
+            var list = new List<Renderer>();
+            int n = 0;
+            void Set(string path, Material m, float metersPerTile, float macroMeters)
+            {
+                var t = root.transform.Find(path);
+                if (!t || !t.TryGetComponent<MeshRenderer>(out var r)) { Debug.LogWarning("[Atmosphere] нет " + path); return; }
+                float size = t.lossyScale.x;
+                var inst = m; // общий материал на один объект: тайлинг прямо в ассете
+                inst.SetTextureScale("_BaseMap", Vector2.one * (size / metersPerTile));
+                inst.SetTextureScale("_DetailAlbedoMap", Vector2.one * (size / macroMeters));
+                r.sharedMaterial = inst;
+                list.Add(r);
+                n++;
+            }
+            Set("Ground/Plaza_Dome", plaza, 3f, 45f);
+            Set("Ground/Ground_Asphalt", street, 6f, 60f);
+            atm.wetGround = list.ToArray();
+            return n;
+        }
+
+        static Material GroundMat(string name, Texture2D albedo, Texture2D normal, Texture2D macro, float smooth)
+        {
+            var path = $"{MatFolder}/{name}.mat";
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (!m) { m = new Material(shader); AssetDatabase.CreateAsset(m, path); }
+            m.shader = shader;
+            m.SetColor("_BaseColor", Color.white);
+            m.SetTexture("_BaseMap", albedo);
+            m.SetTexture("_BumpMap", normal);
+            m.SetFloat("_BumpScale", 1f);
+            m.EnableKeyword("_NORMALMAP");
+            m.SetFloat("_Smoothness", smooth);
+            m.SetFloat("_Metallic", 0f);
+            m.SetTexture("_DetailAlbedoMap", macro);
+            m.SetFloat("_DetailAlbedoMapScale", 1f);
+            m.EnableKeyword("_DETAIL_MULX2");
+            m.SetFloat("_EnvironmentReflections", 1f);
+            m.enableInstancing = true;
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        static Texture2D NormalTex(string name, int size, System.Func<float, float, float> height, float strength)
+        {
+            var h = new float[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+                h[y * size + x] = height((x + 0.5f) / size, (y + 0.5f) / size);
+            float H(int x, int y) => h[((y % size + size) % size) * size + ((x % size + size) % size)];
+            var tex = Tex(name, size, (u, v) =>
+            {
+                int x = Mathf.FloorToInt(u * size), y = Mathf.FloorToInt(v * size);
+                float dx = (H(x + 1, y) - H(x - 1, y)) * strength;
+                float dy = (H(x, y + 1) - H(x, y - 1)) * strength;
+                var nrm = new Vector3(-dx, -dy, 1f).normalized;
+                return new Color(nrm.x * 0.5f + 0.5f, nrm.y * 0.5f + 0.5f, nrm.z * 0.5f + 0.5f, 1f);
+            }, linear: true);
+            var imp = (TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(tex));
+            imp.textureType = TextureImporterType.NormalMap;
+            imp.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(AssetDatabase.GetAssetPath(tex));
+        }
+
+        // плиты: 5 рядов по 0.6 м на 3 м текстуры, ряды со сдвигом, длина плит 0.6/0.9/1.2
+        const int PaveRows = 5;
+        static void PaveCell(float u, float v, out float edge, out float id)
+        {
+            float rowF = v * PaveRows;
+            int row = Mathf.FloorToInt(rowF);
+            float fy = rowF - row;
+            float shift = (row % 2) * 0.5f + Hash(row, 0, 5) * 0.3f;
+            float x = u * PaveRows * 0.8f + shift; // плиты чуть длиннее ширины
+            int col = Mathf.FloorToInt(x);
+            float fx = x - col;
+            int period = Mathf.RoundToInt(PaveRows * 0.8f);
+            id = Hash(((col % period) + period) % period, row, 9);
+            edge = Mathf.Min(Mathf.Min(fx, 1 - fx) / 0.8f, Mathf.Min(fy, 1 - fy)); // в долях плиты
+        }
+
+        static float PavingHeight(float u, float v)
+        {
+            PaveCell(u, v, out float edge, out float id);
+            float grout = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((edge - 0.012f) / 0.03f));
+            float bevel = Mathf.Clamp01(edge / 0.08f);
+            float tex = Fbm(u, v, 32, 3, 3) * 0.25f;
+            return grout * (0.6f + 0.4f * bevel) + tex * grout + (id - 0.5f) * 0.05f;
+        }
+
+        static Color Paving(float u, float v)
+        {
+            PaveCell(u, v, out float edge, out float id);
+            ColorUtility.TryParseHtmlString("#B89878", out var baseC);
+            var tint = Color.Lerp(new Color(0.9f, 0.86f, 0.82f), new Color(1.1f, 1.05f, 0.98f), id);
+            if (Hash(Mathf.FloorToInt(id * 1000), 1, 2) > 0.86f) tint *= new Color(0.92f, 0.97f, 1.02f); // редкие серые плиты
+            float grain = Fbm(u, v, 64, 2, 4);
+            var c = baseC * tint * Mathf.Lerp(0.9f, 1.06f, grain);
+            float grout = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((edge - 0.012f) / 0.03f));
+            float wear = Mathf.Clamp01(edge / 0.1f);
+            c = Color.Lerp(baseC * 0.62f, c * Mathf.Lerp(1.06f, 1f, wear), grout);
+            c.a = 1;
+            return c;
+        }
+
+        // редкие тонкие трещины: линия шума, только там, где вторая маска разрешает
+        static float Crack(float u, float v)
+        {
+            float line = Mathf.Clamp01(1f - Mathf.Abs(Fbm(u, v, 5, 3, 71) - 0.5f) * 90f);
+            float mask = Mathf.Clamp01((Fbm(u, v, 3, 2, 73) - 0.55f) * 5f);
+            return line * mask;
+        }
+
+        static float EarthHeight(float u, float v)
+        {
+            float n = Fbm(u, v, 8, 4, 51);
+            float pebbles = Mathf.Clamp01((Fbm(u, v, 48, 2, 61) - 0.66f) * 6f);
+            return n * 0.35f + pebbles * 0.3f - Crack(u, v) * 0.15f;
+        }
+
+        static Color Earth(float u, float v)
+        {
+            ColorUtility.TryParseHtmlString("#957A60", out var baseC);
+            float n = Fbm(u, v, 8, 4, 51);
+            float fine = Fbm(u, v, 64, 2, 81);
+            float pebbles = Mathf.Clamp01((Fbm(u, v, 48, 2, 61) - 0.66f) * 6f);
+            var c = baseC * Mathf.Lerp(0.94f, 1.05f, n) * Mathf.Lerp(0.97f, 1.03f, fine);
+            c = Color.Lerp(c, new Color(0.74f, 0.7f, 0.64f), pebbles * 0.35f);
+            c = Color.Lerp(c, baseC * 0.78f, Crack(u, v) * 0.5f);
+            c.a = 1;
+            return c;
+        }
+
+        // крупные пятна для detail ×2: 0.5 — без изменений
+        static Color Macro(float u, float v)
+        {
+            float n = Fbm(u, v, 3, 4, 91);
+            float g = Mathf.Lerp(0.43f, 0.56f, n);
+            return new Color(g, g * 0.99f, g * 0.97f, 1);
+        }
+
+        // ------------------------------------------------------------------ вода в арыках и фонтанчиках
+        static int BuildWater(GameObject root, Transform parent, Material mat)
+        {
+            var old = parent.Find("Water");
+            if (old) Object.DestroyImmediate(old.gameObject);
+            var holder = new GameObject("Water").transform;
+            holder.SetParent(parent, false);
+            var strip = SaveMesh(StripMesh(0.6f, 4.0f, 3, 24), "Assets/_Project/Art/Generated/M_WaterStrip.asset");
+            var disc = SaveMesh(DiscMesh(), "Assets/_Project/Art/Generated/M_PuddleDisc.asset");
+            int n = 0;
+            void Put(Transform t, Mesh mesh, Vector3 local, Vector3 scale)
+            {
+                var go = new GameObject($"Water_{n++}", typeof(MeshFilter), typeof(MeshRenderer));
+                go.transform.SetParent(holder, false);
+                go.transform.SetPositionAndRotation(t.TransformPoint(local), t.rotation);
+                go.transform.localScale = Vector3.Scale(t.lossyScale, scale);
+                go.GetComponent<MeshFilter>().sharedMesh = mesh;
+                var mr = go.GetComponent<MeshRenderer>();
+                mr.sharedMaterial = mat;
+                mr.shadowCastingMode = ShadowCastingMode.Off;
+                mr.receiveShadows = true;
+            }
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (!t.gameObject.activeInHierarchy) continue;
+                if (t.name.StartsWith("SM_Aryq_4m")) Put(t, strip, new Vector3(0f, 0.207f, 0f), Vector3.one);
+                else if (t.name.StartsWith("SM_DrinkFountain")) Put(t, disc, new Vector3(0f, 0.934f, 0f), new Vector3(0.43f, 1f, 0.43f));
+            }
+            return n;
+        }
+
+        static Mesh StripMesh(float width, float length, int sx, int sz)
+        {
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>();
+            for (int z = 0; z <= sz; z++)
+            for (int x = 0; x <= sx; x++)
+            {
+                float fx = (float)x / sx - 0.5f, fz = (float)z / sz - 0.5f;
+                v.Add(new Vector3(fx * width, 0, fz * length));
+                uv.Add(new Vector2(fx + 0.5f, fz + 0.5f));
+            }
+            for (int z = 0; z < sz; z++)
+            for (int x = 0; x < sx; x++)
+            {
+                int a = z * (sx + 1) + x, b = a + 1, c = a + sx + 1, d = c + 1;
+                tri.AddRange(new[] { a, c, b, b, c, d });
+            }
+            var m = new Mesh { name = "WaterStrip" };
+            m.SetVertices(v); m.SetUVs(0, uv); m.SetTriangles(tri, 0); m.RecalculateNormals(); m.RecalculateBounds();
+            return m;
+        }
+
+        // ------------------------------------------------------------------ плавное появление дальних объектов
+        /// <summary>LOD переключаются растворением (dither cross-fade в URP), а не щелчком.</summary>
+        static int LodCrossFade(GameObject root)
+        {
+            int n = 0;
+            foreach (var g in root.GetComponentsInChildren<LODGroup>(true))
+            {
+                g.fadeMode = LODFadeMode.CrossFade;
+                g.animateCrossFading = true;
+                n++;
+            }
+            return n;
         }
 
         // ------------------------------------------------------------------ блик солнца
@@ -420,15 +631,6 @@ namespace Posht.EditorTools.Generators
             float dx = u - 0.5f, dy = v - 0.5f;
             float a = Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy) * 2f);
             return new Color(1, 1, 1, a * a);
-        }
-
-        static Color DappleSpots(float u, float v)
-        {
-            float n = Fbm(u, v, 8, 3, 31);
-            float s = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((n - 0.5f) * 3f));
-            float fine = Fbm(u, v, 32, 2, 41);
-            s *= Mathf.Lerp(0.7f, 1f, fine);
-            return new Color(s, s, s, 1);
         }
     }
 }
