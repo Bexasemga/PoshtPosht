@@ -66,7 +66,7 @@ namespace Posht.Tests
             // с Ф9 заголовок панели задания ставят заказы («УРОВЕНЬ 1 ИЗ 3» / «ЗАКАЗ 5»), без них — наставник
             Assert.IsTrue(texts.Any(t => t.Contains("ЗАДАНИЕ НАСТАВНИКА") || t.Contains("УРОВЕНЬ") || t.Contains("ЗАКАЗ")), "панель задания");
             Assert.IsTrue(texts.Any(t => t.Contains("Саид-ака") || t.Contains("Карим-ака")), "текст задания"); // с Ф9 — «Карим-ака даёт заказ…»
-            Assert.IsTrue(texts.Any(t => t == "07:35"), "часы показывают 07:35 на старте");
+            Assert.IsTrue(texts.Any(t => t.StartsWith("07:3")), "часы показывают ~07:35 на старте (идут 0.5 мин/с)");
             Assert.IsTrue(texts.Any(t => t == "Утро"), "время суток");
             Assert.IsTrue(texts.Any(t => t.Contains("сум")), "сумы");
             Assert.IsTrue(texts.Any(t => t == "9"), "в инвентаре 9 дынь (полная тачка: 6 + 3 горкой)");

@@ -50,7 +50,7 @@ namespace Posht.Tests
                 "нет лишних realtime-источников (только солнце)");
 
             Assert.NotNull(RenderSettings.skybox, "небо");
-            Assert.AreEqual("Skybox/Procedural", RenderSettings.skybox.shader.name);
+            Assert.AreEqual("Posht/SkyClouds", RenderSettings.skybox.shader.name, "небо с облаками");
             Assert.IsTrue(RenderSettings.fog, "дымка (воздушная перспектива)");
             Assert.Greater(RenderSettings.fogEndDistance, 300f, "дымка лёгкая");
 

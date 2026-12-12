@@ -80,6 +80,8 @@ namespace Posht.EditorTools.Generators
             Posht.EditorTools.UI.MobileHudBuilder.RenderAvatar();
             ChorsuGameplayRigBuilder.Build(palette, result.Spawn, Camera.main);
             // ночь Ф9, п.3: дальние прилавки — кусками по 10 м (после мини-карты и расстановки продавцов: им нужны LODGroup прилавков)
+            // графика: небо, облака, время суток, пар/дым, пятна света, лужи, объёмный свет (до склейки прилавков — им нужны имена)
+            Debug.Log("[ChorsuSceneGenerator] " + ChorsuAtmosphereDresser.Dress(result.Root));
             var market = result.Root.transform.Find("Art_Chorsu/Art_Market");
             Debug.Log("[ChorsuSceneGenerator] StallChunkCombiner: " + StallChunkCombiner.Combine(market));
             ChorsuLightingSetup.BakeReflections(); // сцена собрана целиком — запекаем отражения рынка

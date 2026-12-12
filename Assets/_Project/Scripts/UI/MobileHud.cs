@@ -36,8 +36,8 @@ namespace Posht.UI
         [SerializeField] Text melonCount;
         [SerializeField] Image melonIcon;
         [SerializeField] float keyboardHintSeconds = 15f;
-        [Tooltip("Игровых минут за реальную секунду. Свет пока статичный (07:35), поэтому часы идут медленно.")]
-        [SerializeField] float gameMinutesPerSecond = 0.1f;
+        [Tooltip("Игровых минут за реальную секунду. 0.5 — световой день 06:30–19:50 за ~27 минут игры (солнце идёт по часам, DayCycle)")]
+        [SerializeField] float gameMinutesPerSecond = 0.5f;
 
         /// <summary>Старт игрового дня — 07:35 (бриф: утро).</summary>
         public const float StartMinutes = 7 * 60 + 35;
@@ -53,7 +53,17 @@ namespace Posht.UI
         NetworkReachability _shownNet = (NetworkReachability)(-1);
 
         /// <summary>Игровое время в минутах от полуночи.</summary>
-        public float GameMinutes => StartMinutes + (Time.time - _startTime) * gameMinutesPerSecond;
+        public float GameMinutes
+        {
+            get
+            {
+                // после заката (19:50) — снова утро 06:30: игровой день идёт по кругу
+                float m = StartMinutes - DayStart + (Time.time - _startTime) * gameMinutesPerSecond;
+                return DayStart + Mathf.Repeat(m, DayEnd - DayStart);
+            }
+        }
+
+        public const float DayStart = 6 * 60 + 30, DayEnd = 19 * 60 + 50;
 
         void OnGraphicsTapped() => GraphicsTapped?.Invoke();
 

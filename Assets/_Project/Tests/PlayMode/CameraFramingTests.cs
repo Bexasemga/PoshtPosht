@@ -120,7 +120,8 @@ namespace Posht.Tests
             {
                 var c = tex.GetPixel(x, y);
                 n++;
-                if (c.b > c.r + 0.05f) sky++;
+                // голубое небо или светлое облако (серо-белое); крыша/потолок над камерой — тёмные и тёплые
+                if (c.b > c.r + 0.05f || (c.grayscale > 0.6f && c.b >= c.r - 0.04f)) sky++;
             }
             Object.Destroy(tex);
             Assert.Greater(sky / (float)n, 0.6f, $"{label}: верх кадра — небо ({sky}/{n})");

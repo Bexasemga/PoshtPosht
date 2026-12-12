@@ -37,6 +37,8 @@ namespace Posht.App
         [SerializeField] MobileHud hud;
         [SerializeField] TouchLookArea touchLook;
         [SerializeField] PhysicsDebugOverlay debugOverlay;
+        [Tooltip("Небо, время суток, пар/дым, пятна-тени (ставит ChorsuAtmosphereDresser)")]
+        [SerializeField] Atmosphere atmosphere;
 
         /// <summary>Кисти на ручке тачки: ± от центра хвата (ширина плеч).</summary>
         const float GripHalfWidth = 0.24f;
@@ -54,6 +56,7 @@ namespace Posht.App
         public OrderHaggle Haggle { get; private set; }
         public CrowdLines Crowd { get; private set; }
         public MelonSmash Smash { get; private set; }
+        public Atmosphere Atmosphere => atmosphere;
 
         EventBus _events;
 
@@ -127,6 +130,23 @@ namespace Posht.App
             foreach (var item in initialCargo) if (item && item.itemId == "melon") item.smashSpeed = 4.5f;
             // П2: транспорт за деньги — садиться можно только на свой (ишак ещё и на время учебного заказа)
             if (Riding && Orders) Riding.Ride.MountBlock = Orders.MountBlock;
+
+            // Графика: время суток по часам HUD, пятна-тени под людьми, тачкой, товаром и ишаком
+            if (atmosphere)
+            {
+                atmosphere.Init(mainCamera, () => hud.GameMinutes);
+                var blobs = atmosphere.blobs;
+                if (blobs)
+                {
+                    blobs.Add(playerMotor.transform, 0.34f);
+                    blobs.Add(cart.transform, 0.62f, 0.25f);
+                    foreach (var item in initialCargo) if (item) blobs.Add(item.transform, 0.17f);
+                    foreach (var npc in npcDirector.GetComponentsInChildren<MarketNpc>(true)) blobs.Add(npc.transform, 0.32f);
+                    foreach (var a in FindObjectsByType<Animator>(FindObjectsInactive.Exclude))
+                        if (a.transform != playerMotor.transform && !a.transform.IsChildOf(playerMotor.transform)) blobs.Add(a.transform, 0.32f);
+                    if (Riding && Riding.Donkey) blobs.Add(Riding.Donkey.transform, 0.55f);
+                }
+            }
         }
 
         void ApplyCrowdBudget(GraphicsProfile p)
