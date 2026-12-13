@@ -256,8 +256,14 @@ namespace Posht.App
                 day.Minutes = () => 19 * 60 + 25;
                 foreach (var (file, pos, look) in new[] {
                     ("smoke_scene_sunset_fountain.png", new Vector3(-15.5f, 2.0f, 63.5f), new Vector3(-24f, 1.6f, 72f)),
-                    ("smoke_scene_sunset_road.png", new Vector3(-4f, 1.8f, 124.5f), new Vector3(-40f, 1.2f, 134f)) })
+                    ("smoke_scene_sunset_road.png", new Vector3(-4f, 1.8f, 124.5f), new Vector3(-40f, 1.2f, 134f)),
+                    // ночь 21:30: фонари, уличные светильники, окна домов, луна и звёзды
+                    ("smoke_scene_night_fountain.png", new Vector3(-15.5f, 2.0f, 63.5f), new Vector3(-24f, 1.6f, 72f)),
+                    ("smoke_scene_night_road.png", new Vector3(-4f, 1.8f, 124.5f), new Vector3(-40f, 1.2f, 134f)),
+                    ("smoke_scene_night_rows.png", new Vector3(75f, 2.1f, 23.5f), new Vector3(75f, 1.5f, 48f)),
+                    ("smoke_scene_night_sky.png", new Vector3(10f, 1.6f, 70f), new Vector3(-20f, 30f, 20f)) })
                 {
+                    if (file.Contains("_night_")) day.Minutes = () => 21 * 60 + 30;
                     for (float t = 0, f = 0; t < 2.4f || f < 60; t += Mathf.Min(Time.unscaledDeltaTime, 0.1f), f++)
                     {
                         cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(look - pos));
@@ -265,7 +271,7 @@ namespace Posht.App
                     }
                     ScreenCapture.CaptureScreenshot(Path.Combine(Application.persistentDataPath, file));
                     yield return null; yield return null;
-                    Log($"вид: {file}");
+                    Log($"вид: {file} (ночь {day.Night:0.00}, огней {(atm && atm.night ? atm.night.Lit : -1)})");
                 }
                 day.Minutes = minutes0;
             }

@@ -34,14 +34,14 @@ namespace Posht.EditorTools.Generators
                 if (n.Contains("StreetLamp"))
                 {
                     // плафон: локально (0.8, 3.18, 0) — см. b_lamp в generate_props.py
-                    var l = MakeLight(holder, "Lamp_" + lamps, t.TransformPoint(new Vector3(0.8f, 3.05f, 0f)), LightType.Point, LampWarm, 2.4f, 11f);
+                    var l = MakeLight(holder, "Lamp_" + lamps, t.TransformPoint(new Vector3(0.8f, 3.05f, 0f)), LightType.Point, LampWarm, 14f, 13f);
                     lights.Add(l); lamps++;
                 }
                 else if (n.Contains("UtilityPole"))
                 {
                     // рассеиватель «кобры»: локально (1.97, 7.29, 0), +X — к дороге
                     var pos = t.TransformPoint(new Vector3(1.97f, 7.2f, 0f));
-                    var l = MakeLight(holder, "Street_" + poles, pos, LightType.Spot, StreetSodium, 7f, 19f);
+                    var l = MakeLight(holder, "Street_" + poles, pos, LightType.Spot, StreetSodium, 60f, 22f);
                     // вниз и чуть к середине дороги
                     l.transform.rotation = Quaternion.LookRotation(Vector3.down * 3f + t.right, t.forward);
                     l.spotAngle = 128f;
