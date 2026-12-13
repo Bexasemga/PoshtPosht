@@ -19,7 +19,7 @@ namespace Posht.UI
         [Tooltip("Плавающий стик (ControlSlots) — режим «под пальцем» включает App по настройке «Управление»")]
         [SerializeField] FloatingStick stick;
         [Tooltip("Подпись контекстной ГЛАВНОЙ кнопки (ВЗЯТЬ / ПОЛОЖИТЬ / ТАЧКА / СЕСТЬ …)")]
-        [SerializeField] Text actionLabel;
+        [SerializeField] GameButton actionButton;
         [SerializeField] Text toast;
         [SerializeField] GameObject keyboardHint;
         [SerializeField] RectTransform bubble;
@@ -71,22 +71,21 @@ namespace Posht.UI
 
         void OnGraphicsTapped() => GraphicsTapped?.Invoke();
 
-        string _actionText;
 
         /// <summary>Подпись контекстной ГЛАВНОЙ кнопки; null — по умолчанию «ДЕЙСТВИЕ».</summary>
-        public void SetActionLabel(string text)
+        public void SetActionLabel(string text) => SetAction(text, GameIcon.Action, false);
+
+        /// <summary>Контекстная ГЛАВНАЯ: надпись, иконка и «нельзя» (серая, но объясняет почему).</summary>
+        public void SetAction(string text, GameIcon icon, bool blocked)
         {
             text ??= "ДЕЙСТВИЕ";
-            if (!actionLabel || text == _actionText) return;
-            _actionText = text;
-            if (_actionBaseSize == 0) _actionBaseSize = actionLabel.fontSize;
-            actionLabel.text = text;
-            actionLabel.fontSize = ControlSlots.FitFontSize(text, _actionBaseSize, ControlSlots.MainSize);
+            if (!actionButton) return;
+            actionButton.SetLabel(text);
+            actionButton.SetIcon(icon);
+            actionButton.SetDimmed(blocked);
         }
 
-        int _actionBaseSize;
-
-        public string ActionLabel => actionLabel ? actionLabel.text : null;
+        public string ActionLabel => actionButton ? actionButton.Caption : null;
 
         /// <summary>Стик под пальцем (true) или на месте (false).</summary>
         public void SetFloatingStick(bool floating)

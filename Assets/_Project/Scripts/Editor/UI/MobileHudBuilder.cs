@@ -90,7 +90,7 @@ namespace Posht.EditorTools.UI
             BuildInventory(info, hud);
             BuildInfoBar(info, hud);
             Set(hud, "stick", BuildStick(controls));
-            Set(hud, "actionLabel", BuildButtons(controls));
+            Set(hud, "actionButton", BuildButtons(controls));
 
             // Тост (центр, под верхними блоками)
             var toastRt = Rt("Toast", safe, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -200), new Vector2(900, 70));
@@ -339,14 +339,11 @@ namespace Posht.EditorTools.UI
 
             var stickBase = Rt("Stick", zone, Vector2.zero, Vector2.zero, ControlSlots.StickHome, Vector2.one * ControlSlots.StickSize);
             stickBase.gameObject.AddComponent<HudLayoutBlock>();
-            Img(stickBase, _circle, new Color(1, 1, 1, 0.10f)).raycastTarget = false;
-            Img(Rt("Ring", stickBase, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero), _ring, new Color(Gold.r, Gold.g, Gold.b, 0.55f)).raycastTarget = false;
-            var knob = Rt("Knob", stickBase, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(128, 128));
-            Img(knob, _circle, new Color(1, 1, 1, 0.78f)).raycastTarget = false;
-            Img(Rt("Ring", knob, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero), _ring, Gold).raycastTarget = false;
+            var knob = Rt("Knob", stickBase, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(130, 130));
             var stick = zone.gameObject.AddComponent<FloatingStick>();
             stick.Base = stickBase;
             stick.Knob = knob;
+            zone.gameObject.AddComponent<GameStickSkin>(); // визуал строится при запуске (спрайты процедурные)
             return stick;
         }
 
@@ -354,28 +351,22 @@ namespace Posht.EditorTools.UI
         /// Пешком две кнопки на общих местах (ControlSlots): ГЛАВНАЯ — контекстная (подпись меняет MobileHud),
         /// КРИК — «Пошт!». ФОТО и ТАЧКА убраны с экрана (P и G на клавиатуре остались). Возвращает подпись ГЛАВНОЙ.
         /// </summary>
-        static Text BuildButtons(Transform parent)
+        static GameButton BuildButtons(Transform parent)
         {
-            var label = HudButton(parent, "Btn_Action", "ДЕЙСТВИЕ", "Icon_Action", ControlSlots.Main, ControlSlots.MainSize, Turquoise, Gold, ControlSlots.PathMain);
-            HudButton(parent, "Btn_Posht", "ПОШТ!", "Icon_Posht", ControlSlots.Shout, ControlSlots.ShoutSize, WarmOrange, Gold, ControlSlots.PathShout);
-            return label;
+            var main = HudButton(parent, "Btn_Action", "ДЕЙСТВИЕ", GameIcon.Action, ControlSlots.Main, ControlSlots.MainSize, ControlSlots.ColAction, GameButton.Kind.Big, ControlSlots.PathMain);
+            HudButton(parent, "Btn_Posht", "ПОШТ!", GameIcon.Shout, ControlSlots.Shout, ControlSlots.ShoutSize, ControlSlots.ColShout, GameButton.Kind.Normal, ControlSlots.PathShout);
+            return main;
         }
 
-        static Text HudButton(Transform parent, string name, string text, string icon, Vector2 pos, float size, Color fill, Color ring, string path)
+        /// <summary>Кнопка в общем стиле (<see cref="GameButton"/>): визуал собирается при запуске — спрайты процедурные.</summary>
+        static GameButton HudButton(Transform parent, string name, string text, GameIcon icon, Vector2 pos, float size, Color fill, GameButton.Kind kind, string path)
         {
             var rt = Rt(name, parent, new Vector2(1, 0), new Vector2(1, 0), pos, new Vector2(size, size));
             rt.gameObject.AddComponent<HudLayoutBlock>();
-            if (fill.a > 0.7f) fill.a = 0.9f;
-            Img(rt, _circle, fill).raycastTarget = true;
-            Img(Rt("Ring", rt, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero), _ring, ring).raycastTarget = false;
-            Img(Rt("Icon", rt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, size * 0.1f), Vector2.one * size * 0.4f), UiArtGenerator.Get(icon), Color.white).raycastTarget = false;
-            var label = Label(Rt("Label", rt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -size * 0.25f), new Vector2(size, size * 0.2f)),
-                Mathf.RoundToInt(size * 0.12f), Color.white, FontStyle.Bold);
-            label.text = text;
-            label.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(1, -1);
             rt.gameObject.AddComponent<OnScreenButton>().controlPath = path;
-            rt.gameObject.AddComponent<HudButtonFeedback>();
-            return label;
+            var gb = rt.gameObject.AddComponent<GameButton>();
+            gb.Setup(fill, icon, text, kind, withOrnament: kind == GameButton.Kind.Big, buildOnAwake: true);
+            return gb;
         }
 
         // =====================================================================================

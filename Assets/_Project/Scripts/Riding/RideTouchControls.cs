@@ -22,7 +22,7 @@ namespace Posht.Riding
 
         static Sprite _circle, _ring, _arrow;
         Font _font;
-        readonly Dictionary<Btn, (GameObject go, Text label)> _buttons = new();
+        readonly Dictionary<Btn, (GameObject go, GameButton btn)> _buttons = new();
         Image _beatRing;
         Text _status, _hint;
         RectTransform _carrotRow;
@@ -54,11 +54,23 @@ namespace Posht.Riding
             if (!_buttons.TryGetValue(b, out var x)) return;
             x.go.SetActive(visible && !_minimal);
             if (label == null) return;
-            if (!_baseFont.TryGetValue(b, out var bs)) _baseFont[b] = bs = x.label.fontSize;
-            x.label.text = label;
-            x.label.fontSize = ControlSlots.FitFontSize(label, bs, ((RectTransform)x.go.transform).sizeDelta.x);
+            x.btn.SetLabel(label);
+            x.btn.SetIcon(IconFor(b, label));
         }
-        readonly Dictionary<Btn, int> _baseFont = new();
+
+        /// <summary>Иконка по кнопке и надписи (одна кнопка МЕСТО бывает «СЕСТЬ» пешком и «ВЫЙТИ» в транспорте).</summary>
+        static GameIcon IconFor(Btn b, string label) => b switch
+        {
+            Btn.Boost => GameIcon.Urge,
+            Btn.Horn => GameIcon.Shout,
+            Btn.Camera => GameIcon.View,
+            Btn.Mount => label != null && (label.StartsWith("ВЫЙТИ") || label.StartsWith("СЛЕЗТЬ")) ? GameIcon.Exit : GameIcon.Mount,
+            Btn.Grab => label != null && label.StartsWith("ПОЛОЖ") ? GameIcon.Place : GameIcon.Take,
+            Btn.Gas => GameIcon.Gas,
+            Btn.Brake => GameIcon.Brake,
+            Btn.Drift => GameIcon.Drift,
+            _ => GameIcon.Action,
+        };
 
         public void SetStatus(string text) => _status.text = text;
 
@@ -130,7 +142,7 @@ namespace Posht.Riding
         void Update()
         {
             _beat = Mathf.Max(0f, _beat - Time.unscaledDeltaTime * 5f);
-            _beatRing.color = new Color(1f, 0.85f, 0.3f, 0.15f + 0.85f * _beat);
+            _beatRing.color = new Color(0.86f, 0.7f, 0.36f, 0.15f + 0.85f * _beat);
             _beatRing.transform.localScale = Vector3.one * (1f + 0.12f * _beat);
             if (_hintTimer > 0f)
             {
@@ -164,15 +176,16 @@ namespace Posht.Riding
             var zone = Img(transform, "StickZone", null, new Color(0, 0, 0, 0));
             zone.raycastTarget = true;
             Anchor(zone.rectTransform, Vector2.zero, ControlSlots.StickZoneMax, Vector2.zero, Vector2.zero);
-            var stickBase = Img(zone.transform, "StickBase", _ring, new Color(1, 1, 1, 0.55f));
+            var stickBase = Img(zone.transform, "StickBase", null, new Color(0, 0, 0, 0));
             Place(stickBase.rectTransform, Vector2.zero, ControlSlots.StickHome, Vector2.one * ControlSlots.StickSize);
-            var knob = Img(stickBase.transform, "Knob", _circle, new Color(1, 1, 1, 0.85f));
+            var knob = Img(stickBase.transform, "Knob", null, new Color(0, 0, 0, 0));
             knob.rectTransform.sizeDelta = new Vector2(130, 130);
             zone.gameObject.SetActive(false);
             _floating = zone.gameObject.AddComponent<FloatingStick>();
             _floating.Base = stickBase.rectTransform;
             _floating.Knob = knob.rectTransform;
             _floating.Floating = Feel.Controls.floatingStick;
+            zone.gameObject.AddComponent<GameStickSkin>().Build();
             zone.gameObject.SetActive(true);
             _stick = zone.gameObject;
 
@@ -186,18 +199,18 @@ namespace Posht.Riding
             _arrows.SetActive(false);
 
             // кнопки справа — по слотам
-            _beatRing = Img(transform, "BeatRing", _ring, new Color(1f, 0.85f, 0.3f, 0.2f));
-            Place(_beatRing.rectTransform, new Vector2(1, 0), ControlSlots.Main, Vector2.one * (ControlSlots.MainSize + 50));
+            _beatRing = Img(transform, "BeatRing", GameButtonArt.Ring, new Color(0.86f, 0.7f, 0.36f, 0.2f));
+            Place(_beatRing.rectTransform, new Vector2(1, 0), ControlSlots.Main, Vector2.one * (ControlSlots.MainSize + 36));
             _beatRing.raycastTarget = false;
-            var orange = new Color(0.93f, 0.52f, 0.13f);
+            var orange = ControlSlots.ColUrge;
             MakeButton(Btn.Boost, "ПОДГОНЯТЬ", ControlSlots.PathMain, ControlSlots.Main, ControlSlots.MainSize, orange);
-            MakeButton(Btn.Gas, "ГАЗ", ControlSlots.PathGas, ControlSlots.Main, ControlSlots.MainSize, new Color(0.25f, 0.62f, 0.3f));
-            MakeButton(Btn.Brake, "ТОРМОЗ", ControlSlots.PathBrake, ControlSlots.Brake, ControlSlots.BrakeSize, new Color(0.78f, 0.26f, 0.22f));
-            MakeButton(Btn.Horn, "ИА!", ControlSlots.PathShout, ControlSlots.Shout, ControlSlots.ShoutSize, new Color(0.25f, 0.55f, 0.65f));
-            MakeButton(Btn.Drift, "ДРИФТ", ControlSlots.PathMain, ControlSlots.Extra, ControlSlots.ExtraSize, orange);
-            MakeButton(Btn.Grab, "ВЗЯТЬ", ControlSlots.PathGrab, ControlSlots.Extra, ControlSlots.ExtraSize, new Color(0.55f, 0.4f, 0.25f));
-            MakeButton(Btn.Mount, "СЕСТЬ", ControlSlots.PathExit, ControlSlots.Exit, ControlSlots.SmallSize, new Color(0.3f, 0.6f, 0.35f));
-            MakeButton(Btn.Camera, "ВИД", ControlSlots.PathView, ControlSlots.View, ControlSlots.SmallSize, new Color(0.35f, 0.35f, 0.45f));
+            MakeButton(Btn.Gas, "ГАЗ", ControlSlots.PathGas, ControlSlots.Main, ControlSlots.MainSize, ControlSlots.ColGas);
+            MakeButton(Btn.Brake, "ТОРМОЗ", ControlSlots.PathBrake, ControlSlots.Brake, ControlSlots.BrakeSize, ControlSlots.ColBrake);
+            MakeButton(Btn.Horn, "ИА!", ControlSlots.PathShout, ControlSlots.Shout, ControlSlots.ShoutSize, ControlSlots.ColShout);
+            MakeButton(Btn.Drift, "ДРИФТ", ControlSlots.PathMain, ControlSlots.Extra, ControlSlots.ExtraSize, ControlSlots.ColDrift);
+            MakeButton(Btn.Grab, "ВЗЯТЬ", ControlSlots.PathGrab, ControlSlots.Extra, ControlSlots.ExtraSize, ControlSlots.ColAction);
+            MakeButton(Btn.Mount, "СЕСТЬ", ControlSlots.PathExit, ControlSlots.Exit, ControlSlots.SmallSize, ControlSlots.ColExit);
+            MakeButton(Btn.Camera, "ВИД", ControlSlots.PathView, ControlSlots.View, ControlSlots.SmallSize, ControlSlots.ColView);
             foreach (var b in new[] { Btn.Gas, Btn.Brake, Btn.Drift }) _buttons[b].go.SetActive(false);
 
             // строка состояния, морковки, вспышка
@@ -217,29 +230,30 @@ namespace Posht.Riding
 
         void MakeButton(Btn b, string text, string path, Vector2 pos, float size, Color color)
         {
-            var img = Img(transform, b.ToString(), _circle, color);
-            img.raycastTarget = true;
-            Place(img.rectTransform, new Vector2(1, 0), pos, new Vector2(size, size));
-            img.gameObject.SetActive(false);
-            img.gameObject.AddComponent<OnScreenButton>().controlPath = path;
-            img.gameObject.SetActive(true);
-            var label = Label(img.transform, text, size > 200 ? 38 : size > 130 ? 28 : 21, TextAnchor.MiddleCenter);
-            label.fontStyle = FontStyle.Bold;
-            Anchor(label.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            _buttons[b] = (img.gameObject, label);
+            var go = new GameObject(b.ToString(), typeof(RectTransform));
+            go.transform.SetParent(transform, false);
+            Place((RectTransform)go.transform, new Vector2(1, 0), pos, new Vector2(size, size));
+            go.SetActive(false);
+            go.AddComponent<OnScreenButton>().controlPath = path;
+            var kind = size >= ControlSlots.MainSize ? GameButton.Kind.Big : size <= ControlSlots.SmallSize ? GameButton.Kind.Small : GameButton.Kind.Normal;
+            var gb = go.AddComponent<GameButton>();
+            gb.Setup(color, IconFor(b, text), text, kind, withOrnament: kind == GameButton.Kind.Big);
+            gb.Build();
+            go.SetActive(true);
+            _buttons[b] = (go, gb);
         }
 
         void Arrow(Transform parent, string name, Vector2 pos, string path, float angle)
         {
-            var img = Img(parent, name, _circle, new Color(0.2f, 0.2f, 0.25f, 0.55f));
-            img.raycastTarget = true;
-            Place(img.rectTransform, Vector2.zero, pos, Vector2.one * ControlSlots.ArrowSize);
-            img.gameObject.SetActive(false);
-            img.gameObject.AddComponent<OnScreenButton>().controlPath = path;
-            img.gameObject.SetActive(true);
-            var tri = Img(img.transform, "Tri", _arrow, Color.white);
-            tri.rectTransform.sizeDelta = Vector2.one * ControlSlots.ArrowSize * 0.45f;
-            tri.rectTransform.localRotation = Quaternion.Euler(0, 0, angle);
+            var go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            Place((RectTransform)go.transform, Vector2.zero, pos, Vector2.one * ControlSlots.ArrowSize);
+            go.SetActive(false);
+            go.AddComponent<OnScreenButton>().controlPath = path;
+            var gb = go.AddComponent<GameButton>();
+            gb.Setup(ControlSlots.ColArrow, angle > 90f ? GameIcon.ArrowLeft : GameIcon.ArrowRight, "", GameButton.Kind.Small);
+            gb.Build();
+            go.SetActive(true);
         }
 
         static void MakeSprites()

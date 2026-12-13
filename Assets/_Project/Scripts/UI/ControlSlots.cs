@@ -41,6 +41,19 @@ namespace Posht.UI
         public const string PathRight = "<Gamepad>/dpad/right";
         public const string PathStick = "<Gamepad>/leftStick";
     
+        // ---- цвета ролей, приглушённые «базарные» (одинаковые во всех режимах): действие — бирюза изразцов,
+        // крик — шафран, газ — оливково-зелёный, тормоз — гранат, подгонять — абрикос, дрифт — баклажан,
+        // служебные — индиго
+        public static readonly UnityEngine.Color ColAction = new(0.11f, 0.5f, 0.52f);
+        public static readonly UnityEngine.Color ColShout = new(0.78f, 0.53f, 0.2f);
+        public static readonly UnityEngine.Color ColUrge = new(0.8f, 0.44f, 0.2f);
+        public static readonly UnityEngine.Color ColGas = new(0.3f, 0.52f, 0.3f);
+        public static readonly UnityEngine.Color ColBrake = new(0.66f, 0.22f, 0.22f);
+        public static readonly UnityEngine.Color ColDrift = new(0.42f, 0.26f, 0.45f);
+        public static readonly UnityEngine.Color ColView = new(0.2f, 0.24f, 0.42f);
+        public static readonly UnityEngine.Color ColExit = new(0.2f, 0.24f, 0.42f);
+        public static readonly UnityEngine.Color ColArrow = new(0.2f, 0.24f, 0.42f);
+
         /// <summary>
         /// Размер шрифта, чтобы надпись влезла в кнопку шириной <paramref name="width"/>:
         /// длинные контекстные надписи («ЧУЖОЙ ИШАК», «РУКИ ЗАНЯТЫ») уменьшаются, короткие — как были.

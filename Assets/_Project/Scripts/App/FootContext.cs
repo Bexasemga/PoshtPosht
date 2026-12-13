@@ -43,7 +43,7 @@ namespace Posht.App
         void Update()
         {
             Current = Evaluate();
-            if (_hud) _hud.SetActionLabel(FootContextLogic.Label(Current, _mountText));
+            if (_hud) _hud.SetAction(FootContextLogic.Label(Current, _mountText), IconOf(Current), Current == FootAction.MountBlocked);
         }
 
         FootAction Evaluate()
@@ -57,6 +57,16 @@ namespace Posht.App
         }
 
         /// <summary>Нажата ГЛАВНАЯ пешком.</summary>
+        static Posht.UI.GameIcon IconOf(FootAction a) => a switch
+        {
+            FootAction.Release => Posht.UI.GameIcon.Release,
+            FootAction.Place => Posht.UI.GameIcon.Place,
+            FootAction.Mount or FootAction.MountBlocked => Posht.UI.GameIcon.Mount,
+            FootAction.Harness => Posht.UI.GameIcon.Cart,
+            FootAction.Take => Posht.UI.GameIcon.Take,
+            _ => Posht.UI.GameIcon.Action,
+        };
+
         public void Press()
         {
             if (Time.unscaledTime < _pauseUntil || (_ride && _ride.Riding != null)) return;
