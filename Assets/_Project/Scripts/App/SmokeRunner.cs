@@ -314,6 +314,13 @@ namespace Posht.App
                 Check(Mathf.Abs(Posht.Gameplay.Economy.Haggle.Chance(Posht.Gameplay.Economy.HaggleAsk.Little, 1) - 0.7f) < 0.001f
                       && Posht.Gameplay.Economy.Haggle.Chance(Posht.Gameplay.Economy.HaggleAsk.Lot, 8) > Posht.Gameplay.Economy.Haggle.Chance(Posht.Gameplay.Economy.HaggleAsk.Lot, 1),
                     "шанс торга: +15% на ур.1 — 70%, с уровнем растёт");
+                o.Ui.CollapseOffer();
+                bool collapsed = !o.Ui.OfferVisible && o.Ui.OfferCollapsed && o.State == ChorsuOrders.Phase.Offer;
+                yield return null;
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, "smoke_offer_collapsed.png"));
+                yield return null; yield return null;
+                o.Ui.ExpandOffer();
+                Check(collapsed && o.Ui.OfferVisible && !o.Ui.OfferCollapsed, "крестик сворачивает карточку в «ЗАКАЗ», нажатие раскрывает обратно");
                 o.Ui.HideOffer();
             }
 

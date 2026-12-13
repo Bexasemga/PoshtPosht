@@ -96,6 +96,7 @@ namespace Posht.App
             if (smoke) o.Progress.ResetAll();
             o._ui = OrderUi.Create(go.transform);
             o._ui.NextPressed += o.Next;
+            o._ui.OfferToggled += o.RefreshQuest;
             o._ui.RetryPressed += o.Retry;
             if (hud)
             {
@@ -490,7 +491,7 @@ namespace Posht.App
                 {
                     Phase.Active => $"Вези {Order.Amount}: {Order.Customer}. Иди к золотому столбу.",
                     Phase.Result => "Готово! Жми «Дальше».",
-                    _ => $"{Order.Giver} даёт заказ. Жми «Взять заказ».",
+                    _ => _ui.OfferCollapsed ? $"{Order.Giver} ждёт. Жми «Заказ» внизу." : $"{Order.Giver} даёт заказ. Жми «Взять заказ».",
                 };
         }
 

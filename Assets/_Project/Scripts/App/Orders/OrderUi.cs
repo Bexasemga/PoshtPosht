@@ -20,7 +20,7 @@ namespace Posht.App
 
         Font _font;
         RectTransform _root;
-        GameObject _strip, _offer, _result;
+        GameObject _strip, _offer, _result, _offerPill;
         Text _stripText, _stripArrow;
         Text _offerTitle, _offerBody, _offerDetails;
         Text _resStars, _resTitle, _resBody;
@@ -28,12 +28,14 @@ namespace Posht.App
         Button _resNext, _resRetry;
 
         public bool OfferVisible => _offer && _offer.activeSelf;
+        /// <summary>Карточка свёрнута крестиком в кнопку «ЗАКАЗ».</summary>
+        public bool OfferCollapsed => _offerPill && _offerPill.activeSelf;
         public bool ResultVisible => _result && _result.activeSelf;
         public string ResultStarsText => _resStars ? _resStars.text : "";
         public RectTransform Root => _root;
         public Font Font => _font;
 
-        public event Action NextPressed, RetryPressed;
+        public event Action NextPressed, RetryPressed, OfferToggled;
 
         public static OrderUi Create(Transform parent)
         {
@@ -97,8 +99,30 @@ namespace Posht.App
         void BuildOffer()
         {
             var rt = Box(_root, "OrderOffer", Panel);
-            Place(rt, new Vector2(0.5f, 0f), new Vector2(0, 300), new Vector2(900, 330), new Vector2(0.5f, 0f));
+            // левее центра: справа от карточки — кнопка крика (ПОШТ!/ИА!/БИБИ)
+            Place(rt, new Vector2(0.5f, 0f), new Vector2(-90, 300), new Vector2(860, 330), new Vector2(0.5f, 0f));
             _offer = rt.gameObject;
+
+            // крестик — свернуть карточку (заказ не пропадает)
+            var close = Box(rt, "Btn_Close", new Color(1f, 1f, 1f, 0.08f));
+            Place(close, new Vector2(1f, 1f), new Vector2(-10, -14), new Vector2(64, 64), new Vector2(1f, 1f));
+            close.GetComponent<Image>().raycastTarget = true;
+            close.gameObject.AddComponent<Button>().onClick.AddListener(CollapseOffer);
+            var x = Label(close, "✕", 34, TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, 0.85f), FontStyle.Bold);
+            Stretch(x.rectTransform, Vector2.zero, Vector2.zero);
+
+            // свёрнутая карточка — кнопка «ЗАКАЗ» над панелью предметов, по нажатию раскрывается
+            var pill = Box(_root, "OrderOfferPill", Panel);
+            Place(pill, new Vector2(0.5f, 0f), new Vector2(0, 150), new Vector2(300, 70), new Vector2(0.5f, 0f));
+            pill.GetComponent<Image>().raycastTarget = true;
+            pill.gameObject.AddComponent<Button>().onClick.AddListener(ExpandOffer);
+            var pillAccent = Box(pill, "Accent", Gold);
+            pillAccent.anchorMin = new Vector2(0, 1); pillAccent.anchorMax = new Vector2(1, 1);
+            pillAccent.pivot = new Vector2(0.5f, 1); pillAccent.offsetMin = new Vector2(0, -4); pillAccent.offsetMax = Vector2.zero;
+            var pt = Label(pill, "ЗАКАЗ  ▲", 28, TextAnchor.MiddleCenter, Gold, FontStyle.Bold);
+            Stretch(pt.rectTransform, Vector2.zero, Vector2.zero);
+            _offerPill = pill.gameObject;
+            _offerPill.SetActive(false);
             var accent = Box(rt, "Accent", Gold);
             accent.anchorMin = new Vector2(0, 1); accent.anchorMax = new Vector2(1, 1);
             accent.pivot = new Vector2(0.5f, 1); accent.offsetMin = new Vector2(0, -6); accent.offsetMax = Vector2.zero;
@@ -130,9 +154,27 @@ namespace Posht.App
             for (int i = _offerButtons.childCount - 1; i >= 0; i--) Destroy(_offerButtons.GetChild(i).gameObject);
             foreach (var (label, color, onClick) in buttons) MakeButton(_offerButtons, label, color, onClick, 30);
             _offer.SetActive(true);
+            _offerPill.SetActive(false);
         }
 
-        public void HideOffer() => _offer.SetActive(false);
+        public void HideOffer() { _offer.SetActive(false); _offerPill.SetActive(false); }
+
+        /// <summary>Крестик: спрятать карточку, оставить кнопку «ЗАКАЗ» — заказ ждёт.</summary>
+        public void CollapseOffer()
+        {
+            if (!_offer.activeSelf) return;
+            _offer.SetActive(false);
+            _offerPill.SetActive(true);
+            OfferToggled?.Invoke();
+        }
+
+        public void ExpandOffer()
+        {
+            if (!_offerPill.activeSelf) return;
+            _offerPill.SetActive(false);
+            _offer.SetActive(true);
+            OfferToggled?.Invoke();
+        }
 
         // ------------------------------------------------------------ итог
 
