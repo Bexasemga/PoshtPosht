@@ -40,6 +40,28 @@ Shader "Posht/SkyClouds"
             float _PoshtSkyOn;
             float4 _PoshtSunDir, _PoshtSunColor, _PoshtZenith, _PoshtHorizon, _PoshtGround, _PoshtCloudLit, _PoshtCloudShade;
             float4 _PoshtCloud; // xy — смещение облаков, z — облачность, w — время
+            float _PoshtNight;   // 0 день … 1 ночь (DayCycle)
+            float4 _PoshtMoonDir;
+
+            float Hash31(float3 p)
+            {
+                p = frac(p * 0.1031);
+                p += dot(p, p.zyx + 31.32);
+                return frac((p.x + p.y) * p.z);
+            }
+
+            // звёзды: ячейки на кубе направлений, в редких ячейках — точка с мерцанием
+            half Stars(float3 d, float t)
+            {
+                float3 c = d * 210.0;
+                float3 id = floor(c);
+                float h = Hash31(id);
+                if (h < 0.965) return 0;
+                float3 f = frac(c) - 0.5 - (float3(Hash31(id + 7.1), Hash31(id + 3.3), Hash31(id + 5.7)) - 0.5) * 0.6;
+                half s = saturate(1.0 - length(f) * 3.2);
+                half tw = 0.65 + 0.35 * sin(t * (1.5 + h * 4.0) + h * 40.0);
+                return s * s * (0.35 + (h - 0.965) * 30.0) * tw;
+            }
 
             struct A { float4 pos : POSITION; };
             struct V { float4 pos : SV_POSITION; float3 dir : TEXCOORD0; };
@@ -88,6 +110,26 @@ Shader "Posht/SkyClouds"
                 sky += sunCol * glow * (0.6 + 0.4 * (1.0 - h));
                 half disk = smoothstep(0.9993, 0.99965, mu);
                 sky += sunCol * disk * 6.0;
+
+                // ночь: звёзды (выше дымки горизонта) и луна с ореолом
+                half night = g ? _PoshtNight : 0;
+                half starMask = 1;
+                float3 moonDir = normalize(_PoshtMoonDir.xyz + 1e-5);
+                float mm = dot(d, moonDir);
+                if (night > 0.001)
+                {
+                    half moonDisk = smoothstep(0.99955, 0.9998, mm);
+                    // терминатор: тень сбоку — «растущая» луна
+                    float3 side = normalize(cross(moonDir, float3(0, 1, 0)) + 1e-5);
+                    half phase = smoothstep(-0.004, 0.012, dot(d - moonDir * mm, side) + 0.006);
+                    half3 moonCol = half3(0.95, 0.97, 1.0) * (0.25 + 0.75 * phase);
+                    half halo = pow(saturate(mm), 220.0) * 0.18 + pow(saturate(mm), 18.0) * 0.05;
+                    sky += half3(0.55, 0.65, 0.95) * halo * night;
+                    starMask = 1.0 - moonDisk;
+                    sky = lerp(sky, moonCol * 1.8, moonDisk * night);
+                    float tt = g ? _PoshtCloud.w : _Time.y;
+                    sky += Stars(d, tt) * smoothstep(0.04, 0.3, up) * starMask * night * (1.0 - cover * 0.6) * half3(0.9, 0.95, 1.0);
+                }
 
                 // облака: проекция на купол; два слоя шума, подсветка со стороны солнца
                 if (up > 0.0)

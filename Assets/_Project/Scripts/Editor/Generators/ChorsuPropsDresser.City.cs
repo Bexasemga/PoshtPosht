@@ -63,7 +63,7 @@ namespace Posht.EditorTools.Generators
         static int Poles(bool north)
         {
             var tops = new List<Vector3>();
-            float yaw = north ? 90f : 0f;                              // траверса поперёк линии
+            float yaw = north ? 270f : 0f;                             // траверса поперёк линии, локальный +X (светильник) — к дороге
             for (float t = -138f; t <= 126f; t += 30f)
             {
                 var pos = north ? new Vector3(t, 0, WalkN + 0.75f) : new Vector3(WalkE + 0.75f, 0, t);
@@ -85,8 +85,8 @@ namespace Posht.EditorTools.Generators
             for (int i = 0; i + 1 < tops.Count; i++)
             foreach (float off in new[] { -0.7f, 0.25f, 0.7f })
             {
-                var a = tops[i] + side * -off + Vector3.up * 8.16f;     // знак: yaw 90 переворачивает локальный X
-                var b = tops[i + 1] + side * -off + Vector3.up * 8.16f;
+                var a = tops[i] + side * off + Vector3.up * 8.16f;      // локальный +X опоры = side
+                var b = tops[i + 1] + side * off + Vector3.up * 8.16f;
                 var dir = (b - a).normalized;
                 var n1 = Vector3.Cross(dir, Vector3.up).normalized;
                 int baseV = verts.Count;

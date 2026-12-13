@@ -29,6 +29,10 @@ def _block(d, W, H, Dp, floors, bay, wall, accent, seed, loggia_rate=0.35, mosai
     """Панельный дом: коробка, межпанельные швы, сетка окон с лоджиями, лестничная клетка, парапет, крыша."""
     lod = d.lod
     rng = random.Random(seed)
+    lit = random.Random(seed * 7 + 1)   # какие окна горят ночью — свой генератор, раскладка дома не меняется
+
+    def win(p=0.38):
+        return "WindowLit" if lit.random() < p else "GlassDark"
     hz = Dp / 2
     fh = (H - 0.8) / floors
     d.bx((0, 0.4, 0), (W + 0.1, 0.8, Dp + 0.1), "ConcreteDark")            # цоколь
@@ -41,7 +45,7 @@ def _block(d, W, H, Dp, floors, bay, wall, accent, seed, loggia_rate=0.35, mosai
         # дальний LOD: только полосы окон по этажам
         for f in range(floors):
             y = 0.8 + f * fh + fh * 0.55
-            d.bx((0, y, hz + 0.02), (W - 1.2, fh * 0.42, 0.04), "GlassDark")
+            d.bx((0, y, hz + 0.02), (W - 1.2, fh * 0.42, 0.04), "WindowFar")
         return
     for f in range(floors):
         y = 0.8 + f * fh
@@ -50,11 +54,11 @@ def _block(d, W, H, Dp, floors, bay, wall, accent, seed, loggia_rate=0.35, mosai
         for k in range(cols):
             x = x0 + k * bay
             if k == core:
-                d.bx((x, y + fh * 0.5, hz + 0.03), (0.9, fh * 0.35, 0.06), "GlassDark")  # окно лестницы
+                d.bx((x, y + fh * 0.5, hz + 0.03), (0.9, fh * 0.35, 0.06), win(0.8))  # окно лестницы
                 continue
             ground_shop = shops and f == 0
             if ground_shop:
-                d.bx((x, y + 1.3, hz + 0.03), (bay - 0.6, 2.2, 0.06), "GlassDark")
+                d.bx((x, y + 1.3, hz + 0.03), (bay - 0.6, 2.2, 0.06), win(0.75))   # витрина магазина
                 if lod == 0:
                     d.bx((x, y + 2.7, hz + 0.2), (bay - 0.3, 0.12, 0.45), rng.choice(("MarketBlue", "ClothRed", "ClothGreen", "Orange")))
                 continue
@@ -63,7 +67,7 @@ def _block(d, W, H, Dp, floors, bay, wall, accent, seed, loggia_rate=0.35, mosai
                 # лоджия: плита, экран, частично застеклена или с бельём
                 d.bx((x, y + 0.08, hz + 0.6), (bay - 0.4, 0.16, 1.2), "Concrete")
                 d.bx((x, y + 0.6, hz + 1.18), (bay - 0.4, 1.0, 0.06), accent if rng.random() < 0.5 else "Concrete")
-                d.bx((x, y + fh * 0.55, hz + 0.02), (bay - 0.9, fh * 0.55, 0.04), "GlassDark")
+                d.bx((x, y + fh * 0.55, hz + 0.02), (bay - 0.9, fh * 0.55, 0.04), win())
                 if lod == 0:
                     if rng.random() < 0.5:
                         d.bx((x, y + 1.45, hz + 1.17), (bay - 0.45, 0.7, 0.03), "GlassDark")  # застеклили
@@ -72,7 +76,7 @@ def _block(d, W, H, Dp, floors, bay, wall, accent, seed, loggia_rate=0.35, mosai
                         d.bx((x - 0.3, y + 1.35, hz + 1.0), (0.5, 0.4, 0.02), cl)          # бельё
             else:
                 ww = bay * 0.48
-                d.bx((x, y + fh * 0.55, hz + 0.02), (ww, fh * 0.5, 0.04), "GlassDark")
+                d.bx((x, y + fh * 0.55, hz + 0.02), (ww, fh * 0.5, 0.04), win())
                 if lod == 0:
                     d.bx((x, y + fh * 0.28, hz + 0.08), (ww + 0.2, 0.08, 0.16), "Concrete")  # подоконник
                     if f > 0 and rng.random() < 0.18:                                       # кондиционер

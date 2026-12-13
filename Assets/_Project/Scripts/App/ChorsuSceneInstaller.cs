@@ -179,6 +179,14 @@ namespace Posht.App
         {
             var kb = UnityEngine.InputSystem.Keyboard.current;
             if (kb != null && kb.f6Key.wasPressedThisFrame) CycleGraphics();
+            // F9 — время суток по кругу: утро → полдень → закат → ночь (отладка ночного освещения)
+            if (kb != null && kb.f9Key.wasPressedThisFrame && hud)
+            {
+                float now = hud.GameMinutes;
+                float next = now < 11 * 60 ? 13 * 60 : now < 18 * 60 ? 19 * 60 + 20 : now < 20 * 60 ? 21 * 60 + 15 : 7 * 60 + 30;
+                hud.SetGameMinutes(next);
+                _events?.Publish(new HintMessage($"Время: {(int)next / 60:00}:{(int)next % 60:00}"));
+            }
             // F7 — ливень вкл/выкл (отладка погоды), повторно — снова по расписанию (тучи уходят, земля сохнет)
             if (kb != null && kb.f7Key.wasPressedThisFrame && atmosphere)
             {

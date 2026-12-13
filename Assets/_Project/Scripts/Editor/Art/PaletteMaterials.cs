@@ -119,7 +119,7 @@ namespace Posht.EditorTools.Art
                 case "Gold": smooth = 0.66f; metal = 0.9f; break;
                 case "Copper": smooth = 0.6f; metal = 0.85f; break;
                 case "CastIron": smooth = 0.32f; metal = 0.6f; break;
-                case "GlassDark": smooth = 0.9f; metal = 0.1f; break;
+                case "GlassDark": case "WindowLit": case "WindowFar": smooth = 0.9f; metal = 0.1f; break;
                 case "LensClear": smooth = 0.92f; metal = 0.1f; break;
                 case "LensRed": case "LensAmber": smooth = 0.85f; break;
                 case "PianoBlack": smooth = 0.82f; break;

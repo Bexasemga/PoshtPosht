@@ -61,13 +61,20 @@ namespace Posht.UI
         {
             get
             {
-                // после заката (19:50) — снова утро 06:30: игровой день идёт по кругу
+                // после ночи (22:30) — снова утро 06:30: игровой день идёт по кругу
                 float m = StartMinutes - DayStart + (Time.time - _startTime) * gameMinutesPerSecond;
                 return DayStart + Mathf.Repeat(m, DayEnd - DayStart);
             }
         }
 
-        public const float DayStart = 6 * 60 + 30, DayEnd = 19 * 60 + 50;
+        public const float DayStart = 6 * 60 + 30, DayEnd = 22 * 60 + 30;
+
+        /// <summary>Перевести часы (отладка F9, автопрогон): дальше время идёт обычным ходом.</summary>
+        public void SetGameMinutes(float minutes)
+        {
+            float m = Mathf.Clamp(minutes, DayStart, DayEnd - 1f);
+            _startTime = Time.time - (m - StartMinutes) / Mathf.Max(gameMinutesPerSecond, 1e-4f);
+        }
 
         void OnGraphicsTapped() => GraphicsTapped?.Invoke();
 

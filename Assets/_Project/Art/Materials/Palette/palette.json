@@ -860,6 +860,20 @@
    "roughness": 0.25,
    "metallic": 0.0,
    "emission": 0.0
+  },
+  {
+   "key": "WindowLit",
+   "hex": "#3B5866",
+   "roughness": 0.15,
+   "metallic": 0.0,
+   "emission": 0.01
+  },
+  {
+   "key": "WindowFar",
+   "hex": "#3B5866",
+   "roughness": 0.15,
+   "metallic": 0.0,
+   "emission": 0.01
   }
  ]
 }

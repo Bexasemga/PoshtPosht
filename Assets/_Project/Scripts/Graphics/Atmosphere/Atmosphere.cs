@@ -23,6 +23,8 @@ namespace Posht.Graphics
         [Tooltip("Земля, которая темнеет и блестит после дождя (свои материалы M_Ground_*)")]
         public Renderer[] wetGround;
         public Material rainMat;
+        [Tooltip("Ночные фонари и светильники (ставит генератор)")]
+        public NightLights night;
         [Tooltip("Пар и дым живут только ближе этого расстояния до камеры, м")]
         public float emitterRadius = 45f;
 
@@ -66,6 +68,7 @@ namespace Posht.Graphics
             foreach (var e in emitters)
                 if (e) _live.Add((e, BuildEmitter(e)));
             _dust = BuildDust();
+            if (night) night.Init(cam, day);
             GraphicsProfileService.Changed -= Apply;
             GraphicsProfileService.Changed += Apply;
             Apply(GraphicsProfileService.Current);
@@ -116,7 +119,7 @@ namespace Posht.Graphics
             Weather.Tick(minutes, Time.deltaTime);
             float rain = Weather.Rain, wet = Weather.Wet, over = Weather.Overcast;
             if (day) day.Overcast = over;
-            SunShaftsFeature.Strength = _shaftTier * (1f - over);
+            SunShaftsFeature.Strength = _shaftTier * (1f - over) * (1f - (day ? day.Night : 0f));
             Shader.SetGlobalFloat(WetId, wet);
             Shader.SetGlobalFloat(RainId, rain);
             if (wetGround != null && _mpb != null)
@@ -148,6 +151,10 @@ namespace Posht.Graphics
             if (!cam) return;
             if (_dust) _dust.transform.position = cam.transform.position + cam.transform.forward * 4f;
             ApplyWeather(cam);
+            // ночью солнечный блик, лучи и пыль в лучах не нужны (направленный свет — это луна)
+            float nightK = day ? day.Night : 0f;
+            if (sunFlare) sunFlare.enabled = (int)_tier >= 1 && nightK < 0.3f;
+            if (_dust) { var dm = _dust.main; dm.startColor = new Color(1f, 1f, 1f, 1f - nightK); }
             if (Time.unscaledTime < _nextCull) return;
             _nextCull = Time.unscaledTime + 0.5f;
             var cp = cam.transform.position;
