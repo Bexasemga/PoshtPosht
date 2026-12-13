@@ -121,6 +121,7 @@ namespace Posht.EditorTools.Generators
             MakeCar("CarSedan", "Sedan");
             Make<CameraComfort>("Comfort");
             Make<WalkFeel>("Walk");
+            Make<ControlFeel>("Controls");
             EnsureRideAssets();
         }
 

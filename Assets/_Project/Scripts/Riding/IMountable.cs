@@ -10,6 +10,8 @@ namespace Posht.Riding
         string MountLabel { get; }
         string BoostLabel { get; }
         string HornLabel { get; }
+        /// <summary>Педали ГАЗ/ТОРМОЗ и стрелки на экране (машина), иначе стик и кнопка «подгонять» (ишак).</summary>
+        bool Pedals { get; }
         Transform Seat { get; }
         Vector3 SeatOffset { get; }
         bool SeatedPose { get; }

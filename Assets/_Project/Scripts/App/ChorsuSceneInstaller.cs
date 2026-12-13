@@ -44,10 +44,13 @@ namespace Posht.App
         const float GripHalfWidth = 0.24f;
 
         public PlayerCartController CartController => cartController;
+        public MobileHud Hud => hud;
         public CartPhysics Cart => cart;
         public CargoItem[] InitialCargo => initialCargo;
         /// <summary>Транспорт на базаре (Фаза 7): ишак и микровэн.</summary>
         public ChorsuRiding Riding { get; private set; }
+        FootContext _footContext;
+        public FootContext FootContext => _footContext;
         /// <summary>Заказы (Ф9): продавец → доставка → оплата → итог.</summary>
         public ChorsuOrders Orders { get; private set; }
         /// <summary>Машины на улицах вокруг базара (ночь Ф9, п.4).</summary>
@@ -105,7 +108,7 @@ namespace Posht.App
                 switch (b)
                 {
                     case PlayerButton.Grab: cartController.ToggleHarness(); break;
-                    case PlayerButton.Action: cartController.Interact(); break;
+                    case PlayerButton.Action: if (_footContext) _footContext.Press(); else cartController.Interact(); break;
                     case PlayerButton.Posht: posht.TryShout(); break;
                 }
             };
@@ -119,6 +122,12 @@ namespace Posht.App
 
             // Транспорт (Фаза 7): ишак у фруктовых рядов, микровэн у оптовки
             Riding = ChorsuRiding.Install(events, mainCamera, playerInput, playerMotor, cartController, playerCamera, hud);
+
+            // Управление (2026-12-13): одна контекстная ГЛАВНАЯ пешком, стик под пальцем — по настройке «Управление»
+            _footContext = gameObject.AddComponent<FootContext>();
+            _footContext.Init(cartController, hud, Riding ? Riding.Ride : null);
+            Posht.Riding.Feel.RegisterAll();
+            hud.SetFloatingStick(Posht.Riding.Feel.Controls.floatingStick);
 
             // Заказы (Ф9): старая зона доставки у Саид-аки больше не нужна — сдачу считает ChorsuOrders
             deliveryZone.enabled = false;

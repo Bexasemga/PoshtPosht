@@ -4,20 +4,23 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.OnScreen;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
+using Posht.UI;
 
 namespace Posht.Riding
 {
     /// <summary>
-    /// Экранное управление режимов езды (строится кодом): стик слева, справа — большая кнопка рывка/дрифта
-    /// (вокруг неё мигает кольцо в такт копыт), «Иа!»/гудок, камера 1-е/3-е лицо, сесть/выйти, взять.
+    /// Экранное управление режимов езды (строится кодом) — места кнопок общие со всеми режимами (ControlSlots):
+    /// слева плавающий стик (в машине — стрелки ◀ ▶, если так выбрано в «Управлении»), справа ГЛАВНАЯ
+    /// (ишак — подгонять, вокруг мигает кольцо в такт копыт; машина — ГАЗ), КРИК (иа / биби), ТОРМОЗ (машина),
+    /// ДОП (дрифт отдельной кнопкой / взять на полигоне), сверху маленькие ВИД и ВЫЙТИ.
     /// Сверху — строка состояния и морковки. Свайп по правой половине — обзор.
     /// Кнопки пишут в виртуальный геймпад (OnScreenButton) — тот же путь, что у клавиатуры и геймпада.
     /// </summary>
     public sealed class RideTouchControls : MonoBehaviour, IDragHandler
     {
-        public enum Btn { Boost, Horn, Camera, Mount, Grab }
+        public enum Btn { Boost, Horn, Camera, Mount, Grab, Gas, Brake, Drift }
 
-        static Sprite _circle, _ring;
+        static Sprite _circle, _ring, _arrow;
         Font _font;
         readonly Dictionary<Btn, (GameObject go, Text label)> _buttons = new();
         Image _beatRing;
@@ -25,7 +28,9 @@ namespace Posht.Riding
         RectTransform _carrotRow;
         readonly List<Image> _carrots = new();
         float _beat, _hintTimer;
-        GameObject _look, _stick;
+        GameObject _look, _stick, _arrows;
+        FloatingStick _floating;
+        bool _pedals;
         bool _minimal;
 
         public static RideTouchControls Create(Transform parent = null)
@@ -47,30 +52,54 @@ namespace Posht.Riding
         public void SetButton(Btn b, string label, bool visible = true)
         {
             if (!_buttons.TryGetValue(b, out var x)) return;
-            x.go.SetActive(visible && (!_minimal || b == Btn.Mount));
-            if (label != null) x.label.text = label;
+            x.go.SetActive(visible && !_minimal);
+            if (label == null) return;
+            if (!_baseFont.TryGetValue(b, out var bs)) _baseFont[b] = bs = x.label.fontSize;
+            x.label.text = label;
+            x.label.fontSize = ControlSlots.FitFontSize(label, bs, ((RectTransform)x.go.transform).sizeDelta.x);
         }
+        readonly Dictionary<Btn, int> _baseFont = new();
 
         public void SetStatus(string text) => _status.text = text;
 
         /// <summary>
-        /// Пешком на базаре: свой стик и кнопки у HUD базара — здесь видна только кнопка «СЕСТЬ» (и вспышки).
+        /// Пешком на базаре: свой стик и кнопки у HUD базара (садятся контекстной ГЛАВНОЙ) — здесь только вспышки.
         /// В транспорте — полный набор.
         /// </summary>
         public void SetMinimal(bool minimal)
         {
             _minimal = minimal;
             _look.SetActive(!minimal);
-            _stick.SetActive(!minimal);
-            _beatRing.gameObject.SetActive(!minimal);
+            ApplyLeft();
             _status.gameObject.SetActive(!minimal);
             if (minimal) _carrotRow.gameObject.SetActive(false);
             foreach (var (b, x) in _buttons)
-                if (b != Btn.Mount) x.go.SetActive(!minimal && x.go.activeSelf);
+                x.go.SetActive(!minimal && x.go.activeSelf);
             if (!minimal && _buttons.TryGetValue(Btn.Camera, out var cam)) cam.go.SetActive(true);
         }
 
         public bool Minimal => _minimal;
+
+        /// <summary>Видна ли кнопка сейчас (автопрогон проверяет набор кнопок в режиме).</summary>
+        public bool IsVisible(Btn b) => _buttons.TryGetValue(b, out var x) && x.go.activeInHierarchy;
+        public bool ArrowsVisible => _arrows && _arrows.activeInHierarchy;
+
+        /// <summary>Машина: слева стрелки ◀ ▶ вместо стика (если включено в «Управлении»), справа ГАЗ/ТОРМОЗ.</summary>
+        public void SetPedals(bool pedals)
+        {
+            if (_pedals == pedals) return;
+            _pedals = pedals;
+            ApplyLeft();
+        }
+
+        void ApplyLeft()
+        {
+            bool arrows = _pedals && Feel.Controls.carArrows;
+            if (_beatRing) _beatRing.gameObject.SetActive(!_minimal && !_pedals); // такт — только у ишака
+            if (_floating) _floating.Floating = Feel.Controls.floatingStick;
+            _stick.SetActive(!_minimal && !arrows);
+            _arrows.SetActive(!_minimal && arrows);
+        }
 
         /// <summary>Короткая надпись по центру (например «ИДЕАЛЬНО!»), гаснет сама.</summary>
         public void Flash(string text, Color color, float seconds = 0.9f)
@@ -131,27 +160,45 @@ namespace Posht.Riding
             look.gameObject.AddComponent<LookForwarder>().Owner = this;
             _look = look.gameObject;
 
-            // стик
-            var stickBase = Img(transform, "StickBase", _ring, new Color(1, 1, 1, 0.55f));
-            Place(stickBase.rectTransform, new Vector2(0, 0), new Vector2(250, 250), new Vector2(300, 300));
+            // стик: прозрачная зона левого нижнего угла, кольцо — под пальцем (FloatingStick)
+            var zone = Img(transform, "StickZone", null, new Color(0, 0, 0, 0));
+            zone.raycastTarget = true;
+            Anchor(zone.rectTransform, Vector2.zero, ControlSlots.StickZoneMax, Vector2.zero, Vector2.zero);
+            var stickBase = Img(zone.transform, "StickBase", _ring, new Color(1, 1, 1, 0.55f));
+            Place(stickBase.rectTransform, Vector2.zero, ControlSlots.StickHome, Vector2.one * ControlSlots.StickSize);
             var knob = Img(stickBase.transform, "Knob", _circle, new Color(1, 1, 1, 0.85f));
             knob.rectTransform.sizeDelta = new Vector2(130, 130);
-            knob.gameObject.SetActive(false);
-            var stick = knob.gameObject.AddComponent<OnScreenStick>();
-            stick.controlPath = "<Gamepad>/leftStick";
-            stick.movementRange = 110;
-            knob.gameObject.SetActive(true);
-            _stick = stickBase.gameObject;
+            zone.gameObject.SetActive(false);
+            _floating = zone.gameObject.AddComponent<FloatingStick>();
+            _floating.Base = stickBase.rectTransform;
+            _floating.Knob = knob.rectTransform;
+            _floating.Floating = Feel.Controls.floatingStick;
+            zone.gameObject.SetActive(true);
+            _stick = zone.gameObject;
 
-            // кнопки справа
+            // стрелки ◀ ▶ (машина) — пишут в крестовину виртуального геймпада
+            var arrows = new GameObject("Arrows", typeof(RectTransform));
+            arrows.transform.SetParent(transform, false);
+            Anchor((RectTransform)arrows.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            Arrow(arrows.transform, "Left", ControlSlots.ArrowLeft, ControlSlots.PathLeft, 180f);
+            Arrow(arrows.transform, "Right", ControlSlots.ArrowRight, ControlSlots.PathRight, 0f);
+            _arrows = arrows;
+            _arrows.SetActive(false);
+
+            // кнопки справа — по слотам
             _beatRing = Img(transform, "BeatRing", _ring, new Color(1f, 0.85f, 0.3f, 0.2f));
-            Place(_beatRing.rectTransform, new Vector2(1, 0), new Vector2(-250, 230), new Vector2(290, 290));
+            Place(_beatRing.rectTransform, new Vector2(1, 0), ControlSlots.Main, Vector2.one * (ControlSlots.MainSize + 50));
             _beatRing.raycastTarget = false;
-            MakeButton(Btn.Boost, "РЫВОК", "<Gamepad>/buttonSouth", new Vector2(-250, 230), 230, new Color(0.93f, 0.52f, 0.13f));
-            MakeButton(Btn.Horn, "ИА!", "<Gamepad>/buttonWest", new Vector2(-520, 150), 150, new Color(0.25f, 0.55f, 0.65f));
-            MakeButton(Btn.Mount, "СЕСТЬ", "<Gamepad>/buttonEast", new Vector2(-170, 500), 150, new Color(0.3f, 0.6f, 0.35f));
-            MakeButton(Btn.Camera, "ВИД", "<Gamepad>/buttonNorth", new Vector2(-420, 400), 130, new Color(0.35f, 0.35f, 0.45f));
-            MakeButton(Btn.Grab, "ВЗЯТЬ", "<Gamepad>/rightShoulder", new Vector2(-560, 330), 130, new Color(0.55f, 0.4f, 0.25f));
+            var orange = new Color(0.93f, 0.52f, 0.13f);
+            MakeButton(Btn.Boost, "ПОДГОНЯТЬ", ControlSlots.PathMain, ControlSlots.Main, ControlSlots.MainSize, orange);
+            MakeButton(Btn.Gas, "ГАЗ", ControlSlots.PathGas, ControlSlots.Main, ControlSlots.MainSize, new Color(0.25f, 0.62f, 0.3f));
+            MakeButton(Btn.Brake, "ТОРМОЗ", ControlSlots.PathBrake, ControlSlots.Brake, ControlSlots.BrakeSize, new Color(0.78f, 0.26f, 0.22f));
+            MakeButton(Btn.Horn, "ИА!", ControlSlots.PathShout, ControlSlots.Shout, ControlSlots.ShoutSize, new Color(0.25f, 0.55f, 0.65f));
+            MakeButton(Btn.Drift, "ДРИФТ", ControlSlots.PathMain, ControlSlots.Extra, ControlSlots.ExtraSize, orange);
+            MakeButton(Btn.Grab, "ВЗЯТЬ", ControlSlots.PathGrab, ControlSlots.Extra, ControlSlots.ExtraSize, new Color(0.55f, 0.4f, 0.25f));
+            MakeButton(Btn.Mount, "СЕСТЬ", ControlSlots.PathExit, ControlSlots.Exit, ControlSlots.SmallSize, new Color(0.3f, 0.6f, 0.35f));
+            MakeButton(Btn.Camera, "ВИД", ControlSlots.PathView, ControlSlots.View, ControlSlots.SmallSize, new Color(0.35f, 0.35f, 0.45f));
+            foreach (var b in new[] { Btn.Gas, Btn.Brake, Btn.Drift }) _buttons[b].go.SetActive(false);
 
             // строка состояния, морковки, вспышка
             _status = Label(transform, "", 30, TextAnchor.UpperCenter);
@@ -176,10 +223,23 @@ namespace Posht.Riding
             img.gameObject.SetActive(false);
             img.gameObject.AddComponent<OnScreenButton>().controlPath = path;
             img.gameObject.SetActive(true);
-            var label = Label(img.transform, text, size > 200 ? 40 : 28, TextAnchor.MiddleCenter);
+            var label = Label(img.transform, text, size > 200 ? 38 : size > 130 ? 28 : 21, TextAnchor.MiddleCenter);
             label.fontStyle = FontStyle.Bold;
             Anchor(label.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             _buttons[b] = (img.gameObject, label);
+        }
+
+        void Arrow(Transform parent, string name, Vector2 pos, string path, float angle)
+        {
+            var img = Img(parent, name, _circle, new Color(0.2f, 0.2f, 0.25f, 0.55f));
+            img.raycastTarget = true;
+            Place(img.rectTransform, Vector2.zero, pos, Vector2.one * ControlSlots.ArrowSize);
+            img.gameObject.SetActive(false);
+            img.gameObject.AddComponent<OnScreenButton>().controlPath = path;
+            img.gameObject.SetActive(true);
+            var tri = Img(img.transform, "Tri", _arrow, Color.white);
+            tri.rectTransform.sizeDelta = Vector2.one * ControlSlots.ArrowSize * 0.45f;
+            tri.rectTransform.localRotation = Quaternion.Euler(0, 0, angle);
         }
 
         static void MakeSprites()
@@ -187,6 +247,27 @@ namespace Posht.Riding
             if (_circle) return;
             _circle = MakeDisc(1f);
             _ring = MakeDisc(0.82f);
+            _arrow = MakeTriangle();
+        }
+
+        /// <summary>Треугольник остриём вправо (стрелка ▶), сглаженные края.</summary>
+        static Sprite MakeTriangle()
+        {
+            const int n = 64;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float u = (x + 0.5f) / n, v = (y + 0.5f) / n;
+                    // ширина треугольника на высоте u: 1 у основания (u=0.1), 0 у острия (u=0.9)
+                    float half = Mathf.Clamp01((0.9f - u) / 0.8f) * 0.5f;
+                    float d = Mathf.Min(half - Mathf.Abs(v - 0.5f), u - 0.1f) * n;
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(d + 0.5f) * 255));
+                }
+            tex.SetPixels32(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f);
         }
 
         static Sprite MakeDisc(float inner)

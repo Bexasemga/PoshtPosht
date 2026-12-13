@@ -6,12 +6,13 @@ namespace Posht.Riding
     /// <summary>Загрузка пресетов из Resources/Feel и регистрация в панели ползунков.</summary>
     public static class Feel
     {
-        static DonkeyFeel _donkey; static CarFeel _car; static CameraComfort _comfort; static WalkFeel _walk;
+        static DonkeyFeel _donkey; static CarFeel _car; static CameraComfort _comfort; static WalkFeel _walk; static ControlFeel _controls;
 
         public static DonkeyFeel Donkey => _donkey ? _donkey : _donkey = TuningStore.Register(Load<DonkeyFeel>("DonkeyFeel"), "Ишак");
         public static CarFeel Car => _car ? _car : _car = TuningStore.Register(Load<CarFeel>("CarFeel"), "Машина");
         public static CameraComfort Comfort => _comfort ? _comfort : _comfort = TuningStore.Register(Load<CameraComfort>("CameraComfort"), "Камера и комфорт");
         public static WalkFeel Walk => _walk ? _walk : _walk = TuningStore.Register(Load<WalkFeel>("WalkFeel"), "Пешком");
+        public static ControlFeel Controls => _controls ? _controls : _controls = TuningStore.Register(Load<ControlFeel>("Controls"), "Управление");
 
         static CarFeel _hatch, _sedan;
 
@@ -34,7 +35,7 @@ namespace Posht.Riding
         }
 
         /// <summary>Зарегистрировать все пресеты сразу (чтобы панель показывала все вкладки).</summary>
-        public static void RegisterAll() { _ = Donkey; _ = Car; _ = Comfort; _ = Walk; }
+        public static void RegisterAll() { _ = Donkey; _ = Car; _ = Comfort; _ = Walk; _ = Controls; }
 
         static T Load<T>(string name) where T : ScriptableObject
         {

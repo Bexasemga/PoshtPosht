@@ -58,7 +58,7 @@ namespace Posht.Tests
             Assert.IsNotEmpty(heroRenderers, "модель героя");
 
             // состав по брифу
-            string[] required = { "MiniMap", "QuestPanel", "StatsPanel", "Inventory", "InfoBar", "Stick", "Btn_Action", "Btn_Posht", "Btn_Photo" };
+            string[] required = { "MiniMap", "QuestPanel", "StatsPanel", "Inventory", "InfoBar", "Stick", "Btn_Action", "Btn_Posht" }; // ФОТО и ТАЧКА убраны с экрана (2026-12-13)
             var blocks = hud.GetComponentsInChildren<HudLayoutBlock>(true).Select(b => (RectTransform)b.transform).ToList();
             foreach (var r in required)
                 Assert.IsTrue(blocks.Any(b => b.name == r), $"в HUD есть блок {r}");

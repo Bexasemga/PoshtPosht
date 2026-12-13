@@ -147,6 +147,7 @@ namespace Posht.App
 
             r._ride = go.AddComponent<RideController>();
             r._ride.FootOnRideCamera = false;
+            r._ride.MountByButton = false; // садятся контекстной ГЛАВНОЙ (FootContext)
             r._ride.Init(motor.transform, r._rideCam, r._ui);
             r._ride.CanMountNow = () => cart == null || cart.Carried == null; // с товаром в руках не садимся
             r._ride.Mounted += r.OnMounted;

@@ -40,7 +40,8 @@ namespace Posht.Riding
         public Vector3 MountPoint => transform.position;
         public float MountRadius => 2.6f;
         public string MountLabel => "СЕСТЬ";
-        public string BoostLabel => "РЫВОК";
+        public string BoostLabel => "ПОДГОНЯТЬ";
+        public bool Pedals => false;
         public string HornLabel => "ИА!";
         public Transform Seat => _ride.Seat;
         public Vector3 SeatOffset => new(0f, -0.92f, 0f); // таз персонажа ≈ 0.92 м над его корнем

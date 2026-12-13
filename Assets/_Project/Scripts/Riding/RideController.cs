@@ -28,6 +28,11 @@ namespace Posht.Riding
 
         /// <summary>Пешком тоже на RideCamera (полигон): кнопка ВИД и строка «пешком N км/ч».</summary>
         public bool FootOnRideCamera = true;
+        /// <summary>
+        /// Садиться кнопкой «СЕСТЬ»/E самим контроллером (полигон). На базаре false — садятся контекстной ГЛАВНОЙ
+        /// (App/FootContext через <see cref="TryMountNearest"/>), а E там — та же контекстная кнопка.
+        /// </summary>
+        public bool MountByButton = true;
         /// <summary>Можно ли садиться сейчас (например, не с товаром в руках).</summary>
         public Func<bool> CanMountNow;
         /// <summary>Почему нельзя сесть именно на этот транспорт (не куплен и т.п.): null — можно. Текст идёт на кнопку.</summary>
@@ -82,6 +87,31 @@ namespace Posht.Riding
             return best;
         }
 
+        /// <summary>
+        /// Транспорт в радиусе посадки: можно ли сесть, подпись для кнопки и причина, если нельзя.
+        /// </summary>
+        public IMountable MountCandidate(out bool can, out string label)
+        {
+            can = false; label = null;
+            if (_riding != null || !_player) return null;
+            var near = Nearest(out float d);
+            if (near == null || d >= near.MountRadius) return null;
+            string block = MountBlock?.Invoke(near);
+            if (block == null && CanMountNow != null && !CanMountNow()) block = "РУКИ ЗАНЯТЫ";
+            can = block == null;
+            label = can ? near.MountLabel : block;
+            return near;
+        }
+
+        /// <summary>Сесть на ближайший транспорт, если можно (контекстная кнопка базара).</summary>
+        public bool TryMountNearest()
+        {
+            var v = MountCandidate(out bool can, out _);
+            if (v == null || !can) return false;
+            Mount(v);
+            return true;
+        }
+
         void Update()
         {
             if (!_player || !_ui) return;
@@ -93,7 +123,11 @@ namespace Posht.Riding
                 var near = Nearest(out float d);
                 string block = near != null && d < near.MountRadius ? MountBlock?.Invoke(near) : null;
                 bool can = near != null && d < near.MountRadius && block == null && (CanMountNow == null || CanMountNow());
-                _ui.SetButton(RideTouchControls.Btn.Mount, can ? near.MountLabel : block ?? "СЕСТЬ", can || block != null);
+                _ui.SetButton(RideTouchControls.Btn.Mount, can ? near.MountLabel : block ?? "СЕСТЬ", MountByButton && (can || block != null));
+                _ui.SetButton(RideTouchControls.Btn.Gas, null, false);
+                _ui.SetButton(RideTouchControls.Btn.Brake, null, false);
+                _ui.SetButton(RideTouchControls.Btn.Drift, null, false);
+                _ui.SetPedals(false);
                 if (FootOnRideCamera)
                 {
                     _ui.SetButton(RideTouchControls.Btn.Grab, "ВЗЯТЬ", false); // руки — FootGrab (Фаза 6)
@@ -101,12 +135,17 @@ namespace Posht.Riding
                     _ui.SetButton(RideTouchControls.Btn.Horn, "ИА!", false);
                     _ui.SetStatus(can ? "" : $"пешком  {(_motor ? _motor.HorizontalSpeed * 3.6f : 0f):0} км/ч");
                 }
-                if (can && input.MountPressed) Mount(near);
+                if (MountByButton && can && input.MountPressed) Mount(near);
             }
             else
             {
-                _ui.SetButton(RideTouchControls.Btn.Mount, "СЛЕЗТЬ", true);
-                _ui.SetButton(RideTouchControls.Btn.Boost, _riding.BoostLabel, true);
+                bool pedals = _riding.Pedals;
+                _ui.SetPedals(pedals);
+                _ui.SetButton(RideTouchControls.Btn.Mount, pedals ? "ВЫЙТИ" : "СЛЕЗТЬ", true);
+                _ui.SetButton(RideTouchControls.Btn.Boost, _riding.BoostLabel, !pedals);
+                _ui.SetButton(RideTouchControls.Btn.Gas, Feel.Controls.autoGas ? "ГАЗ (сам)" : "ГАЗ", pedals && !Feel.Controls.autoGas);
+                _ui.SetButton(RideTouchControls.Btn.Brake, Feel.Controls.autoGas ? "НАЗАД" : "ТОРМОЗ", pedals);
+                _ui.SetButton(RideTouchControls.Btn.Drift, _riding.BoostLabel, pedals && Feel.Controls.driftButton);
                 _ui.SetButton(RideTouchControls.Btn.Horn, _riding.HornLabel, true);
                 _ui.SetButton(RideTouchControls.Btn.Grab, "ВЗЯТЬ", false);
                 if (input.MountPressed && _riding.CanDismount) Dismount();
@@ -130,6 +169,7 @@ namespace Posht.Riding
             v.SetRider(true, _player);
             _cam.enabled = true;
             _cam.SetTarget(v.CameraTarget, false);
+            RideInput.Instance.Suppress(); // нажатие, которым сели, не должно тут же дать рывок/гудок/выход
             Haptics.Pulse(20, 0.5f);
             Mounted?.Invoke(v);
         }
@@ -150,6 +190,7 @@ namespace Posht.Riding
             _playerRb.linearVelocity = Vector3.zero;
             _motor.enabled = true;
             if (_animDriver) { _animDriver.Seated = false; _animDriver.GripsOverride = null; }
+            RideInput.Instance.Suppress();
             Dismounted?.Invoke(v);
         }
     }

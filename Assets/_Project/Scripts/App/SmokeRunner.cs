@@ -524,8 +524,24 @@ namespace Posht.App
             var dride = donkey.GetComponent<Posht.Riding.DonkeyRide>();
             playerRb.position = donkey.MountPoint - donkey.transform.right * 1.2f;
             yield return new WaitForSeconds(0.4f);
-            ctl.Mount(donkey);
+            // Управление 2026-12-13: садимся контекстной ГЛАВНОЙ (как игрок пешком), а не напрямую
+            var foot = installer.FootContext;
             yield return null;
+            ScreenCapture.CaptureScreenshot(Path.Combine(Application.persistentDataPath, "smoke_controls_foot_mount.png"));
+            yield return null;
+            bool blocked = foot && foot.Current == Posht.Gameplay.Player.FootAction.MountBlocked;
+            Check(foot && (foot.Current == Posht.Gameplay.Player.FootAction.Mount && installer.Hud.ActionLabel == "СЕСТЬ"
+                           || blocked && !string.IsNullOrEmpty(installer.Hud.ActionLabel) && installer.Hud.ActionLabel != "СЕСТЬ"),
+                $"у ишака главная кнопка — «{installer.Hud.ActionLabel}» ({(foot ? foot.Current.ToString() : "нет FootContext")}): «СЕСТЬ» или причина, почему нельзя");
+            if (foot) foot.Press();
+            yield return null;
+            if (blocked) Check(ctl.Riding == null, "на чужого (не купленного) ишака главная не сажает");
+            if (ctl.Riding == null) ctl.Mount(donkey); // не куплен — дальше проверяем езду, как раньше, напрямую
+            yield return null;
+            var ui = ctl.Ui;
+            Check(ui.IsVisible(Posht.Riding.RideTouchControls.Btn.Boost) && ui.IsVisible(Posht.Riding.RideTouchControls.Btn.Horn)
+                  && !ui.IsVisible(Posht.Riding.RideTouchControls.Btn.Gas) && !ui.ArrowsVisible,
+                "на ишаке кнопки: ПОДГОНЯТЬ и ИА! есть, ГАЗ и стрелок нет");
             Check(ctl.Riding == (Posht.Riding.IMountable)donkey && !brain.enabled && rideCam.enabled,
                 $"сел на ишака: Cinemachine выкл — {(!brain.enabled ? "да" : "НЕТ")}, камера езды вкл — {(rideCam.enabled ? "да" : "НЕТ")}");
             if (rideCam.FirstPerson) rideCam.ToggleView();
@@ -552,6 +568,15 @@ namespace Posht.App
             Check(ctl.Riding == null && brain.enabled && !rideCam.enabled && installer.CartController.enabled,
                 $"слез с ишака: Cinemachine снова вкл — {(brain.enabled ? "да" : "НЕТ")}, ввод базара вкл — {(installer.CartController.enabled ? "да" : "НЕТ")}");
             Check(jump < 0.5f, $"камера без рывка при высадке (сдвиг за 2 кадра {jump:0.00} м, порог 0.5)");
+            if (foot)
+            {
+                // то же нажатие сразу после высадки не должно ни снова сажать, ни впрягать в тачку
+                bool harnessedBefore = installer.CartController.IsHarnessed;
+                foot.Press();
+                yield return null;
+                Check(ctl.Riding == null && installer.CartController.IsHarnessed == harnessedBefore,
+                    "главная сразу после высадки ничего не делает (пауза 0.3 с)");
+            }
             Check(ctl.Player.position.y > -0.5f && ctl.Player.parent == null, $"игрок на земле (y={ctl.Player.position.y:0.00})");
             ScreenCapture.CaptureScreenshot(Path.Combine(Application.persistentDataPath, "smoke_ride_donkey_exit.png"));
             yield return new WaitForSeconds(0.3f);
@@ -567,6 +592,9 @@ namespace Posht.App
                 yield return new WaitForSeconds(0.4f);
                 ctl.Mount(van);
                 yield return null;
+                Check(ctl.Ui.IsVisible(Posht.Riding.RideTouchControls.Btn.Gas) && ctl.Ui.IsVisible(Posht.Riding.RideTouchControls.Btn.Brake)
+                      && !ctl.Ui.IsVisible(Posht.Riding.RideTouchControls.Btn.Boost) && ctl.Ui.ArrowsVisible == Posht.Riding.Feel.Controls.carArrows,
+                    $"в машине кнопки: ГАЗ и ТОРМОЗ есть, ПОДГОНЯТЬ нет, стрелки ◀ ▶ — {(ctl.Ui.ArrowsVisible ? "да" : "нет")}");
                 Check(ctl.Riding == (Posht.Riding.IMountable)van && car.Controlled && !brain.enabled, "сел в микровэн");
                 if (rideCam.FirstPerson) rideCam.ToggleView();
                 var c0 = van.transform.position;

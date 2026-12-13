@@ -100,6 +100,12 @@ namespace Posht.Gameplay.Cart
             if (brokeAway) Hint("Тачка вырвалась!");
         }
 
+        /// <summary>Стоит ли игрок у ручек тачки (можно впрячься) — для контекстной ГЛАВНОЙ.</summary>
+        public bool AtCartHandles => _cart && !IsHarnessed && _cart.CanGrab(_rb.position);
+
+        /// <summary>Есть ли рядом товар, который можно взять, — для контекстной ГЛАВНОЙ.</summary>
+        public bool CargoNearby() => FindNearestCargo() != null;
+
         /// <summary>Кнопка «Действие»: положить несомое (на тачку, если рядом) или взять ближайший товар.</summary>
         public void Interact()
         {

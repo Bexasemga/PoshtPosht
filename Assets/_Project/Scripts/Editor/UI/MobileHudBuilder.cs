@@ -89,8 +89,8 @@ namespace Posht.EditorTools.UI
             BuildStats(info);
             BuildInventory(info, hud);
             BuildInfoBar(info, hud);
-            BuildStick(controls);
-            BuildButtons(controls);
+            Set(hud, "stick", BuildStick(controls));
+            Set(hud, "actionLabel", BuildButtons(controls));
 
             // Тост (центр, под верхними блоками)
             var toastRt = Rt("Toast", safe, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -200), new Vector2(900, 70));
@@ -102,7 +102,7 @@ namespace Posht.EditorTools.UI
             var hint = Label(hintRt, 19, new Color(1, 1, 1, 0.9f));
             hint.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(1, -1);
             hint.text = "WASD / стик — идти, Ctrl — шагом · ПКМ / свайп справа — камера, колесо — зум\n" +
-                        "E — тачка · F — взять/положить · Пробел — «Пошт!»\n" +
+                        "E / Пробел — действие (взять, положить, тачка, сесть) · Q — «Пошт!» · G — тачка\n" +
                         "F1 — кнопки · F2 — свободная камера · F3 — физика · F5 — заново · H — эта подсказка";
 
             // Облачко «Пошт-пошт!» над головой
@@ -328,36 +328,40 @@ namespace Posht.EditorTools.UI
         }
 
         // ----------------------------------------------------------------- управление
-        static void BuildStick(Transform parent)
+        /// <summary>
+        /// Плавающий стик (FloatingStick): прозрачная зона левого нижнего угла, кольцо появляется под пальцем.
+        /// «Stick» (кольцо) — блок вёрстки в исходной точке; зона в блоки не входит (она невидима).
+        /// </summary>
+        static FloatingStick BuildStick(Transform parent)
         {
-            var basePos = new Vector2(250, 270);
-            var stickBase = Rt("Stick", parent, Vector2.zero, Vector2.zero, basePos, new Vector2(280, 280));
-            stickBase.gameObject.AddComponent<HudLayoutBlock>();
-            Img(stickBase, _circle, new Color(1, 1, 1, 0.10f));
-            Img(Rt("Ring", stickBase, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero), _ring, new Color(Gold.r, Gold.g, Gold.b, 0.55f));
+            var zone = Rt("StickZone", parent, Vector2.zero, ControlSlots.StickZoneMax, Vector2.zero, Vector2.zero);
+            Img(zone, null, new Color(1, 1, 1, 0f)).raycastTarget = true; // прямоугольная невидимая зона касания
 
-            // Хват стика — большая прозрачная зона (Ø380): палец не обязан попасть точно в кнопку
-            var handle = Rt("StickHandle", parent, Vector2.zero, Vector2.zero, basePos, new Vector2(380, 380));
-            Img(handle, _circle, new Color(1, 1, 1, 0f)).raycastTarget = true;
-            var knob = Rt("Knob", handle, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(128, 128));
+            var stickBase = Rt("Stick", zone, Vector2.zero, Vector2.zero, ControlSlots.StickHome, Vector2.one * ControlSlots.StickSize);
+            stickBase.gameObject.AddComponent<HudLayoutBlock>();
+            Img(stickBase, _circle, new Color(1, 1, 1, 0.10f)).raycastTarget = false;
+            Img(Rt("Ring", stickBase, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero), _ring, new Color(Gold.r, Gold.g, Gold.b, 0.55f)).raycastTarget = false;
+            var knob = Rt("Knob", stickBase, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(128, 128));
             Img(knob, _circle, new Color(1, 1, 1, 0.78f)).raycastTarget = false;
             Img(Rt("Ring", knob, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero), _ring, Gold).raycastTarget = false;
-            var stick = handle.gameObject.AddComponent<OnScreenStick>();
-            stick.controlPath = "<Gamepad>/leftStick";
-            stick.movementRange = 110;
-            stick.behaviour = OnScreenStick.Behaviour.RelativePositionWithStaticOrigin;
+            var stick = zone.gameObject.AddComponent<FloatingStick>();
+            stick.Base = stickBase;
+            stick.Knob = knob;
+            return stick;
         }
 
-        static void BuildButtons(Transform parent)
+        /// <summary>
+        /// Пешком две кнопки на общих местах (ControlSlots): ГЛАВНАЯ — контекстная (подпись меняет MobileHud),
+        /// КРИК — «Пошт!». ФОТО и ТАЧКА убраны с экрана (P и G на клавиатуре остались). Возвращает подпись ГЛАВНОЙ.
+        /// </summary>
+        static Text BuildButtons(Transform parent)
         {
-            // эмулируют кнопки геймпада (см. PoshtInput): Action=buttonSouth, Posht=buttonNorth, Grab=buttonWest, Photo=select
-            HudButton(parent, "Btn_Action", "ДЕЙСТВИЕ", "Icon_Action", new Vector2(-170, 210), 220, Turquoise, Gold, "<Gamepad>/buttonSouth");
-            HudButton(parent, "Btn_Posht", "ПОШТ!", "Icon_Posht", new Vector2(-420, 290), 200, WarmOrange, Gold, "<Gamepad>/buttonNorth");
-            HudButton(parent, "Btn_Photo", "ФОТО", "Icon_Camera", new Vector2(-150, 470), 150, PanelDark, Cream, "<Gamepad>/select");
-            HudButton(parent, "Btn_Grab", "ТАЧКА", "Icon_Cart", new Vector2(-390, 520), 136, new Color(MarketBlue.r, MarketBlue.g, MarketBlue.b, 0.88f), Cream, "<Gamepad>/buttonWest");
+            var label = HudButton(parent, "Btn_Action", "ДЕЙСТВИЕ", "Icon_Action", ControlSlots.Main, ControlSlots.MainSize, Turquoise, Gold, ControlSlots.PathMain);
+            HudButton(parent, "Btn_Posht", "ПОШТ!", "Icon_Posht", ControlSlots.Shout, ControlSlots.ShoutSize, WarmOrange, Gold, ControlSlots.PathShout);
+            return label;
         }
 
-        static void HudButton(Transform parent, string name, string text, string icon, Vector2 pos, float size, Color fill, Color ring, string path)
+        static Text HudButton(Transform parent, string name, string text, string icon, Vector2 pos, float size, Color fill, Color ring, string path)
         {
             var rt = Rt(name, parent, new Vector2(1, 0), new Vector2(1, 0), pos, new Vector2(size, size));
             rt.gameObject.AddComponent<HudLayoutBlock>();
@@ -371,6 +375,7 @@ namespace Posht.EditorTools.UI
             label.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(1, -1);
             rt.gameObject.AddComponent<OnScreenButton>().controlPath = path;
             rt.gameObject.AddComponent<HudButtonFeedback>();
+            return label;
         }
 
         // =====================================================================================

@@ -37,6 +37,9 @@ namespace Posht.Riding
         readonly float[] _prevComp = new float[4], _wheelDrop = new float[4];
         readonly WheelVis[] _wheels = new WheelVis[4];
         WheelVis[] _steer = System.Array.Empty<WheelVis>();
+        bool _pedalDrift;
+        /// <summary>Автопрогон водит машину через ScriptMove — «газ сам» ему не мешает.</summary>
+        static bool ScriptMoveFree(RideInput input) => !input.ScriptMove.HasValue;
         float _spin, _steerVis, _flipTimer, _stuckTimer, _goodTimer, _throttle, _steerIn;
         int _grounded;
         Vector3 _goodPos;
@@ -174,11 +177,17 @@ namespace Posht.Riding
             if (Controlled)
             {
                 var m = input.Move;
-                _throttle = m.y;
+                var cf = Feel.Controls;
+                // Педали: экранные ГАЗ/ТОРМОЗ складываются со стиком/W-S. Пока идёт занос, тормоз — это «ручник»
+                // для дрифта и газ не гасит. «Газ сам» — газ всегда, тормоз тянет назад.
+                float gas = cf.autoGas && ScriptMoveFree(input) ? 1f : input.Gas;
+                float brake = input.Brake;
+                _throttle = Mathf.Clamp(m.y + gas - (_drift.Drifting ? 0f : brake * (cf.autoGas ? 2f : 1f)), -1f, 1f);
                 _steerIn = m.x;
+                _pedalDrift = !cf.driftButton && gas > 0.5f && brake > 0.5f;
                 if (input.HornPressed) Honk();
             }
-            else { _throttle = 0f; _steerIn = 0f; }
+            else { _throttle = 0f; _steerIn = 0f; _pedalDrift = false; }
 
             float v = Speed;
             // визуал колёс и руля
@@ -277,7 +286,9 @@ namespace Posht.Riding
             float fwdSpeed = Vector3.Dot(v, fwd);
             float lat = Vector3.Dot(v, right);
 
-            bool held = Controlled && (DriftOverride ?? RideInput.Instance.BoostHeld);
+            // Дрифт: Space/кнопка ДРИФТ или (по умолчанию на телефоне) тормоз на повороте при нажатом газе.
+            // Начнётся ли занос — решает DriftCharge (руль > 0.3 и скорость), поэтому тормоз+газ по прямой — просто тормоз.
+            bool held = Controlled && (DriftOverride ?? (RideInput.Instance.BoostHeld || _pedalDrift));
             int fired = _drift.Tick(dt, held, _steerIn, fwdSpeed, Grounded);
             if (fired > 0) OnBoost(fired);
 

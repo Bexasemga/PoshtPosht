@@ -43,10 +43,12 @@ namespace Posht.EditorTools.Setup
             map.AddAction("LookStick", InputActionType.Value, "<Gamepad>/rightStick", groups: Pad, expectedControlLayout: "Vector2");
             map.AddAction("Zoom", InputActionType.Value, "<Mouse>/scroll/y", groups: KBM, expectedControlLayout: "Axis");
 
-            AddButton(map, "Grab", "<Keyboard>/e", "<Gamepad>/buttonWest");
-            AddButton(map, "Posht", "<Keyboard>/space", "<Gamepad>/buttonNorth");
-            AddButton(map, "Action", "<Keyboard>/f", "<Gamepad>/buttonSouth");
-            AddButton(map, "Photo", "<Keyboard>/p", "<Gamepad>/select");
+            // Слоты общие со всеми режимами (Posht.UI.ControlSlots): ГЛАВНАЯ = South, КРИК = West.
+            // Action — контекстная ГЛАВНАЯ (взять / положить / тачка / сесть): E, Пробел и F по старой памяти.
+            AddButton(map, "Action", "<Gamepad>/buttonSouth", "<Keyboard>/e", "<Keyboard>/space", "<Keyboard>/f");
+            AddButton(map, "Posht", "<Gamepad>/buttonWest", "<Keyboard>/q");
+            AddButton(map, "Grab", null, "<Keyboard>/g");          // тачка напрямую (кнопки на экране нет — её делает ГЛАВНАЯ)
+            AddButton(map, "Photo", "<Gamepad>/select", "<Keyboard>/p");
 
             Generators.GreyboxPalette.EnsureFolder(Path.GetDirectoryName(AssetPath).Replace('\\', '/'));
             File.WriteAllText(AssetPath, asset.ToJson());
@@ -62,11 +64,11 @@ namespace Posht.EditorTools.Setup
             return imported;
         }
 
-        static void AddButton(InputActionMap map, string name, string key, string pad)
+        static void AddButton(InputActionMap map, string name, string pad, params string[] keys)
         {
             var a = map.AddAction(name, InputActionType.Button);
-            a.AddBinding(key, groups: KBM);
-            a.AddBinding(pad, groups: Pad + ";" + Touch);
+            foreach (var key in keys) a.AddBinding(key, groups: KBM);
+            if (pad != null) a.AddBinding(pad, groups: Pad + ";" + Touch);
         }
     }
 }

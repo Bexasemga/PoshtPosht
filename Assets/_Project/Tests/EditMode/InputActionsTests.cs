@@ -29,9 +29,12 @@ namespace Posht.Tests
         }
 
         [TestCase("Move", "<Gamepad>/leftStick")]      // экранный стик
-        [TestCase("Posht", "<Gamepad>/buttonNorth")]   // экранная кнопка «Пошт!»
-        [TestCase("Grab", "<Gamepad>/buttonWest")]
-        [TestCase("Action", "<Gamepad>/buttonSouth")]
+        [TestCase("Posht", "<Gamepad>/buttonWest")]    // слот КРИК (ControlSlots.PathShout)
+        [TestCase("Posht", "<Keyboard>/q")]
+        [TestCase("Action", "<Gamepad>/buttonSouth")]  // слот ГЛАВНАЯ — контекстная кнопка
+        [TestCase("Action", "<Keyboard>/e")]
+        [TestCase("Action", "<Keyboard>/space")]
+        [TestCase("Grab", "<Keyboard>/g")]
         [TestCase("Photo", "<Gamepad>/select")]
         public void OnScreenControls_HaveMatchingBindings(string action, string path)
         {

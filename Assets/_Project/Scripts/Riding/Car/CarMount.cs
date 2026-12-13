@@ -18,6 +18,7 @@ namespace Posht.Riding
         public string MountLabel => "В МАШИНУ";
         public string BoostLabel => "ДРИФТ";
         public string HornLabel => "БИБИ";
+        public bool Pedals => true;
         public Transform Seat => SeatT;
         public Vector3 SeatOffset => new(0f, -0.92f, 0f);
         public bool SeatedPose => true;

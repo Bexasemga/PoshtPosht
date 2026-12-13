@@ -16,6 +16,10 @@ namespace Posht.UI
     public sealed class MobileHud : MonoBehaviour
     {
         [SerializeField] GameObject controlsRoot;
+        [Tooltip("Плавающий стик (ControlSlots) — режим «под пальцем» включает App по настройке «Управление»")]
+        [SerializeField] FloatingStick stick;
+        [Tooltip("Подпись контекстной ГЛАВНОЙ кнопки (ВЗЯТЬ / ПОЛОЖИТЬ / ТАЧКА / СЕСТЬ …)")]
+        [SerializeField] Text actionLabel;
         [SerializeField] Text toast;
         [SerializeField] GameObject keyboardHint;
         [SerializeField] RectTransform bubble;
@@ -67,6 +71,29 @@ namespace Posht.UI
 
         void OnGraphicsTapped() => GraphicsTapped?.Invoke();
 
+        string _actionText;
+
+        /// <summary>Подпись контекстной ГЛАВНОЙ кнопки; null — по умолчанию «ДЕЙСТВИЕ».</summary>
+        public void SetActionLabel(string text)
+        {
+            text ??= "ДЕЙСТВИЕ";
+            if (!actionLabel || text == _actionText) return;
+            _actionText = text;
+            if (_actionBaseSize == 0) _actionBaseSize = actionLabel.fontSize;
+            actionLabel.text = text;
+            actionLabel.fontSize = ControlSlots.FitFontSize(text, _actionBaseSize, ControlSlots.MainSize);
+        }
+
+        int _actionBaseSize;
+
+        public string ActionLabel => actionLabel ? actionLabel.text : null;
+
+        /// <summary>Стик под пальцем (true) или на месте (false).</summary>
+        public void SetFloatingStick(bool floating)
+        {
+            if (stick) stick.Floating = floating;
+        }
+
         public void Init(EventBus events, Transform playerHead, Camera camera, Transform player = null, Func<int> melonsInCart = null)
         {
             _melons = melonsInCart;
@@ -83,7 +110,7 @@ namespace Posht.UI
             _camera = camera;
             _subs.Add(events.Subscribe<HintMessage>(e => ShowToast(e.Text)));
             _subs.Add(events.Subscribe<PoshtShouted>(_ => ShowBubble("Пошт-пошт!", 1.2f)));
-            _subs.Add(events.Subscribe<CargoSpilled>(_ => ShowToast("Ой! Товар упал — подбери (F)")));
+            _subs.Add(events.Subscribe<CargoSpilled>(_ => ShowToast("Ой! Товар упал — подбери (кнопка ВЗЯТЬ)")));
             _subs.Add(events.Subscribe<CartHarnessChanged>(e => { if (!e.BrokeAway) ShowToast(e.Harnessed ? "Впрягся в тачку" : "Отпустил тачку"); }));
             _subs.Add(events.Subscribe<PlayerButtonPressed>(e => { if (e.Button == PlayerButton.Photo) ShowToast("Фото — будет на M8"); }));
         }
