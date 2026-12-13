@@ -137,6 +137,7 @@ namespace Posht.EditorTools.Generators
                 else if (n.StartsWith("SM_Cafe_Shashlik")) Put(t, new Vector3(-1.4f, 1.05f, 0.6f), AtmosEmitter.Kind.Smoke, 1.4f);
                 else if (n.StartsWith("SM_Cafe_Tandoor")) Put(t, new Vector3(-1.1f, 1.4f, -0.1f), AtmosEmitter.Kind.Tandoor, 0.5f);
                 else if (n.StartsWith("SM_Cafe_Chaikhana")) Put(t, new Vector3(0.6f, 1.1f, -1.2f), AtmosEmitter.Kind.Tea, 0.25f);
+                else if (n.StartsWith("SM_Fountain_Big")) Put(t, new Vector3(0f, 1.5f, 0f), AtmosEmitter.Kind.Fountain, 0.06f);
             }
             return list;
         }
@@ -165,6 +166,12 @@ namespace Posht.EditorTools.Generators
                 mr.receiveShadows = false;
             }
             float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+            // v2: лужи на пути от метро к куполу, на площади и улицах
+            foreach (var p in new[] { new Vector3(30, 0, 86), new Vector3(8, 0, 76), new Vector3(-6, 0, 62), new Vector3(12, 0, 52),
+                                      new Vector3(-17, 0, 66), new Vector3(-30, 0, 79), new Vector3(52, 0, 12), new Vector3(47, 0, -38),
+                                      new Vector3(-47, 0, -34), new Vector3(-13, 0, -62), new Vector3(25, 0, -66), new Vector3(-55, 0, 64),
+                                      new Vector3(60, 0, 84), new Vector3(92, 0, -30), new Vector3(-28, 0, 104), new Vector3(8, 0, 104) })
+                Put(p, R(0.9f, 1.8f), R(1.2f, 2.0f), R(0f, 180f));
             foreach (var t in root.GetComponentsInChildren<Transform>(true).ToArray())
             {
                 string n0 = t.name;
@@ -176,6 +183,8 @@ namespace Posht.EditorTools.Generators
                 }
                 else if (n0.StartsWith("SM_DrinkFountain") && t.gameObject.activeInHierarchy)
                     Put(t.TransformPoint(new Vector3(0.9f, 0, 0)), 0.9f, 1.4f, t.eulerAngles.y);
+                else if (n0.StartsWith("SM_Stall_") && !n0.Contains("_LOD") && t.GetComponent<LODGroup>() && t.gameObject.activeInHierarchy && rng.NextDouble() < 0.12)
+                    Put(t.TransformPoint(new Vector3(R(-0.6f, 0.6f), 0, -1.6f)), R(0.6f, 0.9f), R(1.6f, 2.4f), t.eulerAngles.y + 90f); // политая водой земля у прилавка
                 else if (n0.StartsWith("SM_Aryq") && t.gameObject.activeInHierarchy && rng.NextDouble() < 0.6)
                     Put(t.TransformPoint(new Vector3(R(-1.5f, 1.5f), 0, 0.9f)), R(0.6f, 1.0f), R(1.4f, 2.2f), t.eulerAngles.y);
             }
@@ -461,6 +470,11 @@ namespace Posht.EditorTools.Generators
                 if (!t.gameObject.activeInHierarchy) continue;
                 if (t.name.StartsWith("SM_Aryq_4m")) Put(t, strip, new Vector3(0f, 0.207f, 0f), Vector3.one);
                 else if (t.name.StartsWith("SM_DrinkFountain")) Put(t, disc, new Vector3(0f, 0.934f, 0f), new Vector3(0.43f, 1f, 0.43f));
+                else if (t.name.StartsWith("SM_Fountain_Big"))
+                {
+                    Put(t, disc, new Vector3(0f, 0.42f, 0f), new Vector3(4.45f, 1f, 4.45f)); // бассейн (вписанный круг)
+                    Put(t, disc, new Vector3(0f, 1.31f, 0f), new Vector3(1.86f, 1f, 1.86f)); // верхняя чаша
+                }
             }
             return n;
         }

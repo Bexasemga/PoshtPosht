@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Posht.Core;
 using Posht.Gameplay.World;
 using UnityEngine;
 
@@ -238,6 +239,93 @@ namespace Posht.EditorTools.Generators
             }
             Put("Motorcycle_Sidecar", c + new Vector3(27.5f, 0, -12.5f), 180);
             Put("Trike_Cargo", c + new Vector3(-10f, 0, -20f), 90);
+        }
+
+        // ---------------------------------------------------------------- зелень и вода v2 (2026-12-13)
+        /// <summary>
+        /// Арык вдоль тополиной аллеи у метро, туи между тополями, голубые ели у павильона метро и за кольцом чинар,
+        /// сирень, декоративный фонтан с вазонами на северной площади, бархатцы у входов в ряды.
+        /// Всё ставится только на свободное место (проверка коллайдеров), занятое — пропускается с записью в лог.
+        /// </summary>
+        /// <remarks>Вызывается из ChorsuArtDresser после всех декораторов — чтобы проверка свободного места видела их коллайдеры.</remarks>
+        internal static void Greenery()
+        {
+            Physics.SyncTransforms();
+            var skipped = new List<string>();
+            void Free(string name, Vector3 pos, float yaw, Vector3 half, bool tree = false)
+            {
+                var c = pos + Vector3.up * (0.25f + half.y);
+                if (Physics.CheckBox(c, half, Quaternion.Euler(0, yaw, 0), ~0, QueryTriggerInteraction.Ignore))
+                {
+                    skipped.Add($"{name}@({pos.x:0},{pos.z:0})");
+                    return;
+                }
+                var go = tree ? PutTree(name, pos, yaw) : Put(name, pos, yaw);
+                if (go) Physics.SyncTransforms();
+            }
+
+            // арык вдоль тополей (z = 118), разрыв у метро; модуль 4 м вдоль X
+            const float az = 115.8f;
+            for (float x = -62f; x <= 2.1f; x += 4f)
+                if (!Mathf.Approximately(x, -30f)) Free("Aryq_4m", new Vector3(x, 0, az), 90, new Vector3(1.95f, 0.1f, 0.45f));
+            for (float x = 43f; x <= 71.1f; x += 4f) Free("Aryq_4m", new Vector3(x, 0, az), 90, new Vector3(1.95f, 0.1f, 0.45f));
+            Put("Aryq_Bridge", new Vector3(-30f, 0, az), 90); // мостик на месте пропущенного модуля
+            // туи — между тополями аллеи
+            foreach (float x in new[] { -54f, -42f, -30f, -18f, -6f, 51f, 63f })
+                Free("Tree_Thuja", new Vector3(x, 0, 118f), 0, new Vector3(0.35f, 0.5f, 0.35f), tree: true);
+
+            // метро: ели по бокам павильона, туи у входа, бархатцы
+            Free("Tree_Spruce", new Vector3(15.5f, 0, 106f), 0, new Vector3(0.6f, 0.5f, 0.6f), tree: true);
+            Free("Tree_Spruce", new Vector3(34.5f, 0, 106f), 40, new Vector3(0.6f, 0.5f, 0.6f), tree: true);
+            Free("Tree_Thuja", new Vector3(19.4f, 0, 101.2f), 0, new Vector3(0.3f, 0.5f, 0.3f), tree: true);
+            Free("Tree_Thuja", new Vector3(30.6f, 0, 101.2f), 0, new Vector3(0.3f, 0.5f, 0.3f), tree: true);
+            Free("Pot_Marigold", new Vector3(18.2f, 0, 99.2f), 0, new Vector3(0.3f, 0.3f, 0.3f));
+            Free("Pot_Marigold", new Vector3(31.8f, 0, 99.2f), 0, new Vector3(0.3f, 0.3f, 0.3f));
+
+            // за кольцом чинар: голубые ели и сирень
+            foreach (float a in new[] { 35f, 145f, 215f, 325f })
+                Free("Tree_Spruce", Dir(a) * 57.5f, a * 7f, new Vector3(0.6f, 0.5f, 0.6f), tree: true);
+            foreach (float a in new[] { 40f, 140f, 220f, 320f, 65f, 115f, 245f, 295f })
+                Free("Bush_Lilac", Dir(a) * 54f, a * 5f, new Vector3(0.8f, 0.5f, 0.8f));
+
+            // фонтан на северной площади (западнее учебного маршрута), вазоны вокруг, голуби у воды
+            var f = new Vector3(-24f, 0, 72f);
+            Free("Fountain_Big", f, 22.5f, new Vector3(2.55f, 0.3f, 2.55f));
+            foreach (float a in new[] { 45f, 135f, 225f, 315f })
+                Free("Planter_Long", f + Dir(a) * 4.6f, a + 90f, new Vector3(0.82f, 0.25f, 0.27f));
+            foreach (float a in new[] { 0f, 90f, 180f, 270f })
+                Free("Pot_Marigold", f + Dir(a) * 4.2f, 0, new Vector3(0.3f, 0.3f, 0.3f));
+            Free("Bench", f + new Vector3(-6.4f, 0, 0), 90, new Vector3(0.9f, 0.3f, 0.3f));
+            Free("Bench", f + new Vector3(6.4f, 0, 0), -90, new Vector3(0.9f, 0.3f, 0.3f));
+            Free("Tree_Spruce", f + new Vector3(-8f, 0, 6f), 10, new Vector3(0.6f, 0.5f, 0.6f), tree: true);
+            Free("Tree_Spruce", f + new Vector3(8f, 0, 6f), 70, new Vector3(0.6f, 0.5f, 0.6f), tree: true);
+            Free("Bush_Lilac", f + new Vector3(-8f, 0, -5f), 0, new Vector3(0.8f, 0.5f, 0.8f));
+            Free("Bush_Lilac", f + new Vector3(8f, 0, -5f), 120, new Vector3(0.8f, 0.5f, 0.8f));
+            Flock(f + new Vector3(3.2f, 0, -3.4f), 200);
+
+            // ряды: бархатцы и вазоны с петуниями у входов (по бокам пандусов)
+            foreach (var (c, sx, sz) in Blocks)
+            {
+                float hz = sz / 2 + 1.8f;
+                Free("Pot_Marigold", c + new Vector3(-2.4f, 0, -hz - 0.4f), 0, new Vector3(0.3f, 0.3f, 0.3f));
+                Free("Pot_Marigold", c + new Vector3(2.4f, 0, -hz - 0.4f), 0, new Vector3(0.3f, 0.3f, 0.3f));
+                Free("Planter_Long", c + new Vector3(-sx / 4 - 3f, 0, hz + 0.6f), 0, new Vector3(0.82f, 0.25f, 0.27f));
+                Free("Planter_Long", c + new Vector3(sx / 4 + 3f, 0, hz + 0.6f), 0, new Vector3(0.82f, 0.25f, 0.27f));
+            }
+            Debug.Log($"[ChorsuPropsDresser] зелень v2: пропущено занятых мест {skipped.Count}: {string.Join(", ", skipped)}");
+        }
+
+        /// <summary>Дерево с коллайдером ствола (как в ChorsuArtDresser.PlaceTree), а не по габаритам кроны.</summary>
+        static GameObject PutTree(string name, Vector3 pos, float yaw)
+        {
+            var go = Place(name, pos, yaw);
+            if (go == null) return null;
+            var col = go.AddComponent<CapsuleCollider>();
+            col.radius = name == "Tree_Spruce" ? 0.35f : 0.3f;
+            col.height = 2.6f;
+            col.center = new Vector3(0, 1.3f, 0);
+            go.layer = ProjectLayers.Environment;
+            return go;
         }
 
         // ---------------------------------------------------------------- утилиты

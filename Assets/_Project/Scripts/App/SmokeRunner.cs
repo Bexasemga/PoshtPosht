@@ -132,6 +132,7 @@ namespace Posht.App
             var weather = new StringBuilder("\n## Погода (дождь)\n\n");
             bool weatherOk = true;
             yield return WeatherSteps(installer, weather, ok => weatherOk &= ok);
+            yield return ScenicShots(installer);
 
             // Фаза 7: транспорт на базаре — ишак вдоль фруктовых рядов, микровэн по улице у оптовки
             var ride = new StringBuilder();
@@ -192,6 +193,47 @@ namespace Posht.App
 
             bool ok = pink == 0 && _errors.Count == 0 && harnessed && travelled > 5f && melonsEnd >= melonsStart - 2 && rideOk && ordersOk && trafficOk && livelyOk && weatherOk;
             Finish(ok, ok ? "всё в порядке" : "есть проблемы — см. отчёт");
+        }
+
+        // ------------------------------------------------------------ зелень и вода v2: виды без HUD
+        /// <summary>Снимки красивых мест главной камерой без HUD.</summary>
+        IEnumerator ScenicShots(ChorsuSceneInstaller installer)
+        {
+            // Ведём главную камеру напрямую (Cinemachine на время выключен): клон камеры с её компонентами
+            // ломал следующие шаги. HUD прячем, после — всё возвращаем.
+            var cam = Camera.main;
+            if (!cam) yield break;
+            var brain = cam.GetComponent<Unity.Cinemachine.CinemachineBrain>();
+            var pos0 = cam.transform.position; var rot0 = cam.transform.rotation;
+            var atm = installer.Atmosphere;
+            float radius0 = atm ? atm.emitterRadius : 0f;
+            var hidden = FindObjectsByType<Canvas>(FindObjectsInactive.Exclude, FindObjectsSortMode.None).Where(c => c.enabled && c.isRootCanvas).ToList();
+            foreach (var c in hidden) c.enabled = false;
+            if (brain) brain.enabled = false;
+            if (atm) atm.emitterRadius = 1000f;
+            var shots = new (string file, Vector3 pos, Vector3 look)[]
+            {
+                ("smoke_scene_fountain.png", new Vector3(-17.5f, 2.3f, 64.5f), new Vector3(-24f, 1.0f, 72f)),
+                ("smoke_scene_aryk.png", new Vector3(-12f, 1.7f, 112.5f), new Vector3(-40f, 0.3f, 117f)),
+                ("smoke_scene_metro.png", new Vector3(25f, 2.0f, 86f), new Vector3(25f, 2.6f, 106f)),
+                ("smoke_scene_puddle.png", new Vector3(3.5f, 1.3f, 69f), new Vector3(8f, 0.2f, 76.5f)),
+                ("smoke_scene_lilac.png", new Vector3(50f, 2.0f, 30f), new Vector3(41f, 1.2f, 41f)),
+            };
+            foreach (var (file, pos, look) in shots)
+            {
+                for (float t = 0; t < 1.6f; t += Time.unscaledDeltaTime)
+                {
+                    cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(look - pos));
+                    yield return null;
+                }
+                ScreenCapture.CaptureScreenshot(Path.Combine(Application.persistentDataPath, file));
+                yield return null; yield return null;
+                Log($"вид: {file}");
+            }
+            foreach (var c in hidden) if (c) c.enabled = true;
+            cam.transform.SetPositionAndRotation(pos0, rot0);
+            if (brain) brain.enabled = true;
+            if (atm) atm.emitterRadius = radius0;
         }
 
         // ------------------------------------------------------------ графика по ТЗ: погода

@@ -377,6 +377,153 @@ def b_oleander(d):
                  "RosePink" if (i + j) % 3 else "Cream", sub=0, sc=(1, 0.75, 1), jit=0.1)
 
 
+# ===================================================================== растения v2
+def b_spruce(d):
+    """Голубая ель ~5.5 м (как у ташкентских учреждений и в скверах): ярусы-конусы с наклоном, ствол внизу."""
+    lod = d.lod
+    sg = (9, 7, 5)[lod]
+    d.tb((0, 0, 0), (0, 1.0, 0), 0.16, (6, 5, 4)[lod], "WoodMid", r1=0.12)
+    tiers = [(0.55, 2.0, 1.35), (1.35, 1.8, 1.15), (2.1, 1.6, 0.95), (2.8, 1.4, 0.75), (3.45, 1.2, 0.55), (4.05, 1.0, 0.38), (4.6, 0.9, 0.22)]
+    if lod == 1:
+        tiers = tiers[::2] + [tiers[-1]]
+    elif lod == 2:
+        tiers = [(0.55, 2.4, 1.35), (2.2, 2.1, 0.95), (3.7, 1.8, 0.5)]
+    for i, (y, h, r) in enumerate(tiers):
+        key = "SpruceBlue" if i % 2 == 0 else "SpruceDeep"
+        tx, tz = d.r.uniform(-0.06, 0.06), d.r.uniform(-0.06, 0.06)
+        d.tb((0, y, 0), (tx, y + h, tz), r, sg, key, r1=0.02)
+        if lod < 2:  # второй конус, повёрнутый и чуть меньше, — рваный край яруса
+            with d.at((0, 0, 0), yaw=180.0 / sg + i * 13):
+                d.tb((0, y + 0.12, 0), (tx, y + h * 0.92, tz), r * 0.93, sg - 2, "SpruceDeep" if key == "SpruceBlue" else "SpruceBlue", r1=0.02)
+        if lod == 0 and r > 0.4:  # свисающие лапы по краю
+            for j in range(5):
+                a = j * 2 * math.pi / 5 + i * 0.7
+                d.bl((math.cos(a) * r * 0.9, y + 0.05, math.sin(a) * r * 0.9), r * 0.28, key, sub=0, sc=(1.2, 0.35, 1.2), jit=0.2)
+    if lod == 0:  # шишки и светлые кончики лап
+        for i in range(10):
+            y, h, r = tiers[1 + i % 4]
+            a = i * 2.39
+            d.bl((math.cos(a) * r * 0.82, y + 0.08, math.sin(a) * r * 0.82), 0.07, "SpruceBlue", sub=0, sc=(1, 0.5, 1), jit=0.1)
+        for i in range(5):
+            a = i * 1.3
+            d.bl((math.cos(a) * 0.35, 4.25 + i * 0.05, math.sin(a) * 0.35), 0.05, "WoodMid", sub=0, sc=(0.8, 1.4, 0.8), jit=0.1)
+
+
+def b_thuja(d):
+    """Колонновидная туя ~3.2 м: плотная «свеча» из вытянутых облаков."""
+    lod = d.lod
+    d.tb((0, 0, 0), (0, 0.35, 0), 0.08, 5, "WoodMid", r1=0.07)
+    parts = [(0.75, 0.5), (1.35, 0.52), (1.95, 0.46), (2.5, 0.37), (2.95, 0.25)]
+    sub = 1 if lod == 0 else 0
+    for i, (y, r) in enumerate(parts[:(5, 5, 3)[lod]]):
+        d.bl((d.r.uniform(-0.04, 0.04), y, d.r.uniform(-0.04, 0.04)), r * (1.0 if lod < 2 else 1.2),
+             "ThujaGreen" if i % 2 == 0 else "LeafDeep", sub=sub, sc=(1, 1.45, 1), jit=0.1, floor=0.25)
+    if lod == 0:
+        for i in range(6):
+            a = i * 1.05
+            y = 0.9 + i * 0.35
+            r = 0.42 - i * 0.04
+            d.bl((math.cos(a) * r, y, math.sin(a) * r), 0.16, "Olive" if i % 2 else "ThujaGreen", sub=0, sc=(1, 1.3, 1), jit=0.12)
+
+
+def b_lilac(d):
+    """Куст сирени ~2 м: несколько облаков листвы и метёлки соцветий."""
+    lod = d.lod
+    for a in (0.0, 2.1, 4.2)[:(3, 2)[lod]]:
+        d.tb((0, 0.016, 0), (math.cos(a) * 0.3, 0.9, math.sin(a) * 0.3), 0.05, 4, "WoodMid", r1=0.03)
+    blobs = [((0, 1.25, 0), 0.75, "Leaf"), ((0.55, 1.0, 0.2), 0.55, "LeafDeep"), ((-0.5, 1.05, -0.25), 0.55, "LeafBright"),
+             ((0.1, 1.75, -0.3), 0.5, "Leaf"), ((-0.2, 0.75, 0.45), 0.45, "LeafDeep")]
+    for c, r, key in blobs[:(5, 3)[lod]]:
+        d.bl(c, r, key, sub=1 if lod == 0 else 0, sc=(1, 0.85, 1), jit=0.15, floor=0.05)
+    n = (16, 8)[lod]
+    for i in range(n):
+        c, r, _ = blobs[i % 4]
+        a = i * 2.39 + 0.4
+        up = 0.35 + 0.35 * ((i * 7) % 5) / 5
+        p = Vector(c) + Vector((math.cos(a) * r * 0.75, r * up, math.sin(a) * r * 0.75))
+        key = "Lilac" if i % 3 else "FlowerPurple"
+        d.bl(p + Vector((0, 0.06, 0)), 0.13, key, sub=0, sc=(0.8, 1.0, 0.8), jit=0.2)
+        if lod == 0:
+            d.bl(p + Vector((0, 0.24, 0)), 0.08, key, sub=0, sc=(0.8, 1.2, 0.8), jit=0.2)
+
+
+def b_pot_marigold(d):
+    """Бархатцы в большом терракотовом горшке на ножке (цветник у входа)."""
+    s = d.seg(12)
+    d.cyl_y((0, 0, 0), 0.2, 0.08, s, "Terracotta")
+    d.cyl_y((0, 0.08, 0), 0.1, 0.12, s, "Terracotta", r1=0.08)
+    d.cyl_y((0, 0.2, 0), 0.16, 0.34, s, "Terracotta", r1=0.3)
+    d.cyl_y((0, 0.52, 0), 0.32, 0.06, s, "Terracotta")
+    if d.lod == 0:
+        d.cyl_y((0, 0.35, 0), 0.245, 0.03, s, "Cream", cap=False)
+    d.cyl_y((0, 0.575, 0), 0.29, 0.005, s, "Soil")
+    top = 0.58
+    d.bl((0, top + 0.1, 0), 0.3, "LeafDeep", sub=1 if d.lod == 0 else 0, sc=(1.1, 0.55, 1.1), jit=0.15, floor=top)
+    n = (14, 7)[d.lod]
+    for i in range(n):
+        a = i * 2.39
+        rr = 0.24 * math.sqrt((i + 0.5) / n)
+        y = top + 0.1 + 0.165 * math.sqrt(max(0.0, 1 - (rr / 0.33) ** 2)) + 0.03
+        d.bl((rr * math.cos(a), y, rr * math.sin(a)), 0.075, "Marigold" if i % 3 else "ClothYellow",
+             sub=0, sc=(1, 0.7, 1), jit=0.12)
+
+
+def b_planter_long(d):
+    """Бетонный вазон 1.6 м с петуниями, часть свисает через край."""
+    lod = d.lod
+    W, Dp, H = 1.6, 0.5, 0.42
+    d.bx((0, H / 2, 0), (W, H, Dp), "Concrete")
+    d.bx((0, 0.03, 0), (W + 0.06, 0.06, Dp + 0.06), "ConcreteDark")
+    if lod == 0:
+        d.bx((0, H + 0.015, Dp / 2 - 0.04), (W + 0.02, 0.03, 0.09), "Cream")
+        d.bx((0, H + 0.015, -Dp / 2 + 0.04), (W + 0.02, 0.03, 0.09), "Cream")
+        d.bx((0, H * 0.5, Dp / 2 + 0.003), (W - 0.2, 0.06, 0.006), "Turquoise")
+        d.bx((0, H * 0.5, -Dp / 2 - 0.003), (W - 0.2, 0.06, 0.006), "Turquoise")
+    d.bx((0, H + 0.005, 0), (W - 0.1, 0.01, Dp - 0.1), "Soil")
+    cols = ["RosePink", "FlowerPurple", "PetuniaWhite", "RosePink", "Lilac"]
+    nb = (6, 3)[lod]
+    for i in range(nb):
+        x = -W / 2 + 0.17 + i * (W - 0.34) / max(1, nb - 1)
+        d.bl((x, H + 0.1, d.r.uniform(-0.05, 0.05)), 0.2 if lod == 0 else 0.3, "Leaf" if i % 2 else "LeafBright",
+             sub=0, sc=(1.1, 0.6, 1.2), jit=0.15, floor=H)
+    n = (22, 9)[lod]
+    for i in range(n):
+        x = -W / 2 + 0.1 + (i * 0.618 % 1.0) * (W - 0.2)
+        side = 1 if i % 2 else -1
+        hang = i % 4 == 0 and lod == 0
+        z = side * (Dp / 2 + 0.02) if hang else d.r.uniform(-0.17, 0.17)
+        y = H - 0.08 if hang else H + 0.24 + d.r.uniform(-0.02, 0.04)
+        d.bl((x, y, z), 0.075, cols[i % len(cols)], sub=0, sc=(1, 0.7, 1), jit=0.1)
+
+
+def b_fountain_big(d):
+    """Декоративный фонтан: восьмигранная чаша 5 м с бирюзовым изразцовым поясом, постамент и верхняя чаша.
+    Вода — отдельными поверхностями в Unity (Posht/Water): в бассейне y=0.42 r~2.2, в верхней чаше y=1.31 r~0.9."""
+    lod = d.lod
+    R, H, T = 2.5, 0.5, 0.25
+    ap = R - T / 2
+    side = 2 * R * math.tan(math.pi / 8) + 0.06
+    for i in range(8):
+        a = i * math.pi / 4
+        c = (math.sin(a) * ap, H / 2, math.cos(a) * ap)
+        yaw = math.degrees(a)
+        d.bx(c, (side - T * 0.8, H, T), "Cream", yaw=yaw)
+        d.bx((math.sin(a) * ap, H + 0.04, math.cos(a) * ap), (side, 0.08, T + 0.08), "Concrete", yaw=yaw)
+        if lod == 0:
+            d.bx((math.sin(a) * (R + 0.004), 0.26, math.cos(a) * (R + 0.004)), (side - 0.35, 0.13, 0.01), "Turquoise", yaw=yaw)
+            d.bx((math.sin(a) * (R + 0.006), 0.26, math.cos(a) * (R + 0.006)), (0.09, 0.09, 0.01), "Gold", yaw=yaw + 45)
+    d.cyl_y((0, 0, 0), R - T + 0.02, 0.06, 8, "Turquoise")                      # дно бассейна — бирюза
+    d.cyl_y((0, 0.06, 0), 0.5, 0.12, d.seg(12), "Cream")                        # постамент
+    d.cyl_y((0, 0.18, 0), 0.3, 0.82, d.seg(12), "Cream", r1=0.22)
+    if lod < 2:
+        d.cyl_y((0, 0.55, 0), 0.27, 0.06, d.seg(12), "Turquoise")
+    d.tb((0, 1.0, 0), (0, 1.3, 0), 0.24, d.seg(14), "Cream", r1=0.95)           # верхняя чаша
+    d.cyl_y((0, 1.28, 0), 0.97, 0.05, d.seg(14), "Concrete", cap=False)
+    d.cyl_y((0, 1.3, 0), 0.07, 0.22, d.seg(6), "Gold", r1=0.04)                 # сопло
+    if lod == 0:
+        d.bl((0, 1.55, 0), 0.06, "Gold", sub=0)
+
+
 # ===================================================================== вода
 ARYQ_LEN, ARYQ_W, ARYQ_WALL, ARYQ_H, WATER_Y = 4.0, 0.9, 0.15, 0.32, 0.2
 
@@ -1088,6 +1235,12 @@ ASSETS = {
     "Pot_Geranium_C": (b_pot_c, 2, "plants"),
     "Bush_Boxwood": (b_boxwood, 2, "plants"),
     "Tub_Oleander": (b_oleander, 2, "plants"),
+    "Tree_Spruce": (b_spruce, 3, "plants2"),
+    "Tree_Thuja": (b_thuja, 3, "plants2"),
+    "Bush_Lilac": (b_lilac, 2, "plants2"),
+    "Pot_Marigold": (b_pot_marigold, 2, "plants2"),
+    "Planter_Long": (b_planter_long, 2, "plants2"),
+    "Fountain_Big": (b_fountain_big, 3, "street"),
     "Aryq_4m": (b_aryq, 2, "street"),
     "Aryq_Bridge": (b_aryq_bridge, 2, "street"),
     "Bench": (b_bench, 2, "street"),
@@ -1172,6 +1325,9 @@ LAYOUTS = {
                 ("Pot_Geranium_A", 1.2, 2.6, 0), ("Pot_Geranium_B", 1.7, 2.75, 0), ("Pot_Geranium_C", 2.25, 2.6, 0),
                 ("Bush_Boxwood", 3.4, 2.4, 0), ("Tub_Oleander", 4.6, 2.0, 0)],
                ((1.0, 3.6, 10.5), (0.3, 1.3, 0.0)), 30, 14.0),
+    "plants2": ([("Tree_Spruce", -3.2, -1.0, 0), ("Tree_Thuja", -1.2, -0.6, 0), ("Bush_Lilac", 0.6, -0.4, 0),
+                 ("Pot_Marigold", 2.0, 1.4, 0), ("Planter_Long", 0.4, 1.7, 0), ("Fountain_Big", 3.8, -2.5, 0)],
+                ((1.0, 3.4, 11.0), (0.3, 1.4, -0.6)), 30, 14.0),
     "street": ([("Aryq_4m", -3.0, -2.0, 0), ("Aryq_4m", -3.0, 2.0, 0), ("Aryq_Bridge", -3.0, 0.4, 0),
                 ("Bench", -0.6, -0.6, 90), ("Bin", -0.6, 0.7, 0), ("DrinkFountain", 1.2, 1.2, -20),
                 ("StreetLamp", 0.9, -1.6, 0), ("Signpost", 3.0, 0.4, 0)],

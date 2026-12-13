@@ -743,6 +743,48 @@
    "emission": 0.0
   },
   {
+   "key": "SpruceBlue",
+   "hex": "#6F9896",
+   "roughness": 0.8,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "SpruceDeep",
+   "hex": "#3F6A66",
+   "roughness": 0.8,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "ThujaGreen",
+   "hex": "#3E6B34",
+   "roughness": 0.8,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Lilac",
+   "hex": "#B89ADB",
+   "roughness": 0.7,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Marigold",
+   "hex": "#EE9121",
+   "roughness": 0.7,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "PetuniaWhite",
+   "hex": "#F6F1F4",
+   "roughness": 0.7,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
    "key": "Rope",
    "hex": "#C8AE7C",
    "roughness": 0.9,

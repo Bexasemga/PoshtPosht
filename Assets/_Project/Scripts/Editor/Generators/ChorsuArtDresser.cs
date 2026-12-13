@@ -91,6 +91,8 @@ namespace Posht.EditorTools.Generators
             ChorsuWholesaleDresser.Dress(greyboxRoot, art, rep);
             // --- оптовые ряды, бахча, двор, кафешки
             ChorsuBazaarDresser.Dress(art, rep);
+            // --- зелень и вода v2: после всех декораторов (ставится только на свободное место)
+            ChorsuPropsDresser.Greenery();
             // --- задний план: город за краем карты
             ChorsuBackdropDresser.Dress(greyboxRoot, art, rep);
 

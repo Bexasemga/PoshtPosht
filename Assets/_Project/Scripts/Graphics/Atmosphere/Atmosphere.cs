@@ -215,6 +215,24 @@ namespace Posht.Graphics
                     size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.6f, 1f, 2.6f));
                     col.color = Fade(new Color(1f, 1f, 1f), 0.15f, 0.35f);
                     break;
+                case AtmosEmitter.Kind.Fountain:
+                    // струя вверх с гравитацией: капли падают в верхнюю чашу и через край
+                    main.maxParticles = 140;
+                    shape.shapeType = ParticleSystemShapeType.Cone;
+                    shape.angle = 9f;
+                    shape.radius = at.width;
+                    main.startLifetime = new ParticleSystem.MinMaxCurve(0.9f, 1.25f);
+                    main.startSpeed = new ParticleSystem.MinMaxCurve(3.4f, 4.3f);
+                    main.gravityModifier = 1f;
+                    main.startSize = new ParticleSystem.MinMaxCurve(0.06f, 0.13f);
+                    main.startColor = new Color(0.9f, 0.96f, 1f, 0.6f);
+                    em.rateOverTime = 85f;
+                    vel.enabled = false;
+                    noise.strength = 0.08f;
+                    rot.enabled = false;
+                    size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.7f, 1f, 1.3f));
+                    col.color = Fade(new Color(0.92f, 0.97f, 1f), 0.05f, 0.2f);
+                    break;
                 default:
                     bool tandoor = at.kind == AtmosEmitter.Kind.Tandoor;
                     main.startLifetime = new ParticleSystem.MinMaxCurve(3.5f, 5.5f);
