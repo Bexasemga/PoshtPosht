@@ -15,7 +15,7 @@ namespace Posht.EditorTools.Generators
     /// объёмный свет в рендерере HIGH. Текстуры шумов рисуются здесь же кодом (детерминированно), шейдеры — Art/Shaders.
     /// Запускается из ChorsuSceneGenerator после расстановки людей и до склейки дальних прилавков.
     /// </summary>
-    public static class ChorsuAtmosphereDresser
+    public static partial class ChorsuAtmosphereDresser
     {
         public const string TexFolder = "Assets/_Project/Art/Textures/Atmos";
         public const string MatFolder = "Assets/_Project/Art/Materials/Atmos";
@@ -40,6 +40,8 @@ namespace Posht.EditorTools.Generators
             var blob = Mat("M_BlobShadow", "BlobShadow.shader");
             blob.enableInstancing = true;
             var puddle = Mat("M_Puddle", "Puddle.shader");
+            puddle.SetColor("_Wet", new Color(0.13f, 0.11f, 0.09f, 0.6f));   // v2: темнее — отражение читается
+            puddle.SetColor("_Water", new Color(0.03f, 0.04f, 0.05f, 1f));
             puddle.SetTexture("_Noise", noise);
             var steam = Mat("M_Steam", "SoftParticle.shader");
             steam.SetTexture("_MainTex", puff); steam.SetFloat("_SrcBlend", 5); steam.SetFloat("_DstBlend", 10); steam.SetFloat("_Lit", 0.75f);
@@ -87,6 +89,8 @@ namespace Posht.EditorTools.Generators
             atm.emitters = emitters.ToArray();
             atm.rainMat = rain;
             int ground = DressGround(root, atm);
+            int roads = DressStreets(root, go.transform, atm);
+            int grass = DressGrass(go.transform);
             var water = Mat("M_Water", "Water.shader");
             water.SetTexture("_Noise", noise);
             int waters = BuildWater(root, go.transform, water);
@@ -103,7 +107,7 @@ namespace Posht.EditorTools.Generators
             }
             EditorUtility.SetDirty(atm);
             AssetDatabase.SaveAssets();
-            return $"атмосфера: частиц {emitters.Count}, земля {ground}, воды {waters}, луж {puddles}, LOD с плавным переходом {lods}";
+            return $"атмосфера: частиц {emitters.Count}, земля {ground}, дороги {roads}, трава {grass}, воды {waters}, луж {puddles}, LOD с плавным переходом {lods}";
         }
 
         // ------------------------------------------------------------------ частицы над едой
@@ -137,7 +141,12 @@ namespace Posht.EditorTools.Generators
                 else if (n.StartsWith("SM_Cafe_Shashlik")) Put(t, new Vector3(-1.4f, 1.05f, 0.6f), AtmosEmitter.Kind.Smoke, 1.4f);
                 else if (n.StartsWith("SM_Cafe_Tandoor")) Put(t, new Vector3(-1.1f, 1.4f, -0.1f), AtmosEmitter.Kind.Tandoor, 0.5f);
                 else if (n.StartsWith("SM_Cafe_Chaikhana")) Put(t, new Vector3(0.6f, 1.1f, -1.2f), AtmosEmitter.Kind.Tea, 0.25f);
-                else if (n.StartsWith("SM_Fountain_Big")) Put(t, new Vector3(0f, 1.5f, 0f), AtmosEmitter.Kind.Fountain, 0.06f);
+                else if (n.StartsWith("SM_Fountain_Big"))
+                {
+                    Put(t, new Vector3(0f, 1.5f, 0f), AtmosEmitter.Kind.Fountain, 0.06f);
+                    Put(t, new Vector3(0f, 1.3f, 0f), AtmosEmitter.Kind.Drip, 0.93f);
+                    Put(t, new Vector3(0f, 0.5f, 0f), AtmosEmitter.Kind.Mist, 3.2f);
+                }
             }
             return list;
         }
@@ -172,6 +181,9 @@ namespace Posht.EditorTools.Generators
                                       new Vector3(-47, 0, -34), new Vector3(-13, 0, -62), new Vector3(25, 0, -66), new Vector3(-55, 0, 64),
                                       new Vector3(60, 0, 84), new Vector3(92, 0, -30), new Vector3(-28, 0, 104), new Vector3(8, 0, 104) })
                 Put(p, R(0.9f, 1.8f), R(1.2f, 2.0f), R(0f, 180f));
+            // большая лужа перед северным порталом — в ней отражается купол (кадр ролика и смоука)
+            Put(new Vector3(1f, 0, 53f), 2.6f, 1.5f, 12f);
+            Put(new Vector3(-4.5f, 0, 57.5f), 1.2f, 1.4f, 70f);
             foreach (var t in root.GetComponentsInChildren<Transform>(true).ToArray())
             {
                 string n0 = t.name;

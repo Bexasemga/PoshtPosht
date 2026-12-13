@@ -681,6 +681,117 @@ def b_signpost(d):
                            out=(0, 0, zz))
 
 
+
+# ===================================================================== город v3: остановка, столбики, опоры, знаки
+def b_bus_stop(d):
+    """Остановка 4×1.6 м: стальной каркас, задняя стенка и бока из тёмного стекла, крыша-козырёк, скамья. Табличек с текстом нет."""
+    lod = d.lod
+    for x in (-1.9, 1.9):
+        for z in (-0.7, 0.55):
+            d.beam((x, 0.0, z), (x, 2.45, z), 0.08, 0.08, "TrimGrey")
+    d.bx((0, 2.5, -0.05), (4.3, 0.1, 1.9), "Turquoise")                       # крыша
+    d.bx((0, 2.44, -0.05), (4.2, 0.04, 1.8), "Cream")
+    d.bx((0, 1.3, -0.7), (3.7, 2.1, 0.03), "GlassDark")                       # задняя стенка
+    for x in (-1.9, 1.9):
+        d.bx((x, 1.4, -0.1), (0.03, 1.8, 1.0), "GlassDark")
+    d.bx((0, 0.46, -0.45), (3.2, 0.05, 0.38), "WoodLight")                     # скамья
+    for x in (-1.3, 0, 1.3):
+        d.bx((x, 0.23, -0.45), (0.06, 0.44, 0.3), "TrimGrey")
+    if lod == 0:
+        d.bx((0, 2.58, 0.88), (4.3, 0.08, 0.06), "Gold")                       # кант
+        d.bx((-1.2, 1.7, -0.68), (0.9, 1.25, 0.02), "Cream")                   # карта маршрутов (без текста)
+        for i in range(5):
+            d.bx((-1.2, 1.25 + i * 0.22, -0.665), (0.75, 0.03, 0.01), ("MarketBlue", "Olive", "Terracotta", "Turquoise", "Gold")[i])
+        d.bx((0, 0.02, -0.08), (4.1, 0.04, 1.75), "Concrete")                  # площадка
+
+
+def b_bollard(d):
+    """Столбик-ограничитель 0.9 м: чугун с латунным пояском."""
+    s = d.seg(12)
+    d.cyl_y((0, 0, 0), 0.085, 0.8, s, "CastIron", r1=0.075)
+    d.cyl_y((0, 0.8, 0), 0.075, 0.08, s, "CastIron", r1=0.04)
+    if d.lod == 0:
+        d.cyl_y((0, 0.62, 0), 0.083, 0.05, s, "Gold")
+        d.cyl_y((0, 0, 0), 0.11, 0.06, s, "CastIron")
+
+
+def b_utility_pole(d):
+    """Бетонная опора 8.5 м с траверсой и изоляторами. Провода между опорами строит генератор (провисающая цепочка)."""
+    s = d.seg(8)
+    d.cyl_y((0, 0, 0), 0.14, 8.5, s, "Concrete", r1=0.09)
+    d.bx((0, 8.0, 0), (1.6, 0.1, 0.1), "Metal")                               # траверса (вдоль X)
+    for x in (-0.7, -0.25, 0.25, 0.7):
+        d.cyl_y((x, 8.05, 0), 0.035, 0.12, d.seg(6), "Porcelain")
+    if d.lod == 0:
+        d.beam((0, 7.4, 0), (-0.6, 7.98, 0), 0.04, 0.04, "Metal")              # подкосы
+        d.beam((0, 7.4, 0), (0.6, 7.98, 0), 0.04, 0.04, "Metal")
+        d.bx((0, 2.6, 0.17), (0.3, 0.45, 0.16), "TrimGrey")                    # щиток
+        d.cyl_y((0, 6.2, 0.2), 0.18, 0.45, d.seg(10), "ConcreteDark")         # трансформаторный бочонок
+
+
+def b_road_sign(d):
+    """Дорожный знак на стойке: круглый синий «объезд справа» с белой каймой и треугольный предупреждающий. Без надписей."""
+    lod = d.lod
+    d.cyl_y((0, 0, 0), 0.04, 2.7, d.seg(8), "Silver")
+    s = d.seg(20)
+    with d.at((0, 2.35, 0)):
+        d.tb((0, 0, 0.0), (0, 0, 0.025), 0.33, s, "PetuniaWhite")
+        d.tb((0, 0, 0.025), (0, 0, 0.03), 0.29, s, "MarketBlue")
+        if lod == 0:
+            # «объезд справа»: белая стрелка вниз-вправо
+            arrow = [(-0.04, 0.2), (0.04, 0.2), (0.04, -0.06), (0.11, -0.06), (0.0, -0.2), (-0.11, -0.06), (-0.04, -0.06)]
+            c, sn = math.cos(math.radians(45)), math.sin(math.radians(45))
+            d.slab([(x * c - y * sn, x * sn + y * c) for x, y in arrow], 0.03, 0.034, "PetuniaWhite")
+    with d.at((0, 1.75, 0)):
+        tri = [(-0.34, -0.2), (0.34, -0.2), (0.0, 0.39)]
+        d.slab(tri, 0.0, 0.025, "PetuniaWhite")
+        if lod == 0:
+            inner = [(-0.27, -0.16), (0.27, -0.16), (0.0, 0.31)]
+            d.slab([(x, y) for x, y in inner], 0.025, 0.03, "PepperRed")
+            d.slab([(x * 0.68, y * 0.68 - 0.02) for x, y in inner], 0.03, 0.034, "PetuniaWhite")
+
+
+def b_bike_rack(d):
+    """Велопарковка: четыре стальные дуги на общей полосе."""
+    s = d.seg(6)
+    n = 10
+    for x in (-0.9, -0.3, 0.3, 0.9):
+        pts = [Vector((x, 0.0, -0.35))] + [Vector((x, 0.55 + 0.25 * math.sin(math.pi * i / n), -0.35 + 0.7 * i / n)) for i in range(n + 1)] + [Vector((x, 0.0, 0.35))]
+        if d.lod:
+            pts = [pts[0], pts[1], pts[len(pts) // 2], pts[-2], pts[-1]]
+        for a, b in zip(pts, pts[1:]):
+            d.tb(a, b, 0.024, s, "Silver", cap=False)
+    d.bx((0, 0.01, 0), (2.2, 0.02, 0.12), "TrimGrey")
+
+
+def b_info_board(d):
+    """Информационный стенд с картой базара: рама, навес, цветные плашки вместо текста."""
+    lod = d.lod
+    for x in (-0.65, 0.65):
+        d.beam((x, 0, 0), (x, 2.3, 0), 0.08, 0.08, "WoodDark")
+    d.bx((0, 2.35, 0), (1.6, 0.07, 0.45), "Terracotta")
+    d.bx((0, 1.4, 0), (1.25, 1.1, 0.05), "Cream")
+    if lod == 0:
+        d.bx((0, 1.4, 0.03), (1.0, 0.85, 0.01), "PaveLight")                  # «карта»
+        for (x, y, w, h, k) in [(-0.25, 1.55, 0.35, 0.25, "Turquoise"), (0.18, 1.6, 0.3, 0.3, "Olive"),
+                                (-0.1, 1.2, 0.55, 0.12, "MarketBlue"), (0.3, 1.18, 0.12, 0.12, "Gold")]:
+            d.bx((x, y, 0.04), (w, h, 0.01), k)
+        d.bx((0, 2.0, 0.035), (1.0, 0.1, 0.01), "Bordo")
+
+
+def b_ac_unit(d):
+    """Внешний блок кондиционера 0.8×0.55 м на кронштейнах (pivot — точка на стене, блок торчит по +Z)."""
+    lod = d.lod
+    for x in (-0.3, 0.3):
+        d.beam((x, 0, 0), (x, 0, 0.42), 0.03, 0.03, "Metal")
+    d.bx((0, 0.29, 0.23), (0.82, 0.56, 0.3), "Porcelain")
+    if lod == 0:
+        d.tb((0.12, 0.3, 0.38), (0.12, 0.3, 0.385), 0.2, d.seg(16), "TrimGrey")
+        d.tb((0.12, 0.3, 0.385), (0.12, 0.3, 0.39), 0.05, d.seg(8), "CastIron")
+        for i in range(5):
+            d.bx((-0.27, 0.12 + i * 0.08, 0.385), (0.18, 0.02, 0.01), "TrimGrey")
+        d.tb((-0.36, 0.1, 0.1), (-0.36, -0.6, 0.06), 0.012, 4, "Rubber", cap=False)   # трубка конденсата
+
 # ===================================================================== гирлянды (pivot — левая точка подвеса)
 GARL_LEN, GARL_SAG = 8.0, 0.55
 
@@ -1248,6 +1359,13 @@ ASSETS = {
     "DrinkFountain": (b_fountain, 2, "street"),
     "StreetLamp": (b_lamp, 3, "street"),
     "Signpost": (b_signpost, 2, "street"),
+    "BusStop": (b_bus_stop, 2, "city"),
+    "Bollard": (b_bollard, 2, "city"),
+    "UtilityPole": (b_utility_pole, 2, "city"),
+    "RoadSign": (b_road_sign, 2, "city"),
+    "BikeRack": (b_bike_rack, 2, "city"),
+    "InfoBoard": (b_info_board, 2, "city"),
+    "AC_Unit": (b_ac_unit, 2, "city"),
     "Garland_Flags_8m": (b_garland_flags, 2, "fair"),
     "Garland_Bulbs_8m": (b_garland_bulbs, 2, "fair"),
     "Fair_NavruzArch": (b_navruz_arch, 3, "fair"),
@@ -1264,7 +1382,7 @@ ASSETS = {
     # Cat_Sleeping и голуби — живые, из частей: generate_animals.py
 }
 # pivot не на земле (подвес) — не проверяем minY
-HANGING = {"Garland_Flags_8m", "Garland_Bulbs_8m"}
+HANGING = {"Garland_Flags_8m", "Garland_Bulbs_8m", "AC_Unit"}
 
 
 def build(col, name, lod):
@@ -1338,6 +1456,9 @@ LAYOUTS = {
     "wholesale": ([("Truck_Small", -2.6, -0.6, 120), ("Arba_Cart", 1.5, -1.6, -30), ("Crates_Empty_A", 0.8, 1.4, 0),
                    ("Crates_Empty_B", 2.7, 0.9, -15), ("FloorScale", -0.6, 1.9, 20), ("Pallet_Sacks", 3.6, -1.4, 10)],
                   ((2.5, 3.0, 7.5), (0.4, 0.6, -0.3)), 32, 12.0),
+    "city": ([("BusStop", -1.5, -1.2, 0), ("Bollard", 1.4, 0.8, 0), ("Bollard", 1.9, 0.8, 0), ("UtilityPole", 3.6, -1.5, 0),
+              ("RoadSign", 2.6, 0.3, 0), ("BikeRack", -1.2, 1.4, 0), ("InfoBoard", 1.0, -1.2, -10)],
+             ((1.0, 3.0, 11.0), (0.6, 1.6, -0.4)), 30, 14.0),
     "life": ([("Bicycle", -1.1, 0.0, 70), ("Moped", 0.3, -0.3, 100), ("Bench", 0.2, -1.5, 0)],
              ((1.2, 1.5, 3.6), (0.4, 0.4, -0.2)), 34, 6.0),
 }

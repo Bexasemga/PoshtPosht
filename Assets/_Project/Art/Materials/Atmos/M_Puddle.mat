@@ -30,7 +30,7 @@ Material:
     m_Ints: []
     m_Floats: []
     m_Colors:
-    - _Water: {r: 0.049999982, g: 0.059999965, b: 0.06999998, a: 1}
-    - _Wet: {r: 0.15999997, g: 0.14999998, b: 0.13999996, a: 0.55}
+    - _Water: {r: 0.03, g: 0.04, b: 0.05, a: 1}
+    - _Wet: {r: 0.13, g: 0.11, b: 0.09, a: 0.6}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

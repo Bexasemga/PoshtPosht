@@ -64,7 +64,6 @@ namespace Posht.App
             var atm = installer.Atmosphere;
             var cam = Camera.main;
             var brain = cam ? cam.GetComponent<CinemachineBrain>() : null;
-            if (atm) atm.emitterRadius = 1000f;
             var hidden = FindObjectsByType<Canvas>(FindObjectsInactive.Exclude, FindObjectsSortMode.None).Where(c => c.enabled && c.isRootCanvas).ToList();
             void Hud(bool on) { foreach (var c in hidden) if (c) c.enabled = on; }
             var caption = BuildCaption(out var captionRoot);
@@ -80,8 +79,8 @@ namespace Posht.App
                     t => Dolly(t, new Vector3(-6f, 1.5f, 112.6f), new Vector3(-26f, 1.4f, 113.2f), new Vector3(-30f, 0.2f, 116.5f), new Vector3(-50f, 0.2f, 116.5f))),
                 new("Голубые ели и туи у метро — модели из Blender", 3.0f,
                     t => Dolly(t, new Vector3(25f, 1.8f, 84f), new Vector3(25f, 2.6f, 94f), new Vector3(25f, 2.6f, 106f), new Vector3(25f, 3.2f, 106f))),
-                new("Лужи отражают небо и купол", 2.4f,
-                    t => Dolly(t, new Vector3(2.5f, 0.8f, 68.5f), new Vector3(5f, 0.7f, 71f), new Vector3(8f, 0.05f, 76.5f), new Vector3(8f, 0.05f, 77f))),
+                new("Лужи отражают купол, дома и людей", 2.8f,
+                    t => Dolly(t, new Vector3(3.2f, 1.0f, 60.5f), new Vector3(1.6f, 0.85f, 59.2f), new Vector3(1.0f, 1.2f, 36f), new Vector3(0.2f, 1.6f, 36f))),
                 new("Погода: ливень, мокрая земля (F7)", 2.8f,
                     t => Dolly(t, new Vector3(14f, 2.6f, 64f), new Vector3(6f, 2.4f, 56f), new Vector3(0f, 6f, 20f), new Vector3(-4f, 6f, 20f)),
                     () => atm?.Weather.Snap(true)),
@@ -109,8 +108,6 @@ namespace Posht.App
                         var (p, l) = s.Path(i / (float)(n - 1));
                         cam.transform.SetPositionAndRotation(p, Quaternion.LookRotation(l - p));
                     }
-                    foreach (var ps in FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None))
-                        if (ps.name == "FX_Fountain" && !ps.isPlaying) ps.Play(true);
                     // плавное появление подписи в начале кадра-плана
                     captionRoot.alpha = Mathf.Clamp01(i / 8f);
                     yield return new WaitForEndOfFrame();

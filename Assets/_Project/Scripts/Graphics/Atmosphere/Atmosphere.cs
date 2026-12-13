@@ -37,6 +37,7 @@ namespace Posht.Graphics
         readonly List<(AtmosEmitter at, ParticleSystem ps)> _live = new();
         ParticleSystem _dust, _rain;
         Camera _cam;
+        float[] _cullD; int[] _cullI;
         System.Func<float> _minutes;
         MaterialPropertyBlock _mpb;
         float[] _groundSmooth;
@@ -153,10 +154,21 @@ namespace Posht.Graphics
             float r2 = emitterRadius * emitterRadius;
             int active = 0;
             int budget = new[] { 6, 14, 28, 36 }[_particleScale];
-            foreach (var (at, ps) in _live)
+            // бюджет отдаём ближайшим к камере (раньше — первым по списку: далёкий пар мог «съесть» фонтан рядом)
+            int n = _live.Count;
+            if (_cullD == null || _cullD.Length < n) { _cullD = new float[n]; _cullI = new int[n]; }
+            for (int i = 0; i < n; i++)
             {
+                var (at, ps) = _live[i];
+                _cullD[i] = ps ? (at.transform.position - cp).sqrMagnitude : float.MaxValue;
+                _cullI[i] = i;
+            }
+            System.Array.Sort(_cullD, _cullI, 0, n);
+            for (int k = 0; k < n; k++)
+            {
+                var (_, ps) = _live[_cullI[k]];
                 if (!ps) continue;
-                bool on = active < budget && (at.transform.position - cp).sqrMagnitude < r2;
+                bool on = active < budget && _cullD[k] < r2;
                 if (on) active++;
                 if (on && !ps.isPlaying) ps.Play(true);
                 else if (!on && ps.isPlaying) ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
@@ -232,6 +244,39 @@ namespace Posht.Graphics
                     rot.enabled = false;
                     size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.7f, 1f, 1.3f));
                     col.color = Fade(new Color(0.92f, 0.97f, 1f), 0.05f, 0.2f);
+                    break;
+                case AtmosEmitter.Kind.Drip:
+                    // капли с края верхней чаши: кольцо, чуть наружу, вниз в бассейн
+                    main.maxParticles = 160;
+                    shape.shapeType = ParticleSystemShapeType.Circle;
+                    shape.radius = at.width;
+                    shape.radiusThickness = 0f;
+                    main.startLifetime = new ParticleSystem.MinMaxCurve(0.42f, 0.5f);
+                    main.startSpeed = new ParticleSystem.MinMaxCurve(0.25f, 0.4f);   // по радиусу круга — наружу
+                    main.gravityModifier = 1f;
+                    main.startSize = new ParticleSystem.MinMaxCurve(0.04f, 0.08f);
+                    main.startColor = new Color(0.9f, 0.96f, 1f, 0.5f);
+                    em.rateOverTime = 140f;
+                    vel.enabled = false;
+                    noise.enabled = false;
+                    rot.enabled = false;
+                    size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.8f, 1f, 1.2f));
+                    col.color = Fade(new Color(0.92f, 0.97f, 1f), 0.05f, 0.15f);
+                    break;
+                case AtmosEmitter.Kind.Mist:
+                    // лёгкая водяная пыль над бассейном: едва заметная, белая
+                    main.maxParticles = 30;
+                    main.startLifetime = new ParticleSystem.MinMaxCurve(2.2f, 3.2f);
+                    main.startSpeed = new ParticleSystem.MinMaxCurve(0.02f, 0.08f);
+                    main.startSize = new ParticleSystem.MinMaxCurve(0.7f, 1.1f);
+                    main.startColor = new Color(1f, 1f, 1f, 0.06f);
+                    em.rateOverTime = 7f;
+                    vel.x = new ParticleSystem.MinMaxCurve(-0.05f, 0.05f);
+                    vel.y = new ParticleSystem.MinMaxCurve(0.05f, 0.15f);
+                    vel.z = new ParticleSystem.MinMaxCurve(-0.05f, 0.05f);
+                    noise.strength = 0.1f;
+                    size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.7f, 1f, 1.6f));
+                    col.color = Fade(Color.white, 0.25f, 0.4f);
                     break;
                 default:
                     bool tandoor = at.kind == AtmosEmitter.Kind.Tandoor;

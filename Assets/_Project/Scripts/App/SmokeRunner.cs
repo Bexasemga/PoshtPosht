@@ -36,7 +36,9 @@ namespace Posht.App
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
         {
-            if (!System.Environment.GetCommandLineArgs().Any(a => a.Trim().ToLowerInvariant() == "-smoketest")) return;
+            var args = System.Environment.GetCommandLineArgs().Select(a => a.Trim().ToLowerInvariant()).ToArray();
+            _scenicOnly = args.Contains("-scenic") && !args.Contains("-smoketest");
+            if (!args.Contains("-smoketest") && !_scenicOnly) return;
             Application.runInBackground = true; // запуск из терминала/adb: окно может быть не в фокусе
             var go = new GameObject("[SmokeRunner]");
             DontDestroyOnLoad(go);
@@ -52,9 +54,20 @@ namespace Posht.App
                 _errors.Add(msg.Split('\n')[0]);
         }
 
+        /// <summary>Только снимки видов (<c>-scenic</c>): быстрая проверка графики без полного автопрогона.</summary>
+        static bool _scenicOnly;
+
         IEnumerator Start()
         {
             string dir = Application.persistentDataPath;
+            if (_scenicOnly)
+            {
+                ChorsuSceneInstaller inst = null;
+                for (float w = 0; (inst = FindAnyObjectByType<ChorsuSceneInstaller>()) == null && w < 60f; w += Time.unscaledDeltaTime) yield return null;
+                if (inst) { yield return new WaitForSeconds(2f); yield return ScenicShots(inst); }
+                Application.Quit(inst ? 0 : 1);
+                yield break;
+            }
             Log($"start: {Application.platform}, {SystemInfo.deviceModel}, {SystemInfo.graphicsDeviceName} ({SystemInfo.graphicsDeviceType}), " +
                 $"RAM {SystemInfo.systemMemorySize} MB, экран {Screen.width}×{Screen.height}, данные: {dir}");
 
@@ -210,18 +223,23 @@ namespace Posht.App
             var hidden = FindObjectsByType<Canvas>(FindObjectsInactive.Exclude, FindObjectsSortMode.None).Where(c => c.enabled && c.isRootCanvas).ToList();
             foreach (var c in hidden) c.enabled = false;
             if (brain) brain.enabled = false;
-            if (atm) atm.emitterRadius = 1000f;
             var shots = new (string file, Vector3 pos, Vector3 look)[]
             {
                 ("smoke_scene_fountain.png", new Vector3(-17.5f, 2.3f, 64.5f), new Vector3(-24f, 1.0f, 72f)),
                 ("smoke_scene_aryk.png", new Vector3(-12f, 1.7f, 112.5f), new Vector3(-40f, 0.3f, 117f)),
                 ("smoke_scene_metro.png", new Vector3(25f, 2.0f, 86f), new Vector3(25f, 2.6f, 106f)),
-                ("smoke_scene_puddle.png", new Vector3(3.5f, 1.3f, 69f), new Vector3(8f, 0.2f, 76.5f)),
+                ("smoke_scene_puddle.png", new Vector3(2.0f, 0.9f, 59.6f), new Vector3(0.5f, 1.4f, 36f)),
                 ("smoke_scene_lilac.png", new Vector3(50f, 2.0f, 30f), new Vector3(41f, 1.2f, 41f)),
+                ("smoke_scene_road.png", new Vector3(19f, 1.7f, 128.6f), new Vector3(31f, 0.2f, 136f)),
+                ("smoke_scene_lawn.png", new Vector3(-8f, 1.5f, 126.5f), new Vector3(-36f, 0.4f, 119f)),
+                ("smoke_scene_corner.png", new Vector3(122f, 2.2f, 122f), new Vector3(136f, 0.5f, 100f)),
+                ("smoke_scene_busstop.png", new Vector3(-4f, 1.8f, 124.5f), new Vector3(-13f, 1.6f, 131f)),
+                ("smoke_scene_zebra.png", new Vector3(-30f, 4.5f, 125f), new Vector3(-30f, 0f, 135f)),
             };
             foreach (var (file, pos, look) in shots)
             {
-                for (float t = 0; t < 1.6f; t += Time.unscaledDeltaTime)
+                // время И кадры: первый кадр на новом месте бывает долгим (компиляция шейдеров) и «съедает» ожидание
+                for (float t = 0, f = 0; t < 2.4f || f < 60; t += Mathf.Min(Time.unscaledDeltaTime, 0.1f), f++)
                 {
                     cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(look - pos));
                     yield return null;
@@ -229,6 +247,27 @@ namespace Posht.App
                 ScreenCapture.CaptureScreenshot(Path.Combine(Application.persistentDataPath, file));
                 yield return null; yield return null;
                 Log($"вид: {file}");
+            }
+            // закат: те же места в 19:25 (низкое тёплое солнце, длинные тени)
+            var day = atm ? atm.GetComponent<DayCycle>() : null;
+            if (day)
+            {
+                var minutes0 = day.Minutes;
+                day.Minutes = () => 19 * 60 + 25;
+                foreach (var (file, pos, look) in new[] {
+                    ("smoke_scene_sunset_fountain.png", new Vector3(-15.5f, 2.0f, 63.5f), new Vector3(-24f, 1.6f, 72f)),
+                    ("smoke_scene_sunset_road.png", new Vector3(-4f, 1.8f, 124.5f), new Vector3(-40f, 1.2f, 134f)) })
+                {
+                    for (float t = 0, f = 0; t < 2.4f || f < 60; t += Mathf.Min(Time.unscaledDeltaTime, 0.1f), f++)
+                    {
+                        cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(look - pos));
+                        yield return null;
+                    }
+                    ScreenCapture.CaptureScreenshot(Path.Combine(Application.persistentDataPath, file));
+                    yield return null; yield return null;
+                    Log($"вид: {file}");
+                }
+                day.Minutes = minutes0;
             }
             foreach (var c in hidden) if (c) c.enabled = true;
             cam.transform.SetPositionAndRotation(pos0, rot0);

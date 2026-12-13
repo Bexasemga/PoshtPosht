@@ -13,7 +13,7 @@ namespace Posht.EditorTools.Generators
     /// поэтому вызывается ДО запекания NavMesh. Голуби, кошка, гирлянды и айван-перголы — без коллайдера.
     /// Ориентация моделей: скамейка смотрит в +Z, рука фонаря — в +X (крюк гирлянды в −X), гирлянда идёт по +X.
     /// </summary>
-    public static class ChorsuPropsDresser
+    public static partial class ChorsuPropsDresser
     {
         const string Props = ChorsuArtDresser.EnvFolder + "/Props";
 
