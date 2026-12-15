@@ -23,7 +23,7 @@ namespace Posht.EditorTools.Generators
         const string ControllerPath = "Assets/_Project/Art/Animation/AC_Character.controller";
         const string ActorFolder = ChorsuGameplayRigBuilder.PrefabsFolder + "/NPC";
 
-        static readonly string[] Buyers = { "BuyerM", "BuyerF", "Student", "Opa", "Tourist", "BuyerM", "BuyerF" };
+        static readonly string[] Buyers = { "BuyerM", "BuyerF", "Student", "Opa", "Tourist", "Elder", "Kelin", "Aka", "BuyerM", "BuyerF" };
         static readonly string[] Sellers = { "FruitSeller", "SpiceSeller" };
 
         static RuntimeAnimatorController _ac;

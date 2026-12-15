@@ -48,7 +48,7 @@ namespace Posht.EditorTools.Generators
             var lab = new GameObject("[RidingLab]").AddComponent<RidingLab>();
             lab.PlayerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/P_Player.prefab");
             lab.DonkeyModel = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Art/Models/Environment/Props/SM_Donkey_Khurjun.fbx");
-            lab.PeoplePrefabs = new[] { "BuyerM", "BuyerF", "Opa", "Student", "Tourist", "Porter" }
+            lab.PeoplePrefabs = new[] { "BuyerM", "BuyerF", "Opa", "Student", "Tourist", "Porter", "Elder", "Kelin", "Aka" }
                 .Select(n => AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Project/Prefabs/NPC/P_Actor_{n}.prefab"))
                 .Where(g => g).ToArray();
             lab.StallModels = AssetDatabase.FindAssets("t:Model SM_Stall_", new[] { "Assets/_Project/Art/Models/Stalls" })

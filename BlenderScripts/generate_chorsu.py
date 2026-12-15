@@ -223,8 +223,11 @@ def build_drum(m, lod):
             mid = (po[k] + po[k + 1]) / 2
             nrm = Vector((mid.x, 0, mid.z))
             # наружная и внутренняя стены
-            m.face([_h(po[k], 0), _h(po[k + 1], 0), _h(po[k + 1], DOME_WALL_H), _h(po[k], DOME_WALL_H)],
-                   SAND, out=nrm)
+            if lod == 0:
+                outer_wall_niched(m, run[k], po[k], po[k + 1], r_out)
+            else:
+                m.face([_h(po[k], 0), _h(po[k + 1], 0), _h(po[k + 1], DOME_WALL_H), _h(po[k], DOME_WALL_H)],
+                       SAND, out=nrm)
             m.face([_h(pi[k], 0), _h(pi[k + 1], 0), _h(pi[k + 1], DOME_WALL_H), _h(pi[k], DOME_WALL_H)],
                    CREAM, out=-nrm)
             m.face([_h(po[k], DOME_WALL_H), _h(po[k + 1], DOME_WALL_H), _h(pi[k + 1], DOME_WALL_H),
@@ -242,8 +245,42 @@ def build_drum(m, lod):
         for (p_o, p_i, a) in ((po[0], pi[0], run[0]), (po[-1], pi[-1], run[-1])):
             m.face([p_o, p_i, p_i + UP * DOME_WALL_H, p_o + UP * DOME_WALL_H], SAND)
     if lod == 0:
-        drum_arcades(m, r_out + 0.06, +1)
         drum_arcades(m, r_in - 0.06, -1)
+
+
+# ниши снаружи — утоплены в стену на NICHE_D (внутрь, коллайдер барабана их покрывает): (полуширина, низ, пята, вершина)
+NICHE_D = 0.32
+OUTER_TIERS = [(0.95, 1.2, 4.1, 5.4), (0.5, 5.9, 7.0, 7.7)]
+
+
+def outer_wall_niched(m, a, p0, p1, r_out):
+    """Наружная грань сегмента барабана с двумя стрельчатыми нишами-проёмами: стена вокруг, откосы, изразцовое дно."""
+    c, rt, d = dir_(a) * r_out, right_(a), dir_(a)
+
+    def P(u, y, dd=0.0):
+        return c + rt * u + UP * y + d * dd
+    ul, ur = (p0 - c).dot(rt), (p1 - c).dot(rt)
+    if ul > ur:
+        ul, ur = ur, ul
+    W = lambda pts: m.face([P(u, y) for u, y in pts], SAND, out=d)  # noqa: E731
+    y_prev = 0.0
+    for hw, y0, spring, apex in OUTER_TIERS:
+        W([(ul, y_prev), (ur, y_prev), (ur, y0), (ul, y0)])          # полоса под нишей
+        W([(ul, y0), (-hw, y0), (-hw, apex), (ul, apex)])             # слева
+        W([(hw, y0), (ur, y0), (ur, apex), (hw, apex)])               # справа
+        left = arch_left(hw, spring, apex, 4)
+        W([(-hw, apex)] + left)                                       # пазухи над дугой
+        W([(hw, apex)] + [(-u, y) for u, y in reversed(left)])
+        poly = arch_poly(hw, y0, spring, apex, 4)
+        n = len(poly)
+        for i in range(n):                                            # откосы и подоконник
+            (u0, v0), (u1, v1) = poly[i], poly[(i + 1) % n]
+            q = [P(u0, v0), P(u1, v1), P(u1, v1, -NICHE_D), P(u0, v0, -NICHE_D)]
+            cu, cv = (u0 + u1) / 2, (v0 + v1) / 2
+            m.face(q, CREAM, out=(rt * (-cu) + UP * ((spring - 0.6) - cv)))
+        m.face([P(u, y, -NICHE_D) for u, y in poly], BLUE, out=d)
+        y_prev = apex
+    W([(ul, y_prev), (ur, y_prev), (ur, DOME_WALL_H), (ul, DOME_WALL_H)])
 
 
 def drum_arcades(m, r_face, sign):
@@ -294,19 +331,24 @@ def build_shell(m, lod):
                 if sgn < 0 and j == 0:
                     face_mi = TURQ
                 m.face(q, face_mi, out=nrm)
-    if lod == 0:
-        ribs(m, 16, phi_top)
-        windows(m, 32, math.radians(24), 1.05, 5.625)
-        windows(m, 16, math.radians(50), 0.95, 11.25)
+    if lod == 0:  # световые окна видны только изнутри; снаружи узор рисует шейдер Posht/Surface (DomePattern)
+        windows(m, 32, math.radians(24), 1.05, 5.625, outside=False)
+        windows(m, 16, math.radians(50), 0.95, 11.25, outside=False)
+        # изнутри — частые радиальные рёбра белого бетона (как в настоящем Чорсу); между окнами нижнего ряда
+        ribs(m, 16, phi_top - math.radians(1.5), w=0.38, h=0.45, steps=14, inner=True, mi=CREAM, phi0=3)
+        ribs(m, 16, math.radians(44), w=0.3, h=0.35, steps=8, inner=True, mi=CREAM, phi0=3, off_deg=11.25)
 
 
-def ribs(m, n, phi_top, w=0.45, h=0.22, steps=12):
+def ribs(m, n, phi_top, w=0.45, h=0.22, steps=12, inner=False, mi=GOLD, phi0=6, off_deg=0.0):
+    """Рёбра свода. inner — изнутри (по внутренней оболочке, выступают внутрь)."""
     rx, ry, by = DOME_MESH_R, DOME_H, DOME_WALL_H
+    if inner:
+        rx, ry, h = rx - 0.5, ry - 0.5, -h
     for k in range(n):
-        th = 2 * math.pi * k / n
+        th = 2 * math.pi * k / n + math.radians(off_deg)
         prev = None
         for s in range(steps + 1):
-            phi = math.radians(6) + (phi_top - math.radians(6)) * s / steps
+            phi = math.radians(phi0) + (phi_top - math.radians(phi0)) * s / steps
             p = dome_point(phi, th, rx, ry, by)
             nrm = Vector((p.x / rx ** 2, (p.y - by) / ry ** 2, p.z / rx ** 2)).normalized()
             side = Vector((math.cos(th), 0, -math.sin(th))) * (w / 2)
@@ -315,11 +357,11 @@ def ribs(m, n, phi_top, w=0.45, h=0.22, steps=12):
                 for e in range(3):
                     q = [prev[e], cur[e], cur[e + 1], prev[e + 1]]
                     mid = sum(q, Vector()) / 4
-                    m.face(q, GOLD, out=mid - (dome_point(phi, th, rx, ry, by)))
+                    m.face(q, mi, out=(mid - dome_point(phi, th, rx, ry, by)) * (1 if h > 0 else -1) * (-1 if inner else 1))
             prev = cur
 
 
-def windows(m, n, phi, radius, offset_deg, sides=8):
+def windows(m, n, phi, radius, offset_deg, sides=8, outside=True):
     rx, ry, by = DOME_MESH_R, DOME_H, DOME_WALL_H
     for k in range(n):
         th = math.radians(offset_deg + 360.0 * k / n)
@@ -327,7 +369,7 @@ def windows(m, n, phi, radius, offset_deg, sides=8):
         nrm = Vector((p.x / rx ** 2, (p.y - by) / ry ** 2, p.z / rx ** 2)).normalized()
         t1 = Vector((math.cos(th), 0, -math.sin(th)))
         t2 = nrm.cross(t1).normalized()
-        for (rad, off, mi) in ((radius + 0.25, 0.05, CREAM), (radius, 0.09, BLUE)):
+        for (rad, off, mi) in (((radius + 0.25, 0.05, CREAM), (radius, 0.09, BLUE)) if outside else ()):
             ring = [p + nrm * off + (t1 * math.cos(2 * math.pi * s / sides) + t2 * math.sin(2 * math.pi * s / sides)) * rad
                     for s in range(sides)]
             m.face(ring, mi, out=nrm)

@@ -19,7 +19,7 @@ namespace Posht.EditorTools.Generators
 
         static readonly HashSet<string> NoCollider = new()
         {
-            "Garland_Flags_8m", "Garland_Bulbs_8m", "Pigeon", "Cat_Sleeping", "Aivan_Grape", "Aryq_Bridge",
+            "Garland_Flags_8m", "Garland_Bulbs_8m", "Pigeon", "Cat_Sleeping", "Cat_Sleeping_Grey", "Cat_Sleeping_Tuxedo", "Aivan_Grape", "Aryq_Bridge",
         };
 
         static Transform _parent;
@@ -36,6 +36,7 @@ namespace Posht.EditorTools.Generators
             Aryq();
             Metro();
             Wholesale();
+            CatsAtStalls();
         }
 
         // ---------------------------------------------------------------- площадь купола
@@ -187,6 +188,26 @@ namespace Posht.EditorTools.Generators
             Put("Tree_Mulberry", new Vector3(x + 3.2f, 0, -29.5f), 40);
             Put("Tree_Mulberry", new Vector3(x + 3.2f, 0, 20.5f), 200);
             Put("Cat_Sleeping", new Vector3(x + 1.3f, 0, -5f), 160)?.AddComponent<CatAnimator>();
+        }
+
+        // ---------------------------------------------------------------- кошки у прилавков
+        /// <summary>Базарные кошки спят у прилавков колец под куполом: на стыке двух прилавков, на полу перед витриной.
+        /// Кольца — ChorsuGreyboxBuilder.StallRing (прилавок 3 м + 0.4 м зазор); номера стыков выбраны вне проходов к порталам.</summary>
+        static void CatsAtStalls()
+        {
+            var cats = new (float radius, int joint, string model)[]
+            {
+                (14f, 4, "Cat_Sleeping_Grey"), (14f, 16, "Cat_Sleeping"),
+                (21.5f, 13, "Cat_Sleeping_Tuxedo"), (21.5f, 31, "Cat_Sleeping"),
+                (29f, 6, "Cat_Sleeping"), (29f, 21, "Cat_Sleeping_Grey"), (29f, 43, "Cat_Sleeping_Tuxedo"),
+            };
+            foreach (var (r, j, model) in cats)
+            {
+                int n = Mathf.FloorToInt(2f * Mathf.PI * r / 3.4f);
+                float a = j * 360f / n;
+                var pos = Dir(a) * (r - 0.82f);
+                Put(model, pos, a + 90f + (j % 2 == 0 ? 0f : 180f))?.AddComponent<CatAnimator>();
+            }
         }
 
         // ---------------------------------------------------------------- метро

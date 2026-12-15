@@ -33,33 +33,33 @@ CAT_PIVOTS = {
 }
 
 
-def b_cat(d):
-    """Спящая кошка «калачиком» (рыжая с кремовой грудкой): тело, голова, уши, кончик хвоста — отдельно."""
+def b_cat(d, fur="Orange", belly="Cream", stripe="Terracotta"):
+    """Спящая кошка «калачиком» (по умолчанию рыжая с кремовой грудкой): тело, голова, уши, кончик хвоста — отдельно."""
     lod = d.lod
     sg = (8, 6)[lod]
     if want(d, "body"):
-        d.sp((0, 0.05, 0), 1.0, "Orange", segs=sg, rings=5, sc=(0.2, 0.11, 0.15), jit=0.0, floor=0.0)
+        d.sp((0, 0.05, 0), 1.0, fur, segs=sg, rings=5, sc=(0.2, 0.11, 0.15), jit=0.0, floor=0.0)
         tail = [Vector((-0.18, 0.04, -0.05)), Vector((-0.16, 0.036, 0.1)), Vector((-0.02, 0.036, 0.17))]
         for a, b in zip(tail, tail[1:]):
-            d.tb(a, b, 0.032, 5 if lod == 0 else 4, "Orange", r1=0.03)
+            d.tb(a, b, 0.032, 5 if lod == 0 else 4, fur, r1=0.03)
         if lod == 0:
-            d.bl((0.05, 0.04, 0.12), 0.06, "Cream", sub=0, sc=(1.4, 0.7, 0.6), jit=0.0)  # грудка
+            d.bl((0.05, 0.04, 0.12), 0.06, belly, sub=0, sc=(1.4, 0.7, 0.6), jit=0.0)  # грудка
             for x in (-0.08, 0.0):  # полоски на спине
-                d.bl((x, 0.152, -0.01), 0.03, "Terracotta", sub=0, sc=(0.8, 0.25, 3.0), jit=0.0)
+                d.bl((x, 0.152, -0.01), 0.03, stripe, sub=0, sc=(0.8, 0.25, 3.0), jit=0.0)
     if want(d, "head"):
-        d.sp((0.13, 0.07, 0.08), 0.07, "Orange", segs=sg, rings=5, sc=(1, 0.85, 1.05), floor=0.0)
-        d.sp((0.09, 0.065, 0.055), 0.045, "Orange", segs=6, rings=4)                      # шея — прячет стык
-        d.bl((0.17, 0.05, 0.13), 0.035, "Cream", sub=0, sc=(1, 0.7, 1), jit=0.0)       # мордочка
+        d.sp((0.13, 0.07, 0.08), 0.07, fur, segs=sg, rings=5, sc=(1, 0.85, 1.05), floor=0.0)
+        d.sp((0.09, 0.065, 0.055), 0.045, fur, segs=6, rings=4)                      # шея — прячет стык
+        d.bl((0.17, 0.05, 0.13), 0.035, belly, sub=0, sc=(1, 0.7, 1), jit=0.0)       # мордочка
         if lod == 0:
             for s in (-1, 1):                                                           # закрытые глаза — щёлки
                 d.bx((0.13 + 0.03 * s, 0.085, 0.14), (0.022, 0.005, 0.01), "EyeDark")
     for sn, s in (("L", -1), ("R", 1)):
         if want(d, f"ear_{sn}"):
             base = Vector((0.13 + 0.035 * s, 0.12, 0.06))
-            d.tb(base, base + Vector((0.01 * s, 0.05, -0.012)), 0.025, 3 if lod else 4, "Orange", r1=0.0)
+            d.tb(base, base + Vector((0.01 * s, 0.05, -0.012)), 0.025, 3 if lod else 4, fur, r1=0.0)
     if want(d, "tail"):
         d.tb(Vector((-0.02, 0.036, 0.17)), Vector((0.08, 0.034, 0.16)), 0.03, 5 if lod == 0 else 4,
-             "Cream" if lod == 0 else "Orange", r1=0.024)
+             belly if lod == 0 else fur, r1=0.024)
 
 
 # ===================================================================== голубь
@@ -100,6 +100,9 @@ def b_pigeon(d):
 # ===================================================================== сборка/экспорт
 ASSETS = {
     "Cat_Sleeping": (b_cat, 2, CAT_PIVOTS),
+    # окрасы базарных кошек у прилавков (та же поза и части — тот же CatAnimator)
+    "Cat_Sleeping_Grey": (lambda d: b_cat(d, "PigeonGrey", "ClothWhite", "CapGrey"), 2, CAT_PIVOTS),
+    "Cat_Sleeping_Tuxedo": (lambda d: b_cat(d, "EyeDark", "ClothWhite", "EyeDark"), 2, CAT_PIVOTS),
     "Pigeon": (b_pigeon, 2, PIGEON_PIVOTS),
 }
 

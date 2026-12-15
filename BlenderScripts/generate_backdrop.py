@@ -43,9 +43,13 @@ def _block(d, W, H, Dp, floors, bay, wall, accent, seed, loggia_rate=0.35, mosai
     core = cols // 2                                                         # лестничная клетка по центру
     if lod == 2:
         # дальний LOD: только полосы окон по этажам
+        # дальний LOD: окна парами — часть горит вечером (WindowLit), остальные тёмные; полосы целиком горели «стеной»
         for f in range(floors):
             y = 0.8 + f * fh + fh * 0.55
-            d.bx((0, y, hz + 0.02), (W - 1.2, fh * 0.42, 0.04), "WindowFar")
+            for k in range(0, cols, 2):
+                n = min(2, cols - k)
+                x = x0 + (k + (n - 1) / 2) * bay
+                d.bx((x, y, hz + 0.02), (n * bay - 0.7, fh * 0.42, 0.04), "WindowLit" if lit.random() < 0.3 else "WindowFar")
         return
     for f in range(floors):
         y = 0.8 + f * fh

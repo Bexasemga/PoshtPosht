@@ -287,6 +287,8 @@ namespace Posht.App
                 ("smoke_scene_dome.png", new Vector3(10f, 1.8f, 62f), new Vector3(0f, 9f, 0f)),
                 ("smoke_scene_domewall.png", new Vector3(-12f, 1.6f, 46f), new Vector3(-18f, 2.5f, 31f)),
                 ("smoke_scene_inside.png", new Vector3(0f, 1.7f, 24f), new Vector3(0f, 2.5f, 0f)),
+                ("smoke_scene_domeclose.png", new Vector3(13f, 1.7f, 47f), new Vector3(3f, 15f, 28f)),
+                ("smoke_scene_insideup.png", new Vector3(6f, 1.7f, 18f), new Vector3(0f, 14f, 0f)),
                 ("smoke_scene_rows.png", new Vector3(75f, 2.1f, 23.5f), new Vector3(75f, 1.5f, 48f)),
             };
             foreach (var (file, pos, look) in shots)
@@ -312,10 +314,13 @@ namespace Posht.App
                 foreach (var (file, pos, look) in new[] {
                     ("smoke_scene_sunset_fountain.png", new Vector3(-15.5f, 2.0f, 63.5f), new Vector3(-24f, 1.6f, 72f)),
                     ("smoke_scene_sunset_road.png", new Vector3(-4f, 1.8f, 124.5f), new Vector3(-40f, 1.2f, 134f)),
+                    ("smoke_scene_sunset_inside.png", new Vector3(0f, 1.7f, 24f), new Vector3(0f, 2.5f, 0f)),
+                    ("smoke_scene_sunset_dome.png", new Vector3(10f, 1.8f, 62f), new Vector3(0f, 9f, 0f)),
                     // ночь 21:30: фонари, уличные светильники, окна домов, луна и звёзды
                     ("smoke_scene_night_fountain.png", new Vector3(-15.5f, 2.0f, 63.5f), new Vector3(-24f, 1.6f, 72f)),
                     ("smoke_scene_night_road.png", new Vector3(-4f, 1.8f, 124.5f), new Vector3(-40f, 1.2f, 134f)),
                     ("smoke_scene_night_rows.png", new Vector3(75f, 2.1f, 23.5f), new Vector3(75f, 1.5f, 48f)),
+                    ("smoke_scene_night_inside.png", new Vector3(0f, 1.7f, 24f), new Vector3(0f, 2.5f, 0f)),
                     ("smoke_scene_night_garland.png", new Vector3(50f, 1.6f, 32.55f), new Vector3(70f, 2.2f, 32.55f)),
                     ("smoke_scene_night_sky.png", new Vector3(10f, 1.6f, 70f), new Vector3(-20f, 30f, 20f)) })
                 {

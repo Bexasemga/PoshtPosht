@@ -98,6 +98,7 @@ namespace Posht.EditorTools.Generators
             int lods = LodCrossFade(root);
             int puddles = BuildPuddles(root, go.transform, puddle);
             int nightLights = DressNight(go.transform, atm);
+            int domeLights = DressDomeLight(go.transform);
 
             // installer получает ссылку (композиционный корень раздаёт зависимости)
             var installer = Object.FindAnyObjectByType<Posht.App.ChorsuSceneInstaller>();
@@ -109,7 +110,7 @@ namespace Posht.EditorTools.Generators
             }
             EditorUtility.SetDirty(atm);
             AssetDatabase.SaveAssets();
-            return $"атмосфера: частиц {emitters.Count}, земля {ground}, дороги {roads}, грязь {grime}, трава {grass}, воды {waters}, луж {puddles}, ночных огней {nightLights}, LOD с плавным переходом {lods}";
+            return $"атмосфера: частиц {emitters.Count}, земля {ground}, дороги {roads}, грязь {grime}, трава {grass}, воды {waters}, луж {puddles}, ночных огней {nightLights}, свет под куполом {domeLights}, LOD с плавным переходом {lods}";
         }
 
         // ------------------------------------------------------------------ частицы над едой

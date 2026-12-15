@@ -21,14 +21,14 @@ namespace Posht.EditorTools.Art
         const string ScenePath = "Assets/_Project/Scenes/Dev/CharacterShowcase.unity";
 
         public static readonly string[] Roster =
-            { "Hero", "SaidAka", "FruitSeller", "SpiceSeller", "Opa", "Student", "Tourist", "Restaurateur", "BuyerM", "BuyerF", "Porter" };
+            { "Hero", "SaidAka", "FruitSeller", "SpiceSeller", "Opa", "Student", "Tourist", "Restaurateur", "BuyerM", "BuyerF", "Porter", "Elder", "Kelin", "Aka" };
 
         // какой клип показывать каждому персонажу на витрине (по роли)
         static readonly Dictionary<string, string> RoleClip = new()
         {
             ["Hero"] = "PushCart", ["SaidAka"] = "Talk", ["FruitSeller"] = "Sell", ["SpiceSeller"] = "Sell", ["Opa"] = "Idle",
             ["Student"] = "Walk", ["Tourist"] = "LookAround", ["Restaurateur"] = "Talk", ["BuyerM"] = "PickUp",
-            ["BuyerF"] = "Walk", ["Porter"] = "CarryBox",
+            ["BuyerF"] = "Walk", ["Porter"] = "CarryBox", ["Elder"] = "Idle", ["Kelin"] = "Walk", ["Aka"] = "Walk",
         };
 
         static readonly List<string> Fails = new();

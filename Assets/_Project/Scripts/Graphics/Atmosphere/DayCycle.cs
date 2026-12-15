@@ -147,9 +147,10 @@ namespace Posht.Graphics
             var fog = Color.Lerp(Eval(FogC, el), grey * 1.1f, ov);
             // конец дымки — от профиля (LOW видит ближе), в дождь ближе
             var prof = GraphicsProfileService.Current;
-            float end = prof ? Mathf.Min(prof.fogEnd, prof.cameraFar - 5f) : 560f;
+            // лёгкая пыльная дымка на дальних домах: конец ближе (×0.75), начало у 55 м — ближний план чистый
+            float end = (prof ? Mathf.Min(prof.fogEnd, prof.cameraFar - 5f) : 560f) * 0.75f;
             RenderSettings.fogEndDistance = Mathf.Lerp(end, Mathf.Min(end, 260f), ov);
-            RenderSettings.fogStartDistance = Mathf.Min(Mathf.Lerp(75f, 25f, ov), RenderSettings.fogEndDistance * 0.5f);
+            RenderSettings.fogStartDistance = Mathf.Min(Mathf.Lerp(55f, 25f, ov), RenderSettings.fogEndDistance * 0.5f);
             RenderSettings.fogColor = fog;
 
             // облака: ветер и медленно меняющаяся облачность
