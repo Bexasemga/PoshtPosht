@@ -25,7 +25,7 @@ namespace Posht.EditorTools.Generators
         public const float RunSpeed = 3.6f;
 
         public static readonly string[] ClipNames =
-            { "Idle", "Walk", "Run", "PushCart", "LookAround", "Talk", "PickUp", "Sell", "CarryBox" };
+            { "Idle", "Walk", "Run", "PushCart", "LookAround", "Talk", "PickUp", "Sell", "CarryBox", "Sweep", "Pour", "Arrange" };
 
         public static AnimationClip LoadClip(string name) =>
             AssetDatabase.LoadAllAssetsAtPath($"{AnimsFolder}/A_{name}.fbx")
@@ -52,6 +52,10 @@ namespace Posht.EditorTools.Generators
             ac.AddParameter("Carrying", AnimatorControllerParameterType.Bool);
             ac.AddParameter("Talking", AnimatorControllerParameterType.Bool);
             ac.AddParameter("Selling", AnimatorControllerParameterType.Bool);
+            // кат-сцены трейлера: дворник метёт, продавец поливает перед прилавком, раскладывает товар
+            ac.AddParameter("Sweeping", AnimatorControllerParameterType.Bool);
+            ac.AddParameter("Pouring", AnimatorControllerParameterType.Bool);
+            ac.AddParameter("Arranging", AnimatorControllerParameterType.Bool);
             ac.AddParameter("LookAround", AnimatorControllerParameterType.Trigger);
             ac.AddParameter("PickUp", AnimatorControllerParameterType.Trigger);
 
@@ -90,6 +94,11 @@ namespace Posht.EditorTools.Generators
             BoolPair(loco, carry, "Carrying");
             BoolPair(loco, talk, "Talking");
             BoolPair(loco, sell, "Selling");
+            foreach (var (clip, flag, y) in new[] { ("Sweep", "Sweeping", 360), ("Pour", "Pouring", 480), ("Arrange", "Arranging", 600) })
+            {
+                var st = sm.AddState(clip, new Vector3(0, y)); st.motion = clips[clip];
+                BoolPair(loco, st, flag);
+            }
 
             // разовые: из любого состояния, назад в движение по окончании
             foreach (var (st, trig) in new[] { (look, "LookAround"), (pick, "PickUp") })

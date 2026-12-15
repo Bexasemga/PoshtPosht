@@ -61,7 +61,7 @@ namespace Posht.Gameplay.World
             if (dt <= 0f) return;
             if (_player == null) { var go = GameObject.FindWithTag("Player"); if (go != null) _player = go.transform; }
             // далеко от игрока (или от камеры, если игрока нет) — не считаем
-            var eye = _player != null ? _player : (Camera.main != null ? Camera.main.transform : null);
+            var eye = EyeOverride != null ? EyeOverride : _player != null ? _player : (Camera.main != null ? Camera.main.transform : null);
             if (eye != null && (eye.position - transform.position).sqrMagnitude > activeRadius * activeRadius) return;
             foreach (var b in _birds) Tick(b, dt);
         }
@@ -70,7 +70,7 @@ namespace Posht.Gameplay.World
         {
             var pos = b.T.position;
             // --- испуг: игрок рядом — взлетаем прочь от него
-            if (b.S != State.Fly && _player != null)
+            if (b.S != State.Fly && _player != null && EyeOverride == null)
             {
                 var away = pos - _player.position; away.y = 0f;
                 if (away.sqrMagnitude < fleeRadius * fleeRadius) StartFlight(b, away, _player.position);
@@ -152,6 +152,34 @@ namespace Posht.Gameplay.World
             }
             else if (r < 0.8) { b.S = State.Peck; b.Timer = R(0.6f, 1.8f); }
             else { b.S = State.Idle; b.Timer = R(0.8f, 2.5f); }
+        }
+
+        /// <summary>Кат-сцены: «глаз» вместо игрока (стайка живёт рядом с камерой, игрок её не пугает).</summary>
+        [System.NonSerialized] public Transform EyeOverride;
+
+        /// <summary>Спугнуть всю стайку из точки <paramref name="threat"/> (кат-сцены трейлера): взлетают все разом, вразнобой.</summary>
+        public void Scare(Vector3 threat)
+        {
+            foreach (var bird in _birds)
+                if (bird.S != State.Fly)
+                {
+                    var away = bird.T.position - threat; away.y = 0f;
+                    StartFlight(bird, away, threat);
+                    bird.FlyDur *= 1.6f;
+                    bird.FlyT = -R(0f, 0.25f) / bird.FlyDur;   // взлёт вразнобой
+                }
+        }
+
+        /// <summary>Положения птиц (звук крыльев/воркования в трейлере).</summary>
+        public Vector3 Center
+        {
+            get
+            {
+                if (_birds.Count == 0) return transform.position;
+                var c = Vector3.zero;
+                foreach (var b in _birds) c += b.T.position;
+                return c / _birds.Count;
+            }
         }
 
         void StartFlight(Bird b, Vector3 away, Vector3 threat)

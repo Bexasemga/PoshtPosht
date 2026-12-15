@@ -1,0 +1,967 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using Posht.Core;
+using Posht.Gameplay.NPC;
+using Posht.Gameplay.Player;
+using Posht.Gameplay.World;
+using Posht.Graphics;
+using Posht.Riding;
+using Unity.Cinemachine;
+using UnityEngine;
+
+namespace Posht.App
+{
+    /// <summary>
+    /// Трейлер (~1.5 мин): собранная игра с аргументом <c>-trailer</c> (<c>-trailer preview</c> — по 3 кадра на план, для проверки кадровки).
+    /// Профиль ULTRA, 1920×1080. Unity снимает только «чистые» планы — каждый в свою папку sNN/ с хвостом-запасом под переход;
+    /// поля 2.39:1, титры, карточки, переходы (наплыв, вспышка, смаз, зум, засветка) и сведение звука делает монтажка
+    /// Tools/trailer_edit.swift по edl.json. Звук (TrailerAudio) — синтез: фоны считаются от камеры (толпа рядом — слышна речь,
+    /// фонтан, дождь, листва, машины, сверчки ночью), события — по сюжету (голуби взлетают, ишак кричит, метла, всплеск, монеты),
+    /// поверх — музыка (бурдон, дутар, дойра).
+    /// Кат-сцены — свои актёры (копии моделей продавцов и покупателей) с клипами Sweep/Pour/Arrange, метла и ведро — RideAssets.
+    /// </summary>
+    public sealed class Trailer : MonoBehaviour
+    {
+        const int Fps = 30, Preroll = 30;
+        const float Aspect = 2.39f;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Boot()
+        {
+            var args = Environment.GetCommandLineArgs().Select(a => a.Trim().ToLowerInvariant()).ToArray();
+            int i = Array.IndexOf(args, "-trailer");
+            if (i < 0) return;
+            Application.runInBackground = true;
+            var go = new GameObject("[Trailer]");
+            DontDestroyOnLoad(go);
+            go.AddComponent<Trailer>()._preview = i + 1 < args.Length && args[i + 1] == "preview";
+        }
+
+        bool _preview;
+
+        static void HideUi()
+        {
+            foreach (var c in FindObjectsByType<Canvas>(FindObjectsInactive.Exclude, FindObjectsSortMode.None).Where(c => c.enabled && c.isRootCanvas))
+                c.enabled = false;
+        }
+
+        // ------------------------------------------------------------------ план
+        sealed class Shot
+        {
+            public string Name, Caption, Title, Subtitle, Card, CardSmall;
+            public float Seconds = 4f;
+            public string In = "dissolve";
+            public int InFrames = 14;
+            public float Minutes = 12 * 60, MinutesEnd = -1f;
+            public bool Rain;
+            public float Fov = 42f, FovEnd = -1f;
+            public int Music = 1;                       // 0 — тишина, 1 — бурдон+дутар, 2 — + дойра, 3 — полный
+            public Action Setup, Cleanup;
+            public Action<float, int> Tick;             // (сек от начала тела плана, кадр) — каждый кадр, и в прогреве (сек < 0)
+            public Func<float, (Vector3 pos, Vector3 look)> Path;
+            public float Smooth;                        // >0 — камера догоняет цель (сопровождение транспорта)
+            public bool IsCard => Card != null;
+            public int Body => Mathf.RoundToInt(Seconds * Fps);
+            // звук: фоны по кадрам и разовые события (сек от начала тела)
+            public float[,] Beds;
+            public float[,] Pans;
+            public readonly List<(float sec, Action<TrailerAudio, float, float> play, float gain, float pan)> Cues = new();
+            public void Cue(float sec, Action<TrailerAudio, float, float> play, float gain = 1f, float pan = 0f) => Cues.Add((sec, play, gain, pan));
+        }
+
+        static float Ease(float t) { t = Mathf.Clamp01(t); return t * t * t * (t * (t * 6f - 15f) + 10f); }
+        static float Soft(float t) => Mathf.Lerp(t, Ease(t), 0.5f);
+
+        static (Vector3, Vector3) Dolly(float t, Vector3 a, Vector3 b, Vector3 la, Vector3 lb)
+        {
+            float s = Soft(t);
+            return (Vector3.LerpUnclamped(a, b, s), Vector3.LerpUnclamped(la, lb, s));
+        }
+
+        static (Vector3, Vector3) Orbit(float t, Vector3 c, float r0, float r1, float h0, float h1, float a0, float a1, float lookH)
+        {
+            float s = Soft(t);
+            float a = Mathf.LerpUnclamped(a0, a1, s) * Mathf.Deg2Rad, r = Mathf.LerpUnclamped(r0, r1, s);
+            return (c + new Vector3(Mathf.Sin(a) * r, Mathf.LerpUnclamped(h0, h1, s), Mathf.Cos(a) * r), c + Vector3.up * lookH);
+        }
+
+        // ------------------------------------------------------------------ актёры кат-сцен
+        sealed class Actor
+        {
+            public Transform T;
+            public Animator Anim;
+            Vector3 _target; float _speed; bool _walking;
+            public bool Arrived => !_walking;
+            public Transform Bone(HumanBodyBones b) => Anim && Anim.isHuman ? Anim.GetBoneTransform(b) : null;
+
+            public void WalkTo(Vector3 p, float speed) { _target = p; _speed = speed; _walking = true; }
+            public void Face(Vector3 p, float dt, float rate = 200f)
+            {
+                var d = p - T.position; d.y = 0;
+                if (d.sqrMagnitude > 1e-4f) T.rotation = Quaternion.RotateTowards(T.rotation, Quaternion.LookRotation(d), rate * dt);
+            }
+            public void Step(float dt)
+            {
+                float v = 0f;
+                if (_walking)
+                {
+                    var d = _target - T.position; d.y = 0;
+                    if (d.magnitude < 0.05f) _walking = false;
+                    else
+                    {
+                        T.position += d.normalized * Mathf.Min(d.magnitude, _speed * dt);
+                        Face(_target, dt, 260f);
+                        v = _speed;
+                    }
+                }
+                if (Anim) Anim.SetFloat("Speed", v, 0.15f, dt);
+            }
+            public void Set(string flag, bool on) { if (Anim) Anim.SetBool(flag, on); }
+        }
+
+        readonly List<GameObject> _spawned = new();
+
+        Actor MakeActor(GameObject sourceVisual, Vector3 pos, Vector3 face, string name)
+        {
+            var root = new GameObject("TrailerActor_" + name).transform;
+            root.position = pos;
+            var d = face - pos; d.y = 0;
+            root.rotation = d.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(d) : Quaternion.identity;
+            var vis = Instantiate(sourceVisual, root);
+            vis.transform.localPosition = Vector3.zero;
+            vis.transform.localRotation = Quaternion.identity;
+            foreach (var c in vis.GetComponentsInChildren<Collider>()) Destroy(c);
+            foreach (var mb in vis.GetComponentsInChildren<MonoBehaviour>()) if (!(mb is Animator)) Destroy(mb);
+            var anim = vis.GetComponentInChildren<Animator>();
+            if (anim) { anim.enabled = true; anim.cullingMode = AnimatorCullingMode.AlwaysAnimate; anim.applyRootMotion = false; }
+            _spawned.Add(root.gameObject);
+            SetLayer(root.gameObject, ProjectLayers.NPC);
+            return new Actor { T = root, Anim = anim };
+        }
+
+        GameObject Prop(GameObject model, Vector3 pos, Quaternion rot, float scale = 1f)
+        {
+            if (!model) return null;
+            var go = Instantiate(model, pos, rot);
+            go.transform.localScale *= scale;
+            foreach (var c in go.GetComponentsInChildren<Collider>()) Destroy(c);
+            // LOD-группы моделей: оставляем LOD0
+            foreach (var lg in go.GetComponentsInChildren<LODGroup>()) lg.ForceLOD(0);
+            _spawned.Add(go);
+            return go;
+        }
+
+        static void SetLayer(GameObject go, int layer) { foreach (var t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = layer; }
+
+        void ClearSpawned()
+        {
+            foreach (var g in _spawned) if (g) Destroy(g);
+            _spawned.Clear();
+        }
+
+        // ------------------------------------------------------------------ частицы кат-сцен
+        ParticleSystem MakeParticles(string name, Material mat, bool mesh)
+        {
+            var go = new GameObject(name, typeof(ParticleSystem));
+            _spawned.Add(go);
+            var ps = go.GetComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.playOnAwake = false; main.loop = true; main.maxParticles = 1500;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            if (mesh)
+            {
+                r.renderMode = ParticleSystemRenderMode.Mesh;
+                r.mesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
+                r.material = mat;
+                r.alignment = ParticleSystemRenderSpace.World;
+            }
+            else
+            {
+                var m = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default"));
+                m.SetFloat("_Surface", 1f); m.SetFloat("_Blend", 0f);
+                m.SetOverrideTag("RenderType", "Transparent");
+                m.renderQueue = 3000;
+                m.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                m.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                m.SetInt("_ZWrite", 0);
+                m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                r.material = m;
+                r.renderMode = ParticleSystemRenderMode.Stretch;
+                r.velocityScale = 0.05f; r.lengthScale = 1.2f;
+            }
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return ps;
+        }
+
+        // ------------------------------------------------------------------ сцена
+        ChorsuSceneInstaller _installer;
+        Atmosphere _atm;
+        DayCycle _day;
+        Camera _cam;
+        RideAssets _assets;
+        readonly List<Animator> _people = new();
+        readonly List<Vector3> _waterSpots = new(), _treeSpots = new();
+        List<PigeonFlock> _flocks;
+        StreetTraffic _traffic;
+        readonly HashSet<TrafficCar> _nearCars = new();
+        float _lastCarD;
+
+        IEnumerator Start()
+        {
+            for (float w = 0; (_installer = FindAnyObjectByType<ChorsuSceneInstaller>()) == null && w < 60f; w += Time.unscaledDeltaTime)
+                yield return null;
+            if (!_installer) { Application.Quit(1); yield break; }
+            Screen.SetResolution(1920, 1080, FullScreenMode.Windowed);
+            var config = GraphicsConfig.Load();
+            if (config && config.ultra) GraphicsProfileService.Apply(config.ultra);
+            yield return new WaitForSeconds(3f);
+
+            _atm = _installer.Atmosphere;
+            _day = _atm ? _atm.GetComponent<DayCycle>() : null;
+            _cam = Camera.main;
+            _assets = RideAssets.Load();
+            if (!_cam) { Application.Quit(2); yield break; }
+            var brain = _cam.GetComponent<CinemachineBrain>();
+            if (brain) brain.enabled = false;
+            HideUi();
+            _traffic = _installer.Traffic;
+            _flocks = FindObjectsByType<PigeonFlock>(FindObjectsSortMode.None).ToList();
+            foreach (var f in _flocks) f.EyeOverride = _cam.transform;
+            foreach (var e in FindObjectsByType<AtmosEmitter>(FindObjectsSortMode.None))
+                if (e.kind == AtmosEmitter.Kind.Fountain || e.kind == AtmosEmitter.Kind.Mist) _waterSpots.Add(e.transform.position);
+            foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            {
+                string n = r.name;
+                if (n.StartsWith("SM_Aryq")) _waterSpots.Add(r.bounds.center);
+                if (n.StartsWith("SM_Tree_") || n.StartsWith("SM_Aivan") || n.StartsWith("SM_Bush_Lilac")) _treeSpots.Add(r.bounds.center);
+            }
+            RefreshPeople();
+
+            var shots = BuildShots();
+            string dir = Path.Combine(Application.persistentDataPath, _preview ? "trailer_preview" : "trailer");
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            Directory.CreateDirectory(dir);
+            var log = new StringBuilder();
+            Time.captureFramerate = Fps;
+
+            for (int si = 0; si < shots.Count; si++)
+            {
+                var s = shots[si];
+                int tail = si + 1 < shots.Count ? shots[si + 1].InFrames : 0;
+                int frames = s.Body + tail;
+                s.Beds = new float[(int)TrailerAudio.Bed.Count, frames];
+                s.Pans = new float[(int)TrailerAudio.Bed.Count, frames];
+                if (s.IsCard) { log.AppendLine($"{si:00} карточка «{s.Card}»"); continue; }
+
+                string sdir = Path.Combine(dir, $"s{si:00}");
+                Directory.CreateDirectory(sdir);
+                float m0 = s.Minutes, m1 = s.MinutesEnd < 0 ? s.Minutes : s.MinutesEnd;
+                if (_day) _day.Minutes = () => m0;
+                _atm?.Weather.Snap(s.Rain);
+                _cam.fieldOfView = s.Fov;
+                s.Setup?.Invoke();
+                RefreshPeople();
+                Vector3 camP = default, camL = default;
+                bool first = true;
+                float noiseT = si * 13.7f;
+                int flyingPrev = 0;
+                var (p1, l1) = s.Path(1f);
+                var (p0, l0) = s.Path(1f - 1f / Mathf.Max(2, s.Body));
+                for (int i = -Preroll; i < frames; i++)
+                {
+                    float sec = i / (float)Fps;
+                    float t = i / (float)Mathf.Max(1, s.Body - 1);
+                    if (_day) { float m = Mathf.Lerp(m0, m1, Ease(Mathf.Clamp01(t))); _day.Minutes = () => m; }
+                    float fovEnd = s.FovEnd < 0 ? s.Fov : s.FovEnd;
+                    _cam.fieldOfView = Mathf.Lerp(s.Fov, fovEnd, Soft(Mathf.Clamp01(t)));
+                    s.Tick?.Invoke(sec, i);
+
+                    // путь: в хвосте (t > 1) камера продолжает движение с той же скоростью — переход не «замирает»
+                    Vector3 p, l;
+                    if (t <= 1f || s.Smooth > 0f) (p, l) = s.Path(Mathf.Max(0f, t));
+                    else { float k = (t - 1f) * (s.Body - 1); p = p1 + (p1 - p0) * k; l = l1 + (l1 - l0) * k; }
+                    if (s.Smooth > 0f && !first)
+                    {
+                        float a = 1f - Mathf.Exp(-s.Smooth / Fps);
+                        camP = Vector3.Lerp(camP, p, a); camL = Vector3.Lerp(camL, l, a);
+                    }
+                    else { camP = p; camL = l; }
+                    first = false;
+                    // «ручная» камера: медленный шум
+                    noiseT += 1f / Fps;
+                    var shake = new Vector3(Mathf.PerlinNoise(noiseT * 0.35f, 1.3f) - 0.5f, Mathf.PerlinNoise(2.1f, noiseT * 0.3f) - 0.5f, 0f);
+                    var fwd = camL - camP;
+                    if (fwd.sqrMagnitude < 1e-6f) fwd = Vector3.forward;
+                    var rot = Quaternion.LookRotation(fwd) * Quaternion.Euler(shake.y * 0.7f, shake.x * 0.7f, (Mathf.PerlinNoise(noiseT * 0.2f, 7.7f) - 0.5f) * 0.5f);
+                    _cam.transform.SetPositionAndRotation(camP + rot * new Vector3(shake.x, shake.y, 0) * 0.04f, rot);
+
+                    if (i < 0) { yield return null; continue; }
+                    if (i == 0) HideUi(); // интерфейс салона машины и т.п. появляется по ходу планов — гасим перед каждым планом
+                    Listen(s, i, ref flyingPrev);
+                    yield return new WaitForEndOfFrame();
+                    bool save = !_preview || i == 0 || i == s.Body / 2 || i == s.Body - 1;
+                    if (save)
+                    {
+                        var tex = ScreenCapture.CaptureScreenshotAsTexture();
+                        File.WriteAllBytes(Path.Combine(sdir, $"f{i:0000}.jpg"), tex.EncodeToJPG(_preview ? 85 : 93));
+                        Destroy(tex);
+                    }
+                }
+                s.Cleanup?.Invoke();
+                ClearSpawned();
+                log.AppendLine($"{si:00} {s.Name}: {frames} кадров (тело {s.Body}, хвост {tail})");
+                Debug.Log($"[Trailer] план {si:00} {s.Name} снят");
+            }
+            Time.captureFramerate = 0;
+
+            WriteEdl(dir, shots);
+            if (!_preview) WriteAudio(dir, shots);
+            File.WriteAllText(Path.Combine(dir, "log.txt"), log.ToString());
+            Debug.Log($"[Trailer] готово → {dir}\n{log}");
+            Application.Quit(0);
+        }
+
+        void RefreshPeople()
+        {
+            _people.Clear();
+            foreach (var a in FindObjectsByType<Animator>(FindObjectsSortMode.None))
+                if (a.isHuman && a.gameObject.layer == ProjectLayers.NPC) _people.Add(a);
+        }
+
+        // ------------------------------------------------------------------ «уши» камеры: фоны от того, что рядом с объективом
+        void Listen(Shot s, int i, ref int flyingPrev)
+        {
+            var cp = _cam.transform.position;
+            var right = _cam.transform.right;
+            float Pan(Vector3 p) => Mathf.Clamp(Vector3.Dot((p - cp).normalized, right), -1f, 1f) * 0.8f;
+            void Bed(TrailerAudio.Bed b, float g, float pan) { s.Beds[(int)b, i] += Mathf.Clamp01(g); s.Pans[(int)b, i] = pan; }
+
+            // толпа: каждый человек рядом добавляет голос; ближние — различимая речь
+            float crowd = 0f; var cpan = Vector3.zero;
+            foreach (var a in _people)
+            {
+                if (!a) continue;
+                float d = Vector3.Distance(a.transform.position, cp);
+                if (d > 30f) continue;
+                float w = 1f / (1f + d * d / 30f);
+                crowd += w; cpan += (a.transform.position - cp) * w;
+            }
+            Bed(TrailerAudio.Bed.Crowd, crowd * 0.35f, cpan.sqrMagnitude > 0 ? Pan(cp + cpan) : 0f);
+
+            float water = 0f; Vector3 wp = cp;
+            foreach (var w in _waterSpots)
+            {
+                float d = Vector3.Distance(w, cp), g = 1f / (1f + d * d / 30f);
+                if (g > water) { water = g; wp = w; }
+            }
+            Bed(TrailerAudio.Bed.Water, water, Pan(wp));
+            Bed(TrailerAudio.Bed.Rain, s.Rain ? 1f : 0f, 0f);
+
+            float leaves = 0.12f; Vector3 lp = cp + Vector3.up;
+            foreach (var tp in _treeSpots)
+            {
+                float d = Vector3.Distance(tp, cp), g = 1f / (1f + d * d / 60f);
+                if (g > leaves) { leaves = g; lp = tp; }
+            }
+            Bed(TrailerAudio.Bed.Leaves, leaves * 0.8f, Pan(lp));
+
+            // улица: машины потока — гул, а проезд рядом — отдельный звук с Доплером
+            float street = 0.06f; Vector3 sp = cp;
+            if (_traffic != null)
+                foreach (var c in _traffic.Cars)
+                {
+                    if (!c || c.Hidden) continue;
+                    float d = Vector3.Distance(c.transform.position, cp), g = 1f / (1f + d * d / 120f);
+                    if (g > street) { street = g; sp = c.transform.position; }
+                    bool near = d < 11f;
+                    if (near && !_nearCars.Contains(c))
+                    {
+                        _nearCars.Add(c);
+                        var rel = c.transform.position - cp;
+                        float side = Vector3.Dot(rel, right) >= 0 ? 1f : -1f;
+                        float pass = Mathf.Max(0.3f, d / Mathf.Max(3f, c.Speed));
+                        s.Cue(i / (float)Fps + pass, (a, at, gg) => a.PassBy(at, gg, side * 0.8f, -side * 0.8f), Mathf.Clamp01(1.4f - d / 12f));
+                    }
+                    else if (!near && d > 16f) _nearCars.Remove(c);
+                }
+            Bed(TrailerAudio.Bed.Street, street, Pan(sp));
+            Bed(TrailerAudio.Bed.Crickets, _day ? Mathf.Clamp01(_day.Night * 1.2f - 0.2f) : 0f, 0f);
+
+            // голуби: рядом — воркуют; взлёт — хлопанье крыльев
+            foreach (var f in _flocks)
+            {
+                if (!f) continue;
+                float d = Vector3.Distance(f.transform.position, cp);
+                if (d > 14f) continue;
+                float g = Mathf.Clamp01(1.3f - d / 10f);
+                float pn = Pan(f.Center); int birds = f.Count;
+                if (f.Flying > 0 && flyingPrev == 0) s.Cue(i / (float)Fps, (a, at, gg) => a.Wings(at, gg, pn, birds), g);
+                flyingPrev = f.Flying;
+                if (f.Flying == 0 && i % 47 == 11) s.Cue(i / (float)Fps, (a, at, gg) => a.Coo(at, gg, pn), g * 0.8f);
+            }
+        }
+
+        // ------------------------------------------------------------------ план трейлера
+        List<Shot> BuildShots()
+        {
+            var L = new List<Shot>();
+            var fountain = new Vector3(-24f, 0, 72f);
+            var sellers = FindObjectsByType<StallSeller>(FindObjectsSortMode.None)
+                .OrderBy(x => (x.transform.position - new Vector3(75f, 0, 40f)).sqrMagnitude).ToList();
+            var npcVisuals = FindObjectsByType<MarketNpc>(FindObjectsSortMode.None).Where(n => n.visual).Select(n => n.visual.gameObject).ToList();
+            GameObject SellerVis(int k) => sellers.Count > 0 ? sellers[k % sellers.Count].GetComponentInChildren<Animator>()?.gameObject : null;
+            GameObject BuyerVis(int k) => npcVisuals.Count > 0 ? npcVisuals[k % npcVisuals.Count] : SellerVis(k);
+            var riding = _installer.Riding;
+            var ctl = riding ? riding.Ride : null;
+            var motor = FindAnyObjectByType<PlayerMotor>();
+            var playerRb = motor ? motor.GetComponent<Rigidbody>() : null;
+
+            // --- 0. карточка
+            L.Add(new Shot { Name = "card_open", Card = "ОДИН БАЗАР", CardSmall = "ТАШКЕНТ  ·  ЧОРСУ", Seconds = 2.6f, In = "cut", InFrames = 0, Music = 1 });
+
+            // --- 1. рассвет над базаром
+            L.Add(new Shot { Name = "dawn", Caption = "ЧОРСУ ПРОСЫПАЕТСЯ", Seconds = 5.5f, Minutes = 6 * 60 + 35, MinutesEnd = 6 * 60 + 50, Fov = 36f,
+                In = "dip", InFrames = 24, Music = 1,
+                Path = t => Orbit(t, Vector3.zero, 125f, 98f, 58f, 40f, 40f, 15f, 8f) });
+
+            // --- 2. дворник метёт перед прилавком
+            {
+                var seller = sellers.Count > 0 ? sellers[0].transform : null;
+                Actor a = null; GameObject broom = null;
+                Vector3 spot = seller ? seller.position + seller.forward * 2.3f : new Vector3(75, 0, 40);
+                var side = seller ? seller.right : Vector3.right;
+                var sh = new Shot { Name = "sweep", Caption = "ПЕРВЫМ ВЫХОДИТ ДВОРНИК", Seconds = 4.5f, Minutes = 6 * 60 + 55, Fov = 40f, In = "dissolve", InFrames = 18, Music = 1 };
+                sh.Setup = () =>
+                {
+                    a = MakeActor(BuyerVis(2), spot, spot - side, "Sweeper");
+                    a.Set("Sweeping", true);
+                    broom = Prop(_assets ? _assets.BroomModel : null, spot, Quaternion.identity);
+                };
+                sh.Tick = (sec, i) =>
+                {
+                    a.T.position = spot - side * (0.25f * Mathf.Max(0, sec + 1f));   // метёт, медленно продвигаясь
+                    a.Step(1f / Fps);
+                    PlaceBroom(a, broom);
+                    if (i >= 0 && i % 24 == 6) sh.Cue(sec, (au, at, g) => au.Sweep(at, g, 0.1f), 0.9f);
+                };
+                sh.Path = t => Dolly(t, spot + side * -3.2f + seller.forward * 1.6f + Vector3.up * 0.45f, spot + side * -2.0f + seller.forward * 1.1f + Vector3.up * 0.7f,
+                                     spot + Vector3.up * 0.5f, spot - side * 1.2f + Vector3.up * 0.8f);
+                if (!seller) sh.Path = t => Dolly(t, spot + new Vector3(-3, 0.5f, 2), spot + new Vector3(-2, 0.7f, 1), spot, spot);
+                L.Add(sh);
+            }
+
+            // --- 3. продавец выплёскивает ведро воды перед прилавком (прибить пыль)
+            {
+                var seller = sellers.Count > 1 ? sellers[1].transform : sellers.Count > 0 ? sellers[0].transform : null;
+                Vector3 spot = seller ? seller.position + seller.forward * 1.2f : new Vector3(75, 0, 30);
+                var fwd = seller ? seller.forward : Vector3.forward;
+                var side = seller ? seller.right : Vector3.right;
+                Actor a = null; GameObject bucket = null; ParticleSystem splash = null; Transform wet = null;
+                bool thrown = false; float wetK = 0f;
+                var sh = new Shot { Name = "pour", Seconds = 4.2f, Minutes = 7 * 60 + 2, Fov = 44f, In = "dissolve", InFrames = 12, Music = 1 };
+                sh.Setup = () =>
+                {
+                    a = MakeActor(SellerVis(1), spot, spot + fwd, "Pourer");
+                    bucket = Prop(_assets ? _assets.BucketModel : null, spot, Quaternion.identity);
+                    splash = MakeParticles("Splash", null, false);
+                    var main = splash.main;
+                    main.startLifetime = new ParticleSystem.MinMaxCurve(0.6f, 1.1f);
+                    main.startSpeed = new ParticleSystem.MinMaxCurve(2.4f, 4.2f);
+                    main.startSize = new ParticleSystem.MinMaxCurve(0.02f, 0.05f);
+                    main.gravityModifier = 1f;
+                    main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.75f, 0.85f, 0.95f, 0.75f), new Color(0.9f, 0.95f, 1f, 0.5f));
+                    var em = splash.emission; em.rateOverTime = 0;
+                    var shp = splash.shape; shp.shapeType = ParticleSystemShapeType.Cone; shp.angle = 22f; shp.radius = 0.1f;
+                    var col = splash.collision; col.enabled = true; col.type = ParticleSystemCollisionType.World; col.mode = ParticleSystemCollisionMode.Collision3D;
+                    col.dampen = 0.7f; col.bounce = 0.15f; col.lifetimeLoss = 0.5f;
+                    splash.Play();
+                    // мокрое пятно на камне: тёмный полупрозрачный диск, растёт после броска
+                    var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    Destroy(disc.GetComponent<Collider>());
+                    var m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                    m.SetFloat("_Surface", 1f); m.SetOverrideTag("RenderType", "Transparent"); m.renderQueue = 2990;
+                    m.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                    m.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                    m.SetInt("_ZWrite", 0); m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                    m.SetColor("_BaseColor", new Color(0.05f, 0.06f, 0.07f, 0.4f)); m.SetFloat("_Smoothness", 0.95f);
+                    disc.GetComponent<Renderer>().material = m;
+                    wet = disc.transform;
+                    wet.position = spot + fwd * 2.3f + Vector3.up * 0.012f;
+                    wet.localScale = new Vector3(0.01f, 0.002f, 0.01f);
+                    _spawned.Add(disc);
+                    thrown = false; wetK = 0f;
+                };
+                sh.Tick = (sec, i) =>
+                {
+                    a.Step(1f / Fps);
+                    float ph = 0f;
+                    if (sec > 0.3f && a.Anim) { a.Set("Pouring", sec < 3.2f); var st = a.Anim.GetCurrentAnimatorStateInfo(0); if (st.IsName("Pour")) ph = st.normalizedTime % 1f; }
+                    var hl = a.Bone(HumanBodyBones.LeftHand); var hr = a.Bone(HumanBodyBones.RightHand);
+                    if (bucket && hl && hr)
+                    {
+                        var mid = (hl.position + hr.position) * 0.5f;
+                        float tilt = Mathf.Clamp01((ph - 0.38f) / 0.12f) * (1f - Mathf.Clamp01((ph - 0.75f) / 0.2f));
+                        var rot = Quaternion.LookRotation(fwd) * Quaternion.Euler(tilt * 110f, 0, 0);
+                        bucket.transform.SetPositionAndRotation(mid - rot * Vector3.up * 0.38f, rot);
+                        if (!thrown && ph > 0.42f && ph < 0.6f && sec > 0.5f)
+                        {
+                            thrown = true;
+                            splash.transform.SetPositionAndRotation(mid + fwd * 0.2f, Quaternion.LookRotation(fwd * 1.1f + Vector3.up * 0.55f));
+                            splash.Emit(650);
+                            sh.Cue(sec + 0.15f, (au, at, g) => au.Splash(at, g, 0f), 1f);
+                        }
+                    }
+                    if (thrown) wetK = Mathf.Min(1f, wetK + 1.6f / Fps);
+                    if (wet) wet.localScale = new Vector3(2.4f * Ease(wetK), 0.002f, 1.6f * Ease(wetK));
+                };
+                // камера выше клумб и кустов перед рядами (с 0.35 м план начинался в листве)
+                sh.Path = t => Dolly(t, spot + fwd * 4.6f + side * 1.6f + Vector3.up * 1.45f, spot + fwd * 4.0f + side * 1.1f + Vector3.up * 1.3f,
+                                     spot + fwd * 1.2f + Vector3.up * 0.9f, spot + fwd * 1.6f + Vector3.up * 0.7f);
+                L.Add(sh);
+            }
+
+            // --- 4. раскладка товара
+            {
+                var seller = sellers.Count > 2 ? sellers[2] : sellers.FirstOrDefault();
+                Vector3 sp = seller ? seller.transform.position : new Vector3(75, 0, 45);
+                var fwd = seller ? seller.transform.forward : Vector3.forward;
+                var side = seller ? seller.transform.right : Vector3.right;
+                Actor a = null;
+                var sh = new Shot { Name = "arrange", Caption = "ТОВАР ЛЮБИТ ПОРЯДОК", Seconds = 4.2f, Minutes = 7 * 60 + 20, Fov = 38f, In = "dissolve", InFrames = 14, Music = 1 };
+                sh.Setup = () =>
+                {
+                    if (seller) seller.gameObject.SetActive(false);
+                    a = MakeActor(SellerVis(2), sp, sp + fwd, "Arranger");
+                    a.Set("Arranging", true);
+                };
+                sh.Cleanup = () => { if (seller) seller.gameObject.SetActive(true); };
+                sh.Tick = (sec, i) =>
+                {
+                    a.Step(1f / Fps);
+                    if (i >= 0 && i % 36 == 10) sh.Cue(sec, (au, at, g) => au.Thud(at, g * 0.35f, 0.15f), 1f);
+                };
+                sh.Path = t => Dolly(t, sp + fwd * 2.6f + side * 1.6f + Vector3.up * 1.05f, sp + fwd * 2.2f + side * 0.6f + Vector3.up * 1.2f,
+                                     sp + fwd * 0.6f + Vector3.up * 1.0f, sp + fwd * 0.5f + Vector3.up * 1.15f);
+                L.Add(sh);
+            }
+
+            // --- 5. оптовка: грузчики несут ящики от машины
+            {
+                var porters = FindObjectsByType<PorterWalker>(FindObjectsSortMode.None).ToList();
+                var trucks = FindObjectsByType<Transform>(FindObjectsSortMode.None).Where(x => x.name.StartsWith("SM_Truck_Small")).ToList();
+                PorterWalker por = null;
+                if (porters.Count > 0)
+                    por = trucks.Count > 0 ? porters.OrderBy(p => trucks.Min(tr => (tr.position - p.transform.position).sqrMagnitude)).First() : porters[0];
+                Transform target = por ? por.transform : null;
+                var sh = new Shot { Name = "delivery", Caption = "ОПТОВКА  ·  ТОВАР ПРИБЫЛ", Seconds = 4.5f, Minutes = 7 * 60 + 45, Fov = 44f, In = "whip", InFrames = 10, Music = 2, Smooth = 3f };
+                sh.Path = t =>
+                {
+                    if (!target) return (new Vector3(0, 30, -60), Vector3.zero);
+                    var f = target.forward; var r = target.right;
+                    return (target.position + r * 2.6f - f * 1.4f + Vector3.up * 0.9f, target.position + f * 0.8f + Vector3.up * 1.0f);
+                };
+                sh.Tick = (sec, i) => { if (i >= 0 && i % 21 == 0 && por && por.CurrentSpeed > 0.2f) sh.Cue(sec, (au, at, g) => au.Thud(at, g * 0.15f, 0f), 1f); };
+                L.Add(sh);
+            }
+
+            // --- 6. ишак завтракает сеном
+            {
+                var donkey = riding ? riding.Donkey : null;
+                DonkeyAnimator dan = donkey ? donkey.GetComponentInChildren<DonkeyAnimator>() : null;
+                Vector3 dp = donkey ? donkey.transform.position : ChorsuRiding.DonkeyPos;
+                var df = donkey ? donkey.transform.forward : Vector3.back;
+                var sh = new Shot { Name = "donkey_eat", Seconds = 4.5f, Minutes = 8 * 60 + 10, Fov = 38f, In = "dissolve", InFrames = 16, Music = 2 };
+                sh.Setup = () =>
+                {
+                    Prop(_assets ? _assets.HayModel : null, dp + df * 1.25f, Quaternion.Euler(0, 30, 0));
+                    if (dan) dan.GrazeOverride = 1.6f;
+                };
+                sh.Cleanup = () => { if (dan) dan.GrazeOverride = -1f; };
+                sh.Cue(3.0f, (au, at, g) => au.Bray(at, g, -0.2f), 0.7f);
+                sh.Tick = (sec, i) => { if (dan && sec > 2.9f) dan.GrazeOverride = 0.2f; };   // поднял голову и кричит
+                sh.Path = t => Orbit(t, dp + df * 0.9f, 3.4f, 2.6f, 0.75f, 0.95f, Yaw(df) + 70f, Yaw(df) + 35f, 0.6f);
+                L.Add(sh);
+            }
+
+            // --- 7. карточка
+            L.Add(new Shot { Name = "card_faces", Card = "ТЫСЯЧА ЛИЦ", CardSmall = "ТЫСЯЧА СДЕЛОК", Seconds = 2.3f, In = "dip", InFrames = 12, Music = 2 });
+
+            // --- 8. голуби у фонтана: камера подкрадывается — стайка взлетает
+            {
+                var flock = _flocks.OrderBy(f => (f.transform.position - fountain).sqrMagnitude).FirstOrDefault();
+                Vector3 fp = flock ? flock.transform.position : fountain + new Vector3(4, 0, -6);
+                var away = (fp - fountain); away.y = 0; away = away.sqrMagnitude > 0.01f ? away.normalized : Vector3.back;
+                bool scared = false;
+                Vector3 look = fp;
+                var sh = new Shot { Name = "pigeons", Seconds = 5f, Minutes = 9 * 60 + 40, Fov = 40f, In = "whip", InFrames = 10, Music = 2 };
+                sh.Setup = () => { scared = false; look = fp; };
+                sh.Tick = (sec, i) =>
+                {
+                    if (!scared && sec > 2.0f && flock) { scared = true; flock.Scare(_cam.transform.position); }
+                    var c = flock ? flock.Center : fp;
+                    look = Vector3.Lerp(look, scared ? c + Vector3.up * 0.3f : fp + Vector3.up * 0.15f, 0.12f);
+                };
+                sh.Path = t => (Vector3.Lerp(fp + away * 5.5f + Vector3.up * 0.3f, fp + away * 2.4f + Vector3.up * 0.55f, Soft(Mathf.Min(t, 1f) * 0.9f)), look);
+                L.Add(sh);
+            }
+
+            // --- 9. ряды: люди гуляют, прицениваются
+            L.Add(new Shot { Name = "crowd", Caption = "РЯДЫ ЧОРСУ", Seconds = 4.5f, Minutes = 11 * 60 + 20, Fov = 46f, In = "dissolve", InFrames = 12, Music = 2,
+                Path = t => Dolly(t, new Vector3(75f, 2.1f, 23.5f), new Vector3(75f, 1.8f, 33f), new Vector3(75f, 1.5f, 48f), new Vector3(75f, 1.6f, 58f)) });
+
+            // --- 10. покупка: покупатель подходит, торгуется, платит, уносит дыню
+            {
+                var seller = sellers.Count > 3 ? sellers[3] : sellers.FirstOrDefault();
+                Vector3 sp = seller ? seller.transform.position : new Vector3(75, 0, 45);
+                var fwd = seller ? seller.transform.forward : Vector3.forward;
+                var side = seller ? seller.transform.right : Vector3.right;
+                Vector3 stand = sp + fwd * 1.6f, from = stand + side * 5.5f + fwd * 1.0f, leave = stand - side * 6f + fwd * 1.5f;
+                Actor b = null; GameObject melon = null;
+                int phase = 0;
+                var sh = new Shot { Name = "buy", Caption = "ТОРГУЙСЯ", Seconds = 7.5f, Minutes = 12 * 60 + 30, Fov = 40f, In = "dissolve", InFrames = 14, Music = 2 };
+                sh.Setup = () =>
+                {
+                    b = MakeActor(BuyerVis(0), from, stand, "Buyer");
+                    b.WalkTo(stand, 1.25f);
+                    phase = 0;
+                    var cargo = _installer.InitialCargo != null ? _installer.InitialCargo.FirstOrDefault(c => c) : null;
+                    var mr = cargo ? cargo.GetComponentInChildren<MeshRenderer>() : null;
+                    if (mr)
+                    {
+                        melon = Instantiate(mr.gameObject);
+                        foreach (var c in melon.GetComponentsInChildren<Collider>()) Destroy(c);
+                        foreach (var mb in melon.GetComponentsInChildren<MonoBehaviour>()) Destroy(mb);
+                        var rb = melon.GetComponent<Rigidbody>(); if (rb) Destroy(rb);
+                        melon.transform.localScale = mr.transform.lossyScale;
+                        melon.SetActive(false);
+                        _spawned.Add(melon);
+                    }
+                };
+                sh.Cleanup = () => { if (seller) seller.Release(); };
+                sh.Tick = (sec, i) =>
+                {
+                    float dt = 1f / Fps;
+                    b.Step(dt);
+                    if (phase == 0 && b.Arrived) { phase = 1; b.Set("Talking", true); if (seller) seller.Engage(b.T); }
+                    if (phase >= 1 && phase < 4) b.Face(sp, dt);
+                    if (phase == 1 && sec > 3.6f) { phase = 2; b.Set("Talking", false); if (b.Anim) b.Anim.SetTrigger("PickUp"); sh.Cue(sec + 0.5f, (au, at, g) => au.Coins(at, g, 0.1f), 1f); }
+                    if (phase == 2 && sec > 4.8f)
+                    {
+                        phase = 3; b.Set("Carrying", true);
+                        if (melon) melon.SetActive(true);
+                        if (seller) seller.Release();
+                    }
+                    if (phase == 3 && sec > 5.4f) { phase = 4; b.WalkTo(leave, 1.2f); }
+                    if (melon && melon.activeSelf)
+                    {
+                        var hl = b.Bone(HumanBodyBones.LeftHand); var hr = b.Bone(HumanBodyBones.RightHand);
+                        if (hl && hr) melon.transform.position = (hl.position + hr.position) * 0.5f + b.T.forward * 0.08f;
+                        melon.transform.rotation = b.T.rotation;
+                    }
+                };
+                sh.Path = t => Dolly(t, stand + fwd * 2.4f + side * 1.6f + Vector3.up * 1.35f, stand + fwd * 2.0f - side * 0.4f + Vector3.up * 1.3f,
+                                     Vector3.Lerp(stand, sp, 0.5f) + side * 0.8f + Vector3.up * 1.3f, Vector3.Lerp(stand, sp, 0.5f) - side * 0.6f + Vector3.up * 1.25f);
+                L.Add(sh);
+            }
+
+            // --- 11. листва: дерево качается, листья падают
+            {
+                var tree = FindObjectsByType<Transform>(FindObjectsSortMode.None).Where(x => x.name.StartsWith("SM_Tree_Mulberry") && x.parent && !x.parent.name.StartsWith("SM_Tree_Mulberry"))
+                    .OrderBy(x => (x.position - fountain).sqrMagnitude).FirstOrDefault();
+                Vector3 tp = tree ? tree.position : fountain + new Vector3(8, 0, 8);
+                Quaternion tr0 = tree ? tree.rotation : Quaternion.identity;
+                var bounds = new Bounds(tp + Vector3.up * 3f, Vector3.one * 4f);
+                if (tree) foreach (var r in tree.GetComponentsInChildren<Renderer>()) bounds.Encapsulate(r.bounds);
+                var crown = bounds.center + Vector3.up * bounds.extents.y * 0.35f;
+                var toCam = (fountain - tp); toCam.y = 0; toCam = toCam.sqrMagnitude > 0.1f ? toCam.normalized : Vector3.back;
+                var sideV = Vector3.Cross(Vector3.up, toCam);
+                ParticleSystem leaves = null;
+                var sh = new Shot { Name = "leaves", Seconds = 4.6f, Minutes = 16 * 60 + 40, Fov = 44f, In = "leak", InFrames = 18, Music = 2 };
+                sh.Setup = () =>
+                {
+                    leaves = MakeParticles("Leaves", _assets ? _assets.LeafMat : null, true);
+                    var main = leaves.main;
+                    main.startLifetime = 7f; main.startSpeed = 0.2f;
+                    main.startSize3D = true;
+                    main.startSizeX = new ParticleSystem.MinMaxCurve(0.07f, 0.11f); main.startSizeY = new ParticleSystem.MinMaxCurve(0.05f, 0.08f); main.startSizeZ = 1f;
+                    main.startRotation3D = true;
+                    main.startRotationX = new ParticleSystem.MinMaxCurve(0, 6.28f); main.startRotationY = new ParticleSystem.MinMaxCurve(0, 6.28f); main.startRotationZ = new ParticleSystem.MinMaxCurve(0, 6.28f);
+                    main.gravityModifier = 0.045f;
+                    var em = leaves.emission; em.rateOverTime = 9f;
+                    var shp = leaves.shape; shp.shapeType = ParticleSystemShapeType.Sphere; shp.radius = Mathf.Max(1.2f, bounds.extents.x * 0.75f);
+                    leaves.transform.position = crown;
+                    var rot = leaves.rotationOverLifetime; rot.enabled = true; rot.separateAxes = true;
+                    rot.x = new ParticleSystem.MinMaxCurve(-3f, 3f); rot.y = new ParticleSystem.MinMaxCurve(-2f, 2f); rot.z = new ParticleSystem.MinMaxCurve(-3f, 3f);
+                    var noise = leaves.noise; noise.enabled = true; noise.strength = 0.55f; noise.frequency = 0.35f; noise.scrollSpeed = 0.2f;
+                    var vel = leaves.velocityOverLifetime; vel.enabled = true; vel.space = ParticleSystemSimulationSpace.World;
+                    vel.x = new ParticleSystem.MinMaxCurve(sideV.x * 0.35f); vel.y = new ParticleSystem.MinMaxCurve(0f); vel.z = new ParticleSystem.MinMaxCurve(sideV.z * 0.35f);
+                    var col = leaves.collision; col.enabled = true; col.type = ParticleSystemCollisionType.World; col.dampen = 1f; col.bounce = 0f; col.lifetimeLoss = 0f;
+                    leaves.Play();
+                    leaves.Simulate(6f, true, true);   // листья уже летят и лежат
+                    leaves.Play();
+                };
+                sh.Tick = (sec, i) =>
+                {
+                    if (!tree) return;
+                    float g = sec + 1.7f;
+                    float sway = (Mathf.PerlinNoise(g * 0.45f, 3.1f) - 0.5f) * 3.2f + Mathf.Sin(g * 1.6f) * 0.5f;
+                    tree.rotation = tr0 * Quaternion.AngleAxis(sway, sideV);
+                };
+                sh.Cleanup = () => { if (tree) tree.rotation = tr0; };
+                sh.Path = t => Dolly(t, tp + toCam * 5.2f + sideV * 1.5f + Vector3.up * 1.0f, tp + toCam * 4.0f + sideV * 0.6f + Vector3.up * 1.1f,
+                                     crown + sideV * 0.5f, crown - sideV * 0.2f + Vector3.up * 0.6f);
+                L.Add(sh);
+            }
+
+            // --- 12. карточка
+            L.Add(new Shot { Name = "card_ride", Card = "ВЕЗИ ТОВАР", CardSmall = "НА ТАЧКЕ  ·  НА ИШАКЕ  ·  НА МАШИНЕ", Seconds = 2.4f, In = "dip", InFrames = 12, Music = 3 });
+
+            // --- 13. тачка: герой везёт дыни
+            {
+                var input = new TrailerMoveInput();
+                Transform hero = motor ? motor.transform : null;
+                var sh = new Shot { Name = "cart", Caption = "ТАЧКА", Seconds = 4.2f, Minutes = 14 * 60 + 10, Fov = 44f, In = "whip", InFrames = 10, Music = 3, Smooth = 3.5f };
+                sh.Setup = () =>
+                {
+                    if (!motor) return;
+                    motor.Init(input, null);
+                    if (!_installer.CartController.IsHarnessed) _installer.CartController.ToggleHarness();
+                    var toDome = -motor.transform.position; toDome.y = 0; toDome.Normalize();
+                    input.Move = new Vector2(toDome.x, toDome.z); input.WalkHeld = false;
+                };
+                sh.Cleanup = () => { input.Move = Vector2.zero; if (_installer.CartController.IsHarnessed) _installer.CartController.ToggleHarness(); };
+                sh.Path = t =>
+                {
+                    if (!hero) return (Vector3.up * 30, Vector3.zero);
+                    var v = playerRb ? playerRb.linearVelocity : Vector3.zero; v.y = 0;
+                    var f = v.sqrMagnitude > 0.09f ? v.normalized : hero.forward; var r = Vector3.Cross(Vector3.up, f);
+                    return (hero.position + f * 3.0f + r * 1.8f + Vector3.up * 0.8f, hero.position - f * 0.5f + Vector3.up * 0.7f);
+                };
+                L.Add(sh);
+            }
+
+            // --- 14. на ишаке
+            {
+                var donkey = riding ? riding.Donkey : null;
+                Transform dt = donkey ? donkey.transform : null;
+                var dan = donkey ? donkey.GetComponentInChildren<DonkeyAnimator>() : null;
+                Action<int> hoof = null;
+                Shot sh = null;
+                float clock = 0f;
+                sh = new Shot { Name = "donkey_ride", Caption = "ИШАК", Seconds = 4.2f, Minutes = 15 * 60 + 30, Fov = 46f, In = "whip", InFrames = 10, Music = 3, Smooth = 4f };
+                sh.Setup = () =>
+                {
+                    clock = -Preroll / (float)Fps;
+                    if (!donkey || ctl == null || !playerRb) return;
+                    if (ctl.Riding != null) ctl.Dismount();
+                    playerRb.position = donkey.MountPoint - donkey.transform.right * 1.0f;
+                    ctl.Mount(donkey);
+                    if (ctl.Cam) ctl.Cam.enabled = false;
+                    hoof = k => sh.Cue(clock, (au, at, g) => au.Thud(at, g * 0.22f, 0f), 1f);
+                    if (dan) dan.Footfall += hoof;
+                };
+                sh.Tick = (sec, i) =>
+                {
+                    clock = sec;
+                    if (RideInput.Instance != null) RideInput.Instance.ScriptMove = new Vector2(0f, sec > -0.6f ? 0.85f : 0.3f);
+                    if (ctl?.Cam) ctl.Cam.enabled = false;
+                };
+                sh.Cleanup = () => { if (dan && hoof != null) dan.Footfall -= hoof; if (RideInput.Instance != null) RideInput.Instance.ScriptMove = Vector2.zero; };
+                sh.Cue(1.2f, (au, at, g) => au.Bray(at, g, 0.2f), 0.5f);
+                sh.Path = t =>
+                {
+                    if (!dt) return (Vector3.up * 30, Vector3.zero);
+                    var f = dt.forward; var r = dt.right;
+                    return (dt.position + f * 3.6f - r * 2.2f + Vector3.up * 1.0f, dt.position + f * 0.3f + Vector3.up * 1.15f);
+                };
+                L.Add(sh);
+            }
+
+            // --- 15. на машине по улице
+            {
+                var van = riding ? riding.Van : null;
+                Transform vt = van ? van.transform : null;
+                var sh = new Shot { Name = "car", Caption = "МАШИНА", Seconds = 4.4f, Minutes = 17 * 60 + 20, Fov = 46f, In = "whip", InFrames = 10, Music = 3, Smooth = 4f };
+                sh.Setup = () =>
+                {
+                    if (!van || ctl == null || !playerRb) return;
+                    if (ctl.Riding != null) ctl.Dismount();
+                    playerRb.position = van.MountPoint;
+                    ctl.Mount(van);
+                    if (ctl.Cam) ctl.Cam.enabled = false;
+                };
+                sh.Tick = (sec, i) =>
+                {
+                    if (RideInput.Instance != null) RideInput.Instance.ScriptMove = new Vector2(0f, sec > -0.5f ? 1f : 0f);
+                    if (ctl?.Cam) ctl.Cam.enabled = false;
+                };
+                sh.Cleanup = () => { if (RideInput.Instance != null) RideInput.Instance.ScriptMove = Vector2.zero; };
+                sh.Cue(0f, (au, at, g) => au.Engine(at, 4.6f, g), 0.9f);
+                sh.Cue(2.6f, (au, at, g) => au.Horn(at, g, 0f), 0.8f);
+                sh.Path = t =>
+                {
+                    if (!vt) return (Vector3.up * 30, Vector3.zero);
+                    var f = vt.forward; var r = vt.right;
+                    return (vt.position + f * 5.5f + r * 3.0f + Vector3.up * 0.7f, vt.position + f * 0.5f + Vector3.up * 0.9f);
+                };
+                L.Add(sh);
+            }
+
+            // --- 16. ливень: вспышка-молния, гром
+            {
+                var sh = new Shot { Name = "rain", Caption = "ЛИВЕНЬ — НЕ ПОВОД ЗАКРЫВАТЬСЯ", Seconds = 5.2f, Minutes = 14 * 60 + 50, Fov = 42f, Rain = true, In = "flash", InFrames = 14, Music = 1,
+                    Path = t => Dolly(t, new Vector3(16f, 1.2f, 62f), new Vector3(8f, 1.6f, 55f), new Vector3(0f, 5f, 28f), new Vector3(-3f, 7f, 28f)) };
+                sh.Cue(-0.1f, (au, at, g) => au.Thunder(at, g), 1f);
+                sh.Cue(-0.2f, (au, at, g) => au.Impact(at, g), 0.8f);
+                L.Add(sh);
+            }
+
+            // --- 17. фонтан на закате
+            L.Add(new Shot { Name = "fountain", Caption = "ЗАКАТ НАД ТАШКЕНТОМ", Seconds = 4.8f, Minutes = 19 * 60 + 22, Fov = 40f, In = "leak", InFrames = 20, Music = 2,
+                Path = t => Orbit(t, fountain, 8.5f, 7.0f, 1.4f, 1.9f, 160f, 215f, 1.3f) });
+
+            // --- 18. закат → ночь: огни загораются
+            L.Add(new Shot { Name = "timelapse", Caption = "КОГДА ЗАЖИГАЮТСЯ ФОНАРИ", Seconds = 7f, Minutes = 19 * 60 + 25, MinutesEnd = 21 * 60 + 10, Fov = 40f, In = "dissolve", InFrames = 18, Music = 2,
+                Path = t => Dolly(t, new Vector3(75f, 3.2f, 16f), new Vector3(75f, 2.6f, 22f), new Vector3(75f, 2.0f, 48f), new Vector3(75f, 1.8f, 52f)) });
+
+            // --- 19. ночная улица
+            L.Add(new Shot { Name = "night_street", Seconds = 4.5f, Minutes = 21 * 60 + 30, Fov = 44f, In = "dissolve", InFrames = 16, Music = 3,
+                Path = t => Dolly(t, new Vector3(-34f, 1.6f, 128.6f), new Vector3(-14f, 1.6f, 128.6f), new Vector3(-12f, 1.6f, 134.5f), new Vector3(8f, 1.6f, 134.5f)) });
+
+            // --- 20. финал: ночной базар с высоты, название
+            {
+                var sh = new Shot { Name = "title", Title = "POSHT-POSHT!", Subtitle = "ЧОРСУ  ·  СКОРО", Seconds = 7.5f, Minutes = 21 * 60 + 40, Fov = 40f, In = "zoom", InFrames = 12, Music = 3,
+                    Path = t => Orbit(t, Vector3.zero, 60f, 112f, 8f, 50f, 330f, 290f, 8f) };
+                sh.Cue(0.0f, (au, at, g) => au.Impact(at, g), 1f);
+                L.Add(sh);
+            }
+            return L;
+        }
+
+        static float Yaw(Vector3 f) => Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
+
+        /// <summary>Метла: ручка в правой руке, сноп — на земле перед дворником, ходит за плечами.</summary>
+        static void PlaceBroom(Actor a, GameObject broom)
+        {
+            if (!broom) return;
+            var hr = a.Bone(HumanBodyBones.RightHand);
+            var hl = a.Bone(HumanBodyBones.LeftHand);
+            if (!hr) return;
+            var grip = hl ? Vector3.Lerp(hr.position, hl.position, 0.35f) : hr.position;
+            var lateral = Vector3.Dot(grip - a.T.position, a.T.right);
+            var bottom = a.T.position + a.T.forward * 0.85f + a.T.right * lateral * 2.2f;
+            bottom.y = a.T.position.y + 0.01f;
+            var up = (grip - bottom).normalized;
+            broom.transform.SetPositionAndRotation(bottom, Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0, a.T.eulerAngles.y, 0));
+        }
+
+        sealed class TrailerMoveInput : IMoveInput
+        {
+            public Vector2 Move { get; set; }
+            public bool WalkHeld { get; set; }
+        }
+
+        // ------------------------------------------------------------------ монтажный лист и звук
+        void WriteEdl(string dir, List<Shot> shots)
+        {
+            var inv = CultureInfo.InvariantCulture;
+            string Q(string s) => s == null ? "null" : "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n") + "\"";
+            var sb = new StringBuilder();
+            sb.Append("{\"fps\":").Append(Fps).Append(",\"width\":").Append(Screen.width).Append(",\"height\":").Append(Screen.height)
+              .Append(",\"aspect\":").Append(Aspect.ToString(inv)).Append(",\"preview\":").Append(_preview ? "true" : "false")
+              .Append(",\"audio\":").Append(_preview ? "null" : "\"trailer.wav\"").Append(",\"shots\":[");
+            for (int i = 0; i < shots.Count; i++)
+            {
+                var s = shots[i];
+                int tail = i + 1 < shots.Count ? shots[i + 1].InFrames : 0;
+                if (i > 0) sb.Append(',');
+                sb.Append("{\"name\":").Append(Q(s.Name)).Append(",\"dir\":").Append(s.IsCard ? "null" : Q($"s{i:00}"))
+                  .Append(",\"frames\":").Append(s.Body + tail).Append(",\"body\":").Append(s.Body)
+                  .Append(",\"transitionIn\":{\"type\":").Append(Q(i == 0 ? "cut" : s.In)).Append(",\"frames\":").Append(i == 0 ? 0 : s.InFrames).Append('}')
+                  .Append(",\"caption\":").Append(Q(s.Caption)).Append(",\"title\":").Append(Q(s.Title)).Append(",\"subtitle\":").Append(Q(s.Subtitle))
+                  .Append(",\"card\":").Append(Q(s.Card)).Append(",\"cardSmall\":").Append(Q(s.CardSmall)).Append('}');
+            }
+            sb.Append("]}");
+            File.WriteAllText(Path.Combine(dir, "edl.json"), sb.ToString());
+        }
+
+        void WriteAudio(string dir, List<Shot> shots)
+        {
+            // время монтажа: план i начинается, когда кончается тело предыдущего; хвост накрывает вход следующего
+            var start = new int[shots.Count];
+            int total = 0;
+            for (int i = 0; i < shots.Count; i++) { start[i] = total; total += shots[i].Body; }
+            total += shots[^1].Beds.GetLength(1) - shots[^1].Body;
+            var au = new TrailerAudio(total, Fps);
+            int beds = (int)TrailerAudio.Bed.Count;
+            for (int i = 0; i < shots.Count; i++)
+            {
+                var s = shots[i];
+                int n = s.Beds.GetLength(1);
+                int tin = i == 0 ? 0 : s.InFrames;
+                int tout = n - s.Body;
+                for (int f = 0; f < n; f++)
+                {
+                    float w = 1f;
+                    if (f < tin) w *= (f + 0.5f) / tin;                         // вход: нарастает
+                    if (f >= s.Body && tout > 0) w *= 1f - (f - s.Body + 0.5f) / tout; // хвост: уходит под следующий план
+                    for (int b = 0; b < beds; b++)
+                        if (s.Beds[b, f] > 0f) au.SetBed((TrailerAudio.Bed)b, start[i] + f, s.Beds[b, f] * w, s.Pans[b, f]);
+                }
+                float t0 = start[i] / (float)Fps;
+                foreach (var c in s.Cues) c.play(au, t0 + c.sec, c.gain);
+            }
+
+            // ---- музыка: бурдон на ре, дутар в хиджазе, дойра; плотность — по «акту» плана; удары на карточках
+            float Act(float sec)
+            {
+                int f = Mathf.RoundToInt(sec * Fps), k = 0;
+                for (int i = 0; i < shots.Count; i++) if (start[i] <= f) k = i;
+                return shots[k].Music;
+            }
+            float seconds = total / (float)Fps;
+            au.Drone(73.42f, sec => 0.55f + 0.15f * Act(sec));
+            float[] scale = { 146.83f, 155.56f, 185.0f, 196.0f, 220.0f, 233.08f, 261.63f, 293.66f, 311.13f, 369.99f };
+            var rng = new System.Random(7);
+            const float beat = 60f / 92f;
+            int note = 4;
+            for (float tt = 0.4f; tt < seconds - 1.5f; tt += beat / 2f)
+            {
+                int act = (int)Act(tt);
+                int step = Mathf.RoundToInt((tt - 0.4f) / (beat / 2f));
+                // дутар: в первом акте — редкие ноты, дальше — фразы восьмыми с паузами
+                double play = act <= 1 ? (step % 4 == 0 ? 0.8 : 0.12) : act == 2 ? (step % 8 == 7 ? 0.1 : 0.72) : 0.88;
+                if (rng.NextDouble() < play)
+                {
+                    note = Mathf.Clamp(note + rng.Next(-2, 3), 0, scale.Length - 1);
+                    au.Pluck(tt, scale[note], act >= 3 ? 0.9f : 0.75f, -0.25f + (float)rng.NextDouble() * 0.2f);
+                    if (step % 8 == 0) au.Pluck(tt, scale[0] / 2f, 0.6f, 0.1f);   // басовая струна
+                }
+                // дойра: «дум — так — так — дум так»
+                if (act >= 2)
+                {
+                    int bar = step % 8;
+                    if (bar == 0 || bar == 5) au.Doira(tt, true, act >= 3 ? 1f : 0.75f);
+                    else if (bar == 2 || bar == 3 || bar == 6 || (act >= 3 && bar == 7)) au.Doira(tt, false, act >= 3 ? 0.8f : 0.55f);
+                }
+            }
+            for (int i = 0; i < shots.Count; i++)
+            {
+                var s = shots[i];
+                float t0 = start[i] / (float)Fps;
+                if (s.IsCard) { au.Impact(t0 + 0.05f, 0.7f); au.Riser(t0 + 0.05f, 0.45f, 1.6f); }
+                if (i > 0 && (s.In == "whip" || s.In == "zoom")) au.Whoosh(t0, 0.7f);
+                if (s.In == "flash") au.Whoosh(t0, 0.5f, 0.4f);
+            }
+            au.Riser(start[shots.Count - 1] / (float)Fps, 0.8f, 3.5f);
+            au.Write(Path.Combine(dir, "trailer.wav"));
+        }
+    }
+}

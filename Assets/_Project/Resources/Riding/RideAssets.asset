@@ -24,3 +24,9 @@ MonoBehaviour:
   SedanRig: {fileID: 4900000, guid: 883e125df0b5247de8b480f18a807b3d, type: 3}
   MelonRind: {fileID: 2100000, guid: 65321deef7d4547db813ca11259f08e1, type: 2}
   MelonFlesh: {fileID: 2100000, guid: cadf1ae94923e43ab8d52584bbdd6e73, type: 2}
+  BroomModel: {fileID: 919132149155446097, guid: 4e43aaaa88a254959bebe51451263e81, type: 3}
+  BucketModel: {fileID: 919132149155446097, guid: d19500b8d6a5943c29db4b6e407eef54, type: 3}
+  HayModel: {fileID: 919132149155446097, guid: b435105273626448e9769dd264631e9c, type: 3}
+  LeafMat: {fileID: 2100000, guid: 2f1898361a88d4e2fb846fcf75ce2f28, type: 2}
+  LeafMat2: {fileID: 2100000, guid: e2c046f545c1d449c8ddfb5ccecd17bd, type: 2}
+  WaterMat: {fileID: 2100000, guid: 3dddfc17f20104931bc38ee8cbc5c8df, type: 2}

@@ -11,6 +11,7 @@ import CoreImage.CIFilterBuiltins
 
 struct Transition: Codable { var type: String; var frames: Int }
 struct Shot: Codable {
+    var name: String?
     var dir: String?            // нет — карточка
     var frames: Int             // всего кадров (тело + хвост)
     var body: Int               // до начала следующего плана
@@ -21,7 +22,7 @@ struct Shot: Codable {
     var card: String?           // текст карточки (строки через \n)
     var cardSmall: String?
 }
-struct Edl: Codable { var fps: Int; var width: Int; var height: Int; var aspect: Double; var shots: [Shot]; var audio: String? }
+struct Edl: Codable { var fps: Int; var width: Int; var height: Int; var aspect: Double; var shots: [Shot]; var audio: String?; var preview: Bool? }
 
 let args = CommandLine.arguments
 let root = URL(fileURLWithPath: args[1]), out = URL(fileURLWithPath: args[2])
@@ -35,13 +36,22 @@ let white = CIImage(color: CIColor(red: 1, green: 0.97, blue: 0.9)).cropped(to: 
 // ---------------------------------------------------------------- раскладка по времени
 var starts: [Int] = []
 var t = 0
-for s in edl.shots { starts.append(t); t += s.body }
+for (i, s) in edl.shots.enumerated() {
+    // договор с Trailer.cs: хвост плана = длина перехода в следующий (на склейке встык — 0)
+    let tail = s.frames - s.body
+    let next = i + 1 < edl.shots.count ? edl.shots[i + 1].transitionIn.frames : 0
+    precondition(tail == next, "план \(i): хвост \(tail) ≠ переход \(next)")
+    starts.append(t); t += s.body
+}
 let total = starts.last! + edl.shots.last!.frames
 
 func frameImage(_ i: Int, _ f: Int) -> CIImage {
     let s = edl.shots[i]
     if let d = s.dir {
-        let url = root.appendingPathComponent(d).appendingPathComponent(String(format: "f%04d.jpg", min(f, s.frames - 1)))
+        var k = min(f, s.frames - 1)
+        // черновой прогон (-trailer preview): сняты только кадры 0, середина и конец тела — берём ближайший
+        if edl.preview == true { k = [0, s.body / 2, s.body - 1].min(by: { abs($0 - k) < abs($1 - k) })! }
+        let url = root.appendingPathComponent(d).appendingPathComponent(String(format: "f%04d.jpg", k))
         if let img = CIImage(contentsOf: url) { return img.cropped(to: full) }
     }
     return black
@@ -118,11 +128,12 @@ func font(_ names: [String], _ size: CGFloat) -> NSFont {
     for n in names { if let f = NSFont(name: n, size: size) { return f } }
     return NSFont.boldSystemFont(ofSize: size)
 }
-let fTitle = font(["Futura-Bold", "AvenirNext-Heavy"], 128)
-let fSub = font(["AvenirNext-Medium", "Futura-Medium"], 30)
-let fCap = font(["AvenirNext-Medium", "Futura-Medium"], 26)
-let fCard = font(["Futura-Bold", "AvenirNext-Bold"], 70)
-let fCardSmall = font(["AvenirNext-Medium", "Futura-Medium"], 28)
+// Avenir Next — с кириллицей (у Futura на macOS её нет: CoreText молча подставил бы другой шрифт)
+let fTitle = font(["AvenirNext-Heavy", "AvenirNext-Bold"], 128)
+let fSub = font(["AvenirNext-DemiBold", "AvenirNext-Medium"], 30)
+let fCap = font(["AvenirNext-Medium"], 26)
+let fCard = font(["AvenirNext-Bold", "AvenirNext-Heavy"], 72)
+let fCardSmall = font(["AvenirNext-DemiBold", "AvenirNext-Medium"], 26)
 
 func draw(_ text: String, _ f: NSFont, _ color: NSColor, _ alpha: Double, centerY: Double, kern: Double, in cg: CGContext) {
     guard alpha > 0.003, !text.isEmpty else { return }
@@ -228,27 +239,31 @@ let sem = DispatchSemaphore(value: 0)
 writer.finishWriting { sem.signal() }
 sem.wait()
 
-// ---------------------------------------------------------------- звук: дорожка WAV поверх видео
+// ---------------------------------------------------------------- звук: WAV -> AAC (afconvert, штатный), склейка без перекодирования видео
 try? FileManager.default.removeItem(at: out)
 if let a = edl.audio, FileManager.default.fileExists(atPath: root.appendingPathComponent(a).path) {
+    let m4a = root.appendingPathComponent("trailer_audio.m4a")
+    try? FileManager.default.removeItem(at: m4a)
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: "/usr/bin/afconvert")
+    p.arguments = ["-f", "m4af", "-d", "aac", "-b", "192000", root.appendingPathComponent(a).path, m4a.path]
+    try p.run(); p.waitUntilExit()
     let comp = AVMutableComposition()
-    let v = AVURLAsset(url: silent), au = AVURLAsset(url: root.appendingPathComponent(a))
+    let v = AVURLAsset(url: silent), au = AVURLAsset(url: m4a)
     let dur = CMTime(value: Int64(total), timescale: fps)
     let vt = comp.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)!
     try vt.insertTimeRange(CMTimeRange(start: .zero, duration: dur), of: v.tracks(withMediaType: .video)[0], at: .zero)
     let at = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)!
-    let aDur = CMTimeMinimum(dur, au.duration)
-    try at.insertTimeRange(CMTimeRange(start: .zero, duration: aDur), of: au.tracks(withMediaType: .audio)[0], at: .zero)
+    try at.insertTimeRange(CMTimeRange(start: .zero, duration: CMTimeMinimum(dur, au.duration)), of: au.tracks(withMediaType: .audio)[0], at: .zero)
     let ex = AVAssetExportSession(asset: comp, presetName: AVAssetExportPresetPassthrough)!
-    // passthrough не умеет WAV→MP4: звук перекодируем, видео копируем как есть
-    let ex2 = AVAssetExportSession(asset: comp, presetName: AVAssetExportPresetHighestQuality)!
-    _ = ex
-    ex2.outputURL = out; ex2.outputFileType = .mp4
+    ex.outputURL = out; ex.outputFileType = .mp4
     let s2 = DispatchSemaphore(value: 0)
-    ex2.exportAsynchronously { s2.signal() }
+    ex.exportAsynchronously { s2.signal() }
     s2.wait()
-    if ex2.status != .completed { print("звук не смешан: \(String(describing: ex2.error))"); try? FileManager.default.moveItem(at: silent, to: out) }
+    if ex.status != .completed { print("звук не смешан: \(String(describing: ex.error))"); try? FileManager.default.moveItem(at: silent, to: out) }
     else { try? FileManager.default.removeItem(at: silent) }
+    let fin = AVURLAsset(url: out)
+    print("дорожки: видео \(fin.tracks(withMediaType: .video).count), звук \(fin.tracks(withMediaType: .audio).count), \(String(format: "%.2f", CMTimeGetSeconds(fin.duration))) с")
 } else {
     try FileManager.default.moveItem(at: silent, to: out)
 }

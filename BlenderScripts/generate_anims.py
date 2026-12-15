@@ -197,6 +197,43 @@ def clip_sell(n):
                                   "LeftHand": (-30 * k, 0, 0), "RightHand": (-30 * k, 0, 0)})
 
 
+def clip_sweep(n):
+    # дворник метёт: корпус наклонён, плечи поворачиваются из стороны в сторону, руки ведут метлу (правая — ниже)
+    for f in range(0, n + 1, 2):
+        t = f / n
+        sw = math.sin(2 * math.pi * t)
+        yield f, _merge({"Spine": (18, 0, 0), "Spine1": (8, 20 * sw, 3 * sw), "Neck": (0, -8 * sw, 0), "Head": (-6, -6 * sw, 0),
+                         "RightArm": (30 + 8 * sw, 0, -14 - 12 * sw), "RightForeArm": (25, 0, 0), "RightHand": (10, 0, 0),
+                         "LeftArm": (48 + 6 * sw, 0, 22 - 10 * sw), "LeftForeArm": (40, 0, 0),
+                         "LeftUpLeg": (12, 0, 0), "RightUpLeg": (16, 0, 0), "LeftLeg": (-18, 0, 0), "RightLeg": (-22, 0, 0),
+                         "LeftFoot": (6, 0, 0), "RightFoot": (6, 0, 0),
+                         "Hips": {"rot": (0, 6 * sw, 0), "loc": (0, -0.03, 0)}})
+
+
+def clip_pour(n):
+    # выплёскивает воду из ведра: ведро у ноги -> замах назад -> бросок вперёд-вверх -> пауза -> обратно
+    keys = [(0.0, 0.0, 0.0), (0.3, -1.0, 0.0), (0.5, 0.0, 1.0), (0.7, 0.0, 1.0), (1.0, 0.0, 0.0)]
+    for t, back, fwd in keys:
+        arm = 8 - 35 * (-back) + 70 * fwd
+        yield int(t * n), _merge({"Spine": (-6 * (-back) + 22 * fwd, 0, 0), "Spine1": (6 * fwd, 0, 0), "Head": (-10 * fwd, 0, 0),
+                                  "RightArm": (arm, 0, -10), "RightForeArm": (12 - 6 * fwd, 0, 0), "RightHand": (-25 * fwd, 0, 0),
+                                  "LeftArm": (arm * 0.85, 0, 10), "LeftForeArm": (18, 0, 0), "LeftHand": (-25 * fwd, 0, 0),
+                                  "LeftUpLeg": (10 * fwd, 0, 0), "LeftLeg": (-14 * fwd, 0, 0),
+                                  "Hips": {"rot": (0, 0, 0), "loc": (0, -0.03 * fwd, 0)}})
+
+
+def clip_arrange(n):
+    # продавец раскладывает товар на прилавке: наклон, руки по очереди тянутся вперёд и «ставят» плод
+    for f in range(0, n + 1, 2):
+        t = f / n
+        a = math.sin(2 * math.pi * t)
+        b = math.sin(2 * math.pi * t + math.pi)
+        yield f, _merge({"Spine": (16, 0, 0), "Spine1": (10, 8 * math.sin(math.pi * 2 * t * 0.5), 0), "Head": (6, 0, 0),
+                         "RightArm": (52 + 16 * a, 0, -10), "RightForeArm": (38 - 22 * a, 0, 0), "RightHand": (-12 * a, 0, 0),
+                         "LeftArm": (52 + 16 * b, 0, 10), "LeftForeArm": (38 - 22 * b, 0, 0), "LeftHand": (-12 * b, 0, 0),
+                         "Hips": {"rot": (0, 0, 0), "loc": (0, -0.01, 0)}})
+
+
 # (имя, генератор, длительность с, зациклен)
 CLIPS = [
     ("Idle", clip_idle, 2.0, True),
@@ -208,6 +245,9 @@ CLIPS = [
     ("PickUp", clip_pickup, 1.4, False),
     ("Sell", clip_sell, 2.0, True),
     ("CarryBox", clip_carry, 1.0, True),
+    ("Sweep", clip_sweep, 1.6, True),
+    ("Pour", clip_pour, 2.2, True),
+    ("Arrange", clip_arrange, 2.4, True),
 ]
 
 

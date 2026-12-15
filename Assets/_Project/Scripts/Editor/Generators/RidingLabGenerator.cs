@@ -144,6 +144,13 @@ namespace Posht.EditorTools.Generators
             a.MelonRind = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/Palette/M_PAL_MelonNet.mat");
             a.MelonFlesh = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/Palette/M_PAL_MelonYellow.mat");
             a.LampGlow = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/Palette/M_PAL_BulbGlow.mat");
+            const string env = "Assets/_Project/Art/Models/Environment/Props/", pal = "Assets/_Project/Art/Materials/Palette/";
+            a.BroomModel = AssetDatabase.LoadAssetAtPath<GameObject>(env + "SM_Broom.fbx");
+            a.BucketModel = AssetDatabase.LoadAssetAtPath<GameObject>(env + "SM_Bucket.fbx");
+            a.HayModel = AssetDatabase.LoadAssetAtPath<GameObject>(env + "SM_Hay.fbx");
+            a.LeafMat = AssetDatabase.LoadAssetAtPath<Material>(pal + "M_PAL_LeafBright.mat");
+            a.LeafMat2 = AssetDatabase.LoadAssetAtPath<Material>(pal + "M_PAL_Marigold.mat");
+            a.WaterMat = AssetDatabase.LoadAssetAtPath<Material>(pal + "M_PAL_AryqWater.mat");
             EditorUtility.SetDirty(a);
             AssetDatabase.SaveAssets();
         }

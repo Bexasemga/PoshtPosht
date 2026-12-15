@@ -21,6 +21,9 @@ namespace Posht.Riding
         public TextAsset HatchRig, SedanRig;
         /// <summary>Куски разбитой дыни (ночь Ф9): корка и мякоть — палитровые материалы.</summary>
         public Material MelonRind, MelonFlesh;
+        /// <summary>Трейлер (-trailer): метла, ведро, сено для кат-сцен; листва и вода для частиц.</summary>
+        public GameObject BroomModel, BucketModel, HayModel;
+        public Material LeafMat, LeafMat2, WaterMat;
 
         public static RideAssets Load() => Resources.Load<RideAssets>("Riding/RideAssets");
     }

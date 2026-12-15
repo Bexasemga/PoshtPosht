@@ -56,6 +56,8 @@ namespace Posht.Gameplay.World
         [System.NonSerialized] public float EarsDown;
         /// <summary>Голова смотрит в сторону поворота, градусы.</summary>
         [System.NonSerialized] public float HeadYaw;
+        /// <summary>Кат-сцены: ест из кормушки (0..1) — голова внизу, жуёт, уши расслаблены. Отрицательное — как обычно.</summary>
+        [System.NonSerialized] public float GrazeOverride = -1f;
         /// <summary>Постановка копыта (начало опоры): 0 — левая задняя (такт), 1 — левая передняя, 2 — правая задняя, 3 — правая передняя.</summary>
         public event System.Action<int> Footfall;
         /// <summary>Фаза цикла шага (обороты): для покачивания камеры в такт.</summary>
@@ -147,13 +149,14 @@ namespace Posht.Gameplay.World
             }
             float k = 1f - Mathf.Exp(-2.5f * dt);
             _look = Mathf.Lerp(_look, _lookTarget * (1f - moving * 0.7f), k);
-            _graze = Mathf.Lerp(_graze, _grazeTarget * (1f - moving), k * 0.6f);
+            _graze = Mathf.Lerp(_graze, GrazeOverride >= 0f ? GrazeOverride : _grazeTarget * (1f - moving), k * 0.6f);
+            float chew = GrazeOverride > 0f ? Mathf.Sin(t * 9f) * Mathf.Max(0f, Mathf.Sin(t * 1.3f)) * 3.5f * _graze : 0f;
             _earL = Mathf.Max(0f, _earL - dt * 3.5f);
             _earR = Mathf.Max(0f, _earR - dt * 3.5f);
             _swat = Mathf.Max(0f, _swat - dt * 1.6f);
 
             // --- голова: дыхание/покачивание, кивок в такт шагу, взгляд, «пасётся»
-            float nod = Mathf.Sin(t * 0.9f) * 2.5f + Mathf.Sin(_gait * 2f) * 5f * moving + _graze * 28f;
+            float nod = Mathf.Sin(t * 0.9f) * 2.5f + Mathf.Sin(_gait * 2f) * 5f * moving + _graze * 28f + chew;
             Apply("head", nod - EarsBack * 6f + EarsDown * 14f, _look + HeadYaw, Mathf.Sin(t * 0.6f) * 2f);
 
             // --- уши: медленно «сканируют», резко дёргаются назад-вбок; в шаге прижаты чуть назад
