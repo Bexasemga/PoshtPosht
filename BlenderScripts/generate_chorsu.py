@@ -607,7 +607,7 @@ def build_metro_text(col):
 # Модуль: 3 м ширины × 3 м высоты, задняя плоскость на z=0 (прижата к стене дома), фасад смотрит на -Z.
 # Цвет стены даёт сам дом (материал коробки greybox меняет ChorsuArtDresser) — модули несут только детали.
 K_FACADE = ["Cream", "MarketBlue", "Turquoise", "WoodDark", "Metal", "ClothRed", "ClothYellow", "Sand", "Olive",
-            "ClothBlue", "ClothGreen"]
+            "ClothBlue", "ClothGreen", "WindowLit"]   # WindowLit — стекло, вечером тёплый свет (NightLights)
 
 
 def window(m, cx, y0, w, h, shutters, lod, frame=0, glass=1):
@@ -624,17 +624,17 @@ def window(m, cx, y0, w, h, shutters, lod, frame=0, glass=1):
 
 def build_facade(col, kind, lod):
     """kind: window_a, window_b, balcony, shop_a, shop_b, roof."""
-    CR, BL, TU, WD, ME, RED, YEL, SA, OL, CB, CG = range(11)
+    CR, BL, TU, WD, ME, RED, YEL, SA, OL, CB, CG, WL = range(12)
     m = MB()
     if kind == "window_a":
-        window(m, 0, 0.9, 1.2, 1.5, TU, lod)
+        window(m, 0, 0.9, 1.2, 1.5, TU, lod, glass=WL)
     elif kind == "window_b":
         window(m, -0.7, 1.0, 0.7, 1.4, None, lod, glass=BL)
         window(m, 0.7, 1.0, 0.7, 1.4, None, lod, glass=BL)
         if lod == 0:
             m.box((0, 2.75, -0.05), (2.9, 0.12, 0.1), CR)  # поясок
     elif kind == "balcony":
-        window(m, -0.6, 0.15, 0.9, 2.1, None, lod, glass=BL)  # балконная дверь
+        window(m, -0.6, 0.15, 0.9, 2.1, None, lod, glass=WL)  # балконная дверь: вечером светится
         window(m, 0.75, 0.9, 0.9, 1.35, None, lod, glass=BL)
         m.box((0, 0.06, -0.45), (2.6, 0.12, 0.9), CR)        # плита
         if lod == 0:

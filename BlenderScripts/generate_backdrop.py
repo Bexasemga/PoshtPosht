@@ -50,6 +50,7 @@ def _block(d, W, H, Dp, floors, bay, wall, accent, seed, loggia_rate=0.35, mosai
                 n = min(2, cols - k)
                 x = x0 + (k + (n - 1) / 2) * bay
                 d.bx((x, y, hz + 0.02), (n * bay - 0.7, fh * 0.42, 0.04), "WindowLit" if lit.random() < 0.3 else "WindowFar")
+                d.bx((x, y, -hz - 0.02), (n * bay - 0.9, fh * 0.4, 0.04), "WindowLit" if lit.random() < 0.3 else "WindowFar")
         return
     for f in range(floors):
         y = 0.8 + f * fh
@@ -85,6 +86,11 @@ def _block(d, W, H, Dp, floors, bay, wall, accent, seed, loggia_rate=0.35, mosai
                     d.bx((x, y + fh * 0.28, hz + 0.08), (ww + 0.2, 0.08, 0.16), "Concrete")  # подоконник
                     if f > 0 and rng.random() < 0.18:                                       # кондиционер
                         d.bx((x + ww / 2 + 0.35, y + fh * 0.45, hz + 0.22), (0.7, 0.45, 0.4), "ClothWhite")
+    # задний фасад (кухни): простая сетка окон, часть горит вечером — с базара многие дома видны со спины
+    for f in range(1, floors):
+        y = 0.8 + f * fh
+        for k in range(cols):
+            d.bx((x0 + k * bay, y + fh * 0.55, -hz - 0.02), (bay * 0.42, fh * 0.48, 0.04), win(0.34))
     # лестничная клетка: выступ по всей высоте + козырёк подъезда
     xc = x0 + core * bay
     d.bx((xc, 0.8 + (H - 0.8) / 2, hz + 0.25), (bay * 0.55, H - 0.8, 0.5), accent)

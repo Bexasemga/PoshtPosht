@@ -509,14 +509,19 @@ def palettize(objects):
             else:
                 remap.append((0, atlas_uv("Sand")))
                 print(f"[palettize] {me.name}: материал вне палитры {k} -> Sand")
+        new_idx = []
         for poly in me.polygons:
             idx, (u, v) = remap[min(poly.material_index, len(remap) - 1)]
-            poly.material_index = idx
+            new_idx.append(idx)
             for li in poly.loop_indices:
                 uv.data[li].uv = (u, v)
+        # индексы — ПОСЛЕ пересборки слотов: materials.clear() в Blender 5 обнуляет material_index граней
+        # (из-за этого окна WindowLit и другие светящиеся слоты молча уходили в атлас и не горели ночью)
         me.materials.clear()
         for k in slots:
             me.materials.append(atlas if k == "Atlas" else mat(k))
+        for poly, idx in zip(me.polygons, new_idx):
+            poly.material_index = idx
         # без неиспользуемых слотов (меш без «обычных» цветов) Unity не делает лишний submesh
         if all(p.material_index != 0 for p in me.polygons) and len(slots) > 1:
             for p in me.polygons:

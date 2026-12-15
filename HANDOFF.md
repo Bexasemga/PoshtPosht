@@ -14,14 +14,7 @@
 ## 4. Живой базар — ГОТОВО
 `App/BazaarLife` + `UI/WorldSpeech` + `Economy/BazaarClock`: реплики узб.+рус. над головами, «Пошт!» — ворчат/роняют помидоры, мелкие поручения продавцов (после 1-й доставки), утром опт дешевле (штраф за потерю), к обеду толпа гуще, в 19:30 ряды закрываются, гул под куполом. Первый заказ — Саид-ака в куполе (4,0,25).
 
-## Дальше (15.12, вечер) — пользователь: «главное графика, строго по пункту 2 PROMPT_15dec.txt, работать до 5-часового лимита»; трейлер переснять ПОТОМ
-- ГОТОВО f455065: грязь на земле (`ChorsuAtmosphereDresser.Grime.cs`): атлас 2×2, ~1000 декалей, отдельный проход по дорогам, луч с 3 м (раньше с 30 м попадал в купол → под куполом было пусто). Проверено `-scenic` (road/inside).
-- НАЧАТО, не закоммичено: `BlenderScripts/generate_characters.py` — поле `bag` (avoska/plastic/basket в правой руке) у BuyerF/BuyerM/Opa + новые прохожие Elder (тюбетейка+чапан адрас), Kelin (платок+пакет), Aka (тюбетейка+авоська).
-  Осталось: `export_assets.py -- characters` → добавить Elder/Kelin/Aka в `CharacterArtCheck.Roster/RoleClip`, `ChorsuAmbientLifeBuilder.Buyers`, `ChorsuGameplayRigBuilder.BuyerModels`, `RidingLabGenerator.PeoplePrefabs` → Validate Characters → GenerateAll → Mac-билд → `-scenic` → коммит.
-- Дальше по пункту 2: общий проход света под куполом (интерьер плоский и серый на `smoke_scene_inside`), кошки у прилавков (есть `CatAnimator` — проверить, видны ли), тёплые окна вечером, дымка; потом перезапись трейлера (`-trailer` → `Tools/trailer_edit.swift`).
-- Съёмка `SceneCapture` в редакторе врёт (купол радужный) — проверять только на билде `-scenic`.
-- Работала параллельная сессия «HANDOFF.md continuation» (её Grime.cs взят за основу) — не запускать две сразу.
-
-## Дальше
-Следующий шаг (начат план, кода нет): трещины/пятна/мусор/шелуха семечек — атлас 2×2 декалей (`Tex` + `DecalMat`, альфа-клип) в `ChorsuAtmosphereDresser.Streets.cs`, раскидать ~700 штук рейкастом вниз по Environment (только где y<0.25, мимо RespectZone), склеить в один меш без коллайдеров; гуще у прилавков купола.
-Графические хвосты (трещины/мусор, сумки), визуальное закрытие прилавков вечером (сейчас уходят только продавцы).
+## 2b. Графика, вечер 15.12 — ГОТОВО (9a4cfa3 + следующий коммит)
+Узор купола (шейдер `Posht/Surface` → `DomePattern`, по мотивам настоящего Чорсу), рельеф, износ; ниши-арки с майоликой на барабане, рёбра внутри; свет под куполом (`ChorsuAtmosphereDresser.DomeLight.cs`, `Posht/Skylight`, `DomeDaylight`); сумки и новые прохожие Elder/Kelin/Aka; 7 кошек (`ChorsuPropsDresser.CatsAtStalls`); тёплые окна (панельки сзади, фасады `WindowLit`); дымка. Подробно — DEVLOG.
+- Проверять только `-scenic` на Mac-билде: `"Builds/macOS/PoshtPosht_Chorsu.app/Contents/MacOS/POSHT-POSHT! Chorsu" -scenic` (timeout нет — `perl -e 'alarm 420; exec @ARGV'`).
+- Хвосты: пятна света от гирлянд ночью, визуальное закрытие прилавков вечером, перезапись трейлера (`-trailer`), замер на телефоне.
