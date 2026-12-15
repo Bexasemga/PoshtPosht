@@ -90,6 +90,7 @@ namespace Posht.EditorTools.Generators
             atm.rainMat = rain;
             int ground = DressGround(root, atm);
             int roads = DressStreets(root, go.transform, atm);
+            int grime = DressGrime(root, go.transform);
             int grass = DressGrass(go.transform);
             var water = Mat("M_Water", "Water.shader");
             water.SetTexture("_Noise", noise);
@@ -108,7 +109,7 @@ namespace Posht.EditorTools.Generators
             }
             EditorUtility.SetDirty(atm);
             AssetDatabase.SaveAssets();
-            return $"атмосфера: частиц {emitters.Count}, земля {ground}, дороги {roads}, трава {grass}, воды {waters}, луж {puddles}, ночных огней {nightLights}, LOD с плавным переходом {lods}";
+            return $"атмосфера: частиц {emitters.Count}, земля {ground}, дороги {roads}, грязь {grime}, трава {grass}, воды {waters}, луж {puddles}, ночных огней {nightLights}, LOD с плавным переходом {lods}";
         }
 
         // ------------------------------------------------------------------ частицы над едой

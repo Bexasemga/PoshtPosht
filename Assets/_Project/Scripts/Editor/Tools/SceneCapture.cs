@@ -32,6 +32,9 @@ namespace Posht.EditorTools.Tools
             ("11_top_wholesale", new Vector3(-70, 150, 79.9f), new Vector3(-70, 0, 80)),
             ("12_top_map",       new Vector3(0, 330, -0.1f),   new Vector3(0, 0, 0)),
             ("10_wholesale_transport", new Vector3(-40, 3.5f, 66), new Vector3(-48, 0.8f, 74)),
+            ("19_road_grime",      new Vector3(40, 1.7f, 131), new Vector3(52, 0, 136)),
+            ("20_dome_floor",      new Vector3(6, 1.6f, -2),   new Vector3(9, 0, 6)),
+            ("21_road_east",       new Vector3(131, 1.7f, -20), new Vector3(136, 0, -8)),
         };
 
         [MenuItem("Tools/Posht/Capture Chorsu Screenshots")]
