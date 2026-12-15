@@ -49,6 +49,7 @@ class CharacterSpec:
     backpack: str = None         # рюкзак (цвет)
     camera: bool = False         # фотоаппарат на шее (турист)
     build: float = 1.0           # ширина торса (носильщик крепче)
+    bag: str = None              # покупки в правой руке: avoska (сетка с овощами) | plastic (пакет) | basket (корзинка с зеленью)
 
 
 # --- суставы (м, для роста 1.75; масштабируются по height). Blender: X — вправо от зрителя, -Y — вперёд, Z — вверх
@@ -292,6 +293,35 @@ def build_body(spec, pb: PartBuilder, s):
         he = _j("HandEnd", side, s)
         bm_prism(pb.bm(P + "Hand"), Hn, he, 0.09, 0.06, 0.085, 0.055, sk, 0.014)
 
+    # --- покупки в правой руке (висят от кисти: ручки → тело сумки ниже кисти, снаружи от бедра)
+    if spec.bag:
+        side, P = -1, "Right"
+        he = _j("HandEnd", side, s)
+        hb = pb.bm(P + "Hand")
+        x = he.x + side * 0.02 * s
+        top, bot = he.z - 0.07 * s, he.z - 0.36 * s
+        if spec.bag == "plastic":
+            bag_c = pb.m("ClothWhite")
+            for dy in (-0.05, 0.05):  # ручки-петли
+                bm_prism(hb, Vector((x, he.y + dy * s, he.z + 0.01 * s)), Vector((x, he.y + dy * s, top)), 0.018, 0.018, 0.018, 0.018, bag_c, 0.004)
+            bm_prism(hb, Vector((x, he.y, top)), Vector((x, he.y, bot)), 0.07, 0.2, 0.12, 0.26, bag_c, 0.03)          # раздутый низ
+            L.bm_box(hb, Vector((side * 0.035 * s + x, he.y, (top + bot) / 2)), Vector((0.006, 0.09, 0.08)) * s, pb.m("ClothBlue"), bevel=0.002)  # надпись-полоса
+            L.bm_box(hb, Vector((x, he.y - 0.03 * s, top + 0.02 * s)), Vector((0.06, 0.06, 0.07)) * s, pb.m("NonCrust"), bevel=0.02)  # лепёшка торчит
+        elif spec.bag == "avoska":
+            net = pb.m("MelonNet")
+            bm_prism(hb, Vector((x, he.y, he.z + 0.01 * s)), Vector((x, he.y, top)), 0.02, 0.09, 0.02, 0.09, net, 0.004)
+            bm_prism(hb, Vector((x, he.y, top)), Vector((x, he.y, bot)), 0.1, 0.18, 0.13, 0.2, net, 0.03)              # сетка
+            for (dy, dz, col) in ((-0.05, 0.08, "Tomato"), (0.05, 0.1, "Tomato"), (0.0, 0.2, "Cucumber"), (-0.04, 0.22, "Carrot"), (0.05, 0.2, "AppleGreen")):
+                L.bm_box(hb, Vector((x + side * 0.03 * s, he.y + dy * s, bot + dz * s)), Vector((0.07, 0.07, 0.07)) * s, pb.m(col), bevel=0.025)
+        else:  # basket
+            wick = pb.m("Burlap")
+            bm_prism(hb, Vector((x, he.y - 0.1 * s, he.z + 0.01 * s)), Vector((x, he.y + 0.1 * s, he.z + 0.01 * s)), 0.02, 0.02, 0.02, 0.02, wick, 0.005)  # дужка
+            for dy in (-0.1, 0.1):
+                bm_prism(hb, Vector((x, he.y + dy * s, he.z + 0.01 * s)), Vector((x, he.y + dy * s, top - 0.05 * s)), 0.02, 0.02, 0.02, 0.02, wick, 0.005)
+            bm_prism(hb, Vector((x, he.y, top - 0.05 * s)), Vector((x, he.y, bot + 0.04 * s)), 0.16, 0.26, 0.12, 0.2, wick, 0.02)
+            L.bm_box(hb, Vector((x, he.y, top - 0.04 * s)), Vector((0.13, 0.22, 0.05)) * s, pb.m("LeafBright"), bevel=0.02)  # зелень сверху
+            L.bm_box(hb, Vector((x, he.y + 0.06 * s, top - 0.01 * s)), Vector((0.06, 0.06, 0.07)) * s, pb.m("Pomegranate"), bevel=0.025)
+
     # --- ноги
     for side, P in ((1, "Left"), (-1, "Right")):
         U_, K_, F_ = _j("UpLeg", side, s), _j("Leg", side, s), _j("Foot", side, s)
@@ -356,7 +386,8 @@ ROSTER = {
     "SpiceSeller": CharacterSpec(name="SpiceSeller", height=1.76, shirt="Orange", vest="VestBrown", apron="Burlap",
                                  hat="none", hair_style="bald", mustache=True, belly=0.3, pants="Denim", skin="SkinDark"),
     "Opa": CharacterSpec(name="Opa", height=1.60, female=True, dress="ClothRed", dress_trim="Gold", scarf="ClothYellow",
-                         vest=None, hat="none", pants="Turquoise", belly=0.5, rolled_sleeves=False, shoes="ShoeDark"),
+                         vest=None, hat="none", pants="Turquoise", belly=0.5, rolled_sleeves=False, shoes="ShoeDark",
+                         bag="basket"),
     "Student": CharacterSpec(name="Student", height=1.78, shirt="MarketBlue", vest=None, hat="none", glasses=True,
                              backpack="ClothOrange", pants="Denim", hair="HairBrown", skin="SkinLight", rolled_sleeves=False),
     "Tourist": CharacterSpec(name="Tourist", height=1.80, shirt="ClothWhite", vest=None, hat="panama", hat_color="Cream",
@@ -364,11 +395,21 @@ ROSTER = {
     "Restaurateur": CharacterSpec(name="Restaurateur", height=1.74, shirt="ClothWhite", vest="Rubber", apron="Cream",
                                   hat="none", mustache=True, belly=0.9, pants="Rubber"),
     "BuyerM": CharacterSpec(name="BuyerM", height=1.73, shirt="ClothBlue", vest=None, hat="cap", hat_color="Olive",
-                            pants="WoodMid", rolled_sleeves=False),
+                            pants="WoodMid", rolled_sleeves=False, bag="plastic"),
     "BuyerF": CharacterSpec(name="BuyerF", height=1.63, female=True, dress="ClothGreen", dress_trim="Cream", hair_style="long",
-                            hair="HairBrown", vest=None, hat="none", pants="Rubber", skin="SkinLight", rolled_sleeves=False),
+                            hair="HairBrown", vest=None, hat="none", pants="Rubber", skin="SkinLight", rolled_sleeves=False,
+                            bag="avoska"),
     "Porter": CharacterSpec(name="Porter", height=1.77, shirt="Sand", vest=None, hat="cap", hat_color="ClothRed",
                             pants="Olive", build=1.1, skin="SkinDark"),
+    # прохожие в национальном: аксакал в тюбетейке и чапане с корзинкой, молодая женщина в платке с пакетом,
+    # мужчина в тюбетейке с авоськой
+    "Elder": CharacterSpec(name="Elder", height=1.68, hair="HairGrey", beard="HairGrey", hat="doppi", hat_color="DoppiBlack",
+                           chapan="AdrasPurple", sash="ClothGreen", vest=None, belly=0.3, rolled_sleeves=False, pants="WoodDark",
+                           skin="SkinShadow", bag="basket"),
+    "Kelin": CharacterSpec(name="Kelin", height=1.62, female=True, dress="AdrasPink", dress_trim="Gold", scarf="ClothWhite",
+                           vest=None, hat="none", hair_style="long", pants="Bordo", skin="Skin", rolled_sleeves=False, bag="plastic"),
+    "Aka": CharacterSpec(name="Aka", height=1.75, shirt="ClothWhite", vest="VestBrown", hat="doppi", hat_color="DoppiBlack",
+                           mustache=True, pants="Denim", skin="SkinDark", rolled_sleeves=False, bag="avoska"),
 }
 
 
