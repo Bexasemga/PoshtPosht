@@ -24,6 +24,26 @@ namespace Posht.Gameplay.Cart
 
         public int Capacity => slots.Length;
 
+        [Header("Удержание груза (15.12)")]
+        [Tooltip("Груз держится в своих слотах, пока тачка ускоряется вбок/вдоль не сильнее этого, м/с². Резкий поворот, " +
+                 "удар или рывок требуют больше — груз отстаёт, качается (предупреждение) и, отстав на releaseLag, падает честно.")]
+        public float holdAccel = 7f;
+        [Tooltip("Жёсткость удержания: собственная частота пружины слота, рад/с")]
+        public float holdFrequency = 9f;
+        [Tooltip("Отстал от слота дальше этого (м, в плоскости кузова) — отпускаем")]
+        public float releaseLag = 0.2f;
+        [Tooltip("С какой доли предела груз начинает заметно качаться (предупреждение)")]
+        [Range(0.3f, 1f)] public float wobbleFrom = 0.6f;
+
+        /// <summary>0..1+: насколько груз близок к тому, чтобы съехать (≥ 1 — уже съезжает). Для подсказки и вибрации.</summary>
+        public float Wobble { get; private set; }
+        /// <summary>Сколько товаров сорвалось со слотов за всё время (для подсказки «уронил»).</summary>
+        public int Released { get; private set; }
+
+        readonly Dictionary<CargoItem, int> _slotOf = new();
+        readonly HashSet<CargoItem> _loose = new();
+        Rigidbody _body;
+
         readonly List<CargoItem> _tracked = new();
 
         /// <summary>Товары, за которыми следим (все, что когда-либо грузили/положили на эту тачку).</summary>
@@ -70,6 +90,76 @@ namespace Posht.Gameplay.Cart
 
         /// <summary>Товары, за которыми следит тачка.</summary>
         public IReadOnlyList<CargoItem> Tracked => _tracked;
+
+        /// <summary>
+        /// Удержание: каждый лежащий на тачке товар тянется к своему слоту пружиной в плоскости кузова, сила ограничена
+        /// m·holdAccel (как трение с бортиком). Вертикаль не трогаем — кочка подбрасывает груз по-настоящему.
+        /// Без удержания 9 дынь (36 кг при тачке 30 кг) после бордюра съезжали на один бок и клали тачку набок.
+        /// </summary>
+        void FixedUpdate()
+        {
+            if (!_body) _body = GetComponent<Rigidbody>();
+            if (!_body) return;
+            var up = transform.up;
+            float wob = 0f, w = holdFrequency;
+            foreach (var it in _tracked)
+            {
+                if (!it || !it.gameObject.activeInHierarchy || it.IsCarried || it.Body.isKinematic || !Contains(it.transform.position))
+                {
+                    if (it) { _slotOf.Remove(it); _loose.Remove(it); }
+                    continue;
+                }
+                var rb = it.Body;
+                var vrel = rb.linearVelocity - _body.GetPointVelocity(rb.position);
+                if (_loose.Contains(it))
+                {
+                    // сорвавшийся товар, если остался в кузове, снова держим, когда он улёгся
+                    if (vrel.magnitude > 0.25f) continue;
+                    _loose.Remove(it);
+                }
+                if (!_slotOf.TryGetValue(it, out int slot))
+                {
+                    slot = NearestFreeSlot(rb.position);
+                    if (slot < 0) continue;
+                    _slotOf[it] = slot;
+                }
+                var d = transform.TransformPoint(slots[slot]) - rb.position;
+                d -= up * Vector3.Dot(d, up);
+                if (d.magnitude > releaseLag) { _slotOf.Remove(it); _loose.Add(it); Released++; continue; }
+                vrel -= up * Vector3.Dot(vrel, up);
+                float m = rb.mass, cap = m * holdAccel;
+                var f = m * (w * w * d - 1.6f * w * vrel);
+                float ratio = f.magnitude / cap;
+                if (ratio > wob) wob = ratio;
+                f = Vector3.ClampMagnitude(f, cap);
+                rb.AddForce(f);
+                _body.AddForceAtPosition(-f, rb.position); // реакция: груз давит на кузов, импульс не берётся из ниоткуда
+                if (ratio > wobbleFrom)
+                {
+                    // предупреждение: груз заметно раскачивается, прежде чем съехать
+                    float k = Mathf.InverseLerp(wobbleFrom, 1f, ratio);
+                    rb.AddTorque(transform.forward * (Mathf.Sin(Time.time * 23f + slot) * 3f * k), ForceMode.Acceleration);
+                }
+            }
+            // плавный спад, быстрый рост — подсказка не мигает
+            Wobble = wob > Wobble ? wob : Mathf.MoveTowards(Wobble, wob, Time.fixedDeltaTime * 1.5f);
+        }
+
+        int NearestFreeSlot(Vector3 world)
+        {
+            var local = transform.InverseTransformPoint(world);
+            int best = -1; float bestD = 0.3f * 0.3f;
+            for (int i = 0; i < slots.Length; i++)
+            {
+                if (_slotOf.ContainsValue(i)) continue;
+                float dd = (slots[i] - local).sqrMagnitude;
+                if (dd < bestD) { bestD = dd; best = i; }
+            }
+            return best;
+        }
+
+        /// <summary>Сбросить удержание (новый заказ: дыни вернули на места).</summary>
+        public void ResetHold() { _slotOf.Clear(); _loose.Clear(); Released = 0; Wobble = 0f; }
 
         /// <summary>Свободный слот для погрузки (мировая точка) или null.</summary>
         public Vector3? FreeSlot(float clearance = 0.12f)

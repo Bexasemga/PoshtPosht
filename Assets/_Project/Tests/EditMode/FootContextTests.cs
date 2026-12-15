@@ -14,7 +14,8 @@ namespace Posht.Tests
         [Test] public void Carrying_Places_EvenNextToVehicle() => Assert.AreEqual(FootAction.Place, Choose(carrying: true, vehicleNear: true));
         [Test] public void VehicleNear_Mounts() => Assert.AreEqual(FootAction.Mount, Choose(vehicleNear: true, atHandles: true, cargoNear: true));
         [Test] public void VehicleNear_Blocked_ShowsWhy() => Assert.AreEqual(FootAction.MountBlocked, Choose(vehicleNear: true, canMount: false));
-        [Test] public void AtHandles_Harnesses_BeforeTakingMelonFromCart() => Assert.AreEqual(FootAction.Harness, Choose(atHandles: true, cargoNear: true));
+        [Test] public void AtHandles_TakesSpilledMelonFirst() => Assert.AreEqual(FootAction.Take, Choose(atHandles: true, cargoNear: true));
+        [Test] public void AtHandles_NothingSpilled_Harnesses() => Assert.AreEqual(FootAction.Harness, Choose(atHandles: true));
         [Test] public void CargoNear_Takes() => Assert.AreEqual(FootAction.Take, Choose(cargoNear: true));
         [Test] public void Nothing_None() => Assert.AreEqual(FootAction.None, Choose());
 

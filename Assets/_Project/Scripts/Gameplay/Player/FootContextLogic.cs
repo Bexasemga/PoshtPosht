@@ -5,8 +5,9 @@ namespace Posht.Gameplay.Player
 
     /// <summary>
     /// Выбор действия контекстной ГЛАВНОЙ пешком (одна кнопка вместо «Действие» + «Тачка» + «Сесть»).
-    /// Приоритет: то, что уже в руках (тачка, товар) → транспорт рядом → ручки тачки → товар рядом.
-    /// Толкаешь тачку мимо ишака — кнопка «ОТПУСТИТЬ», а не «СЕСТЬ»; у ручек тачки — «ТАЧКА», а не «взять дыню с тачки».
+    /// Приоритет: то, что уже в руках (тачка, товар) → транспорт рядом → упавший товар рядом → ручки тачки.
+    /// Толкаешь тачку мимо ишака — кнопка «ОТПУСТИТЬ», а не «СЕСТЬ». Дыня упала у ручек — сначала «ВЗЯТЬ» (плейтест 15.12:
+    /// F хватал тачку вместо дыни). cargoNear — только товар на земле: с тачки кнопка его не снимает.
     /// </summary>
     public static class FootContextLogic
     {
@@ -15,8 +16,8 @@ namespace Posht.Gameplay.Player
             if (harnessed) return FootAction.Release;
             if (carrying) return FootAction.Place;
             if (vehicleNear) return canMount ? FootAction.Mount : FootAction.MountBlocked;
-            if (atCartHandles) return FootAction.Harness;
             if (cargoNear) return FootAction.Take;
+            if (atCartHandles) return FootAction.Harness;
             return FootAction.None;
         }
 

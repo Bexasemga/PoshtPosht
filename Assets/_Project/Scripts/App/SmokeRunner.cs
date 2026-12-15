@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using Posht.Core;
+using Posht.Core.Boot;
+using Posht.Core.Events;
 using Posht.DevTools;
 using Posht.Gameplay.Cart;
 using Posht.Gameplay.Player;
@@ -38,7 +41,9 @@ namespace Posht.App
         {
             var args = System.Environment.GetCommandLineArgs().Select(a => a.Trim().ToLowerInvariant()).ToArray();
             _scenicOnly = args.Contains("-scenic") && !args.Contains("-smoketest");
-            if (!args.Contains("-smoketest") && !_scenicOnly) return;
+            _cargoProbe = args.Contains("-cargoprobe");
+            _hudShot = args.Contains("-hudshot");
+            if (!args.Contains("-smoketest") && !_scenicOnly && !_cargoProbe && !_hudShot) return;
             Application.runInBackground = true; // запуск из терминала/adb: окно может быть не в фокусе
             var go = new GameObject("[SmokeRunner]");
             DontDestroyOnLoad(go);
@@ -56,10 +61,32 @@ namespace Posht.App
 
         /// <summary>Только снимки видов (<c>-scenic</c>): быстрая проверка графики без полного автопрогона.</summary>
         static bool _scenicOnly;
+        /// <summary><c>-cargoprobe</c>: тачка с дынями бегом от метро — где и когда падает груз (лог [SMOKE]).</summary>
+        static bool _cargoProbe;
+        /// <summary><c>-hudshot</c>: два снимка HUD как его видит игрок (обучение, подсказка клавиш, мини-карта).</summary>
+        static bool _hudShot;
 
         IEnumerator Start()
         {
             string dir = Application.persistentDataPath;
+            if (_hudShot)
+            {
+                yield return new WaitForSeconds(8f);
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, "hud_1.png"));
+                yield return new WaitForSeconds(14f);
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, "hud_2.png"));
+                yield return new WaitForSeconds(1f);
+                Application.Quit(0);
+                yield break;
+            }
+            if (_cargoProbe)
+            {
+                ChorsuSceneInstaller inst = null;
+                for (float w = 0; (inst = FindAnyObjectByType<ChorsuSceneInstaller>()) == null && w < 60f; w += Time.unscaledDeltaTime) yield return null;
+                if (inst) { yield return new WaitForSeconds(1.5f); yield return CargoProbe(inst); }
+                Application.Quit(inst ? 0 : 1);
+                yield break;
+            }
             if (_scenicOnly)
             {
                 ChorsuSceneInstaller inst = null;
@@ -880,5 +907,63 @@ namespace Posht.App
         static Vector3 Flat(Vector3 v) => new(v.x, 0, v.z);
 
         static void Log(string s) => Debug.Log("[SMOKE] " + s);
+
+        /// <summary>Проба груза: покой 3 с → подхват → бег прямо 6 с → бег с поворотами 6 с. Считает дыни на каждом этапе.</summary>
+        IEnumerator CargoProbe(ChorsuSceneInstaller installer)
+        {
+            var zone = installer.Cart.GetComponent<CartCargoZone>();
+            var motor = FindAnyObjectByType<PlayerMotor>();
+            var input = new ScriptedInput();
+            motor.Init(input, null);
+            var t0 = Time.time;
+            using var sub = GameBootstrap.Current.Events.Subscribe<CargoSpilled>(e =>
+                {
+                    var near = Physics.OverlapSphere(installer.Cart.transform.position, 2f, ~((1 << ProjectLayers.Cargo) | (1 << ProjectLayers.Cart) | (1 << ProjectLayers.Player)), QueryTriggerInteraction.Ignore)
+                        .Select(c => c.name + "@" + c.transform.position.ToString("F1")).Distinct().Take(8);
+                    Log($"  упала {e.ItemId} t={Time.time - t0:0.0} с у {e.Position:F1}, тачка v={installer.Cart.Body.linearVelocity.magnitude:0.0} м/с; рядом: {string.Join(", ", near)}");
+                });
+            Log($"проба груза: старт {zone.Count()}");
+            yield return new WaitForSeconds(3f);
+            Log($"после 3 с покоя: {zone.Count()}");
+            installer.CartController.ToggleHarness();
+            yield return new WaitForSeconds(1f);
+            Log($"после подхвата: {zone.Count()} (впрягся {installer.CartController.IsHarnessed})");
+            // через оба учебных бордюра (z 80 и 62) — как идёт новичок от метро к куполу
+            var dir = new Vector3(16f, 0f, 55f) - motor.transform.position; dir.y = 0; dir.Normalize();
+            Log($"игрок {motor.transform.position:F1}, курс на (16, 55)");
+            input.Move = new Vector2(dir.x, dir.z);
+            for (int i = 1; i <= 40; i++)
+            {
+                yield return new WaitForSeconds(0.25f);
+                var c = installer.Cart; var pl = motor.GetComponent<Rigidbody>();
+                if (c.transform.position.z < 92f && c.transform.position.z > 70f)
+                {
+                    var own = c.Body;
+                    var touch = Physics.OverlapSphere(c.transform.position + Vector3.up * 0.3f, 1.3f, ~0, QueryTriggerInteraction.Ignore)
+                        .Where(h => h.attachedRigidbody != own && h.attachedRigidbody != pl)
+                        .Select(h => $"{h.name}[{LayerMask.LayerToName(h.gameObject.layer)}]@{h.transform.position:F1}").Distinct().Take(6);
+                    var wh = c.wheels.Select(w => { var o = c.transform.TransformPoint(w.attachLocal);
+                        return Physics.Raycast(o + Vector3.up * 0.5f, Vector3.down, out var h, 3f, c.groundMask, QueryTriggerInteraction.Ignore) ? $"{o.y:0.00}→{h.collider.name}@{h.point.y:0.00}" : $"{o.y:0.00}→нет"; });
+                    var harness = c.GetComponent<CartHarness>();
+                    var fh = Vector3.ProjectOnPlane(c.transform.forward, Vector3.up); var vh = Vector3.ProjectOnPlane(c.Body.linearVelocity, Vector3.up);
+                    var toPl = Vector3.ProjectOnPlane(pl.position - c.transform.position, Vector3.up);
+                    Log($"   рыск: тачка↔скорость {Vector3.SignedAngle(fh, vh, Vector3.up):0}°, тачка↔игрок {Vector3.SignedAngle(-fh, toPl, Vector3.up):0}°, игрок смотрит {Vector3.SignedAngle(-fh, Vector3.ProjectOnPlane(pl.transform.forward, Vector3.up), Vector3.up):0}°, ω {c.Body.angularVelocity:F2}");
+                    Log($"   крен {c.RollDeg:0}° растяжка {harness.Stretch:0.00} колёса [{string.Join("; ", wh)}] рядом: {string.Join(", ", touch.Take(2))}");
+                }
+                if (i % 4 == 0 || (c.transform.position.z < 75f && c.transform.position.z > 68f))
+                    Log($"бег {i * 0.25f:0.00} с: {zone.Count()}, тачка {c.transform.position:F2} v={c.Body.linearVelocity.magnitude:0.0} тангаж {c.transform.eulerAngles.x:0} колёс {c.GroundedWheels}, впряжён {installer.CartController.IsHarnessed}, игрок {pl.position:F2} v={pl.linearVelocity.magnitude:0.0}");
+            }
+            input.Move = Vector2.zero;
+            yield return new WaitForSeconds(1.5f);
+            for (int i = 1; i <= 6; i++)
+            {
+                var side = Vector3.Cross(Vector3.up, dir) * (i % 2 == 0 ? 1f : -1f);
+                var m = (dir + side).normalized; input.Move = new Vector2(m.x, m.z);
+                yield return new WaitForSeconds(1f); Log($"зигзаг {i} с: {zone.Count()}");
+            }
+            input.Move = Vector2.zero;
+            yield return new WaitForSeconds(1.5f);
+            Log($"итог: {zone.Count()}");
+        }
     }
 }

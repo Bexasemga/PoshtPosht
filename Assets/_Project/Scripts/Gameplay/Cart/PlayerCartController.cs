@@ -21,7 +21,7 @@ namespace Posht.Gameplay.Cart
         [Tooltip("Потеря скорости на кг груза")]
         public float slowdownPerKg = 0.006f;
         public float minSpeedMultiplier = 0.55f;
-        public float pickRadius = 1.1f;
+        public float pickRadius = 1.5f;
         public float placeRange = 2.2f;
 
         PlayerMotor _motor;
@@ -53,6 +53,8 @@ namespace Posht.Gameplay.Cart
             _hands.localPosition = handsLocal + Vector3.up * 0.15f;
         }
 
+        float _nextWobbleHint;
+
         void OnDestroy()
         {
             if (_cart) _cart.Released -= OnCartReleased;
@@ -66,6 +68,12 @@ namespace Posht.Gameplay.Cart
                 _motor.speedMultiplier = Mathf.Max(minSpeedMultiplier, 1f - mass * slowdownPerKg);
                 _motor.turnSpeedMultiplier = harnessedTurnMultiplier;
                 _motor.accelerationMultiplier = harnessedAccelerationMultiplier;
+                // предупреждение до падения: груз уже качается
+                if (_cargoZone.Wobble > 0.8f && Time.time > _nextWobbleHint)
+                {
+                    _nextWobbleHint = Time.time + 6f;
+                    Hint("Груз качается — тише на поворотах!");
+                }
             }
             else
             {
@@ -114,6 +122,18 @@ namespace Posht.Gameplay.Cart
 
             var near = FindNearestCargo();
             if (near == null) { Hint("Рядом нет товара"); return; }
+            // у тачки — сразу в кузов: одно нажатие на дыню, а не «взял, повернулся, положил»
+            if (_cart && Vector3.Distance(transform.position, _cart.transform.position) <= placeRange)
+            {
+                var slot = _cargoZone.FreeSlot();
+                if (slot.HasValue)
+                {
+                    near.Release(slot.Value, _cart.transform.rotation, placedByPlayer: true);
+                    _cargoZone.Track(near);
+                    Hint($"Дыня в тачке ({_cargoZone.Count()})");
+                    return;
+                }
+            }
             near.PickUp(_hands);
             Carried = near;
         }
@@ -142,15 +162,19 @@ namespace Posht.Gameplay.Cart
 
         CargoItem FindNearestCargo()
         {
-            var center = transform.position + transform.forward * 0.5f + Vector3.up * 0.6f;
+            // Вокруг игрока, от земли до пояса; впереди — предпочтительнее. Товар в кузове не берём:
+            // раньше кнопка снимала дыню с тачки, и следующее нажатие клало её обратно («F скорее кладёт»).
+            var center = transform.position + transform.forward * 0.3f + Vector3.up * 0.35f;
             var hits = Physics.OverlapSphere(center, pickRadius, 1 << ProjectLayers.Cargo, QueryTriggerInteraction.Ignore);
             CargoItem best = null;
             float bestD = float.MaxValue;
             foreach (var h in hits)
             {
                 var item = h.GetComponentInParent<CargoItem>();
-                if (!item || item.IsCarried) continue;
-                float d = (item.transform.position - center).sqrMagnitude;
+                if (!item || item.IsCarried || !item.gameObject.activeInHierarchy) continue;
+                if (_cargoZone && _cargoZone.Contains(item.transform.position)) continue;
+                var to = item.transform.position - transform.position; to.y = 0f;
+                float d = to.sqrMagnitude * (Vector3.Dot(to.normalized, transform.forward) > 0.3f ? 0.6f : 1f);
                 if (d < bestD) { bestD = d; best = item; }
             }
             return best;

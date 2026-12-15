@@ -21,6 +21,11 @@ namespace Posht.Gameplay.Cart
         public float yawSpring = 1500f;
         public float yawDamper = 120f;
         public float yawMaxForce = 900f;
+        [Tooltip("«Руки» держат курс тачки по взгляду игрока, Н·м/рад. Тачка перед толкающим неустойчива по курсу, как прицеп " +
+                 "задним ходом: без этого её уводило вбок на ~0.3 рад/с, боковое трение колёс клало её набок (плейтест 15.12).")]
+        public float armsYawSpring = 4000f;
+        public float armsYawDamper = 600f;
+        public float armsYawMaxTorque = 2500f;
         [Header("Отрыв")]
         public float breakDistance = 0.7f;
         public float breakTime = 0.25f;
@@ -122,12 +127,28 @@ namespace Posht.Gameplay.Cart
                 ApplyDrives(Mathf.Lerp(0.1f, 1f, Mathf.SmoothStep(0f, 1f, _engage)));
             }
 
+            HoldHeading(Mathf.SmoothStep(0f, 1f, _engage));
+
             float s = Stretch;
             _stretchTime = s > breakDistance ? _stretchTime + Time.fixedDeltaTime : 0f;
             if (_stretchTime >= breakTime || s > snapDistance) Detach(true);
         }
 
         static Vector3 Flat(Vector3 v) => new(v.x, 0f, v.z);
+
+        Rigidbody _body;
+
+        /// <summary>Момент только на тачку: курс к взгляду игрока (игрок поворачивается мотором, реакция ему не нужна).</summary>
+        void HoldHeading(float k)
+        {
+            if (!_body) _body = GetComponent<Rigidbody>();
+            var cf = Flat(transform.forward); var pf = Flat(_player.transform.forward);
+            if (cf.sqrMagnitude < 1e-4f || pf.sqrMagnitude < 1e-4f) return;
+            float err = Vector3.SignedAngle(cf, pf, Vector3.up) * Mathf.Deg2Rad;
+            float rate = _body.angularVelocity.y - _player.angularVelocity.y;
+            float torque = Mathf.Clamp(armsYawSpring * err - armsYawDamper * rate, -armsYawMaxTorque, armsYawMaxTorque) * k;
+            _body.AddTorque(Vector3.up * torque);
+        }
 
         void OnDrawGizmosSelected()
         {

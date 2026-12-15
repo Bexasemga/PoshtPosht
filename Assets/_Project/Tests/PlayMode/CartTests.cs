@@ -312,7 +312,7 @@ namespace Posht.Tests
         }
 
         [UnityTest]
-        public IEnumerator PickUpAndPlaceOnCart()
+        public IEnumerator PickUpNearCart_LoadsStraightIntoCart()
         {
             SpawnCart(Vector3.zero, melons: 0);
             SpawnPlayerBehindCart();
@@ -324,10 +324,9 @@ namespace Posht.Tests
             item.Release(_motor.transform.position + _motor.transform.right * 0.6f + Vector3.up * 0.2f, Quaternion.identity, true);
             yield return Seconds(1f);
 
+            // у тачки одно нажатие кладёт дыню прямо в кузов (15.12)
             _controller.Interact();
-            Assert.AreSame(item, _controller.Carried, "Взял дыню");
-            _controller.Interact();
-            Assert.IsNull(_controller.Carried, "Положил");
+            Assert.IsNull(_controller.Carried, "У тачки дыня не остаётся в руках");
             yield return Seconds(1.5f);
             Assert.AreEqual(1, OnCart, "Дыня на тачке");
             Assert.AreEqual(0, _spills, "Погрузка руками — не «пролил»");
