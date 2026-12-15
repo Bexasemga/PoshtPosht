@@ -30,6 +30,7 @@ namespace Posht.App
         [Header("Тачка и товар")]
         [SerializeField] CartPhysics cart;
         [SerializeField] CargoItem[] initialCargo;
+        [SerializeField] Posht.Gameplay.World.PigeonFlock[] pigeonFlocks;
         [SerializeField] CartDeliveryZone deliveryZone;
         [Header("Мир")]
         [SerializeField] NpcDirector npcDirector;
@@ -62,6 +63,9 @@ namespace Posht.App
         public Atmosphere Atmosphere => atmosphere;
 
         EventBus _events;
+        System.IDisposable _pigeonSub;
+
+        void OnDestroy() => _pigeonSub?.Dispose(); // шина глобальная (Boot), сцена — нет
 
         void Awake()
         {
@@ -79,6 +83,13 @@ namespace Posht.App
             playerMotor.Init(playerInput, mainCamera.transform);
             playerCamera.Init(playerInput, playerMotor);
             posht.Init(events);
+            // голуби в радиусе крика взлетают (стайки проставляет генератор)
+            if (pigeonFlocks != null && pigeonFlocks.Length > 0)
+                _pigeonSub = events.Subscribe<PoshtShouted>(e =>
+                {
+                    foreach (var f in pigeonFlocks)
+                        if (f && (f.transform.position - e.Position).sqrMagnitude < (e.Radius * 2f) * (e.Radius * 2f)) f.Scare(e.Position);
+                });
 
             // Тачка и товар
             var harness = cart.GetComponent<CartHarness>();

@@ -83,6 +83,8 @@ namespace Posht.EditorTools.Generators
             // ночь Ф9, п.3: дальние прилавки — кусками по 10 м (после мини-карты и расстановки продавцов: им нужны LODGroup прилавков)
             // графика: небо, облака, время суток, пар/дым, пятна света, лужи, объёмный свет (до склейки прилавков — им нужны имена)
             Debug.Log("[ChorsuSceneGenerator] " + ChorsuAtmosphereDresser.Dress(result.Root));
+            Debug.Log("[ChorsuSceneGenerator] " + ChorsuSurfaceDresser.Apply(result.Root)); // рельеф и майолика на архитектуре
+            Debug.Log("[ChorsuSceneGenerator] " + ChorsuGarlands.Build(result.Root)); // гирлянды лампочек над рядами
             var market = result.Root.transform.Find("Art_Chorsu/Art_Market");
             Debug.Log("[ChorsuSceneGenerator] StallChunkCombiner: " + StallChunkCombiner.Combine(market));
             ChorsuLightingSetup.BakeReflections(); // сцена собрана целиком — запекаем отражения рынка

@@ -101,6 +101,8 @@ namespace Posht.EditorTools.Generators
             SetRef(installer, "cart", cart.GetComponent<CartPhysics>());
             SetArray(installer, "initialCargo", melons.ToArray());
             SetRef(installer, "deliveryZone", delivery);
+            // голуби взлетают от «Пошт!» (графика 15.12): стайки ставит ArtDresser/PropsDresser раньше
+            SetArray(installer, "pigeonFlocks", Object.FindObjectsByType<Posht.Gameplay.World.PigeonFlock>(FindObjectsInactive.Include, FindObjectsSortMode.None));
             SetRef(installer, "npcDirector", crowd);
             SetRef(installer, "hud", hudGo.GetComponent<MobileHud>());
             SetRef(installer, "touchLook", hudGo.GetComponentInChildren<TouchLookArea>(true));

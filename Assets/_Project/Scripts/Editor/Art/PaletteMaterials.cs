@@ -139,7 +139,7 @@ namespace Posht.EditorTools.Art
                 var e = root.colors[i];
                 ColorUtility.TryParseHtmlString(e.hex, out var c);
                 Surface(e, out float smooth, out float metal);
-                var mc = new Color(metal, 0, 0, smooth);
+                var mc = new Color(metal, SurfaceType(e.key) / 8f, IsCloth(e.key) ? 1f : 0f, smooth);
                 int cx = (i % a.cols) * a.cell, cy = a.height - (i / a.cols + 1) * a.cell;
                 for (int y = cy; y < cy + a.cell; y++)
                 for (int x = cx; x < cx + a.cell; x++)
@@ -167,6 +167,50 @@ namespace Posht.EditorTools.Art
             m.DisableKeyword("_EMISSION");
             m.SetColor("_EmissionColor", Color.black);
             m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.EmissiveIsBlack;
+            m.enableInstancing = true;
+            if (created) AssetDatabase.CreateAsset(m, path);
+            else EditorUtility.SetDirty(m);
+            BuildSurfaceMaterial(SurfacePath, m, 0f);
+            BuildSurfaceMaterial(SurfaceCityPath, m, 1f);
+            BuildSurfaceMaterial(SurfaceMarketPath, m, 2f);
+        }
+
+        /// <summary>Ткань навесов и тентов: колышется от ветра в Posht/Surface (канал B маски атласа).</summary>
+        public static bool IsCloth(string key) => key.StartsWith("Cloth") || key.StartsWith("Adras");
+
+        /// <summary>Тип поверхности для шейдера Posht/Surface (канал G маски атласа; URP Lit его не читает).
+        /// 1 штукатурка, 2 кирпич, 3 майолика, 4 глазурованная черепица, 5 бетонная панель, 0 — без узора.</summary>
+        public static int SurfaceType(string key) => key switch
+        {
+            "Sand" or "Cream" or "Stone" or "ChalkYellow" => 1,
+            "Terracotta" or "Clay" or "ClayDark" => 2,
+            "MarketBlue" or "Cobalt" or "RishtanTurq" => 3,
+            "Turquoise" => 4,
+            "Concrete" or "ConcreteDark" => 5,
+            _ => 0,
+        };
+
+        /// <summary>Архитектура с рельефом: купол/ворота (без афиш) и дома (с афишами). Ставит ChorsuSurfaceDresser.</summary>
+        public static string SurfacePath => $"{Folder}/{Prefix}{AtlasKey}_Surface.mat";
+        public static string SurfaceCityPath => $"{Folder}/{Prefix}{AtlasKey}_SurfaceCity.mat";
+        public static string SurfaceMarketPath => $"{Folder}/{Prefix}{AtlasKey}_SurfaceMarket.mat";
+
+        static void BuildSurfaceMaterial(string path, Material atlas, float mode) // mode: 0 памятники, 1 дома (+афиши), 2 ряды (только ветер)
+        {
+            var shader = Shader.Find("Posht/Surface");
+            if (!shader) { Debug.LogError("[Palette] нет шейдера Posht/Surface"); return; }
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            bool created = m == null;
+            if (created) m = new Material(shader);
+            else if (m.shader != shader) m.shader = shader;
+            m.SetColor("_BaseColor", Color.white);
+            m.SetTexture("_BaseMap", atlas.GetTexture("_BaseMap"));
+            m.SetTexture("_MetallicGlossMap", atlas.GetTexture("_MetallicGlossMap"));
+            m.EnableKeyword("_METALLICSPECGLOSSMAP");
+            m.SetFloat("_Metallic", 1f);
+            m.SetFloat("_Smoothness", 1f);
+            m.SetFloat("_BumpScale", 1f);
+            m.SetFloat("_Parallax", mode);
             m.enableInstancing = true;
             if (created) AssetDatabase.CreateAsset(m, path);
             else EditorUtility.SetDirty(m);

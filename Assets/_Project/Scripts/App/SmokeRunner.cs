@@ -235,18 +235,25 @@ namespace Posht.App
                 ("smoke_scene_corner.png", new Vector3(122f, 2.2f, 122f), new Vector3(136f, 0.5f, 100f)),
                 ("smoke_scene_busstop.png", new Vector3(-4f, 1.8f, 124.5f), new Vector3(-13f, 1.6f, 131f)),
                 ("smoke_scene_zebra.png", new Vector3(-30f, 4.5f, 125f), new Vector3(-30f, 0f, 135f)),
+                // купол и ряды: фасад, основание стены, вид изнутри
+                ("smoke_scene_dome.png", new Vector3(10f, 1.8f, 62f), new Vector3(0f, 9f, 0f)),
+                ("smoke_scene_domewall.png", new Vector3(-12f, 1.6f, 46f), new Vector3(-18f, 2.5f, 31f)),
+                ("smoke_scene_inside.png", new Vector3(0f, 1.7f, 24f), new Vector3(0f, 2.5f, 0f)),
+                ("smoke_scene_rows.png", new Vector3(75f, 2.1f, 23.5f), new Vector3(75f, 1.5f, 48f)),
             };
             foreach (var (file, pos, look) in shots)
             {
                 // время И кадры: первый кадр на новом месте бывает долгим (компиляция шейдеров) и «съедает» ожидание
+                float ms = 0; int mn = 0;
                 for (float t = 0, f = 0; t < 2.4f || f < 60; t += Mathf.Min(Time.unscaledDeltaTime, 0.1f), f++)
                 {
                     cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(look - pos));
                     yield return null;
+                    if (f >= 30) { ms += Time.unscaledDeltaTime * 1000f; mn++; }
                 }
                 ScreenCapture.CaptureScreenshot(Path.Combine(Application.persistentDataPath, file));
                 yield return null; yield return null;
-                Log($"вид: {file}");
+                Log($"вид: {file}, кадр {(mn > 0 ? ms / mn : 0):0.0} мс");
             }
             // закат: те же места в 19:25 (низкое тёплое солнце, длинные тени)
             var day = atm ? atm.GetComponent<DayCycle>() : null;
@@ -261,6 +268,7 @@ namespace Posht.App
                     ("smoke_scene_night_fountain.png", new Vector3(-15.5f, 2.0f, 63.5f), new Vector3(-24f, 1.6f, 72f)),
                     ("smoke_scene_night_road.png", new Vector3(-4f, 1.8f, 124.5f), new Vector3(-40f, 1.2f, 134f)),
                     ("smoke_scene_night_rows.png", new Vector3(75f, 2.1f, 23.5f), new Vector3(75f, 1.5f, 48f)),
+                    ("smoke_scene_night_garland.png", new Vector3(50f, 1.6f, 32.55f), new Vector3(70f, 2.2f, 32.55f)),
                     ("smoke_scene_night_sky.png", new Vector3(10f, 1.6f, 70f), new Vector3(-20f, 30f, 20f)) })
                 {
                     if (file.Contains("_night_")) day.Minutes = () => 21 * 60 + 30;
