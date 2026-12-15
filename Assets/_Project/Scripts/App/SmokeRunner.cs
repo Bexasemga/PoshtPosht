@@ -76,6 +76,27 @@ namespace Posht.App
                 yield return new WaitForSeconds(14f);
                 ScreenCapture.CaptureScreenshot(Path.Combine(dir, "hud_2.png"));
                 yield return new WaitForSeconds(1f);
+                // ряды под куполом в полдень: реплики, «Пошт!», гул
+                var hi = FindAnyObjectByType<ChorsuSceneInstaller>();
+                if (hi && hi.Life)
+                {
+                    hi.Hud.SetGameMinutes(12 * 60 + 30);
+                    var prb = hi.CartController.GetComponent<Rigidbody>();
+                    var pos = new Vector3(4f, 0.1f, 27.5f);
+                    prb.position = pos; prb.transform.position = pos;
+                    prb.transform.rotation = prb.rotation = Quaternion.Euler(0, 180, 0);
+                    Physics.SyncTransforms();
+                    yield return new WaitForSeconds(9f);
+                    GameBootstrap.Current.Events.Publish(new PoshtShouted(pos, Vector3.back, 6f));
+                    hi.Life.Speech.Say(prb.transform, "Yo'l bering!", "Дорогу!", 3f);
+                    yield return new WaitForSeconds(0.7f);
+                    ScreenCapture.CaptureScreenshot(Path.Combine(dir, "hud_3.png"));
+                    yield return new WaitForSeconds(0.5f);
+                    Debug.Log($"[SMOKE] life: реплик {hi.Life.Lines}, уронили {hi.Life.Drops}, ряды открыты {hi.Life.RowsOpen}");
+                    hi.Hud.SetGameMinutes(19 * 60 + 40);
+                    yield return new WaitForSeconds(2.5f);
+                    Debug.Log($"[SMOKE] life 19:40: ряды открыты {hi.Life.RowsOpen}, реплик {hi.Life.Lines}");
+                }
                 Application.Quit(0);
                 yield break;
             }

@@ -46,6 +46,7 @@ namespace Posht.App
 
         public PlayerCartController CartController => cartController;
         public MobileHud Hud => hud;
+        public BazaarLife Life { get; private set; }
         public CartPhysics Cart => cart;
         public CargoItem[] InitialCargo => initialCargo;
         /// <summary>Транспорт на базаре (Фаза 7): ишак и микровэн.</summary>
@@ -146,6 +147,7 @@ namespace Posht.App
             Orders = ChorsuOrders.Install(events, cart, initialCargo, cartController, Riding, npcDirector, hud);
             if (Orders) Haggle = OrderHaggle.Install(Orders);
             FirstMinuteTutorial.Install(events, hud, playerMotor.transform, Orders);
+            Life = BazaarLife.Install(events, hud, mainCamera, npcDirector, playerMotor.transform, cartController, Orders);
             Crowd = CrowdLines.Install(events, hud);
             Smash = MelonSmash.Install(events, hud);
             foreach (var item in initialCargo) if (item && item.itemId == "melon") item.smashSpeed = 4.5f;

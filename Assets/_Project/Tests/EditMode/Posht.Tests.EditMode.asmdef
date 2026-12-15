@@ -16,7 +16,8 @@
         "Unity.RenderPipelines.Core.Runtime",
         "Posht.Graphics",
         "Posht.Riding",
-        "Posht.DevTools"
+        "Posht.DevTools",
+        "Posht.Gameplay.Economy"
     ],
     "includePlatforms": [
         "Editor"

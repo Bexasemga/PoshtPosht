@@ -138,6 +138,14 @@ namespace Posht.Gameplay.Cart
             Carried = near;
         }
 
+        /// <summary>Товар в руках забрали (мелкий заказ сдан): положить к ногам и забыть.</summary>
+        public void DropCarried()
+        {
+            if (!Carried) { Carried = null; return; }
+            Carried.Release(transform.position + transform.forward * 0.6f + Vector3.up * 0.3f, transform.rotation, placedByPlayer: true);
+            Carried = null;
+        }
+
         void PlaceCarried()
         {
             var item = Carried;

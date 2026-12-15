@@ -59,6 +59,9 @@ namespace Posht.App
         public OrderUi Ui => _ui;
         public Vector3 Target { get; private set; }
         MobileHud _hud;
+
+        /// <summary>Опт по часам HUD: утром дешевле, вечером дороже (BazaarClock). От него — штраф за потерянный товар.</summary>
+        int WholesaleNow(OrderDef o) => Mathf.RoundToInt(o.WholesalePrice * BazaarClock.WholesaleFactor(_hud ? _hud.GameMinutes : 9 * 60f));
         public float Elapsed { get; private set; }
         public float Limit { get; private set; }
         public float Distance { get; private set; }
@@ -151,10 +154,16 @@ namespace Posht.App
         public string OfferDetails(OrderDef o, float priceMultiplier = 1f)
         {
             EstimateRoute(o, out float dist, out float limit);
-            var est = DeliveryPay.Compute(dist, o.Units, o.Transport, o.Kind, limit, 1f, 0, o.WholesalePrice, 0.5f, 0f, priceMultiplier);
+            var est = DeliveryPay.Compute(dist, o.Units, o.Transport, o.Kind, limit, 1f, 0, WholesaleNow(o), 0.5f, 0f, priceMultiplier);
             string kind = o.Kind switch { OrderKind.Fragile => " · хрупкое", OrderKind.Urgent => " · срочно", OrderKind.Bulk => " · крупный", _ => "" };
             string how = o.Transport switch { TransportRef.Donkey => o.LentTransport ? "ишак (дают на время)" : "ишак", TransportRef.Van => "микровэн", _ => "тачка" };
-            return $"{o.Amount} → {o.Customer} · ~{dist:0} м · срок {Clock(limit)} · {how}{kind}\nОплата в срок: ~{PlayerProgress.FormatSum(est.Total)}";
+            return $"{o.Amount} → {o.Customer} · ~{dist:0} м · срок {Clock(limit)} · {how}{kind}\nОплата в срок: ~{PlayerProgress.FormatSum(est.Total)}{WholesaleNote()}";
+        }
+
+        string WholesaleNote()
+        {
+            float f = BazaarClock.WholesaleFactor(_hud ? _hud.GameMinutes : 9 * 60f);
+            return f < 0.99f ? " · утро: опт дешевле, потеря стоит меньше" : f > 1.01f ? " · вечер: опт дороже" : "";
         }
 
         void EstimateRoute(OrderDef o, out float dist, out float limit)
@@ -347,7 +356,7 @@ namespace Posht.App
             }
             int stars = late ? 0 : DeliveryPay.Stars(Elapsed, Limit, delivered, units, avg);
             float tip = stars == 3 ? 0.05f + (Progress.Respect >= 10 ? 0.05f : 0f) : 0f;
-            var pay = DeliveryPay.Compute(Distance, units, Order.Transport, Order.Kind, Elapsed, avg, lost, Order.WholesalePrice,
+            var pay = DeliveryPay.Compute(Distance, units, Order.Transport, Order.Kind, Elapsed, avg, lost, WholesaleNow(Order),
                                           Order.Tutorial ? 0.5f : 1f, tip, PriceMultiplier);
             int total = late || delivered == 0 ? 0 : pay.Total;
             int levelBefore = Progress.Level;

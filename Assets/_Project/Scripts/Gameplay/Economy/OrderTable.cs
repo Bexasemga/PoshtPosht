@@ -72,7 +72,7 @@ namespace Posht.Gameplay.Economy
                         Index = 0, Title = "Уровень 1 · Первая доставка", Giver = "Карим-ака", Customer = "Саид-ака",
                         GiverSpot = Spots.Metro, TargetSpot = Spots.SaidStall, Goods = "дыня", GoodsPlural = "дынь", GoodsFew = "дыни",
                         Units = 9, WholesalePrice = MelonWholesale, Kind = OrderKind.Normal, Transport = TransportRef.Cart,
-                        Intro = "Ассалому алейкум, ука! Отвези эти 9 дынь Саид-аке к куполу. Шагом — дыни нежные!",
+                        Intro = "Ассалому алейкум, ука! Отвези эти 9 дынь Саид-аке — он торгует в куполе, в рядах. Шагом — дыни нежные, а внутри тесно!",
                         Thanks = "Молодец, ука! Вот твои деньги. Завтра приходи ещё.",
                     };
                 case 1:

@@ -22,7 +22,9 @@ namespace Posht.App
     {
         static readonly Dictionary<string, Vector3> Nominal = new()
         {
-            [OrderTable.Spots.SaidStall] = new Vector3(2f, 0f, 46f),        // ChorsuGameplayRigBuilder.DeliveryPoint
+            // Саид-ака — в куполе, в проходе между средним и внешним кольцом прилавков (плейтест 15.12: «первое задание
+            // веди внутрь купола»); северный вход r=36, кольца 21.5 и 29 (ChorsuGreyboxBuilder.BuildDome)
+            [OrderTable.Spots.SaidStall] = new Vector3(4f, 0f, 25f),
             [OrderTable.Spots.FruitRows] = new Vector3(56f, 0.15f, 52f),    // проход между рядами 3 и 4, первый сегмент
             [OrderTable.Spots.DonkeyPost] = ChorsuRiding.DonkeyPos,
             [OrderTable.Spots.Textiles] = new Vector3(-56f, 0.15f, -3f),    // ряды тканей, проход у восточного пандуса
