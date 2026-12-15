@@ -258,7 +258,7 @@ MonoBehaviour:
   harnessedAccelerationMultiplier: 1
   slowdownPerKg: 0.006
   minSpeedMultiplier: 0.55
-  pickRadius: 1.1
+  pickRadius: 1.5
   placeRange: 2.2
 --- !u!208 &2566265558074949397
 NavMeshObstacle:

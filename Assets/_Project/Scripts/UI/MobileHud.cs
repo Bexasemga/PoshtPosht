@@ -86,11 +86,16 @@ namespace Posht.UI
         public void SetAction(string text, GameIcon icon, bool blocked)
         {
             text ??= "ДЕЙСТВИЕ";
+            _actionText = text; _actionBlocked = blocked;
+            RefreshKeyPrompt();
             if (!actionButton) return;
             actionButton.SetLabel(text);
             actionButton.SetIcon(icon);
             actionButton.SetDimmed(blocked);
         }
+
+        /// <summary>Метка цели заказа на мини-карте (null — убрать).</summary>
+        public void SetMapTarget(Vector3? world) { if (miniMap) miniMap.SetTarget(world); }
 
         public string ActionLabel => actionButton ? actionButton.Caption : null;
 
@@ -131,19 +136,59 @@ namespace Posht.UI
 
         void Start()
         {
-            bool touch = Application.isMobilePlatform || Touchscreen.current != null;
-            if (keyboardHint) keyboardHint.SetActive(!touch);
+            bool touch = TouchUi.Enabled;
+            // длинная строка клавиш больше не висит поверх купола: её заменило обучение первой минуты (H — показать)
+            if (keyboardHint) keyboardHint.SetActive(false);
+            ApplyTouchUi();
+            TouchUi.Changed += ApplyTouchUi;
             if (toast) toast.text = "";
             if (bubble) bubble.gameObject.SetActive(false);
         }
 
+        Text _keyPrompt;
+        string _actionText = "ДЕЙСТВИЕ";
+        bool _actionBlocked;
+
+        /// <summary>На ПК экранных кнопок нет — контекстное действие подписано у прицела: «[F] ВЗЯТЬ».</summary>
+        void ApplyTouchUi()
+        {
+            bool touch = TouchUi.Enabled;
+            if (controlsRoot) controlsRoot.SetActive(touch);
+            if (!touch && !_keyPrompt)
+            {
+                var go = new GameObject("KeyPrompt", typeof(RectTransform));
+                go.transform.SetParent(transform, false);
+                _keyPrompt = go.AddComponent<Text>();
+                _keyPrompt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                _keyPrompt.fontSize = 34; _keyPrompt.fontStyle = FontStyle.Bold;
+                _keyPrompt.alignment = TextAnchor.MiddleCenter;
+                _keyPrompt.raycastTarget = false;
+                go.AddComponent<Outline>().effectDistance = new Vector2(2, -2);
+                var rt = (RectTransform)go.transform;
+                rt.anchorMin = new Vector2(0.3f, 0.2f); rt.anchorMax = new Vector2(0.7f, 0.27f);
+                rt.offsetMin = rt.offsetMax = Vector2.zero;
+            }
+            if (_keyPrompt) _keyPrompt.gameObject.SetActive(!touch);
+            RefreshKeyPrompt();
+        }
+
+        void RefreshKeyPrompt()
+        {
+            if (!_keyPrompt || !_keyPrompt.gameObject.activeSelf) return;
+            bool none = string.IsNullOrEmpty(_actionText) || _actionText == "ДЕЙСТВИЕ";
+            _keyPrompt.text = none ? "" : $"[F]  {_actionText}";
+            _keyPrompt.color = _actionBlocked ? new Color(1f, 1f, 1f, 0.55f) : new Color(1f, 0.93f, 0.7f);
+        }
+
         void OnDestroy()
         {
+            TouchUi.Changed -= ApplyTouchUi;
             foreach (var s in _subs) s.Dispose();
         }
 
         void Update()
         {
+            TouchUi.Poll();
             var kb = Keyboard.current;
             if (kb != null && kb.f1Key.wasPressedThisFrame && controlsRoot)
                 controlsRoot.SetActive(!controlsRoot.activeSelf);

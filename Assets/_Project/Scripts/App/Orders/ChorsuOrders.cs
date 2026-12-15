@@ -58,6 +58,7 @@ namespace Posht.App
         public Phase State { get; private set; }
         public OrderUi Ui => _ui;
         public Vector3 Target { get; private set; }
+        MobileHud _hud;
         public float Elapsed { get; private set; }
         public float Limit { get; private set; }
         public float Distance { get; private set; }
@@ -84,6 +85,7 @@ namespace Posht.App
             o._events = events;
             o._cart = cart;
             o._cargo = cart.GetComponent<CartCargoZone>();
+            o._hud = hud;
             o._melons = melons;
             o._cartCtl = cartCtl;
             o._playerRb = cartCtl.GetComponent<Rigidbody>();
@@ -185,6 +187,7 @@ namespace Posht.App
                         if (!body.isKinematic) { body.linearVelocity = Vector3.zero; body.angularVelocity = Vector3.zero; }
                     }
                     foreach (var m in _melons) if (m) { if (!m.gameObject.activeSelf) m.gameObject.SetActive(true); m.ResetState(); _cargo.Track(m); }
+                    _cargo.ResetHold();
                     break;
                 case TransportRef.Donkey when _riding && _riding.Donkey:
                     if (ride.Riding == null)
@@ -212,6 +215,7 @@ namespace Posht.App
             Condition = 1f;
             _lastSpeed = 0f;
             ShowBeacon(Target);
+            if (_hud) _hud.SetMapTarget(Target);
             PlaceCustomer(Target, from);
             State = Phase.Active;
             _events?.Publish(new HintMessage($"Заказ принят: {Order.Amount} → {Order.Customer}"));
@@ -359,7 +363,7 @@ namespace Posht.App
             var body = new System.Text.StringBuilder();
             if (stars > 0) body.AppendLine($"{Order.Customer}: «{Order.Thanks}»");
             else body.AppendLine(late ? $"{Order.Customer} не дождался. Попробуй ещё раз." : "Товар не доехал.");
-            body.AppendLine($"Доставлено {delivered} из {units} · состояние {avg * 100f:0}% · время {Clock(Elapsed)} из {Clock(Limit)}");
+            body.AppendLine($"Довёз {delivered} · уронил {units - delivered} · состояние {avg * 100f:0}% · время {Clock(Elapsed)} из {Clock(Limit)}");
             if (total > 0)
             {
                 body.Append($"Оплата: +{PlayerProgress.FormatSum(total)}  (база {Num(pay.Base)} × скорость {pay.KSpeed:0.00} × качество {pay.Q:0.00}");
@@ -472,7 +476,7 @@ namespace Posht.App
         }
 
         void ShowBeacon(Vector3 p) { if (!_beacon) return; _beacon.transform.position = p; _beacon.SetActive(true); }
-        void HideBeacon() { if (_beacon) _beacon.SetActive(false); }
+        void HideBeacon() { if (_beacon) _beacon.SetActive(false); if (_hud) _hud.SetMapTarget(null); }
 
         void AnimateBeacon()
         {

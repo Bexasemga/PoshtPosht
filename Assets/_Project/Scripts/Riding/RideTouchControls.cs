@@ -52,7 +52,7 @@ namespace Posht.Riding
         public void SetButton(Btn b, string label, bool visible = true)
         {
             if (!_buttons.TryGetValue(b, out var x)) return;
-            x.go.SetActive(visible && !_minimal);
+            x.go.SetActive(visible && !_minimal && TouchUi.Enabled);
             if (label == null) return;
             x.btn.SetLabel(label);
             x.btn.SetIcon(IconFor(b, label));
@@ -87,7 +87,7 @@ namespace Posht.Riding
             if (minimal) _carrotRow.gameObject.SetActive(false);
             foreach (var (b, x) in _buttons)
                 x.go.SetActive(!minimal && x.go.activeSelf);
-            if (!minimal && _buttons.TryGetValue(Btn.Camera, out var cam)) cam.go.SetActive(true);
+            if (!minimal && TouchUi.Enabled && _buttons.TryGetValue(Btn.Camera, out var cam)) cam.go.SetActive(true);
         }
 
         public bool Minimal => _minimal;
@@ -109,8 +109,8 @@ namespace Posht.Riding
             bool arrows = _pedals && Feel.Controls.carArrows;
             if (_beatRing) _beatRing.gameObject.SetActive(!_minimal && !_pedals); // такт — только у ишака
             if (_floating) _floating.Floating = Feel.Controls.floatingStick;
-            _stick.SetActive(!_minimal && !arrows);
-            _arrows.SetActive(!_minimal && arrows);
+            _stick.SetActive(!_minimal && !arrows && TouchUi.Enabled);
+            _arrows.SetActive(!_minimal && arrows && TouchUi.Enabled);
         }
 
         /// <summary>Короткая надпись по центру (например «ИДЕАЛЬНО!»), гаснет сама.</summary>

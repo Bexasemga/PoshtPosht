@@ -31,6 +31,30 @@ namespace Posht.UI
 
         public void Init(Transform player) => _player = player;
 
+        RectTransform _target;
+        Vector3 _targetWorld;
+
+        /// <summary>Цель заказа: пульсирующая жёлтая метка (у края круга, если далеко). null — убрать.</summary>
+        public void SetTarget(Vector3? world)
+        {
+            if (world == null) { if (_target) _target.gameObject.SetActive(false); return; }
+            if (!_target)
+            {
+                var go = new GameObject("TargetMarker", typeof(RectTransform), typeof(Image));
+                _target = (RectTransform)go.transform;
+                _target.SetParent(map.transform, false);
+                _target.sizeDelta = new Vector2(26, 26);
+                _target.localEulerAngles = new Vector3(0, 0, 45); // ромб
+                var img = go.GetComponent<Image>();
+                img.color = new Color(1f, 0.82f, 0.15f);
+                img.raycastTarget = false;
+                go.AddComponent<Outline>().effectColor = new Color(0.25f, 0.12f, 0f);
+            }
+            _target.gameObject.SetActive(true);
+            _target.SetAsLastSibling();
+            _targetWorld = world.Value;
+        }
+
         void LateUpdate()
         {
             if (!_player || !map) return;
@@ -53,6 +77,14 @@ namespace Posht.UI
                 if (clamped) off = off.normalized * max;
                 m.icon.anchoredPosition = off;
                 m.icon.localScale = Vector3.one * (clamped ? 0.8f : 1f);
+            }
+            if (_target && _target.gameObject.activeSelf)
+            {
+                var off = (new Vector2(_targetWorld.x, _targetWorld.z) - p) * pxPerMeter;
+                float max = radius - edgeMargin;
+                if (off.magnitude > max) off = off.normalized * max;
+                _target.anchoredPosition = off;
+                _target.localScale = Vector3.one * (1f + 0.18f * Mathf.Sin(Time.unscaledTime * 6f));
             }
         }
     }

@@ -505,12 +505,17 @@ namespace Posht.EditorTools.Generators
             deocc.MinimumDistanceFromTarget = 0.4f;
             var avoid = deocc.AvoidObstacles;
             avoid.Enabled = true;
-            avoid.CameraRadius = 0.25f;
+            avoid.CameraRadius = 0.4f; // 0.25 — у стены купола край кадра заходил в стену (плейтест 15.12)
             avoid.Strategy = CinemachineDeoccluder.ObstacleAvoidance.ResolutionStrategy.PullCameraForward;
             avoid.Damping = 0.3f;
             avoid.DampingWhenOccluded = 0f;
             avoid.SmoothingTime = 0f;
             deocc.AvoidObstacles = avoid;
+
+            // Деколлайдер: сама камера не остаётся внутри стены, даже когда игрок виден (вдоль барабана купола)
+            var decol = go.AddComponent<CinemachineDecollider>();
+            decol.CameraRadius = 0.4f;
+            var dc = decol.Decollision; dc.Enabled = true; dc.ObstacleLayers = 1 << ProjectLayers.Environment; dc.Damping = 0.2f; dc.UseFollowTarget.Enabled = true; dc.UseFollowTarget.YOffset = 1.2f; decol.Decollision = dc;
 
             go.AddComponent<PlayerCameraController>();
 

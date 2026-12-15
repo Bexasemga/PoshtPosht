@@ -91,8 +91,10 @@ namespace Posht.EditorTools.Generators
                 var dir = Dir(a);
                 var right = Quaternion.Euler(0, a, 0) * Vector3.right;
                 var c = dir * (DomeRadius + 1.0f);
-                Box(g, $"Portal_{a:0}_L", c - right * 5.25f + Vector3.up * 6.5f, new Vector3(2.5f, 13f, 3f), _p.WallAccent, a);
-                Box(g, $"Portal_{a:0}_R", c + right * 5.25f + Vector3.up * 6.5f, new Vector3(2.5f, 13f, 3f), _p.WallAccent, a);
+                Box(g, $"Portal_{a:0}_L", c - right * 5.25f + Vector3.up * 6.5f, new Vector3(2.5f, 13f, 3f), _p.WallAccent, a, collider: false);
+                Box(g, $"Portal_{a:0}_R", c + right * 5.25f + Vector3.up * 6.5f, new Vector3(2.5f, 13f, 3f), _p.WallAccent, a, collider: false);
+                RoundedPillarCollider(g, $"Portal_{a:0}_L_Col", c - right * 5.25f, new Vector2(2.5f, 3f), 13f, a);
+                RoundedPillarCollider(g, $"Portal_{a:0}_R_Col", c + right * 5.25f, new Vector2(2.5f, 3f), 13f, a);
                 Box(g, $"Portal_{a:0}_Top", c + Vector3.up * 11.5f, new Vector3(13f, 3f, 3f), _p.WallAccent, a);
             }
 
@@ -240,6 +242,10 @@ namespace Posht.EditorTools.Generators
             // Две полосы бордюра на пути от метро к куполу — тест M2 «6 дынь через 2 бордюра»
             Box(g, "TutorialCurb_1", new Vector3(18, CurbHeight / 2, 80), new Vector3(16, CurbHeight, 0.4f), _p.Paving);
             Box(g, "TutorialCurb_2", new Vector3(14, CurbHeight / 2, 62), new Vector3(16, CurbHeight, 0.4f), _p.Paving);
+            // Заезды на пути метро → купол (плейтест 15.12: тачка застревала на длинном бордюре). Сам бордюр остаётся —
+            // перекатить его можно и без пандуса, это проверка аккуратности; пандус — путь для новичка.
+            CurbRamp(g, "TutorialCurb_1_Ramp", new Vector3(21.5f, 0, 80), 3.5f);
+            CurbRamp(g, "TutorialCurb_2_Ramp", new Vector3(17.5f, 0, 62), 3.5f);
 
             // Узкий проход (1.6 м) между лавками у рядов тканей
             Box(g, "Alley_Shop_W", new Vector3(-44.8f, 3, -50), new Vector3(8, 6, 20), _p.Wall);
@@ -387,6 +393,37 @@ namespace Posht.EditorTools.Generators
         }
 
         /// <summary>Пандус от точки у земли (foot) к верхней точке (top) на высоте rise.</summary>
+        /// <summary>
+        /// Коллайдер пилона со скруглёнными углами (2 бокса + 4 вертикальные капсулы): об острый угол бокса капсула
+        /// игрока цеплялась и «залипала» у колонн входа (плейтест 15.12). Отдельный объект без масштаба — капсулы
+        /// не искажаются.
+        /// </summary>
+        void RoundedPillarCollider(Transform g, string name, Vector3 basePos, Vector2 size, float height, float yaw)
+        {
+            const float r = 0.35f;
+            var go = new GameObject(name) { layer = ProjectLayers.Environment };
+            go.transform.SetParent(g, false);
+            go.transform.SetPositionAndRotation(basePos, Quaternion.Euler(0, yaw, 0));
+            var b1 = go.AddComponent<BoxCollider>(); b1.center = Vector3.up * height / 2; b1.size = new Vector3(size.x - 2 * r, height, size.y);
+            var b2 = go.AddComponent<BoxCollider>(); b2.center = Vector3.up * height / 2; b2.size = new Vector3(size.x, height, size.y - 2 * r);
+            foreach (var sx in new[] { -1f, 1f })
+            foreach (var sz in new[] { -1f, 1f })
+            {
+                var cap = go.AddComponent<CapsuleCollider>();
+                cap.direction = 1; cap.radius = r; cap.height = height;
+                cap.center = new Vector3(sx * (size.x / 2 - r), height / 2, sz * (size.y / 2 - r));
+            }
+            MakeStatic(go);
+        }
+
+        /// <summary>Заезд через бордюр (толщина 0.4 по Z): пологие клинья с обеих сторон.</summary>
+        void CurbRamp(Transform g, string name, Vector3 at, float width)
+        {
+            const float run = 1.2f;
+            Ramp(g, name + "_S", at + Vector3.back * (0.2f + run), at + Vector3.back * 0.2f, CurbHeight, width, _p.Paving);
+            Ramp(g, name + "_N", at + Vector3.forward * (0.2f + run), at + Vector3.forward * 0.2f, CurbHeight, width, _p.Paving);
+        }
+
         void Ramp(Transform g, string name, Vector3 foot, Vector3 top, float rise, float width, Material mat)
         {
             const float thickness = 0.3f;

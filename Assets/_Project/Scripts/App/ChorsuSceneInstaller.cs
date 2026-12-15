@@ -145,6 +145,7 @@ namespace Posht.App
             Traffic = StreetTraffic.Install(events);
             Orders = ChorsuOrders.Install(events, cart, initialCargo, cartController, Riding, npcDirector, hud);
             if (Orders) Haggle = OrderHaggle.Install(Orders);
+            FirstMinuteTutorial.Install(events, hud, playerMotor.transform, Orders);
             Crowd = CrowdLines.Install(events, hud);
             Smash = MelonSmash.Install(events, hud);
             foreach (var item in initialCargo) if (item && item.itemId == "melon") item.smashSpeed = 4.5f;
