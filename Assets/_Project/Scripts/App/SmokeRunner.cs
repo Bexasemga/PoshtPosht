@@ -314,6 +314,33 @@ namespace Posht.App
                 yield return null; yield return null;
                 Log($"вид: {file}, кадр {(mn > 0 ? ms / mn : 0):0.0} мс");
             }
+            // текстуры (этап 6): палатка «Сюзане» и дыня крупно — ищем ближайшие к старту, ракурс в их осях (фасад +z)
+            var tex = new List<(string file, Vector3 pos, Vector3 look)>();
+            var stall = FindObjectsByType<LODGroup>(FindObjectsSortMode.None)
+                .Where(g => g.name.StartsWith("SM_Stall_Suzani"))
+                .OrderBy(g => (g.transform.position - pos0).sqrMagnitude).FirstOrDefault();
+            if (stall)
+            {
+                var t = stall.transform;
+                tex.Add(("smoke_scene_tex_suzani.png", t.TransformPoint(new Vector3(0.9f, 1.65f, 3.4f)), t.TransformPoint(new Vector3(0f, 1.3f, -0.4f))));
+                tex.Add(("smoke_scene_tex_suzani_close.png", t.TransformPoint(new Vector3(0.5f, 1.35f, 1.5f)), t.TransformPoint(new Vector3(-0.2f, 1.1f, -0.9f))));
+            }
+            else Log("вид текстур: палатка «Сюзане» не найдена");
+            var melon = FindObjectsByType<MeshFilter>(FindObjectsSortMode.None)
+                .Where(m => m.sharedMesh && m.sharedMesh.name.StartsWith("SM_Melon_V"))
+                .OrderBy(m => (m.transform.position - pos0).sqrMagnitude).FirstOrDefault();
+            if (melon)
+            {
+                var p = melon.GetComponent<Renderer>().bounds.center;
+                tex.Add(("smoke_scene_tex_melon.png", p + new Vector3(0.35f, 0.25f, 0.35f), p));
+            }
+            foreach (var (file, pos, look) in tex)
+            {
+                for (int f = 0; f < 45; f++) { cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(look - pos)); yield return null; }
+                ScreenCapture.CaptureScreenshot(Path.Combine(Application.persistentDataPath, file));
+                yield return null; yield return null;
+                Log($"вид: {file}");
+            }
             // закат: те же места в 19:25 (низкое тёплое солнце, длинные тени)
             var day = atm ? atm.GetComponent<DayCycle>() : null;
             if (day)

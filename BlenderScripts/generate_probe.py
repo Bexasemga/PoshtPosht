@@ -39,7 +39,8 @@ def build_melon_tex(col, variant=0, lod=0):
     """Дыня с кожурой-текстурой: V0 — «гуляби» (оранжево-жёлтая, частая сетка), V1 — «торпеда» (бледная,
     крупная светлая сетка). Гладкий силуэт, 10 долек, лёгкие бугры. LOD0 ≈1.5k, LOD1 ≈300, LOD2 ≈120 треугольников."""
     segs, rings = (36, 16, 10)[lod], (22, 10, 6)[lod]
-    R, Lz = 0.118 / 1.03, 0.16
+    # гуляби — почти шар, торпеда — длиннее, но с тупыми концами (не «лимон»)
+    R, Lz, ex = 0.118 / 1.03, (0.132, 0.17)[variant % 2], (0.78, 0.7)[variant % 2]
     rnd = random.Random(300 + variant)
     ph = rnd.uniform(0, 6.28)
     sl = slice_of("Goods", ("MelonGulyabi", "MelonTorpedo")[variant % 2])
@@ -52,7 +53,7 @@ def build_melon_tex(col, variant=0, lod=0):
         z = -Lz * math.cos(math.pi * t)
         rib = 1 + 0.03 * math.cos(10 * a) * min(1.0, s * 2.5)
         bump = 1 + 0.012 * math.sin(3 * a + ph) * math.sin(2 * math.pi * t * 1.5 + ph)
-        r = R * (s ** 0.92) * rib * bump
+        r = R * (s ** ex) * rib * bump
         return (r * math.cos(a), r * math.sin(a), z)
     idx = [[tb.vert(pos(i, j)) for j in range(rings + 1)] for i in range(segs + 1)]
     # обход наружу: проверяем по ячейке на экваторе

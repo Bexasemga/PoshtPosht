@@ -241,7 +241,7 @@ def ikat(n, seed, pal, cols=3, rows=2):
     cx = x * cols + 0.5 * (row % 2)
     col_i = np.floor(cx)
     fx = cx - col_i - 0.5
-    d = np.abs(fx) / 0.44 + np.abs(fy) / 0.47
+    d = np.abs(fx) / 0.48 + np.abs(fy) / 0.5
     alt = ((col_i + row) % 2)[..., None]  # соседние столбцы меняют пары цветов
     cA = np.where(alt > 0, A, B)
     cB = np.where(alt > 0, B, A)
@@ -262,8 +262,10 @@ def ikat(n, seed, pal, cols=3, rows=2):
     weave, wh = _weave(n, seed + 3)
     tone = 0.93 + 0.1 * fbm(n, 3, 2, seed + 4)
     img = img * (weave * tone)[..., None]
+    lum = img.mean(-1, keepdims=True)
+    img = lum + (img - lum) * 1.2  # атлас насыщенный, не «застиранный»
     # атлас — шёлк: блеск сильнее, переливы по основе
-    sm = 0.52 + 0.12 * vnoise(n, 40, 2, seed + 5)
+    sm = 0.4 + 0.1 * vnoise(n, 40, 2, seed + 5)
     h = wh * 0.25
     return Tex(np.clip(img, 0, 1), h, sm, bump=2.0)
 
@@ -421,7 +423,7 @@ def build_slices(group, n=SLICE):
     if group == "Wood":
         return [wood_pine(n, 1), wood_dark(n, 2), wood_paint(n, 3, "#4E7A45"), wood_paint(n, 4, "#3E7FA6")]
     if group == "Cloth":
-        return [ikat(n, 21, ("#F1E4CB", "#D8457E", "#1E9BA0", "#E7B83B", "#5B2A6E")),
+        return [ikat(n, 21, ("#17808A", "#D8336F", "#F0B52A", "#F3E7CF", "#4A1F63")),
                 ikat(n, 22, ("#B8282E", "#F3E7CF", "#24479A", "#E8BE45", "#1D1A33")),
                 ikat(n, 23, ("#5E2F80", "#E7B83B", "#22A3A1", "#F3E7CF", "#C23A5C")),
                 suzani(n, 31, "#EEE3CC", "#B82C2C", "#6E1A26", "#D9A13C", "#5E7044"),
