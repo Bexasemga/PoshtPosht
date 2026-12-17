@@ -93,6 +93,7 @@ namespace Posht.EditorTools.Art
                 n++;
             }
             if (root.atlas != null && root.atlas.cell > 0) { BuildAtlas(root, shader); n++; }
+            n += TexturedMaterials.Build(); // этап 6: M_TEX_<группа> (текстурные массивы)
             AssetDatabase.SaveAssets();
             Debug.Log($"[Palette] Материалов палитры: {n}");
             return n;

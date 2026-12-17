@@ -1,0 +1,107 @@
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+
+namespace Posht.EditorTools.Art
+{
+    /// <summary>
+    /// Этап 6 (текстуры): материалы текстурных групп. Blender (posht_tex.py) пишет PNG-строки слоёв
+    /// Art/Textures/Tex/T_TEX_&lt;группа&gt;_{A,N,M}.png и даёт граням материал "TEX_&lt;группа&gt;";
+    /// при импорте FBX он подменяется на общий M_TEX_&lt;группа&gt; (шейдер Posht/Textured, 1 draw call на группу).
+    /// Материалы лежат в папке палитры — так BuildAndFixModels не считает их «чужими».
+    /// </summary>
+    public static class TexturedMaterials
+    {
+        public const string TexRoot = "Assets/_Project/Art/Textures/Tex/";
+        public static readonly string[] Groups = { "Wood", "Cloth", "Goods" };
+
+        public static string PathFor(string group) => $"{PaletteMaterials.Folder}/M_TEX_{group}.mat";
+        static string ArrayPath(string group, string suffix) => $"{TexRoot}T_TEX_{group}_{suffix}.png";
+
+        [MenuItem("Tools/Posht/Art/Build Textured Materials")]
+        public static int Build()
+        {
+            var shader = Shader.Find("Posht/Textured");
+            if (!shader) { Debug.LogError("[Tex] нет шейдера Posht/Textured"); return 0; }
+            int n = 0;
+            foreach (var g in Groups)
+            {
+                if (!File.Exists(ArrayPath(g, "A"))) continue; // группа ещё не нарисована
+                var a = AssetDatabase.LoadAssetAtPath<Texture2DArray>(ArrayPath(g, "A"));
+                var nm = AssetDatabase.LoadAssetAtPath<Texture2DArray>(ArrayPath(g, "N"));
+                var mk = AssetDatabase.LoadAssetAtPath<Texture2DArray>(ArrayPath(g, "M"));
+                if (!a || !nm || !mk)
+                {
+                    Debug.LogError($"[Tex] {g}: PNG не импортированы как Texture2DArray (TexArrayPostprocessor)");
+                    continue;
+                }
+                string path = PathFor(g);
+                var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+                bool created = m == null;
+                if (created) m = new Material(shader);
+                else if (m.shader != shader) m.shader = shader;
+                m.SetTexture("_AlbedoArr", a);
+                m.SetTexture("_NormalArr", nm);
+                m.SetTexture("_MaskArr", mk);
+                m.SetColor("_BaseColor", Color.white);
+                m.SetTextureScale("_BaseMap", Vector2.one);
+                m.SetTextureOffset("_BaseMap", Vector2.zero);
+                m.SetFloat("_BumpScale", g == "Cloth" ? 0.8f : 1f);
+                m.SetFloat("_Smoothness", 1f);
+                m.SetFloat("_OcclusionStrength", 1f);
+                m.enableInstancing = true;
+                if (created) AssetDatabase.CreateAsset(m, path);
+                else EditorUtility.SetDirty(m);
+                n++;
+            }
+            if (n > 0) Debug.Log($"[Tex] текстурных материалов: {n}");
+            return n;
+        }
+    }
+
+    /// <summary>
+    /// PNG-строки слоёв (Art/Textures/Tex/T_TEX_*_{A,N,M}.png) -> Texture2DArray: слои квадратные, в одну строку,
+    /// столбцов = ширина / высота. Цвет — sRGB, нормали и маска — линейные. Нормали — обычная текстура
+    /// (раскодирует шейдер: xyz*2-1), чтобы не зависеть от поддержки normal map у массивов.
+    /// </summary>
+    public class TexArrayPostprocessor : AssetPostprocessor
+    {
+        void OnPreprocessTexture()
+        {
+            if (!assetPath.StartsWith(TexturedMaterials.TexRoot) || !assetPath.EndsWith(".png")) return;
+            var ti = (TextureImporter)assetImporter;
+            if (!PngSize(assetPath, out int w, out int h) || h <= 0) return;
+            var s = new TextureImporterSettings();
+            ti.ReadTextureSettings(s);
+            s.textureType = TextureImporterType.Default;
+            s.textureShape = TextureImporterShape.Texture2DArray;
+            s.flipbookColumns = Mathf.Max(1, w / h);
+            s.flipbookRows = 1;
+            s.sRGBTexture = assetPath.EndsWith("_A.png");
+            s.alphaSource = TextureImporterAlphaSource.None;
+            s.mipmapEnabled = true;
+            s.wrapMode = TextureWrapMode.Repeat;
+            s.filterMode = FilterMode.Trilinear;
+            s.aniso = 4;
+            ti.SetTextureSettings(s);
+            ti.maxTextureSize = 16384;
+            ti.textureCompression = TextureImporterCompression.Compressed;
+        }
+
+        /// <summary>Ширина и высота из заголовка PNG (IHDR) — размер нужен до импорта.</summary>
+        static bool PngSize(string path, out int w, out int h)
+        {
+            w = h = 0;
+            try
+            {
+                using var f = File.OpenRead(path);
+                var b = new byte[24];
+                if (f.Read(b, 0, 24) < 24) return false;
+                w = (b[16] << 24) | (b[17] << 16) | (b[18] << 8) | b[19];
+                h = (b[20] << 24) | (b[21] << 16) | (b[22] << 8) | b[23];
+                return true;
+            }
+            catch (IOException) { return false; }
+        }
+    }
+}

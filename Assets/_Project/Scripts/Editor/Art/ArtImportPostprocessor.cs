@@ -82,6 +82,12 @@ namespace Posht.EditorTools.Art
         {
             if (!IsOurs || material == null) return null;
             string name = material.name;
+            if (name.StartsWith("TEX_"))
+            {
+                var tex = AssetDatabase.LoadAssetAtPath<Material>(TexturedMaterials.PathFor(name.Substring(4)));
+                if (tex == null) Debug.LogWarning($"[ArtImport] {assetPath}: нет {name} — запустите Build Palette Materials (текстуры в Art/Textures/Tex)");
+                return tex;
+            }
             if (!name.StartsWith("PAL_")) return null;
             var shared = AssetDatabase.LoadAssetAtPath<Material>(PaletteMaterials.PathFor(name.Substring(4)));
             if (shared == null) Debug.LogWarning($"[ArtImport] {assetPath}: нет материала палитры для {name} — запустите Build Palette Materials");

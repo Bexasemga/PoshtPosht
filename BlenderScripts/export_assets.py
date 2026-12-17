@@ -168,8 +168,15 @@ def market():
         print("TRIS_V2", n, *t)
 
 
+def probe():
+    """Этап 6, проба текстур: запечь T_TEX_* и перезаписать дыни, ящики, палатку «Сюзане» (после market!)."""
+    import generate_probe as PR
+    PR.bake_all()
+    PR.export_probe(export)
+
+
 if __name__ == "__main__":
-    steps = (palette_json, axis_test, products, cart, stalls, characters, anims, chorsu, market)
+    steps = (palette_json, axis_test, products, cart, stalls, characters, anims, chorsu, market, probe)
     only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []  # напр.: -- palette_json chorsu
     for step in steps:
         if not only or step.__name__ in only:

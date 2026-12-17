@@ -496,17 +496,25 @@ def palettize(objects):
             continue
         me = ob.data
         done.add(me.name)
-        keys = [(m.name[4:] if m and m.name.startswith("PAL_") else None) for m in me.materials]
+        keys = [(m.name[4:] if m and m.name.startswith("PAL_") else
+                 (m.name if m and m.name.startswith("TEX_") else None)) for m in me.materials]
         if not keys or all(k == ATLAS_KEY for k in keys):
             continue
-        # новый список материалов: [Atlas, отдельные (эмиссия)...]
-        slots = ["Atlas"] + sorted({k for k in keys if k in ATLAS_SEPARATE})
+        # текстурные грани (TEX_*, этап 6) сохраняют свои UV — палитра пишет только в клетки остальных граней
+        tex_keys = sorted({k for k in keys if k and k.startswith("TEX_")})
+        src = None
+        if tex_keys and me.uv_layers:
+            src = [tuple(d.uv) for d in me.uv_layers[0].data]
+        # новый список материалов: [Atlas, отдельные (эмиссия)..., текстурные...]
+        slots = ["Atlas"] + sorted({k for k in keys if k in ATLAS_SEPARATE}) + tex_keys
         while me.uv_layers:
             me.uv_layers.remove(me.uv_layers[0])
-        uv = me.uv_layers.new(name="PaletteUV")
+        uv = me.uv_layers.new(name="UVMap" if tex_keys else "PaletteUV")
         remap = []
         for k in keys:
-            if k in ATLAS_SEPARATE:
+            if k in tex_keys:
+                remap.append((slots.index(k), None))
+            elif k in ATLAS_SEPARATE:
                 remap.append((slots.index(k), (0.5, 0.5)))
             elif k in PALETTE:
                 remap.append((0, atlas_uv(k)))
@@ -515,15 +523,16 @@ def palettize(objects):
                 print(f"[palettize] {me.name}: материал вне палитры {k} -> Sand")
         new_idx = []
         for poly in me.polygons:
-            idx, (u, v) = remap[min(poly.material_index, len(remap) - 1)]
+            idx, cell = remap[min(poly.material_index, len(remap) - 1)]
             new_idx.append(idx)
             for li in poly.loop_indices:
-                uv.data[li].uv = (u, v)
+                uv.data[li].uv = src[li] if cell is None else cell
         # индексы — ПОСЛЕ пересборки слотов: materials.clear() в Blender 5 обнуляет material_index граней
         # (из-за этого окна WindowLit и другие светящиеся слоты молча уходили в атлас и не горели ночью)
+        tex_mats = {k: bpy.data.materials[k] for k in tex_keys}
         me.materials.clear()
         for k in slots:
-            me.materials.append(atlas if k == "Atlas" else mat(k))
+            me.materials.append(atlas if k == "Atlas" else (tex_mats[k] if k in tex_mats else mat(k)))
         for poly, idx in zip(me.polygons, new_idx):
             poly.material_index = idx
         # без неиспользуемых слотов (меш без «обычных» цветов) Unity не делает лишний submesh
