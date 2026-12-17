@@ -163,6 +163,9 @@ BUILDERS = {
 # Товары этапа 3 (generate_goods.py) — та же сигнатура build(col, variant, lod)
 from generate_goods import NEW_BUILDERS  # noqa: E402
 BUILDERS.update(NEW_BUILDERS)
+# Этап 6 (17.12): текстурные модели (UV + TEX_Goods / TEX_Cloth) поверх палитровых; старые build_* остаются для рендера «до»
+from generate_goods_tex import TEX_BUILDERS  # noqa: E402
+BUILDERS.update(TEX_BUILDERS)
 
 
 def build_all(col):

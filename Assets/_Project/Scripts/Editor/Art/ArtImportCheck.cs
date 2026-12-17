@@ -36,7 +36,7 @@ namespace Posht.EditorTools.Art
             AssetDatabase.ImportAsset(Models, ImportAssetOptions.ImportRecursive | ImportAssetOptions.ForceUpdate);
 
             CheckAxis();
-            CheckSize("Products/SM_Melon_V0.fbx", new Vector3(0.24f, 0.24f, 0.36f), 0.05f);
+            CheckSize("Products/SM_Melon_V0.fbx", new Vector3(0.24f, 0.24f, 0.30f), 0.05f); // круглая «гуляби» (этап 6)
             CheckSize("Products/SM_Watermelon_V0.fbx", new Vector3(0.3f, 0.3f, 0.37f), 0.05f);
             CheckSize("Products/SM_Pomegranate_V0.fbx", new Vector3(0.095f, 0.11f, 0.095f), 0.03f);
             CheckSize("Cart/SM_Cart_Wheel.fbx", new Vector3(0.1f, 0.5f, 0.5f), 0.03f);

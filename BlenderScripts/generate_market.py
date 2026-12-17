@@ -22,6 +22,7 @@ from mathutils import Matrix, Vector  # noqa: E402
 import generate_products as P  # noqa: E402
 import posht_lib as L  # noqa: E402
 from generate_chorsu import MB, UP  # noqa: E402
+from posht_tex import TB, enc, slice_of  # noqa: E402
 
 TABLE_H, DEPTH = 0.9, 1.1
 
@@ -34,6 +35,26 @@ GOODS = {
     "Almond": (0.012, ["Almond"]), "Date": (0.016, ["Date"]), "Kurt": (0.018, ["Kurt"]),
     "SpiceRed": (0.004, ["SpiceRed"]), "SpiceYellow": (0.004, ["SpiceYellow"]), "Zira": (0.004, ["Zira"]),
 }
+
+
+# Этап 6: горки товара — текстура-«россыпь» (слой Goods, тайл в метрах ≈ клеток × диаметр плода), UV — проекция сверху.
+# Ключ — товар; для винограда слой выбирается по цвету (ключ палитры горки).
+PILE = {
+    "Tomato": ("PileTomato", 0.5), "Apple": ("PileApple", 0.53), "Pomegranate": ("PilePomegranate", 0.56),
+    "Grapes": ("PileGrapes", 0.45), "GrapeDark": ("PileGrapesDark", 0.45), "Cucumber": ("PileCucumber", 0.6),
+    "Pepper": ("PilePepper", 0.56), "Melon": ("PileMelon", 0.72), "Watermelon": ("PileWatermelon", 0.9),
+    "Kuraga": ("PileKuraga", 0.42), "Raisin": ("PileRaisin", 0.42), "Walnut": ("PileWalnut", 0.32),
+    "Almond": ("PileAlmond", 0.3), "Date": ("PileDate", 0.3), "Kurt": ("PileKurt", 0.36),
+    "SpiceRed": ("SpiceRed", 0.3), "SpiceYellow": ("SpiceYellow", 0.3), "Zira": ("Zira", 0.2),
+}
+
+
+def pile_of(goods, key=None):
+    """(слой, тайл м) для горки товара или None (палитра)."""
+    if key == "GrapeDark":
+        goods = "GrapeDark"
+    p = PILE.get(goods)
+    return (slice_of("Goods", p[0]), p[1] * 0.75) if p else None  # ×0.75: проекция сверху растягивает на склонах
 
 
 @dataclass
@@ -79,6 +100,19 @@ class Stall:
     def __init__(self):
         self.m = MB()
         self.keys = list(BASE_KEYS)
+        self.tb = TB()  # текстурные грани (горки-«россыпи»), приклеиваются к прилавку в конце
+
+    def finish_tex(self, name, col):
+        """Текстурные грани отдельным объектом (для join) или []."""
+        return [self.tb.finish(name + "_tex", col, smooth_angle=60)] if self.tb.faces else []
+
+    def mound_face(self, pts, key, out, pile, uvo=(0.0, 0.0)):
+        """Грань горки: с pile — текстура (проекция сверху, тайл pile[1] м), иначе цвет палитры key."""
+        if pile:
+            sl, tile = pile
+            self.tb.face(pts, "TEX_Goods", [enc(p.x / tile + uvo[0], p.z / tile + uvo[1], sl) for p in pts], out=out)
+        else:
+            self.m.face(pts, self.k(key), out=out)
 
     def k(self, key):
         if key not in self.keys:
@@ -103,7 +137,7 @@ def tilt(deg):
 
 
 # ===================================================================== холмы товара
-def mound_rect(st, base, R, w, d, h, key, radius, rnd, nx=None, nz=None):
+def mound_rect(st, base, R, w, d, h, key, radius, rnd, nx=None, nz=None, pile=None):
     """Бугристая груда в прямоугольнике w×d (локально над base по R). Высота h в центре."""
     nx = nx or max(3, min(10, int(w / max(radius * 1.8, 0.05))))
     nz = nz or max(3, min(8, int(d / max(radius * 1.8, 0.05))))
@@ -118,12 +152,13 @@ def mound_rect(st, base, R, w, d, h, key, radius, rnd, nx=None, nz=None):
             y = 0.0 if edge else h * dome + bump
             pts[i, j] = base + R @ Vector((u * w / 2, max(0.0, y), v * d / 2))
     up = R @ UP
+    uvo = ((base.x * 1.7) % 1.0, (base.z * 2.3 + base.y) % 1.0)  # соседние горки — разные куски тайла
     for i in range(nx):
         for j in range(nz):
-            st.m.face([pts[i, j], pts[i + 1, j], pts[i + 1, j + 1], pts[i, j + 1]], st.k(key), out=up)
+            st.mound_face([pts[i, j], pts[i + 1, j], pts[i + 1, j + 1], pts[i, j + 1]], key, up, pile, uvo)
 
 
-def mound_round(st, base, r, h, key, radius, rnd, segs=10, rings=3):
+def mound_round(st, base, r, h, key, radius, rnd, segs=10, rings=3, pile=None):
     """Круглая горка (корзина, мешок, миска)."""
     grid = []
     for j in range(rings + 1):
@@ -135,11 +170,12 @@ def mound_round(st, base, r, h, key, radius, rnd, segs=10, rings=3):
             jit = rnd.uniform(-0.3, 0.3) * radius if 0 < j < rings else 0
             row.append(Vector(base) + Vector((rr * math.cos(a), y + jit, rr * math.sin(a))))
         grid.append(row)
+    uvo = ((base[0] * 1.7) % 1.0, (base[2] * 2.3 + base[1]) % 1.0)
     for j in range(rings):
         for i in range(segs):
             k = (i + 1) % segs
             q = [grid[j][i], grid[j][k], grid[j + 1][k], grid[j + 1][i]] if j < rings - 1 else [grid[j][i], grid[j][k], grid[j + 1][0]]
-            st.m.face(q, st.k(key), out=(0, 1, 0))
+            st.mound_face(q, key, (0, 1, 0), pile, uvo)
 
 
 # ===================================================================== выкладки
@@ -190,7 +226,8 @@ def display(st, col, kind, goods, c, w, d, rnd, lod, tilt_deg=12):
         crate(st, c, (w, h, d), R, wood=rnd.choice(["WoodLight", "WoodMid", "CrateGreen"]), lod=min(lod, 1))
         mh = h * 0.55 + rad * 1.2
         if lod < 2:
-            mound_rect(st, c + R @ Vector((0, h * 0.45, 0)), R, w - 0.04, d - 0.04, mh, key, rad, rnd)
+            mound_rect(st, c + R @ Vector((0, h * 0.45, 0)), R, w - 0.04, d - 0.04, mh, key, rad, rnd,
+                       pile=pile_of(goods, key))
         if lod == 0 and rad < 0.1:
             objs += items_on(col, goods, c + R @ Vector((0, h * 0.45, 0)), R, (w, d), 8, rnd,
                              lambda u, v: mh * max(0.0, 1 - 0.55 * u * u - 0.55 * v * v) + rad * 0.6)
@@ -205,7 +242,8 @@ def display(st, col, kind, goods, c, w, d, rnd, lod, tilt_deg=12):
             st.obox(c + R @ Vector((s * (w / 2 - 0.01), 0.05, 0)), (0.02, 0.06, d), "WoodDark", R)
         if lod < 2:
             mh = 0.07 + rad * 2
-            mound_rect(st, c + R @ Vector((0, 0.04, 0)), R, w - 0.05, d - 0.05, mh, key, max(rad, 0.012), rnd, nx=5, nz=4)
+            mound_rect(st, c + R @ Vector((0, 0.04, 0)), R, w - 0.05, d - 0.05, mh, key, max(rad, 0.012), rnd, nx=5, nz=4,
+                       pile=pile_of(goods, key))
             if lod == 0:
                 objs += items_on(col, goods, c + R @ Vector((0, 0.04, 0)), R, (w, d), 6, rnd,
                                  lambda u, v: mh * max(0.0, 1 - 0.55 * u * u - 0.55 * v * v) + rad, lod=0 if rad < 0.02 else 1)
@@ -213,7 +251,7 @@ def display(st, col, kind, goods, c, w, d, rnd, lod, tilt_deg=12):
         rr = min(w, d) * 0.42
         segs = (10, 8, 6)[lod]
         st.m.cyl(c, rr, 0.03, segs, st.k("Gold"), top_radius=rr * 1.12)
-        mound_round(st, c + UP * 0.03, rr, rr * 0.95, key, 0.004, rnd, segs=segs, rings=2)
+        mound_round(st, c + UP * 0.03, rr, rr * 0.95, key, 0.004, rnd, segs=segs, rings=2, pile=pile_of(goods, key))
     elif kind == "stack":  # стопки лепёшек
         n_st = 2 if w > 0.5 else 1
         for s in range(n_st):
@@ -248,7 +286,7 @@ def display(st, col, kind, goods, c, w, d, rnd, lod, tilt_deg=12):
         r, h = min(w, d) * 0.42, 0.42
         st.m.cyl(c, r * 0.9, h, segs, st.k("Burlap"), top_radius=r)
         st.m.cyl(c + UP * h, r * 1.08, 0.05, segs, st.k("Burlap"))
-        mound_round(st, c + UP * (h + 0.03), r, 0.08, key, rad, rnd, segs=segs, rings=2)
+        mound_round(st, c + UP * (h + 0.03), r, 0.08, key, rad, rnd, segs=segs, rings=2, pile=pile_of(goods, key))
         if lod == 0:
             objs += items_on(col, goods, c + UP * (h + 0.03), Matrix.Identity(3), (r * 1.2, r * 1.2), 4, rnd,
                              lambda u, v: 0.06, lod=1)
@@ -279,7 +317,7 @@ def display(st, col, kind, goods, c, w, d, rnd, lod, tilt_deg=12):
             else:
                 st.m.cyl(c + UP * (h - 0.02), r * 0.9, 0.08, segs, st.k("NonCrust"))
         else:
-            mound_round(st, c + UP * (h - 0.03), r * 0.95, 0.09, key, rad, rnd, segs=segs, rings=2)
+            mound_round(st, c + UP * (h - 0.03), r * 0.95, 0.09, key, rad, rnd, segs=segs, rings=2, pile=pile_of(goods, key))
             if lod == 0:
                 objs += items_on(col, goods, c + UP * (h - 0.03), Matrix.Identity(3), (r * 1.2, r * 1.2), 4, rnd,
                                  lambda u, v: 0.07, lod=1)
@@ -321,7 +359,7 @@ def build_stall(col, t: StallType, width=2.2, lod=0):
                 bc = Vector((x, y, back_z + 0.12))
                 st.m.cyl(bc, 0.08, 0.05, 8, st.k("Gold" if i % 2 else "Turquoise"), top_radius=0.1)
                 rad, cols = GOODS.get(g, (0.02, ["Burlap"]))
-                mound_round(st, bc + UP * 0.05, 0.09, 0.06, cols[0], rad, rnd, segs=8, rings=2)
+                mound_round(st, bc + UP * 0.05, 0.09, 0.06, cols[0], rad, rnd, segs=8, rings=2, pile=pile_of(g, cols[0]))
     # --- выкладки на столе
     n_top = 3 if W < 2.6 else 4
     if t.top[0][0] in ("tray", "cone"):
@@ -375,6 +413,7 @@ def build_stall(col, t: StallType, width=2.2, lod=0):
 
     name = f"SM_Stall_{t.name}_W{int(round(W * 10))}_LOD{lod}"
     body = st.m.finish(name, col, st.keys)
+    objs += st.finish_tex(name, col)
     if objs:
         body = join([body] + objs, name)
     return body
@@ -404,7 +443,7 @@ def build_prop(col, kind, lod=0):
             R = Matrix.Rotation(math.radians(rnd.uniform(-6, 6)), 3, "Y")
             crate(st, (x, y, z), (0.58, 0.3, 0.42), R, wood=["WoodLight", "CrateGreen", "WoodMid"][i], lod=min(lod, 1))
             if i == 2 and lod < 2:
-                mound_rect(st, Vector((x, y + 0.14, z)), R, 0.54, 0.38, 0.1, "AppleRed", 0.038, rnd)
+                mound_rect(st, Vector((x, y + 0.14, z)), R, 0.54, 0.38, 0.1, "AppleRed", 0.038, rnd, pile=pile_of("Apple"))
     elif kind == "sack_row":
         for i, g in enumerate(["Walnut", "SpiceYellow", "Zira"]):
             objs += display(st, col, "sack", g, ((i - 1) * 0.42, 0, rnd.uniform(-0.05, 0.05)), 0.45, 0.45, rnd, lod)
@@ -413,6 +452,7 @@ def build_prop(col, kind, lod=0):
             objs += display(st, col, "basket", g, ((i - 0.5) * 0.6, 0, 0), 0.55, 0.55, rnd, lod)
     name = f"SM_Prop_{kind}_LOD{lod}"
     body = st.m.finish(name, col, st.keys)
+    objs += st.finish_tex(name, col)
     return join([body] + objs, name) if objs else body
 
 

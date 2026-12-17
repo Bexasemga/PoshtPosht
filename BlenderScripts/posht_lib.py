@@ -504,7 +504,9 @@ def palettize(objects):
         tex_keys = sorted({k for k in keys if k and k.startswith("TEX_")})
         src = None
         if tex_keys and me.uv_layers:
-            src = [tuple(d.uv) for d in me.uv_layers[0].data]
+            # после join у меша бывает несколько слоёв (палитровые части без UV, плоды с UVMap): берём по имени
+            lay = me.uv_layers.get("UVMap") or me.uv_layers[0]
+            src = [tuple(d.uv) for d in lay.data]
         # новый список материалов: [Atlas, отдельные (эмиссия)..., текстурные...]
         slots = ["Atlas"] + sorted({k for k in keys if k in ATLAS_SEPARATE}) + tex_keys
         while me.uv_layers:

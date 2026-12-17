@@ -35,40 +35,8 @@ def ry(deg):
 
 
 # ======================================================================== дыня
-def build_melon_tex(col, variant=0, lod=0):
-    """Дыня с кожурой-текстурой: V0 — «гуляби» (оранжево-жёлтая, частая сетка), V1 — «торпеда» (бледная,
-    крупная светлая сетка). Гладкий силуэт, 10 долек, лёгкие бугры. LOD0 ≈1.5k, LOD1 ≈300, LOD2 ≈120 треугольников."""
-    segs, rings = (36, 16, 10)[lod], (22, 10, 6)[lod]
-    # гуляби — почти шар, торпеда — длиннее, но с тупыми концами (не «лимон»)
-    R, Lz, ex = 0.118 / 1.03, (0.132, 0.17)[variant % 2], (0.78, 0.7)[variant % 2]
-    rnd = random.Random(300 + variant)
-    ph = rnd.uniform(0, 6.28)
-    sl = slice_of("Goods", ("MelonGulyabi", "MelonTorpedo")[variant % 2])
-    tb = TB()
-
-    def pos(i, j):
-        t = j / rings
-        a = 2 * math.pi * i / segs
-        s = math.sin(math.pi * t)
-        z = -Lz * math.cos(math.pi * t)
-        rib = 1 + 0.03 * math.cos(10 * a) * min(1.0, s * 2.5)
-        bump = 1 + 0.012 * math.sin(3 * a + ph) * math.sin(2 * math.pi * t * 1.5 + ph)
-        r = R * (s ** ex) * rib * bump
-        return (r * math.cos(a), r * math.sin(a), z)
-    idx = [[tb.vert(pos(i, j)) for j in range(rings + 1)] for i in range(segs + 1)]
-    # обход наружу: проверяем по ячейке на экваторе
-    i0, j0 = 0, rings // 2
-    a_, b_, c_ = (Vector(pos(i0, j0)), Vector(pos(i0 + 1, j0)), Vector(pos(i0, j0 + 1)))
-    flip = (b_ - a_).cross(c_ - a_).dot(a_) < 0
-    for i in range(segs):
-        for j in range(rings):
-            cells = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
-            if flip:
-                cells = cells[::-1]
-            tb.face_idx([idx[p][q] for p, q in cells], GOODS, [enc(p / segs, q / rings, sl) for p, q in cells])
-    if lod < 2:  # хвостик
-        tb.cyl((0, 0, Lz - 0.006), (0, 0.012, Lz + 0.028), 0.011, 6, "Stem", 0, r1=0.007)
-    return tb.finish(f"SM_Melon_V{variant}_LOD{lod}", col, smooth_angle=70)
+# перенесена в generate_goods_tex (раскатка товаров 17.12)
+from generate_goods_tex import build_melon as build_melon_tex  # noqa: E402
 
 
 # ======================================================================== ящики
@@ -106,12 +74,11 @@ def build_crate_stack_tex(col, lod=0):
         R = ry(rnd.uniform(-6, 6))
         crate_tex(tb, (x, y, z), (0.58, 0.3, 0.42), R, (W_PINE, W_GREEN, W_PINE)[i], min(lod, 1), rnd)
         if i == 2 and lod < 2:
-            M.mound_rect(st, Vector((x, y + 0.14, z)), R, 0.54, 0.38, 0.1, "AppleRed", 0.038, rnd)
+            M.mound_rect(st, Vector((x, y + 0.14, z)), R, 0.54, 0.38, 0.1, "AppleRed", 0.038, rnd, pile=M.pile_of("Apple"))
     name = f"SM_Prop_crate_stack_LOD{lod}"
     body = tb.finish(name, col, smooth_angle=30)
-    if lod < 2:
-        apples = st.m.finish(name + "_apples", col, st.keys)
-        body = M.join([body, apples], name)
+    if lod < 2:  # яблоки горкой — текстура-«россыпь» PileApple
+        body = M.join([body] + st.finish_tex(name + "_apples", col), name)
     return body
 
 

@@ -334,6 +334,19 @@ namespace Posht.App
                 var p = melon.GetComponent<Renderer>().bounds.center;
                 tex.Add(("smoke_scene_tex_melon.png", p + new Vector3(0.35f, 0.25f, 0.35f), p));
             }
+            // товары (этап 6, раскатка): ящики с горками-«россыпями» крупно и один прилавок издалека
+            foreach (var (prefix, tag) in new[] { ("SM_Stall_Fruit", "fruit"), ("SM_Stall_Vegetable", "veg"),
+                                                  ("SM_Stall_DriedFruit", "dried"), ("SM_Stall_Bread", "bread") })
+            {
+                var sg = FindObjectsByType<LODGroup>(FindObjectsSortMode.None)
+                    .Where(g => g.name.StartsWith(prefix))
+                    .OrderBy(g => (g.transform.position - pos0).sqrMagnitude).FirstOrDefault();
+                if (!sg) { Log($"вид текстур: {prefix} не найден"); continue; }
+                var tr = sg.transform;
+                tex.Add(($"smoke_scene_tex_{tag}.png", tr.TransformPoint(new Vector3(0.35f, 1.55f, 1.6f)), tr.TransformPoint(new Vector3(0f, 0.95f, -0.4f))));
+                if (tag == "fruit")
+                    tex.Add(("smoke_scene_tex_fruit_far.png", tr.TransformPoint(new Vector3(1.2f, 1.9f, 6.5f)), tr.TransformPoint(new Vector3(0f, 1.0f, -0.4f))));
+            }
             foreach (var (file, pos, look) in tex)
             {
                 for (int f = 0; f < 45; f++) { cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(look - pos)); yield return null; }

@@ -1070,7 +1070,7 @@ def b_dairy(st, col, W, lod, rnd):
                     lathe(st, c + V(0.0, 0.13, 0.0), [(0.06, 0), (0.0, 0.05)], 6, "Cream", cap_bottom=False)
             else:
                 st.obox(c + UP * 0.015, (0.42, 0.03, 0.32), "WoodMid")
-                M.mound_rect(st, c + UP * 0.03, I3, 0.38, 0.28, 0.09, "Kurt", 0.02, rnd)
+                M.mound_rect(st, c + UP * 0.03, I3, 0.38, 0.28, 0.09, "Kurt", 0.02, rnd, pile=M.pile_of("Kurt"))
                 if lod == 0:
                     for q in range(10):
                         ball(st, c + V(rnd.uniform(-0.14, 0.14), 0.1, rnd.uniform(-0.09, 0.09)), 0.028, 6, 4, "Kurt")
@@ -1083,7 +1083,7 @@ def b_dairy(st, col, W, lod, rnd):
         lathe(st, V(x, 0, 0.42 - i * 0.05), prof, seg(10, lod, 6), ["Silver", "Silver", "Silver", "Metal", "Metal", "Metal"])
     if lod < 2:
         M.crate(st, V(W / 2 - 0.4, 0, 0.42), (0.55, 0.2, 0.4), I3, wood="WoodLight", lod=min(lod, 1))
-        M.mound_rect(st, V(W / 2 - 0.4, 0.09, 0.42), I3, 0.5, 0.36, 0.08, "Kurt", 0.018, rnd)
+        M.mound_rect(st, V(W / 2 - 0.4, 0.09, 0.42), I3, 0.5, 0.36, 0.08, "Kurt", 0.018, rnd, pile=M.pile_of("Kurt"))
     bulb(st, 0.0, 2.05, -0.45, lod)
     return []
 
@@ -1450,6 +1450,7 @@ def build_stall_v2(col, tname, W=2.2, lod=0):
     objs = TYPES_V2[tname](st, col, W, lod, rnd) or []
     name = f"SM_Stall_{tname}_W{int(round(W * 10))}_LOD{lod}"
     body = st.m.finish(name, col, st.keys)
+    objs = list(objs) + st.finish_tex(name, col)
     if objs:
         body = M.join([body] + objs, name)
     return body

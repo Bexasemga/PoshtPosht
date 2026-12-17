@@ -35,8 +35,17 @@ PREVIEW = False  # рендер в Blender: без кода ветра (его �
 GROUPS = {
     "Wood": ["PineRaw", "DarkOld", "PaintGreen", "PaintBlue"],
     "Cloth": ["IkatA", "IkatB", "IkatC", "SuzaniA", "SuzaniB", "SuzaniC", "Carpet", "Canvas"],
-    "Goods": ["MelonGulyabi", "MelonTorpedo"],
+    "Goods": ["MelonGulyabi", "MelonTorpedo",
+              # кожура товаров (этап 6, раскатка 17.12)
+              "Watermelon", "Tomato", "AppleRed", "AppleGreen", "Pomegranate", "Cucumber", "PepperRed", "PepperYellow",
+              "NonTop",
+              # «россыпи» для горок на прилавках: плотно уложенные плоды/сухофрукты/специи (вид сверху, тайл)
+              "PileTomato", "PileApple", "PilePomegranate", "PileGrapes", "PileCucumber", "PilePepper", "PileMelon",
+              "PileWatermelon", "PileKuraga", "PileRaisin", "PileWalnut", "PileAlmond", "PileDate", "PileKurt",
+              "SpiceRed", "SpiceYellow", "Zira", "PileGrapesDark"],
 }
+# Размер слоя по группе. Строка PNG = слоёв × размер; импорт Unity ограничен 16384 px -> у Goods слой 512 (до 32 слоёв).
+GROUP_SLICE = {"Goods": 512}
 
 
 def slice_of(group, name):
@@ -143,8 +152,12 @@ def aa(d, px):
 class Tex:
     """Слой: цвет sRGB (n,n,3), высота (n,n, условные единицы ~0..1), гладкость, металл, сила рельефа."""
 
-    def __init__(self, albedo, height, smooth, metal=0.0, bump=6.0, ao=1.0):
+    def __init__(self, albedo, height, smooth, metal=0.0, bump=6.0, ao=1.0, hp=1 / 256, aomap=None):
+        """bump — в единицах слоя 1024 px (на других размерах пересчитывается); hp — сигма фильтра «только мелкий
+        рельеф» в долях слоя (крупные формы обычно даёт геометрия; у «россыпей» шарики — это и есть рельеф);
+        aomap — готовая карта затенения (щели между плодами), умножается на полостную."""
         self.albedo, self.height, self.smooth, self.metal, self.bump, self.ao = albedo, height, smooth, metal, bump, ao
+        self.hp, self.aomap = hp, aomap
 
 
 # ======================================================================== слои: дерево
@@ -419,6 +432,303 @@ def melon(n, seed, skin, skin2, net, net_density=(26, 15), net_w=0.1, cover=0.75
     return Tex(np.clip(col, 0, 1), h, sm, bump=6.0)
 
 
+# ======================================================================== слои: товары (кожура и «россыпи»)
+# Сетка: x — u (вокруг оси плода, тайлится), y — строка картинки сверху; V = 1 - y (0 — низ/хвостик, 1 — верх/носик).
+def worley_id(n, cx, cy, seed, jit=0.5):
+    """Как worley(), плюс случайное число ближайшей клетки (0..1) и смещение пикселя от её точки (в клетках).
+    jit < 1 — точки ближе к центрам клеток: укладка ровнее, как у плодов в ящике."""
+    r = np.random.default_rng(seed)
+    jx, jy, hid = r.random((cy, cx)), r.random((cy, cx)), r.random((cy, cx))
+    x, y = _grid(n)
+    gx, gy = x * cx, y * cy
+    ix, iy = np.floor(gx).astype(int), np.floor(gy).astype(int)
+    f1, f2 = np.full((n, n), 9.0), np.full((n, n), 9.0)
+    cid, ox, oy = np.zeros((n, n)), np.zeros((n, n)), np.zeros((n, n))
+    o = (1 - jit) / 2
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            cxi, cyi = ix + dx, iy + dy
+            px = cxi + o + jit * jx[cyi % cy, cxi % cx]
+            py = cyi + o + jit * jy[cyi % cy, cxi % cx]
+            d = np.sqrt((gx - px) ** 2 + (gy - py) ** 2)
+            c = d < f1
+            f2 = np.where(c, f1, np.minimum(f2, d))
+            cid = np.where(c, hid[cyi % cy, cxi % cx], cid)
+            ox, oy = np.where(c, gx - px, ox), np.where(c, gy - py, oy)
+            f1 = np.minimum(f1, d)
+    return f1, f2, cid, ox, oy
+
+
+def _fr(a, k):
+    return (a * k) % 1.0
+
+
+def sphere_pack(n, cells, seed, size, elong=1.0, jit=0.5):
+    """Укладка плодов сверху как z-буфер: две решётки шаров (верхний слой и нижний, сдвинутый на полклетки),
+    в каждом пикселе побеждает самый высокий шар. Плоды перекрываются, щели — только где не достал ни один.
+    Возвращает высоту, купол победителя (0..1), его id и локальные оси (a — вдоль плода, b — поперёк)."""
+    x, y = _grid(n)
+    gx, gy = x * cells, y * cells
+    H = np.full((n, n), -0.6)
+    dome, cid, A, B = np.zeros((n, n)), np.zeros((n, n)), np.zeros((n, n)), np.zeros((n, n))
+    o = (1 - jit) / 2
+    for layer, (sh, z0) in enumerate(((0.0, 0.0), (0.5, -0.32))):
+        r = np.random.default_rng(seed + 101 * layer)
+        jx, jy, hid, rr, zz = (r.random((cells, cells)) for _ in range(5))
+        lx, ly = gx - sh, gy - sh
+        ix, iy = np.floor(lx).astype(int), np.floor(ly).astype(int)
+        for dy in (-1, 0, 1, 2):
+            for dx in (-1, 0, 1, 2):
+                cx_, cy_ = (ix + dx) % cells, (iy + dy) % cells
+                ox = lx - (ix + dx + o + jit * jx[cy_, cx_])
+                oy = ly - (iy + dy + o + jit * jy[cy_, cx_])
+                h_ = hid[cy_, cx_]
+                th = _fr(h_, 7.31) * np.pi
+                c, s_ = np.cos(th), np.sin(th)
+                a, b = ox * c + oy * s_, -ox * s_ + oy * c
+                ri = size * (0.85 + 0.3 * rr[cy_, cx_])
+                ea, eb = ri * math.sqrt(elong), ri / math.sqrt(elong)
+                d2 = (a / ea) ** 2 + (b / eb) ** 2
+                dm = np.sqrt(np.clip(1 - d2, 0, 1))
+                hh = np.where(d2 < 1, z0 + 0.35 * size * zz[cy_, cx_] + dm * eb, -9.0)  # разная высота — контуры круглые, не «соты»
+                win = hh > H
+                H = np.where(win, hh, H)
+                dome, cid = np.where(win, dm, dome), np.where(win, h_ + layer * 0.5, cid)
+                A, B = np.where(win, a / ea, A), np.where(win, b / eb, B)
+    return H, dome, cid % 1.0, A, B
+
+
+def pile(n, seed, cols, cells, elong=1.0, size=0.62, smooth=0.55, wrinkle=0.0, wr_cells=48, dot=None, dot_r=0.16,
+         gap="#3E2C1E", var=0.18, stripes=None, net=0.0, flat=1.0):
+    """Плотная укладка плодов сверху (тайл, см. sphere_pack): купола перекрываются, нижний слой виден в просветах.
+    elong — вытянутость (огурцы, финики, миндаль, зира), повёрнуты случайно; wrinkle — морщинки (курага, изюм,
+    орехи); dot — хвостик/чашечка (цвет), stripes — (цвет, число) полосы вдоль плода (арбуз); net — сетка дыни."""
+    H, dome, cid, a, b = sphere_pack(n, cells, seed, size, elong)
+    ea = eb = 1.0  # a, b уже нормированы на полуоси
+    pal = np.array([hexc(q) for q in cols])
+    k = np.minimum((_fr(cid, 13.7) * len(cols)).astype(int), len(cols) - 1)
+    col = pal[k] * (1 - var / 2 + var * _fr(cid, 71.3))[..., None]
+    mott = fbm(n, cells * 3, cells * 3, seed + 5, 3)
+    col = col * (0.9 + 0.2 * mott)[..., None]
+    lo = H > -0.5
+    hn = np.clip((H + 0.35) / (size * 1.2 + 0.35), 0, 1)  # 0 — дно щели, 1 — макушка верхнего плода
+    h = hn * flat + mott * 0.05
+    if stripes:
+        st = 1 - sstep(0.18, 0.3, np.abs(((b / eb + 1) * stripes[1] / 2 + (mott - 0.5) * 0.6) % 1.0 - 0.5))
+        col = mix(col, hexc(stripes[0]) * (0.85 + 0.3 * mott[..., None]), st * 0.85)
+    if net:
+        g1, g2 = worley(n, cells * 9, cells * 9, seed + 9)
+        nm = (1 - sstep(0.04, 0.1, g2 - g1)) * net
+        col = mix(col, col * 0.8 + 0.12, nm)
+        h = h + nm * 0.08
+    if wrinkle:
+        wr = 1 - np.abs(fbm(n, wr_cells, wr_cells, seed + 7, 3) * 2 - 1)
+        h = h + wrinkle * 0.25 * wr * dome
+        col = col * (1 - 0.3 * wrinkle * (1 - wr) * dome)[..., None]
+    if dot:
+        dd = np.sqrt((a - _fr(cid, 3.3) * 0.3 + 0.15) ** 2 + (b - _fr(cid, 5.9) * 0.3 + 0.15) ** 2)
+        dm = aa(dd - dot_r * (0.8 + 0.4 * _fr(cid, 9.1)), 0.04) * (dome > 0.3)
+        col = mix(col, hexc(dot) * (0.8 + 0.3 * mott[..., None]), dm)
+        h = h + dm * 0.05
+    shade = np.clip(0.35 + 0.65 * hn, 0, 1) * (0.55 + 0.45 * sstep(0.0, 0.4, dome))  # нижний слой и края в тени
+    col = col * (0.7 + 0.3 * np.sqrt(dome))[..., None]  # к краю плода темнее: круглое читается и без света
+    col = mix(hexc(gap), col, lo * sstep(0.0, 0.12, dome))
+    sm = (smooth * (0.4 + 0.6 * shade)).astype(np.float64)
+    return Tex(np.clip(col, 0, 1), h, sm, bump=3.0 * cells * flat, hp=1 / 8, aomap=0.25 + 0.75 * shade)
+
+
+def powder(n, seed, base, alt, smooth=0.08):
+    """Молотая специя горкой: мелкое зерно, лёгкие осыпи и комочки."""
+    g = vnoise(n, n // 2, n // 2, seed)
+    big = fbm(n, 4, 4, seed + 1)
+    lumps = 1 - sstep(0.0, 0.25, worley(n, 18, 18, seed + 2)[0])
+    col = mix(hexc(base), hexc(alt), sstep(0.3, 0.7, big)) * (0.86 + 0.26 * g)[..., None]
+    col = col * (1 - 0.12 * lumps)[..., None]
+    h = big * 0.6 + g * 0.25 + lumps * 0.3
+    return Tex(np.clip(col, 0, 1), h, smooth, bump=3.0, hp=1 / 32)
+
+
+def watermelon(n, seed):
+    """Арбуз: светлый фон, тёмные «рваные» полосы вдоль плода, земляное жёлтое пятно с одного бока."""
+    x, y = _grid(n)
+    jag = (fbm(n, 4, 24, seed) - 0.5) * 0.45 + (vnoise(n, 16, 96, seed + 1) - 0.5) * 0.16
+    ph = (x * 16 + jag) % 1.0
+    stripe = 1 - sstep(0.22, 0.32, np.abs(ph - 0.5))
+    mott = fbm(n, 12, 16, seed + 2)
+    base = mix(hexc("#8DBB55"), hexc("#6E9C3E"), sstep(0.3, 0.75, mott))
+    veins = 1 - sstep(0.0, 0.06, np.abs(fbm(n, 24, 40, seed + 3, 3) - 0.5))
+    dark = hexc("#1E4A22") * (0.85 + 0.3 * mott[..., None])
+    col = mix(base, dark, stripe)
+    col = mix(col, col * 0.75, veins * (1 - stripe) * 0.5)
+    spot = sstep(0.32, 0.12, np.sqrt(((x - 0.62) * 2.2) ** 2 + ((y - 0.5) * 1.1) ** 2) + (fbm(n, 6, 6, seed + 4) - 0.5) * 0.2)
+    col = mix(col, hexc("#D9C46C") * (0.9 + 0.2 * mott[..., None]), spot * 0.9)
+    pole = np.maximum(sstep(0.08, 0.0, y), sstep(0.92, 1.0, y))
+    col = mix(col, col * 0.7, pole * 0.5)
+    h = mott * 0.3 + stripe * 0.08
+    return Tex(np.clip(col, 0, 1), h, 0.62 - 0.2 * spot, bump=2.5)
+
+
+def tomato(n, seed):
+    """Помидор: глянцевый красный, у плодоножки (V→1) оранжево-зеленоватые плечики и лучики."""
+    x, y = _grid(n)
+    V = 1 - y
+    mott = fbm(n, 6, 4, seed)
+    col = mix(hexc("#C9281B"), hexc("#E0471F"), sstep(0.35, 0.7, mott))
+    sh = sstep(0.72, 0.95, V)
+    rays = 0.5 + 0.5 * np.cos(x * 2 * np.pi * 5)
+    col = mix(col, hexc("#D9792A"), sh * (0.35 + 0.25 * rays))
+    col = mix(col, hexc("#8C8A2C"), sstep(0.9, 0.99, V) * 0.6)
+    sp = sstep(0.9, 0.96, vnoise(n, 90, 60, seed + 1))
+    col = col * (1 + 0.08 * sp[..., None])
+    h = mott * 0.2 + rays * sh * 0.15
+    return Tex(np.clip(col, 0, 1), h, 0.82, bump=1.5)
+
+
+def apple(n, seed, base, blush, streak, amount):
+    """Яблоко: фон, румянец пятном, тонкие продольные штрихи по румянцу, светлые чечевички."""
+    x, y = _grid(n)
+    V = 1 - y
+    bl = sstep(0.3, 0.7, fbm(n, 3, 2, seed + 1)) * amount
+    stk = sstep(0.5, 0.85, vnoise(n, 64, 4, seed) * 0.7 + vnoise(n, 128, 6, seed + 3) * 0.3)
+    col = mix(hexc(base), hexc(blush), bl)
+    col = mix(col, hexc(streak), stk * bl * 0.6)
+    dots = sstep(0.94, 0.975, vnoise(n, 96, 64, seed + 2))
+    col = mix(col, col * 0.6 + 0.35, dots * 0.7)
+    cav = np.maximum(sstep(0.9, 1.0, V), sstep(0.1, 0.0, V))
+    col = mix(col, col * np.array([0.7, 0.75, 0.45]), cav * 0.6)
+    h = fbm(n, 16, 12, seed + 4, 3) * 0.2 - dots * 0.1
+    return Tex(np.clip(col, 0, 1), h, 0.66, bump=1.5)
+
+
+def pomegranate(n, seed):
+    """Гранат: кожистая, красная с тёмными разводами и желтоватыми пятнами, матовая."""
+    x, y = _grid(n)
+    big = fbm(n, 5, 4, seed)
+    col = mix(hexc("#A6222A"), hexc("#C9402F"), sstep(0.3, 0.7, big))
+    blot = sstep(0.6, 0.75, fbm(n, 8, 6, seed + 1))
+    col = mix(col, hexc("#6E1820"), blot * 0.7)
+    yel = sstep(0.68, 0.8, fbm(n, 4, 3, seed + 2))
+    col = mix(col, hexc("#C98A4E"), yel * 0.6)
+    leather = fbm(n, 64, 64, seed + 3, 3)
+    sp = sstep(0.92, 0.97, vnoise(n, 120, 100, seed + 4))
+    col = col * (0.92 + 0.12 * leather[..., None]) * (1 - 0.25 * sp[..., None])
+    h = leather * 0.5 + blot * 0.1
+    return Tex(np.clip(col, 0, 1), h, 0.38, bump=3.0)
+
+
+def cucumber(n, seed):
+    """Огурец: тёмно-зелёный, светлые полосы от носика (V→1), пупырышки со светлыми кончиками."""
+    x, y = _grid(n)
+    V = 1 - y
+    mott = fbm(n, 8, 12, seed)
+    col = mix(hexc("#2C5520"), hexc("#3E6A2A"), sstep(0.3, 0.7, mott))
+    st = 1 - sstep(0.1, 0.25, np.abs(((x * 10 + (fbm(n, 4, 8, seed + 1) - 0.5) * 0.8) % 1.0) - 0.5))
+    col = mix(col, hexc("#8CAE54"), st * sstep(0.25, 0.95, V) * 0.75)
+    f1, f2 = worley(n, 22, 30, seed + 2)
+    wart = 1 - sstep(0.06, 0.2, f1)
+    col = mix(col, hexc("#A9C06A"), wart * 0.5)
+    h = wart * 0.9 + mott * 0.15
+    return Tex(np.clip(col, 0, 1), h, 0.5, bump=5.0)
+
+
+def pepper(n, seed, base, alt):
+    """Сладкий перец: глянец, вдоль долей чуть светлее, у плодоножки (V→1) складочки."""
+    x, y = _grid(n)
+    V = 1 - y
+    mott = fbm(n, 6, 5, seed)
+    col = mix(hexc(base), hexc(alt), sstep(0.35, 0.75, mott))
+    lobe = 0.5 + 0.5 * np.cos(x * 2 * np.pi * 4)
+    col = col * (0.9 + 0.12 * lobe[..., None])
+    fold = (1 - np.abs(fbm(n, 24, 6, seed + 1) * 2 - 1)) * sstep(0.8, 0.97, V)
+    col = col * (1 - 0.2 * fold[..., None])
+    h = lobe * 0.2 + fold * 0.4
+    return Tex(np.clip(col, 0, 1), h, 0.86, bump=2.0)
+
+
+def non_top(n, seed):
+    """Лицо лепёшки нон (вид сверху, не тайлится): румяный бортик (r > 0.35), бледная середина со штампом-чекичем —
+    розетка в центре, кольца наколов, восемь «цветков» из точек, кунжут и чернушка."""
+    x, y = _grid(n)
+    dx, dy = x - 0.5, y - 0.5
+    r = np.sqrt(dx * dx + dy * dy)
+    a = np.arctan2(dy, dx)
+    px = 1.0 / n
+    blis = fbm(n, 24, 24, seed, 3)
+    mid = mix(hexc("#EBD3A0"), hexc("#E0BF84"), sstep(0.3, 0.8, blis))
+    crust = mix(hexc("#C27A35"), hexc("#8E4B1D"), sstep(0.38, 0.5, r) * 0.7 + (blis - 0.5) * 0.6)
+    rim = sstep(0.3, 0.36, r)
+    col = mix(mid, crust, rim)
+    h = rim * 0.5 + blis * 0.08
+    pits = np.zeros((n, n))
+
+    def dot_ring(rr, m, rad, ph=0.0):
+        th = np.round((a - ph) / (2 * np.pi) * m) * 2 * np.pi / m + ph
+        d = np.sqrt((dx - rr * np.cos(th)) ** 2 + (dy - rr * np.sin(th)) ** 2)
+        return aa(d - rad, px * 1.5)
+    for rr, m in ((0.085, 12), (0.135, 20), (0.25, 40), (0.285, 46)):
+        pits = np.maximum(pits, dot_ring(rr, m, 0.0045))
+    # восемь «цветков» на r = 0.195: кольцо из 6 точек вокруг центральной
+    for k in range(8):
+        t = 2 * np.pi * k / 8 + np.pi / 8
+        cx_, cy_ = 0.195 * math.cos(t), 0.195 * math.sin(t)
+        ddx, ddy = dx - cx_, dy - cy_
+        rl, al = np.sqrt(ddx * ddx + ddy * ddy), np.arctan2(ddy, ddx)
+        th = np.round(al / (2 * np.pi) * 6) * 2 * np.pi / 6
+        d = np.sqrt((ddx - 0.026 * np.cos(th)) ** 2 + (ddy - 0.026 * np.sin(th)) ** 2)
+        pits = np.maximum(pits, np.maximum(aa(d - 0.0045, px * 1.5), aa(rl - 0.006, px * 1.5)))
+    # розетка в центре: восьмилепестковая звезда (вдавленный контур)
+    petal = r - 0.055 * (0.55 + 0.45 * np.abs(np.cos(4 * a)))
+    outline = aa(np.abs(petal) - 0.003, px * 1.5) * (r < 0.07)
+    pits = np.maximum(pits, outline)
+    pits = np.maximum(pits, aa(r - 0.012, px * 1.5))
+    pits *= 1 - rim
+    col = mix(col, hexc("#93602D"), pits * 0.9)
+    h = h - pits * 0.35
+    # кунжут (светлые зёрна) и чернушка по середине и бортику
+    f1, f2, cid, ox, oy = worley_id(n, 90, 90, seed + 5, jit=0.9)
+    thg = cid * np.pi * 5.1
+    ga, gb = ox * np.cos(thg) + oy * np.sin(thg), -ox * np.sin(thg) + oy * np.cos(thg)
+    grain = aa(np.sqrt((ga / 0.22) ** 2 + (gb / 0.11) ** 2) - 1, 0.25) * (r < 0.46)
+    ses = grain * (cid < 0.12)
+    nig = grain * (cid > 0.95)
+    col = mix(col, hexc("#F4E7C5"), ses)
+    col = mix(col, hexc("#26211E"), nig)
+    h = h + (ses + nig) * 0.25
+    col = mix(col, hexc("#7A3F18"), sstep(0.47, 0.5, r))
+    sm = 0.22 + 0.25 * rim + 0.2 * ses
+    return Tex(np.clip(col, 0, 1), h, sm, bump=4.0)
+
+
+def goods_slices(n):
+    """Слои Goods в порядке GROUPS['Goods']."""
+    T_ = []
+    T_ += [melon(n, 51, "#E4B444", "#CF9A33", "#B08A55", (64, 36), 0.09, 0.62),
+           melon(n, 52, "#EBD478", "#DCC35A", "#F2E9CC", (52, 30), 0.1, 0.8)]
+    T_ += [watermelon(n, 61), tomato(n, 62),
+           apple(n, 63, "#D9C24A", "#B3202A", "#7E1420", 0.85), apple(n, 64, "#9DBE3E", "#C9A23A", "#B5452F", 0.3),
+           pomegranate(n, 65), cucumber(n, 66),
+           pepper(n, 67, "#C8261E", "#DA3A22"), pepper(n, 68, "#E8B321", "#F0C43A"), non_top(n, 69)]
+    T_ += [pile(n, 71, ["#C9281B", "#D7361F", "#B92218", "#E0471F"], 7, dot="#4E6E25", smooth=0.8),
+           pile(n, 72, ["#B3202A", "#C8352C", "#9DBE3E", "#D9C24A", "#A82830"], 7, dot="#5A3A1E", dot_r=0.08, smooth=0.65),
+           pile(n, 73, ["#A6222A", "#C0392F", "#8E1C26", "#B5452F"], 6, dot="#5A1A1A", dot_r=0.2, smooth=0.38),
+           pile(n, 74, ["#A7B84A", "#B9C45A", "#9AAE40"], 18, smooth=0.3, gap="#2E3018"),
+           pile(n, 75, ["#2C5520", "#3E6A2A", "#355F24"], 6, elong=2.4, smooth=0.5, wrinkle=0.3, wr_cells=96),
+           pile(n, 76, ["#C8261E", "#E8B321", "#D9411F", "#5E8A2E", "#F0C43A"], 7, dot="#3E6A24", smooth=0.85),
+           pile(n, 77, ["#E4B444", "#EBD478", "#D8B04A"], 3, elong=1.3, smooth=0.45, net=0.8),
+           pile(n, 78, ["#2E5A28", "#3A6A30"], 3, elong=1.1, smooth=0.6, stripes=("#163A1A", 7)),
+           pile(n, 79, ["#E08A2A", "#D27420", "#E9A043"], 13, elong=1.3, smooth=0.5, wrinkle=0.7, flat=0.6),
+           pile(n, 80, ["#3A2218", "#4A2A1A", "#6A4022", "#2E1A14"], 22, elong=1.4, smooth=0.45, wrinkle=0.6, wr_cells=120),
+           pile(n, 81, ["#9C7448", "#8A6440", "#A8804F"], 10, smooth=0.15, wrinkle=1.0, wr_cells=110),
+           pile(n, 82, ["#9A6238", "#A86C3E", "#8C5832"], 12, elong=1.8, smooth=0.2, wrinkle=0.5, wr_cells=200, flat=0.7),
+           pile(n, 83, ["#5A2414", "#6E2E18", "#4A1C10"], 9, elong=1.9, smooth=0.6, wrinkle=0.6, wr_cells=120),
+           pile(n, 84, ["#EDE6D6", "#E4DAC4", "#F3EEE2"], 10, smooth=0.08, wrinkle=0.4, wr_cells=160, gap="#7A7060", var=0.08),
+           powder(n, 85, "#B3261C", "#8E1A14"), powder(n, 86, "#E0A322", "#C98A14"),
+           pile(n, 87, ["#6E6038", "#7C6E44", "#5E5230"], 30, elong=3.0, smooth=0.15, gap="#3A3020",
+                wrinkle=0.3, wr_cells=240, flat=0.6)]
+    T_ += [pile(n, 88, ["#4A2040", "#5A2A4A", "#3E1A36"], 18, smooth=0.35, gap="#1A0E16")]
+    return T_
+
+
 def build_slices(group, n=SLICE):
     if group == "Wood":
         return [wood_pine(n, 1), wood_dark(n, 2), wood_paint(n, 3, "#4E7A45"), wood_paint(n, 4, "#3E7FA6")]
@@ -431,8 +741,7 @@ def build_slices(group, n=SLICE):
                 suzani(n, 33, "#E9DFC6", "#7D1F2C", "#B6402E", "#2C4F7C", "#6A7A3E"),
                 carpet(n, 11), canvas(n, 7)]
     if group == "Goods":
-        return [melon(n, 51, "#E4B444", "#CF9A33", "#B08A55", (64, 36), 0.09, 0.62),
-                melon(n, 52, "#EBD478", "#DCC35A", "#F2E9CC", (52, 30), 0.1, 0.8)]
+        return goods_slices(n)
     raise KeyError(group)
 
 
@@ -458,21 +767,27 @@ def _u8(a):
     return (np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)
 
 
-def bake_group(group, n=SLICE):
+def bake_group(group, n=None):
     """Рисует слои группы и пишет три PNG-строки. Возвращает пути."""
+    n = n or GROUP_SLICE.get(group, SLICE)
     sl = build_slices(group, n)
+    assert len(sl) == len(GROUPS[group]), (group, len(sl), len(GROUPS[group]))
+    assert len(sl) * n <= 16384, f"{group}: строка {len(sl) * n} px > 16384 (лимит импорта Unity)"
     A, N, M = [], [], []
     for t in sl:
         A.append(_u8(t.albedo))
-        h = t.height - blur(t.height, n / 256)  # только мелкий рельеф (крупные формы — геометрия)
+        h = t.height - blur(t.height, n * t.hp) if t.hp else t.height  # только мелкий рельеф (крупные формы — геометрия)
         h = h / (np.abs(h).max() + 1e-6)
-        dx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 0.5 * t.bump
-        dy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * 0.5 * t.bump
+        k = t.bump * n / SLICE  # тот же уклон в UV при любом размере слоя
+        dx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 0.5 * k
+        dy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * 0.5 * k
         nn = np.stack([-dx, dy, np.ones_like(h)], -1)
         nn /= np.linalg.norm(nn, axis=-1, keepdims=True)
         N.append(_u8(nn * 0.5 + 0.5))
         cav = np.clip((blur(h, 3) - h) * 1.6, 0, 1)
         ao = np.clip(1 - cav * t.ao, 0.35, 1)
+        if t.aomap is not None:
+            ao = ao * t.aomap
         sm = np.broadcast_to(t.smooth, h.shape)
         met = np.broadcast_to(t.metal, h.shape)
         M.append(_u8(np.stack([ao, sm, met], -1)))
@@ -499,6 +814,7 @@ def tex_mat(group):
     bsdf = nd.get("Principled BSDF")
     nslices = len(GROUPS[group])
     uvn = nd.new("ShaderNodeUVMap")
+    uvn.uv_map = "UVMap"  # после join у слоя сброшен active_render — без имени превью читало бы пустоту
     sep = nd.new("ShaderNodeSeparateXYZ")
     ln.new(uvn.outputs["UV"], sep.inputs[0])
 
