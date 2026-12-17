@@ -28,11 +28,13 @@ namespace Posht.EditorTools.Generators
 
             var macro = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexFolder}/T_Ground_Macro.png");
             var road = GroundMat("M_Road_Asphalt", Tex("T_Road_Asphalt", 1024, Asphalt, linear: false),
-                NormalTex("T_Road_Asphalt_N", 512, AsphaltHeight, 0.9f), macro, 0.2f);
+                NormalTex("T_Road_Asphalt_N", 512, AsphaltHeight, 0.9f), macro, 0.2f,
+                HeightTex("T_Road_Asphalt_H", 1024, RoadHeight), 0.025f);
             road.SetTextureScale("_DetailAlbedoMap", new Vector2(RoadW / 40f, RoadDash / 40f));
             var walk = GroundMat("M_Sidewalk", AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexFolder}/T_Ground_Paving.png"),
-                AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexFolder}/T_Ground_Paving_N.png"), macro, 0.24f);
-            walk.SetTextureScale("_DetailAlbedoMap", Vector2.one * (3f / 45f));
+                AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexFolder}/T_Ground_Paving_N.png"), macro, 0.24f,
+                AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexFolder}/T_Ground_Paving_H.png"), PavingDepth);
+            walk.SetTextureScale("_DetailAlbedoMap", Vector2.one * (PavingTileM / 45f));
             var zebra = DecalMat("M_Road_Zebra", Tex("T_Road_Zebra", 512, Zebra, linear: false, alpha: true, clamp: true), 0.3f);
             var manhole = DecalMat("M_Road_Manhole", Tex("T_Road_Manhole", 128, Manhole, linear: false, alpha: true, clamp: true), 0.45f);
             manhole.SetFloat("_Metallic", 0.5f);
@@ -66,9 +68,9 @@ namespace Posht.EditorTools.Generators
             // тротуар вдоль внутренней стороны и бордюр
             float wz = RoadNorthZ - RoadW / 2 - SidewalkW / 2, wx = RoadEastX - RoadW / 2 - SidewalkW / 2;
             wet.Add(Quad("Sidewalk_North", new Vector3((MapMin + RoadEnd - SidewalkW) * 0.5f, 0, wz), new Vector2(RoadEnd - SidewalkW - MapMin, SidewalkW), 90f,
-                new Rect(0, 0, SidewalkW / 3f, (RoadEnd - SidewalkW - MapMin) / 3f), walk, 0.004f));
+                new Rect(0, 0, SidewalkW / PavingTileM, (RoadEnd - SidewalkW - MapMin) / PavingTileM), walk, 0.004f));
             wet.Add(Quad("Sidewalk_East", new Vector3(wx, 0, (MapMin + RoadEnd) * 0.5f), new Vector2(RoadEnd - MapMin, SidewalkW), 0f,
-                new Rect(0, 0, SidewalkW / 3f, (RoadEnd - MapMin) / 3f), walk, 0.004f));
+                new Rect(0, 0, SidewalkW / PavingTileM, (RoadEnd - MapMin) / PavingTileM), walk, 0.004f));
             void Curb(string name, Vector3 c, Vector3 size)
             {
                 var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -151,6 +153,21 @@ namespace Posht.EditorTools.Generators
             float grit = Fbm(u, v, 96, 2, 211);
             float patch = Fbm(u, v, 4, 3, 223);
             return grit * 0.5f + patch * 0.2f - Crack(u * 0.5f + 0.13f, v) * 0.2f;
+        }
+
+        // высота асфальта для глубины: щебень, накатанные колеи ниже, трещины на всю глубину, разметка — слой краски
+        static float RoadHeight(float u, float v)
+        {
+            float grit = Fbm(u, v, 96, 2, 211), fine = Fbm(u, v, 192, 1, 233);
+            float rut = Mathf.Exp(-Mathf.Pow((u - 0.27f) / 0.07f, 2)) + Mathf.Exp(-Mathf.Pow((u - 0.73f) / 0.07f, 2));
+            float h = 0.78f + (grit - 0.5f) * 0.18f + (fine - 0.5f) * 0.08f - rut * 0.22f;
+            h -= Crack(u * 0.5f + 0.13f, v) * 0.6f;
+            float x = u * RoadW;
+            float edge = Line(x, 0.35f, 0.12f) + Line(x, RoadW - 0.35f, 0.12f);
+            float dash = (v * RoadDash % RoadDash) < 3f ? 1f : 0f;
+            float paint = Mathf.Clamp01(edge + Line(x, RoadW / 2, 0.12f) * dash);
+            float wear = Mathf.Clamp01((Fbm(u, v, 24, 3, 241) - 0.32f) * 3f);
+            return h + paint * wear * 0.06f;
         }
 
         static Color Asphalt(float u, float v)

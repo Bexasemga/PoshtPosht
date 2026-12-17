@@ -314,10 +314,13 @@ namespace Posht.EditorTools.Generators
         static int DressGround(GameObject root, Atmosphere atm)
         {
             var macro = Tex("T_Ground_Macro", 256, Macro, linear: false);
-            var plaza = GroundMat("M_Ground_Plaza", Tex("T_Ground_Paving", 512, Paving, linear: false),
-                NormalTex("T_Ground_Paving_N", 512, PavingHeight, 1.6f), macro, 0.22f);
-            var street = GroundMat("M_Ground_Street", Tex("T_Ground_Earth", 512, Earth, linear: false),
-                NormalTex("T_Ground_Earth_N", 512, EarthHeight, 0.7f), macro, 0.16f);
+            // плитка: 1024 px на 6 м (10 рядов) — просевшие/выбитые плиты, сколы и трава в швах повторяются реже
+            var plaza = GroundMat("M_Ground_Plaza", Tex("T_Ground_Paving", 1024, Paving, linear: false),
+                NormalTex("T_Ground_Paving_N", 512, PavingHeight, 1.6f), macro, 0.22f,
+                HeightTex("T_Ground_Paving_H", 1024, PavingHeight), PavingDepth);
+            var street = GroundMat("M_Ground_Street", Tex("T_Ground_Earth", 1024, Earth, linear: false),
+                NormalTex("T_Ground_Earth_N", 512, EarthHeight, 0.7f), macro, 0.16f,
+                HeightTex("T_Ground_Earth_H", 1024, EarthHeight), 0.03f);
             var list = new List<Renderer>();
             int n = 0;
             void Set(string path, Material m, float metersPerTile, float macroMeters)
@@ -327,21 +330,24 @@ namespace Posht.EditorTools.Generators
                 float size = t.lossyScale.x;
                 var inst = m; // общий материал на один объект: тайлинг прямо в ассете
                 inst.SetTextureScale("_BaseMap", Vector2.one * (size / metersPerTile));
-                inst.SetTextureScale("_DetailAlbedoMap", Vector2.one * (size / macroMeters));
+                // detail-UV в URP = UV основы × масштаб: пятна размером macroMeters
+                inst.SetTextureScale("_DetailAlbedoMap", Vector2.one * (metersPerTile / macroMeters));
                 r.sharedMaterial = inst;
                 list.Add(r);
                 n++;
             }
-            Set("Ground/Plaza_Dome", plaza, 3f, 45f);
+            Set("Ground/Plaza_Dome", plaza, PavingTileM, 45f);
             Set("Ground/Ground_Asphalt", street, 6f, 60f);
             atm.wetGround = list.ToArray();
             return n;
         }
 
-        static Material GroundMat(string name, Texture2D albedo, Texture2D normal, Texture2D macro, float smooth)
+        /// <summary>height — карта высот (1 верх, 0 дно): тогда шейдер Posht/Ground с глубиной depth метров; иначе URP Lit.</summary>
+        static Material GroundMat(string name, Texture2D albedo, Texture2D normal, Texture2D macro, float smooth,
+            Texture2D height = null, float depth = 0f, float bump = 1f)
         {
             var path = $"{MatFolder}/{name}.mat";
-            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            var shader = height ? AssetDatabase.LoadAssetAtPath<Shader>($"{ShaderFolder}/Ground.shader") : Shader.Find("Universal Render Pipeline/Lit");
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (!m) { m = new Material(shader); AssetDatabase.CreateAsset(m, path); }
             m.shader = shader;
@@ -356,9 +362,25 @@ namespace Posht.EditorTools.Generators
             m.SetFloat("_DetailAlbedoMapScale", 1f);
             m.EnableKeyword("_DETAIL_MULX2");
             m.SetFloat("_EnvironmentReflections", 1f);
+            if (height)
+            {
+                m.SetTexture("_ParallaxMap", height);
+                m.SetFloat("_Parallax", depth);
+                m.SetFloat("_BumpScale", bump);
+            }
             m.enableInstancing = true;
             EditorUtility.SetDirty(m);
             return m;
+        }
+
+        /// <summary>Карта высот (линейная, R=G=B): 1 — верх поверхности, 0 — дно на глубине _Parallax.</summary>
+        static Texture2D HeightTex(string name, int size, System.Func<float, float, float> height, bool clamp = false)
+        {
+            var tex = Tex(name, size, (u, v) => { float h = Mathf.Clamp01(height(u, v)); return new Color(h, h, h, 1f); }, linear: true, clamp: clamp);
+            var imp = (TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(tex));
+            imp.textureCompression = TextureImporterCompression.CompressedHQ;
+            imp.SaveAndReimport();
+            return tex;
         }
 
         static Texture2D NormalTex(string name, int size, System.Func<float, float, float> height, float strength)
@@ -382,42 +404,133 @@ namespace Posht.EditorTools.Generators
             return AssetDatabase.LoadAssetAtPath<Texture2D>(AssetDatabase.GetAssetPath(tex));
         }
 
-        // плиты: 5 рядов по 0.6 м на 3 м текстуры, ряды со сдвигом, длина плит 0.6/0.9/1.2
-        const int PaveRows = 5;
-        static void PaveCell(float u, float v, out float edge, out float id)
+        // плиты: 10 рядов по 0.6 м на 6 м текстуры, ряды со сдвигом. Глубина рельефа — PavingDepth (шов ~3 см).
+        const int PaveRows = 10;
+        const float PavingTileM = 6f, PavingDepth = 0.035f;
+
+        struct Pave { public float edge, id, fx, fy, sunk, tiltX, tiltY; public bool missing, broken, chipped; public int col, row; }
+
+        static Pave PaveCell(float u, float v)
         {
+            var p = new Pave();
             float rowF = v * PaveRows;
             int row = Mathf.FloorToInt(rowF);
-            float fy = rowF - row;
-            float shift = (row % 2) * 0.5f + Hash(row, 0, 5) * 0.3f;
+            p.fy = rowF - row;
+            int r = ((row % PaveRows) + PaveRows) % PaveRows;
+            float shift = (r % 2) * 0.5f + Hash(r, 0, 5) * 0.3f;
             float x = u * PaveRows * 0.8f + shift; // плиты чуть длиннее ширины
             int col = Mathf.FloorToInt(x);
-            float fx = x - col;
+            p.fx = x - col;
             int period = Mathf.RoundToInt(PaveRows * 0.8f);
-            id = Hash(((col % period) + period) % period, row, 9);
-            edge = Mathf.Min(Mathf.Min(fx, 1 - fx) / 0.8f, Mathf.Min(fy, 1 - fy)); // в долях плиты
+            col = ((col % period) + period) % period;
+            p.col = col; p.row = r;
+            p.id = Hash(col, r, 9);
+            p.edge = Mathf.Min(Mathf.Min(p.fx, 1 - p.fx) / 0.8f, Mathf.Min(p.fy, 1 - p.fy)); // в долях плиты
+            float k = Hash(col, r, 31);
+            p.missing = k > 0.985f;                    // выбитая плита: песок и камешки
+            p.sunk = k > 0.86f && !p.missing ? Mathf.Lerp(0.15f, 0.4f, Hash(col, r, 37)) : 0f; // просевшая
+            p.tiltX = (Hash(col, r, 41) - 0.5f) * (p.sunk > 0 ? 0.5f : 0.22f);   // каждая плита лежит чуть криво
+            p.tiltY = (Hash(col, r, 43) - 0.5f) * (p.sunk > 0 ? 0.5f : 0.22f);
+            p.broken = Hash(col, r, 47) > 0.9f && !p.missing;
+            p.chipped = Hash(col, r, 53) > 0.6f;
+            return p;
+        }
+
+        // трещина через плиту: ломаная от края до края, у каждой плиты своя
+        static float SlabCrack(in Pave p)
+        {
+            float a = Hash(p.col, p.row, 59) * Mathf.PI;
+            var d = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+            var q = new Vector2(p.fx - 0.5f, p.fy - 0.5f);
+            float off = (Hash(p.col, p.row, 61) - 0.5f) * 0.3f;
+            float wob = (Value(p.fx + p.col * 0.37f, p.fy + p.row * 0.19f, 6, 63) - 0.5f) * 0.12f;
+            return Vector2.Dot(q, new Vector2(-d.y, d.x)) - off + wob; // знак — сторона трещины
+        }
+
+        // скол угла: шумная четверть круга в углах плиты
+        static float Chip(in Pave p, float u, float v)
+        {
+            if (!p.chipped) return 0f;
+            int corner = Mathf.FloorToInt(Hash(p.col, p.row, 67) * 4f);
+            float cx = (corner & 1) == 0 ? p.fx : 1 - p.fx, cy = (corner & 2) == 0 ? p.fy : 1 - p.fy;
+            float r = Mathf.Sqrt(cx * cx * 0.64f + cy * cy);
+            float n = Value(u, v, 96, 71) * 0.06f;
+            return Mathf.Clamp01((0.12f + n - r) * 40f);
+        }
+
+        // трава в швах: только где шов и маска шума (пятнами, не везде)
+        static float SeamGrass(float u, float v, float grout)
+        {
+            float mask = Mathf.Clamp01((Fbm(u, v, 6, 3, 79) - 0.56f) * 7f);
+            float blades = Mathf.Clamp01((Value(u, v, 320, 83) - 0.35f) * 2.5f);
+            return (1f - grout) * mask * blades;
         }
 
         static float PavingHeight(float u, float v)
         {
-            PaveCell(u, v, out float edge, out float id);
-            float grout = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((edge - 0.012f) / 0.03f));
-            float bevel = Mathf.Clamp01(edge / 0.08f);
-            float tex = Fbm(u, v, 32, 3, 3) * 0.25f;
-            return grout * (0.6f + 0.4f * bevel) + tex * grout + (id - 0.5f) * 0.05f;
+            var p = PaveCell(u, v);
+            float grout = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((p.edge - 0.012f) / 0.03f));
+            float bevel = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(p.edge / 0.07f));
+            float grain = Fbm(u, v, 64, 3, 3);
+            if (p.missing)
+            {
+                // яма от выбитой плиты: песок с камешками на дне, край соседей — стенка
+                float pebble = Mathf.Clamp01((Fbm(u, v, 160, 2, 87) - 0.6f) * 5f);
+                return 0.12f + grain * 0.12f + pebble * 0.18f;
+            }
+            // выщерблины: мелкие ямки в бетоне; истёртость — пологие впадины по поверхности
+            float pits = Mathf.Clamp01((Value(u, v, 256, 95) - 0.72f) * 8f) * Mathf.Clamp01((Fbm(u, v, 12, 2, 96) - 0.4f) * 4f);
+            float worn = Fbm(u, v, 24, 3, 98);
+            float top = 0.86f + (grain - 0.5f) * 0.1f + (worn - 0.5f) * 0.12f - pits * 0.28f + (p.id - 0.5f) * 0.12f
+                        - p.sunk + p.tiltX * (p.fx - 0.5f) + p.tiltY * (p.fy - 0.5f);
+            top = Mathf.Lerp(top, top * 0.97f, 1f - bevel);          // скруглённые кромки
+            if (p.broken)
+            {
+                float c = SlabCrack(p);
+                top -= c > 0 ? 0.08f : 0f;                           // одна половина ушла ниже
+                top = Mathf.Lerp(top, 0.2f, Mathf.Clamp01(1f - (Mathf.Abs(c) - 0.004f) * 140f));
+            }
+            top = Mathf.Lerp(top, top - 0.3f - Value(u, v, 128, 89) * 0.1f, Chip(p, u, v));
+            float seam = 0.12f + Fbm(u, v, 128, 2, 91) * 0.08f;     // песок в шве
+            float h = Mathf.Lerp(seam, top, grout);
+            h = Mathf.Max(h, SeamGrass(u, v, grout) * 0.75f);         // травинки поднимаются из шва
+            return h;
         }
 
         static Color Paving(float u, float v)
         {
-            PaveCell(u, v, out float edge, out float id);
+            var p = PaveCell(u, v);
             ColorUtility.TryParseHtmlString("#B89878", out var baseC);
-            var tint = Color.Lerp(new Color(0.9f, 0.86f, 0.82f), new Color(1.1f, 1.05f, 0.98f), id);
-            if (Hash(Mathf.FloorToInt(id * 1000), 1, 2) > 0.86f) tint *= new Color(0.92f, 0.97f, 1.02f); // редкие серые плиты
+            var sand = new Color(0.56f, 0.47f, 0.37f);
+            float grout = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((p.edge - 0.012f) / 0.03f));
             float grain = Fbm(u, v, 64, 2, 4);
+            if (p.missing)
+            {
+                float pebble = Mathf.Clamp01((Fbm(u, v, 160, 2, 87) - 0.6f) * 5f);
+                var s = sand * Mathf.Lerp(0.85f, 1.05f, grain);
+                s = Color.Lerp(s, new Color(0.62f, 0.6f, 0.56f), pebble * 0.6f);
+                var g = new Color(0.33f, 0.42f, 0.2f) * Mathf.Lerp(0.8f, 1.1f, grain);
+                s = Color.Lerp(s, g, Mathf.Clamp01((Fbm(u, v, 24, 2, 93) - 0.55f) * 4f) * 0.8f); // трава в яме
+                s.a = 1; return s;
+            }
+            var tint = Color.Lerp(new Color(0.9f, 0.86f, 0.82f), new Color(1.1f, 1.05f, 0.98f), p.id);
+            if (Hash(p.col, p.row, 2) > 0.86f) tint *= new Color(0.92f, 0.97f, 1.02f); // редкие серые плиты
             var c = baseC * tint * Mathf.Lerp(0.9f, 1.06f, grain);
-            float grout = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((edge - 0.012f) / 0.03f));
-            float wear = Mathf.Clamp01(edge / 0.1f);
+            float pits = Mathf.Clamp01((Value(u, v, 256, 95) - 0.72f) * 8f) * Mathf.Clamp01((Fbm(u, v, 12, 2, 96) - 0.4f) * 4f);
+            c *= 1f - pits * 0.25f;                                                 // пыль в выщерблинах
+            if (p.sunk > 0) c *= 0.93f;                                             // в просевших стоит пыль/вода
+            float wear = Mathf.Clamp01(p.edge / 0.1f);
             c = Color.Lerp(baseC * 0.62f, c * Mathf.Lerp(1.06f, 1f, wear), grout);
+            if (p.broken)
+            {
+                float k = Mathf.Clamp01(1f - (Mathf.Abs(SlabCrack(p)) - 0.004f) * 140f);
+                c = Color.Lerp(c, baseC * 0.35f, k);
+            }
+            float chip = Chip(p, u, v);
+            c = Color.Lerp(c, baseC * Mathf.Lerp(0.7f, 0.82f, grain), chip);         // скол: свежий излом темнее
+            float gr = SeamGrass(u, v, grout);
+            var green = Color.Lerp(new Color(0.28f, 0.38f, 0.16f), new Color(0.45f, 0.5f, 0.22f), Value(u, v, 64, 97));
+            c = Color.Lerp(c, green, Mathf.Clamp01(gr * 1.6f));
             c.a = 1;
             return c;
         }
@@ -430,11 +543,35 @@ namespace Posht.EditorTools.Generators
             return line * mask;
         }
 
+        // камешки: по сетке 60×60 на текстуру (6 м) — в части клеток круглый камень 2–5 см, купол по высоте
+        static float Pebble(float u, float v, out float tone, out float rim)
+        {
+            const int P = 60;
+            float gx = u * P, gy = v * P;
+            int ix = Mathf.FloorToInt(gx), iy = Mathf.FloorToInt(gy);
+            float best = 0f; tone = 0f; rim = 0f;
+            for (int y = -1; y <= 1; y++)
+            for (int x = -1; x <= 1; x++)
+            {
+                int cx = ((ix + x) % P + P) % P, cy = ((iy + y) % P + P) % P;
+                if (Hash(cx, cy, 401) < 0.62f) continue;
+                float sx = ix + x + 0.2f + Hash(cx, cy, 403) * 0.6f, sy = iy + y + 0.2f + Hash(cx, cy, 405) * 0.6f;
+                float r = 0.18f + Hash(cx, cy, 407) * 0.3f;
+                float ex = (gx - sx) / r, ey = (gy - sy) / (r * (0.7f + Hash(cx, cy, 409) * 0.3f)); // чуть вытянутые
+                float d2 = ex * ex + ey * ey;
+                if (d2 >= 1f) continue;
+                float dome = Mathf.Sqrt(1f - d2);
+                if (dome > best) { best = dome; tone = Hash(cx, cy, 411); rim = Mathf.Sqrt(d2); }
+            }
+            return best;
+        }
+
         static float EarthHeight(float u, float v)
         {
             float n = Fbm(u, v, 8, 4, 51);
-            float pebbles = Mathf.Clamp01((Fbm(u, v, 48, 2, 61) - 0.66f) * 6f);
-            return n * 0.35f + pebbles * 0.3f - Crack(u, v) * 0.15f;
+            float pebbles = Pebble(u, v, out _, out _) * 0.7f;
+            // 1 — верх: ровная утоптанная земля ~0.55, камешки торчат, трещины уходят вглубь
+            return 0.55f + (n - 0.5f) * 0.35f + pebbles * 0.65f - Crack(u, v) * 0.5f;
         }
 
         static Color Earth(float u, float v)
@@ -442,9 +579,15 @@ namespace Posht.EditorTools.Generators
             ColorUtility.TryParseHtmlString("#957A60", out var baseC);
             float n = Fbm(u, v, 8, 4, 51);
             float fine = Fbm(u, v, 64, 2, 81);
-            float pebbles = Mathf.Clamp01((Fbm(u, v, 48, 2, 61) - 0.66f) * 6f);
+            float peb = Pebble(u, v, out float tone, out float rim);
             var c = baseC * Mathf.Lerp(0.94f, 1.05f, n) * Mathf.Lerp(0.97f, 1.03f, fine);
-            c = Color.Lerp(c, new Color(0.74f, 0.7f, 0.64f), pebbles * 0.35f);
+            if (peb > 0f)
+            {
+                // камень: серый/бурый/охристый, тёмный край (земля у основания), светлее макушка
+                var stone = tone < 0.4f ? new Color(0.5f, 0.49f, 0.47f) : tone < 0.75f ? new Color(0.46f, 0.38f, 0.3f) : new Color(0.6f, 0.52f, 0.4f);
+                stone *= Mathf.Lerp(0.75f, 1.1f, peb);
+                c = Color.Lerp(stone, baseC * 0.7f, Mathf.Clamp01((rim - 0.8f) * 5f));
+            }
             c = Color.Lerp(c, baseC * 0.78f, Crack(u, v) * 0.5f);
             c.a = 1;
             return c;

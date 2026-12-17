@@ -13,6 +13,7 @@ namespace Posht.Graphics
     public static class GraphicsProfileService
     {
         public const string PrefsKey = "posht.graphics.tier";
+        static readonly int PomStepsId = Shader.PropertyToID("_PoshtPomSteps");
 
         public static GraphicsProfile Current { get; private set; }
         public static event Action<GraphicsProfile> Changed;
@@ -59,6 +60,8 @@ namespace Posht.Graphics
                 RenderSettings.fogStartDistance = Mathf.Min(RenderSettings.fogStartDistance, RenderSettings.fogEndDistance * 0.5f);
             }
             ApplyVolume(p);
+            // глубина земли (Posht/Ground): шаги Parallax Occlusion по профилю; Low — один сдвиг без самозатенения
+            Shader.SetGlobalFloat(PomStepsId, p.tier switch { GraphicsTier.Low => 0f, GraphicsTier.Medium => 8f, GraphicsTier.High => 14f, _ => 22f });
 
             if (remember) { PlayerPrefs.SetInt(PrefsKey, (int)p.tier); PlayerPrefs.Save(); }
             Current = p;

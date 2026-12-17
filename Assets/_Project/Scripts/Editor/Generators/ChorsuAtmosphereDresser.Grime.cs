@@ -13,7 +13,7 @@ namespace Posht.EditorTools.Generators
     /// </summary>
     public static partial class ChorsuAtmosphereDresser
     {
-        const int GrimeCount = 700;
+        const int GrimeCount = 950;
         const float GrimeCell = 60f;
 
         // ячейки атласа: 0 трещина, 1 пятно, 2 мусор, 3 шелуха
@@ -38,7 +38,15 @@ namespace Posht.EditorTools.Generators
             imp.mipMapsPreserveCoverage = true; // иначе альфа-клип «тает» на дальних мипах
             imp.alphaTestReferenceValue = 0.5f;
             imp.SaveAndReimport();
-            var mat = DecalMat("M_Ground_Grime", tex, 0.15f);
+            // накладки — тот же шейдер земли с глубиной: трещины уходят вглубь (3 см), ямы — до 8 см
+            var mat = GroundDecalMat("M_Ground_Grime", tex, HeightTex("T_Ground_Grime_H", 1024, GrimeHeight, clamp: true), 0.03f, 0.15f);
+            var dmgTex = Tex("T_Road_Damage", 1024, DamageAtlas, linear: false, alpha: true, clamp: true);
+            var dimp = (TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(dmgTex));
+            dimp.mipMapsPreserveCoverage = true;
+            dimp.alphaTestReferenceValue = 0.5f;
+            dimp.SaveAndReimport();
+            var dmgMat = GroundDecalMat("M_Road_Damage", dmgTex, HeightTex("T_Road_Damage_H", 1024, DamageHeight, clamp: true), DamageDepth, 0.2f);
+            var mats = new[] { mat, dmgMat };
 
             var zones = new List<Bounds>();
             Physics.SyncTransforms();
@@ -48,14 +56,16 @@ namespace Posht.EditorTools.Generators
             var rnd = new System.Random(4242);
             float R() => (float)rnd.NextDouble();
             int envMask = 1 << 12; // ProjectLayers.Environment
-            var cells = new Dictionary<Vector2Int, (List<Vector3> v, List<Vector3> nrm, List<Vector2> uv, List<int> tri)>();
+            var cells = new Dictionary<Vector3Int, (List<Vector3> v, List<Vector3> nrm, List<Vector4> tan, List<Vector2> uv, List<int> tri)>();
             int placed = 0, tries = 0;
-            void Add(RaycastHit hit, int kind, float size)
+            // set: 0 грязь, 1 повреждения дороги; yaw < 0 — случайный; length — вытянуть вдоль локального Z (следы шин)
+            void Add(RaycastHit hit, int kind, float size, int set = 0, float yaw = -1f, float length = 0f)
             {
-                var key = new Vector2Int(Mathf.FloorToInt(hit.point.x / GrimeCell), Mathf.FloorToInt(hit.point.z / GrimeCell));
+                var key = new Vector3Int(Mathf.FloorToInt(hit.point.x / GrimeCell), Mathf.FloorToInt(hit.point.z / GrimeCell), set);
                 if (!cells.TryGetValue(key, out var c))
-                    cells[key] = c = (new List<Vector3>(), new List<Vector3>(), new List<Vector2>(), new List<int>());
-                var rot = Quaternion.FromToRotation(Vector3.up, hit.normal) * Quaternion.Euler(0, R() * 360f, 0);
+                    cells[key] = c = (new List<Vector3>(), new List<Vector3>(), new List<Vector4>(), new List<Vector2>(), new List<int>());
+                var rot = Quaternion.FromToRotation(Vector3.up, hit.normal) * Quaternion.Euler(0, yaw < 0 ? R() * 360f : yaw, 0);
+                float sizeZ = length > 0 ? length : size;
                 // подъём над землёй 1.5–2.4 см: выше асфальта/тротуара (0.6 см) и «зебры» (1.2 см), разный — без мерцания при наложении
                 var center = hit.point + hit.normal * (0.015f + 0.009f * R());
                 int i0 = c.v.Count;
@@ -63,8 +73,10 @@ namespace Posht.EditorTools.Generators
                 for (int j = 0; j < 4; j++)
                 {
                     float sx = (j == 1 || j == 2) ? 0.5f : -0.5f, sz = j >= 2 ? 0.5f : -0.5f;
-                    c.v.Add(center + rot * new Vector3(sx * size, 0, sz * size));
+                    c.v.Add(center + rot * new Vector3(sx * size, 0, sz * sizeZ));
                     c.nrm.Add(hit.normal);
+                    var t = rot * Vector3.right;                 // u растёт вдоль +X, v — вдоль +Z: бинормаль = -cross(N, T)
+                    c.tan.Add(new Vector4(t.x, t.y, t.z, -1f));
                     c.uv.Add(new Vector2(uvr.x + (sx + 0.5f) * uvr.width, uvr.y + (sz + 0.5f) * uvr.height));
                 }
                 c.tri.AddRange(new[] { i0, i0 + 2, i0 + 1, i0, i0 + 3, i0 + 2 });
@@ -113,7 +125,7 @@ namespace Posht.EditorTools.Generators
                         || Mathf.Abs(h.point.y - c.y) > 0.02f) return false;
                 return true;
             }
-            void Road(int count, int kind, float min, float max, System.Func<Vector2> where)
+            void Road(int count, int kind, float min, float max, System.Func<Vector2> where, int set = 0, System.Func<Vector2, float> yawAt = null, float length = 0f)
             {
                 for (int n = 0, t = 0; n < count && t < count * 8; t++)
                 {
@@ -121,11 +133,11 @@ namespace Posht.EditorTools.Generators
                     if (!Physics.Raycast(new Vector3(q.x, 3f, q.y), Vector3.down, out var hit, 4f, envMask, QueryTriggerInteraction.Ignore)) continue;
                     if (hit.point.y > 0.25f || hit.normal.y < 0.97f) continue;
                     float size = Mathf.Lerp(min, max, R());
-                    if (!Flat(hit.point, size * 0.5f)) continue;
+                    if (!Flat(hit.point, Mathf.Max(size, length) * 0.5f)) continue;
                     bool resp = false;
                     foreach (var z in zones) if (z.Contains(hit.point + Vector3.up)) { resp = true; break; }
                     if (resp) continue;
-                    Add(hit, kind, size);
+                    Add(hit, kind, size, set, yawAt != null ? yawAt(q) : -1f, length);
                     n++; onRoad++;
                 }
             }
@@ -136,22 +148,56 @@ namespace Posht.EditorTools.Generators
             Road(90, 1, 0.7f, 1.6f, () => Across((R() < 0.5f ? -1.7f : 1.7f) + (R() - 0.5f) * 0.7f));              // масло по колее
             Road(45, 2, 0.5f, 0.8f, () => Across(-(RoadW / 2 - 0.35f - R() * 0.4f)));                              // мусор у бордюра
             Road(25, 3, 0.45f, 0.8f, () => Across(-(RoadW / 2 + 0.4f + R() * (SidewalkW - 0.8f))));                // шелуха на тротуаре
-            Debug.Log($"[Grime] на улицах +{onRoad}");
+            // повреждения проезжей части: ямы, заплатки, «сетка» — в колеях чаще; следы шин у «зебр» и перекрёстка
+            int before = onRoad;
+            Vector2 Rut() => Across((R() < 0.5f ? -1.7f : 1.7f) + (R() - 0.5f) * 1.6f);
+            Road(40, 0, 1.1f, 2.2f, Rut, 1);                                                                     // ямы
+            Road(26, 1, 1.4f, 2.6f, () => Across((R() - 0.5f) * (RoadW - 2.5f)), 1);                             // заплатки
+            Road(30, 2, 1.6f, 3.0f, Rut, 1);                                                                     // «сетка»
+            float AlongRoad(Vector2 q) => Mathf.Abs(q.y - RoadNorthZ) < RoadW ? 90f : 0f;
+            Vector2 NearCross()
+            {
+                float[] xs = { 25f, -30f, RoadEnd - 6f }, zs = { 0f, -60f, RoadEnd - 6f };
+                return North() ? new Vector2(xs[rnd.Next(3)] + (R() - 0.5f) * 14f, RoadNorthZ + (R() < 0.5f ? -1.7f : 1.7f))
+                               : new Vector2(RoadEastX + (R() < 0.5f ? -1.7f : 1.7f), zs[rnd.Next(3)] + (R() - 0.5f) * 14f);
+            }
+            Road(12, 3, 1.9f, 2.1f, NearCross, 1, AlongRoad, 4.5f);                                             // следы шин
+            Debug.Log($"[Grime] на улицах +{onRoad} (повреждений дороги {onRoad - before})");
+
+            // ямы на старом асфальте/утоптанной земле внутри кварталов (не на плитке площади купола)
+            int holes = 0;
+            for (int t = 0; t < 1500 && holes < 90; t++)
+            {
+                var q = new Vector3(Mathf.Lerp(-140f, 128f, R()), 3f, Mathf.Lerp(-140f, 128f, R()));
+                if (new Vector2(q.x, q.z).magnitude < ChorsuGreyboxBuilder.DomeRadius + 13f) continue;
+                if (!Physics.Raycast(q, Vector3.down, out var hit, 4f, envMask, QueryTriggerInteraction.Ignore)) continue;
+                if (hit.collider.name != "Ground_Asphalt" || hit.normal.y < 0.97f) continue;
+                float size = Mathf.Lerp(1.0f, 2.2f, R());
+                if (!Flat(hit.point, size * 0.5f)) continue;
+                bool resp = false;
+                foreach (var z in zones) if (z.Contains(hit.point + Vector3.up)) { resp = true; break; }
+                if (resp) continue;
+                Add(hit, 0, size, 1);
+                holes++;
+            }
+            Debug.Log($"[Grime] ям во дворах {holes}");
+            placed += holes;
             placed += onRoad;
 
             foreach (var kv in cells)
             {
                 var c = kv.Value;
-                var m = new Mesh { name = $"Grime_{kv.Key.x}_{kv.Key.y}" };
-                m.SetVertices(c.v); m.SetNormals(c.nrm); m.SetUVs(0, c.uv); m.SetTriangles(c.tri, 0);
+                string nm = (kv.Key.z == 0 ? "Grime" : "RoadDamage") + $"_{kv.Key.x}_{kv.Key.y}";
+                var m = new Mesh { name = nm };
+                m.SetVertices(c.v); m.SetNormals(c.nrm); m.SetTangents(c.tan); m.SetUVs(0, c.uv); m.SetTriangles(c.tri, 0);
                 m.RecalculateBounds();
-                var mesh = SaveMesh(m, $"Assets/_Project/Art/Generated/Grime/M_Grime_{kv.Key.x}_{kv.Key.y}.asset");
+                var mesh = SaveMesh(m, $"Assets/_Project/Art/Generated/Grime/M_{nm}.asset");
                 var go = new GameObject(m.name, typeof(MeshFilter), typeof(MeshRenderer));
                 go.transform.SetParent(holder, false);
                 go.isStatic = true;
                 go.GetComponent<MeshFilter>().sharedMesh = mesh;
                 var r = go.GetComponent<MeshRenderer>();
-                r.sharedMaterial = mat;
+                r.sharedMaterial = mats[kv.Key.z];
                 r.shadowCastingMode = ShadowCastingMode.Off;
             }
             Debug.Log($"[Grime] декалей {placed} (попыток {tries}), мешей {cells.Count}");
@@ -213,8 +259,34 @@ namespace Posht.EditorTools.Generators
             }
             if (d < 0f) return new Color(0.07f, 0.065f, 0.06f, 1f);
             // тёмный ореол вдоль трещины — пыль в щели (тонкий, сплошной по альфе)
-            if (dark < 0f && Value(u, v, 32, 3) > 0.45f) return new Color(0.2f, 0.18f, 0.16f, 1f);
+            if (dark < 0f) return new Color(0.26f, 0.235f, 0.21f, 1f);
             return Color.clear;
+        }
+
+        // высота атласа грязи: трещина — щель на всю глубину (V-профиль), остальное — верх
+        static float GrimeHeight(float u, float v)
+        {
+            if (u >= 0.5f || v >= 0.5f) return 1f;
+            float lu = u * 2f, lv = v * 2f;
+            if (lu < 0.06f || lu > 0.94f || lv < 0.06f || lv > 0.94f) return 1f;
+            GrimeCrack(lu, lv);
+            var pt = new Vector2(lu, lv);
+            float d = 9f, wMax = 0.001f;
+            foreach (var (a, b, w) in _crack) { float s = SegDist(pt, a, b) - w; if (s < d) { d = s; wMax = w; } }
+            return d < 0f ? Mathf.Lerp(0.05f, 0.7f, Mathf.Clamp01(1f + d / wMax)) : 1f;
+        }
+
+        static Material GroundDecalMat(string name, Texture2D tex, Texture2D height, float depth, float smooth)
+        {
+            var m = GroundMat(name, tex, null, null, smooth, height, depth);
+            m.SetFloat("_AlphaClip", 1f);
+            m.SetFloat("_Cutoff", 0.5f);
+            m.EnableKeyword("_ALPHATEST_ON");
+            m.DisableKeyword("_NORMALMAP");
+            m.DisableKeyword("_DETAIL_MULX2");
+            m.renderQueue = (int)RenderQueue.AlphaTest;
+            EditorUtility.SetDirty(m);
+            return m;
         }
 
         static Color GrimeStain(float u, float v)
