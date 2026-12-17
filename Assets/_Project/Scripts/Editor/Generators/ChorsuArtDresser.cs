@@ -50,6 +50,9 @@ namespace Posht.EditorTools.Generators
                 rep.Hidden += HideRenderers(greyboxRoot, "Dome_Chorsu",
                     n => n.StartsWith("DrumWall_") || n.StartsWith("Portal_") || n == "SM_ChorsuDome" || n == "Dome_Lantern");
 
+            // --- галерея второго этажа внутри купола (2026-12-17): бетон на колоннах, лестницы, лавки наверху
+            DressGallery(art, rng, rep);
+
             // --- метро
             if (Place(MetroModel, art, MetroCenter, 0, rep) != null)
                 rep.Hidden += HideRenderers(greyboxRoot, "Metro_Chorsu",
@@ -208,6 +211,57 @@ namespace Posht.EditorTools.Generators
             { "Rows_Dishes", new[] { "Ceramics", "Copper", "Knives", "Ceramics", "Copper" } },
             { "Rows_Textiles", new[] { "Textile", "Suzani", "Adras", "Hats", "Jewelry" } },
         };
+
+        public const string GalleryModel = EnvFolder + "/SM_ChorsuGallery.fbx";
+        // размеры — как в generate_chorsu.py (GAL_*, STAIR_*)
+        public const float GalleryY = 4.5f, GalleryR0 = 31.4f, GalleryR1 = 35.4f;
+        static readonly float[] GalleryStairs = { 45f, 135f, 225f, 315f };
+        const float GalleryStairSpan = 10f / ((33.0f + 35.25f) / 2f) * Mathf.Rad2Deg;
+        // наверху — сухие товары, как на галерее настоящего Чорсу
+        static readonly string[] GalleryTypes = { "Spice", "DriedFruit", "Spice", "Honey", "Sweets", "DriedFruit", "Textile", "Hats", "Dairy" };
+
+        /// <summary>
+        /// Галерея второго этажа по кругу вдоль стены барабана (модель generate_chorsu.build_gallery):
+        /// MeshCollider по LOD0 (по нему ходят, на лестницах ступени 0.18 м), лавки по 2.2 м у стены лицом к центру.
+        /// </summary>
+        static void DressGallery(Transform art, System.Random rng, Report rep)
+        {
+            var gal = Place(GalleryModel, art, Vector3.zero, 0, rep);
+            if (gal == null) return;
+            foreach (var mf in gal.GetComponentsInChildren<MeshFilter>())
+            {
+                if (!mf.name.Contains("_LOD0")) continue;
+                var mc = mf.gameObject.AddComponent<MeshCollider>();
+                mc.sharedMesh = mf.sharedMesh;
+            }
+            foreach (var t in gal.GetComponentsInChildren<Transform>()) t.gameObject.layer = ProjectLayers.Environment;
+            GameObjectUtility.SetStaticEditorFlags(gal, (StaticEditorFlags)~0);
+
+            var parent = new GameObject("Gallery_Stalls").transform;
+            parent.SetParent(art, false);
+            const float r = 34.0f, step = 2.75f;
+            int n = Mathf.FloorToInt(2f * Mathf.PI * r / step);
+            int placed = 0;
+            for (int i = 0; i < n; i++)
+            {
+                float a = (i + 0.5f) * 360f / n;
+                bool stair = false;
+                foreach (var s in GalleryStairs)
+                {
+                    float d = Mathf.Repeat(a - s + 3f, 360f);
+                    if (d <= GalleryStairSpan + 6f) stair = true;   // марш и площадка наверху свободны
+                }
+                if (stair || (i % 7 == 3)) continue;              // изредка — пустое место (проход к стене)
+                var pos = new Vector3(Mathf.Sin(a * Mathf.Deg2Rad), 0, Mathf.Cos(a * Mathf.Deg2Rad)) * r + Vector3.up * GalleryY;
+                var type = GalleryTypes[rng.Next(GalleryTypes.Length)];
+                var go = Place($"{Stalls}/SM_Stall_{type}_W22.fbx", parent, pos, a + 180f, rep);
+                if (go == null) continue;
+                AddFrontCollider(go, 2.2f);
+                rep.Stalls++;
+                placed++;
+            }
+            Debug.Log($"[Gallery] галерея второго этажа: лавок {placed}");
+        }
 
         /// <summary>Кольца под куполом: прилавок 3.0 м на месте каждого Counter, лицом к центру.</summary>
         static void DressDomeRings(GameObject root, Transform parent, System.Random rng, Report rep)

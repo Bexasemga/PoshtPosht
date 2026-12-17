@@ -273,6 +273,15 @@ namespace Posht.App
             if (brain) brain.enabled = false;
             var shots = new (string file, Vector3 pos, Vector3 look)[]
             {
+                // интерьер Чорсу 17.12: решётка свода и галерея второго этажа, вид с галереи вниз
+                ("smoke_scene_gallery.png", new Vector3(0f, 1.7f, -17.8f), new Vector3(6f, 7.5f, 30f)),
+                ("smoke_scene_gallery_top.png", new Vector3(-2.5f, 6.2f, 32.6f), new Vector3(0f, 0.5f, 0f)),
+                ("smoke_scene_gallery_stair.png", new Vector3(15.2f, 1.7f, 26.4f), new Vector3(24.5f, 2.4f, 24.5f)),
+                // земля крупно (глубина плитки/асфальта, ямы, заплатки): низко и под острым углом
+                ("smoke_scene_ground_tiles.png", new Vector3(3f, 1.1f, 45f), new Vector3(8f, 0f, 39.5f)),
+                ("smoke_scene_ground_road.png", new Vector3(40f, 1.3f, 131.5f), new Vector3(47f, 0f, 135f)),
+                ("smoke_scene_ground_road2.png", new Vector3(131.5f, 1.3f, -20f), new Vector3(135f, 0f, -12f)),
+                ("smoke_scene_ground_yard.png", new Vector3(-55f, 1.4f, 60f), new Vector3(-50f, 0f, 54f)),
                 ("smoke_scene_fountain.png", new Vector3(-17.5f, 2.3f, 64.5f), new Vector3(-24f, 1.0f, 72f)),
                 ("smoke_scene_aryk.png", new Vector3(-12f, 1.7f, 112.5f), new Vector3(-40f, 0.3f, 117f)),
                 ("smoke_scene_metro.png", new Vector3(25f, 2.0f, 86f), new Vector3(25f, 2.6f, 106f)),

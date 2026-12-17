@@ -332,11 +332,60 @@ def build_shell(m, lod):
                     face_mi = TURQ
                 m.face(q, face_mi, out=nrm)
     if lod == 0:  # световые окна видны только изнутри; снаружи узор рисует шейдер Posht/Surface (DomePattern)
-        windows(m, 32, math.radians(24), 1.05, 5.625, outside=False)
         windows(m, 16, math.radians(50), 0.95, 11.25, outside=False)
-        # изнутри — частые радиальные рёбра белого бетона (как в настоящем Чорсу); между окнами нижнего ряда
-        ribs(m, 16, phi_top - math.radians(1.5), w=0.38, h=0.45, steps=14, inner=True, mi=CREAM, phi0=3)
-        ribs(m, 16, math.radians(44), w=0.3, h=0.35, steps=8, inner=True, mi=CREAM, phi0=3, off_deg=11.25)
+        # изнутри — треугольная решётка белого бетона, как в настоящем Чорсу (2026-12-17): кессоны-треугольники
+        lattice(m, phi_top - math.radians(1.0), mi=CREAM)
+    elif lod == 1:
+        lattice(m, phi_top - math.radians(1.0), mi=CREAM, coarse=True)
+
+
+def lattice(m, phi_top, mi, coarse=False, w=0.34, h=0.5):
+    """Треугольная решётка свода изнутри: кольца узлов (каждое следующее сдвинуто на полшага), рёбра —
+    по кольцам и диагонали к соседнему кольцу. Число узлов в кольце уменьшается к вершине (48 → 24 → 12),
+    чтобы треугольники оставались примерно одного размера (~4 м)."""
+    rx, ry, by = DOME_MESH_R - 0.5, DOME_H - 0.5, DOME_WALL_H
+    levels = 7 if coarse else 11
+    rings = []
+    for j in range(levels + 1):
+        phi = math.radians(2.5) + (phi_top - math.radians(2.5)) * j / levels
+        circ = 2 * math.pi * rx * math.cos(phi)
+        n = 48
+        while n > 12 and circ / n < (5.5 if coarse else 3.6):
+            n //= 2
+        if coarse:
+            n = max(12, n // 2)
+        off = 0.5 * (j % 2)
+        rings.append([(phi, 2 * math.pi * (i + off) / n) for i in range(n)])
+
+    def P(node):
+        return dome_point(node[0], node[1], rx, ry, by)
+
+    def beam(a, b):
+        pa, pb = P(a), P(b)
+        mid = (pa + pb) / 2
+        nrm = Vector((mid.x / rx ** 2, (mid.y - by) / ry ** 2, mid.z / rx ** 2)).normalized()
+        d = pb - pa
+        side = d.cross(nrm).normalized() * (w / 2)
+        inn = -nrm * h
+        q0 = [pa - side, pa - side + inn, pa + side + inn, pa + side]
+        q1 = [pb - side, pb - side + inn, pb + side + inn, pb + side]
+        for e in range(3):
+            q = [q0[e], q1[e], q1[e + 1], q0[e + 1]]
+            c = sum(q, Vector()) / 4
+            m.face(q, mi, out=c - mid + inn * 0.01)
+
+    for j, ring in enumerate(rings):
+        n = len(ring)
+        for i in range(n):
+            beam(ring[i], ring[(i + 1) % n])
+        if j + 1 < len(rings):
+            nxt = rings[j + 1]
+            for i in range(n):
+                th = ring[i][1]
+                # две ближайшие по углу вершины следующего кольца
+                best = sorted(nxt, key=lambda q: abs(math.atan2(math.sin(q[1] - th), math.cos(q[1] - th))))[:2]
+                for q in best:
+                    beam(ring[i], q)
 
 
 def ribs(m, n, phi_top, w=0.45, h=0.22, steps=12, inner=False, mi=GOLD, phi0=6, off_deg=0.0):
@@ -513,6 +562,104 @@ def build_dome(col, lod):
     for a in (0, 90, 180, 270):
         build_portal(m, a, lod)
     return m.finish(f"SM_ChorsuDome_LOD{lod}", col, K_DOME)
+
+
+# ===================================================================== галерея второго этажа (2026-12-17)
+# Как в настоящем Чорсу: по кругу вдоль стены барабана — бетонная галерея на колоннах с парапетом,
+# наверху лавки (сухофрукты, специи). Четыре лестницы вдоль стены. Коллайдер — MeshCollider по LOD0 (ChorsuArtDresser).
+GAL_Y = 4.5                       # верх настила
+GAL_T = 0.35                      # толщина плиты
+GAL_R0 = 31.4                     # внутренний край (парапет)
+GAL_R1 = DOME_R - DRUM_T / 2      # внутренняя грань стены барабана (35.4)
+GAL_STRIP = 32.8                  # над лестницей остаётся проход r GAL_R0..GAL_STRIP
+STAIR_R0, STAIR_R1 = 33.0, GAL_R1 - 0.15
+STAIR_STEPS = 25                  # ступени 0.18 м
+STAIR_SPAN = math.degrees(10.0 / ((STAIR_R0 + STAIR_R1) / 2))   # марш 10 м по дуге
+STAIR_A = (45.0, 135.0, 225.0, 315.0)                           # начало марша (градусы, против часовой — вверх)
+K_GALLERY = ["Concrete", "Cream", "Metal", "PaveLight", "Turquoise", "MarketBlue"]
+
+
+def _dirp(r, a_deg, y):
+    a = math.radians(a_deg)
+    return Vector((r * math.sin(a), y, r * math.cos(a)))
+
+
+def sector(m, r0, r1, a0, a1, y0, y1, mi_top, mi_side, step_deg=2.5, ends=True, bottom=True):
+    """Кольцевой сектор-призма (углы в градусах, по часовой как Dir в Unity)."""
+    n = max(1, int(math.ceil(abs(a1 - a0) / step_deg)))
+    angs = [a0 + (a1 - a0) * k / n for k in range(n + 1)]
+    for k in range(n):
+        u0, u1 = angs[k], angs[k + 1]
+        m.face([_dirp(r0, u0, y1), _dirp(r1, u0, y1), _dirp(r1, u1, y1), _dirp(r0, u1, y1)], mi_top, out=(0, 1, 0))
+        if bottom:
+            m.face([_dirp(r0, u0, y0), _dirp(r1, u0, y0), _dirp(r1, u1, y0), _dirp(r0, u1, y0)], mi_side, out=(0, -1, 0))
+        for r, sg in ((r0, -1), (r1, 1)):
+            c = _dirp(r, (u0 + u1) / 2, 0)
+            m.face([_dirp(r, u0, y0), _dirp(r, u1, y0), _dirp(r, u1, y1), _dirp(r, u0, y1)], mi_side, out=c * sg)
+    if ends:
+        for u, sg in ((a0, -1), (a1, 1)):
+            t = math.radians(u)
+            tang = Vector((math.cos(t), 0, -math.sin(t))) * sg
+            m.face([_dirp(r0, u, y0), _dirp(r1, u, y0), _dirp(r1, u, y1), _dirp(r0, u, y1)], mi_side, out=tang)
+
+
+def _in_stair(a, pad=0.0):
+    for s in STAIR_A:
+        d = (a - s) % 360.0
+        if -pad <= d <= STAIR_SPAN + pad or d >= 360.0 - pad:
+            return True
+    return False
+
+
+def build_gallery(col, lod):
+    CON, CRM, MET, PAV, TUR, BLU = range(6)
+    m = MB()
+    y0, y1 = GAL_Y - GAL_T, GAL_Y
+    step = (2.5, 5.0)[lod]
+    # настил: полные секторы между лестницами, над лестницами — только внутренняя полоса
+    cuts = sorted(STAIR_A)
+    for i, s in enumerate(cuts):
+        e = s + STAIR_SPAN
+        nxt = cuts[(i + 1) % len(cuts)] + (360.0 if i + 1 == len(cuts) else 0.0)
+        sector(m, GAL_R0, GAL_STRIP, s, e, y0, y1, PAV, CON, step)           # проход над маршем
+        sector(m, GAL_R0, GAL_R1, e, nxt, y0, y1, PAV, CON, step)            # полная ширина
+    # парапет по внутреннему краю (бетон, сверху поручень-полка), бирюзовая полоса снаружи
+    sector(m, GAL_R0, GAL_R0 + 0.2, 0, 360, y1, y1 + 1.0, CRM, CON, step, ends=False, bottom=False)
+    if lod == 0:
+        sector(m, GAL_R0 - 0.02, GAL_R0 + 0.22, 0, 360, y1 + 1.0, y1 + 1.06, CRM, CRM, step, ends=False)
+        sector(m, GAL_R0 - 0.03, GAL_R0 - 0.01, 0, 360, y0 + 0.1, y0 + 0.3, TUR, TUR, step, ends=False, bottom=False)
+    # колонны под внутренним краем: через 7.5°, у порталов проход свободен
+    for k in range(48):
+        a = 3.75 + 7.5 * k
+        if min(abs((a - c + 180) % 360 - 180) for c in (0, 90, 180, 270)) < 9.0:
+            continue
+        b = _dirp(31.85, a, 0)
+        m.cyl(tuple(b), 0.3, 0.25, (12, 8)[lod], CON)                       # база
+        m.cyl(tuple(b + Vector((0, 0.25, 0))), 0.22, y0 - 0.85, (12, 8)[lod], CRM)
+        m.cyl(tuple(b + Vector((0, y0 - 0.6, 0))), 0.22, 0.6, (12, 8)[lod], CON, top_radius=0.45)   # капитель-«чаша»
+        if lod == 0:   # балка под плитой — к стене
+            sector(m, 31.6, GAL_R1, a - 0.35, a + 0.35, y0 - 0.4, y0, CON, CON, 1.0)
+    # лестницы: ступени-бетон от пола, перила по внутреннему краю, проём ограждён перилами со стороны прохода
+    for s in STAIR_A:
+        da = STAIR_SPAN / STAIR_STEPS
+        for k in range(STAIR_STEPS):
+            top = GAL_Y * (k + 1) / STAIR_STEPS
+            sector(m, STAIR_R0, STAIR_R1, s + da * k, s + da * (k + 1), 0.0, top, PAV, CON, 5.0,
+                   ends=True, bottom=False)
+        if lod == 0:
+            # поручень вдоль марша и над проёмом
+            pts = [(_dirp(STAIR_R0 + 0.05, s + STAIR_SPAN * t / 8, GAL_Y * t / 8 + 0.95)) for t in range(9)]
+            for p0, p1 in zip(pts, pts[1:]):
+                L.bm_cyl(m.bm, L.U(*p0), L.U(*p1), 0.03, 6, MET)
+            for t in range(0, 9, 2):
+                p = pts[t]
+                L.bm_cyl(m.bm, L.U(*(p - Vector((0, 0.95, 0)))), L.U(*p), 0.02, 6, MET)
+            rail = [_dirp(GAL_STRIP - 0.05, s + STAIR_SPAN * t / 8, GAL_Y + 1.0) for t in range(9)]
+            for p0, p1 in zip(rail, rail[1:]):
+                L.bm_cyl(m.bm, L.U(*p0), L.U(*p1), 0.03, 6, MET)
+            for p in rail[::2]:
+                L.bm_cyl(m.bm, L.U(*(p - Vector((0, 1.0, 0)))), L.U(*p), 0.02, 6, MET)
+    return m.finish(f"SM_ChorsuGallery_LOD{lod}", col, K_GALLERY)
 
 
 # ===================================================================== метро

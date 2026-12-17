@@ -131,6 +131,8 @@ def chorsu():
     col = fresh_col("Chorsu")
     export([G.build_dome(col, lod) for lod in range(3)], "Environment/SM_ChorsuDome.fbx")
     col = fresh_col("Chorsu")
+    export([G.build_gallery(col, lod) for lod in range(2)], "Environment/SM_ChorsuGallery.fbx")
+    col = fresh_col("Chorsu")
     lod0 = join([G.build_metro(col, 0), G.build_metro_text(col)], "SM_Metro_Pavilion_LOD0")
     export([lod0, G.build_metro(col, 1)], "Environment/SM_Metro_Pavilion.fbx")
     for kind in ("window_a", "window_b", "balcony", "shop_a", "shop_b", "roof"):
