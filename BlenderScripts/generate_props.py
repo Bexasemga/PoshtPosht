@@ -1341,6 +1341,129 @@ def b_pigeons(d):
         _pigeon(d, x, z, yaw, peck, d.lod)
 
 
+# ===================================================================== фонари (2026-12-17)
+# Прилавочные — пивот в точке подвеса (под навесом), модель свисает вниз; свет ставит DressNight по имени модели.
+# Уличные — по мотивам ташкентских: классический двурогий с подвесными фонарями, hi-tech с синей полосой,
+# «ромашка» на площадях, консольный светодиодный вдоль дорог.
+def b_stall_bulb(d):
+    """Голая лампа накаливания на шнуре (оранжевый свет)."""
+    d.cyl_y((0, -0.02, 0), 0.03, 0.02, d.seg(8), "PianoBlack")                 # розетка под навесом
+    d.cyl_y((0, -0.33, 0), 0.005, 0.31, 4, "Rubber")                           # шнур
+    d.cyl_y((0, -0.37, 0), 0.018, 0.05, d.seg(8), "PianoBlack", r1=0.02)      # патрон
+    d.sp((0, -0.42, 0), 0.04, "BulbAmber", segs=8, rings=6, sc=(1, 1.3, 1))
+
+
+def b_stall_shade(d):
+    """Эмалированный абажур-колпак на шнуре, снизу светится (тёплый свет)."""
+    s = d.seg(12)
+    d.cyl_y((0, -0.02, 0), 0.03, 0.02, d.seg(8), "PianoBlack")
+    d.cyl_y((0, -0.27, 0), 0.005, 0.25, 4, "Rubber")
+    d.cyl_y((0, -0.30, 0), 0.03, 0.03, d.seg(8), "Metal")
+    d.cyl_y((0, -0.40, 0), 0.2, 0.1, s, "Turquoise", r1=0.05)                  # колпак
+    d.cyl_y((0, -0.405, 0), 0.19, 0.006, s, "Porcelain")                       # белая эмаль изнутри
+    d.cyl_y((0, -0.41, 0), 0.12, 0.004, s, "BulbGlow")                         # свечение снизу
+    d.sp((0, -0.43, 0), 0.035, "BulbGlow", segs=8, rings=5, sc=(1, 1.2, 1))
+
+
+def b_stall_tube(d):
+    """Светодиодная лампа-линейка 1.2 м на цепочках (холодный белый)."""
+    for x in (-0.5, 0.5):
+        d.tb((x, 0, 0), (x, -0.18, 0), 0.004, 4, "Metal")
+    d.bx((0, -0.2, 0), (1.24, 0.04, 0.07), "TrimGrey")
+    d.bx((0, -0.224, 0), (1.2, 0.012, 0.055), "LedGlow")
+
+
+def b_stall_lantern(d):
+    """Восточный латунный фонарь-шестигранник на цепочке (оранжевый)."""
+    s = 6
+    d.tb((0, 0, 0), (0, -0.25, 0), 0.006, 4, "Gold")
+    d.cyl_y((0, -0.33, 0), 0.115, 0.08, s, "Gold", r1=0.02)                     # купол-крышка
+    d.cyl_y((0, -0.6, 0), 0.095, 0.27, s, "BulbAmber", r1=0.1)                 # светящиеся стёкла
+    for i in range(s):
+        p = dir_(60.0 * i) * 0.103
+        d.tb((p.x, -0.6, p.z), (p.x, -0.33, p.z), 0.008, 3, "Gold", cap=False)
+    d.cyl_y((0, -0.66, 0), 0.03, 0.06, s, "Gold", r1=0.1)
+    d.bl((0, -0.69, 0), 0.025, "Gold", sub=0, jit=0.0)
+
+
+def b_stall_clamp(d):
+    """Прожектор-«банка» на хомуте стойки прилавка, смотрит вперёд-вниз (+Z) — холодный белый."""
+    d.cyl_y((0, -0.05, 0), 0.05, 0.1, d.seg(8), "PianoBlack")                  # хомут вокруг стойки
+    d.beam((0, 0, 0.04), (0, 0, 0.17), 0.03, 0.03, "PianoBlack")
+    d.tb((0, 0.04, 0.15), (0, -0.05, 0.29), 0.07, d.seg(10), "PianoBlack")
+    d.tb((0, -0.05, 0.29), (0, -0.054, 0.296), 0.06, d.seg(10), "LedGlow")
+
+
+def _lantern_hang(d, x, y):
+    """Подвесной фонарь классического столба: крышка, стёкла (BulbGlow), каркас, поддон. y — верх крюка."""
+    s = d.seg(8)
+    d.tb((x, y, 0), (x, y - 0.12, 0), 0.012, 4, "CastIron")
+    d.cyl_y((x, y - 0.27, 0), 0.2, 0.15, s, "CastIron", r1=0.03)
+    d.cyl_y((x, y - 0.62, 0), 0.11, 0.35, s, "BulbGlow", r1=0.15)
+    if d.lod == 0:
+        for i in range(6):
+            p0, p1 = dir_(60.0 * i + 30) * 0.11, dir_(60.0 * i + 30) * 0.155
+            d.tb((x + p0.x, y - 0.62, p0.z), (x + p1.x, y - 0.27, p1.z), 0.009, 3, "CastIron", cap=False)
+    d.cyl_y((x, y - 0.72, 0), 0.03, 0.1, s, "CastIron", r1=0.11)
+
+
+def b_lamp_classic2(d):
+    """Классический двурогий столб 4.3 м (скверы и площади Ташкента): чугун с золотыми кольцами, два подвесных фонаря."""
+    lod = d.lod
+    s = d.seg(10)
+    d.cyl_y((0, 0, 0), 0.24, 0.55, s, "CastIron", r1=0.15)
+    d.cyl_y((0, 0.55, 0), 0.08, 3.2, s, "CastIron", r1=0.055)
+    if lod == 0:
+        for y in (0.55, 1.6, 3.3):
+            d.cyl_y((0, y, 0), 0.1, 0.05, s, "Gold")
+    d.cyl_y((0, 3.75, 0), 0.07, 0.35, s, "CastIron", r1=0.0)                   # шпиль
+    d.bl((0, 4.18, 0), 0.05, "Gold", sub=0, jit=0.0)
+    for sx in (-1, 1):
+        arm = [(0, 3.45, 0), (sx * 0.25, 3.72, 0), (sx * 0.55, 3.85, 0), (sx * 0.78, 3.82, 0)]
+        for a, b in (zip(arm, arm[1:]) if lod == 0 else [(arm[0], arm[-1])]):
+            d.tb(a, b, 0.028, d.seg(6), "CastIron")
+        if lod == 0:
+            d.ring((sx * 0.3, 3.5, 0), 0.09, 0.011, 8, "CastIron", sides=3, axis="z")   # завиток
+        _lantern_hang(d, sx * 0.78, 3.82)
+
+
+def b_lamp_hitech(d):
+    """Hi-tech опора 5 м: квадратная, с изломом наверху, синяя светодиодная полоса по стволу, плоская белая голова (+X)."""
+    d.bx((0, 0.03, 0), (0.36, 0.06, 0.36), "Concrete")
+    d.beam((0, 0.06, 0), (0, 4.6, 0), 0.13, 0.13, "TrimGrey", up=(0, 0, 1))
+    d.beam((0, 4.55, 0), (0.95, 5.0, 0), 0.11, 0.11, "TrimGrey", up=(0, 0, 1))
+    d.bx((1.15, 5.0, 0), (0.55, 0.07, 0.17), "TrimGrey")
+    d.bx((1.17, 4.96, 0), (0.46, 0.015, 0.12), "LedGlow")
+    d.bx((0, 2.3, 0.068), (0.03, 4.0, 0.012), "LedBlue")                       # полоса по стволу
+    if d.lod == 0:
+        d.bx((0, 2.3, -0.068), (0.03, 4.0, 0.012), "LedBlue")
+
+
+def b_lamp_daisy(d):
+    """«Ромашка» 9 м: конический ствол и пять рожков с плоскими светодиодными головами (площади, проспекты)."""
+    s = d.seg(12)
+    d.cyl_y((0, 0, 0), 0.26, 0.4, s, "Metal", r1=0.2)
+    d.cyl_y((0, 0.4, 0), 0.16, 8.3, s, "Silver", r1=0.075)
+    d.cyl_y((0, 8.7, 0), 0.12, 0.25, s, "Metal", r1=0.06)
+    for i in range(5):
+        yaw = 72.0 * i + 18.0
+        with d.at((0, 0, 0), yaw):
+            d.tb((0, 8.8, 0.05), (0, 9.15, 1.25), 0.035, d.seg(6), "Silver")
+            d.bx((0, 9.17, 1.45), (0.2, 0.06, 0.5), "TrimGrey")
+            d.bx((0, 9.135, 1.45), (0.15, 0.012, 0.42), "LedGlow")
+
+
+def b_lamp_console(d):
+    """Консольный светодиодный светильник 8 м вдоль дороги (+X — к проезжей части), холодный белый."""
+    s = d.seg(8)
+    d.cyl_y((0, 0, 0), 0.13, 7.7, s, "Metal", r1=0.065)
+    d.tb((0, 7.55, 0), (1.55, 8.0, 0), 0.04, d.seg(6), "Metal")
+    d.bx((1.85, 8.0, 0), (0.66, 0.08, 0.26), "TrimGrey")
+    d.bx((1.87, 7.955, 0), (0.56, 0.015, 0.2), "LedGlow")
+    if d.lod == 0:
+        d.bx((0, 2.4, 0.11), (0.18, 0.4, 0.08), "TrimGrey")                    # лючок
+
+
 def b_broom(d):
     """Метла дворника (для кат-сцен трейлера): берёзовая ручка, сноп соломы, перевязь. Пивот — низ снопа."""
     s = d.seg(8)
@@ -1413,10 +1536,20 @@ ASSETS = {
     "Broom": (b_broom, 1, "life"),
     "Bucket": (b_bucket, 1, "life"),
     "Hay": (b_hay, 1, "life"),
+    "StallLamp_Bulb": (b_stall_bulb, 1, "lamps"),
+    "StallLamp_Shade": (b_stall_shade, 2, "lamps"),
+    "StallLamp_Tube": (b_stall_tube, 1, "lamps"),
+    "StallLamp_Lantern": (b_stall_lantern, 2, "lamps"),
+    "StallLamp_Clamp": (b_stall_clamp, 1, "lamps"),
+    "Lamp_Classic2": (b_lamp_classic2, 2, "lamps"),
+    "Lamp_HiTech": (b_lamp_hitech, 2, "lamps"),
+    "Lamp_Daisy": (b_lamp_daisy, 2, "lamps"),
+    "Lamp_Console": (b_lamp_console, 2, "lamps"),
     # Cat_Sleeping и голуби — живые, из частей: generate_animals.py
 }
 # pivot не на земле (подвес) — не проверяем minY
-HANGING = {"Garland_Flags_8m", "Garland_Bulbs_8m", "AC_Unit"}
+HANGING = {"Garland_Flags_8m", "Garland_Bulbs_8m", "AC_Unit", "StallLamp_Bulb", "StallLamp_Shade", "StallLamp_Tube",
+           "StallLamp_Lantern", "StallLamp_Clamp"}
 
 
 def build(col, name, lod):
@@ -1477,6 +1610,10 @@ LAYOUTS = {
                 ("Pot_Geranium_A", 1.2, 2.6, 0), ("Pot_Geranium_B", 1.7, 2.75, 0), ("Pot_Geranium_C", 2.25, 2.6, 0),
                 ("Bush_Boxwood", 3.4, 2.4, 0), ("Tub_Oleander", 4.6, 2.0, 0)],
                ((1.0, 3.6, 10.5), (0.3, 1.3, 0.0)), 30, 14.0),
+    "lamps": ([("Lamp_Classic2", -4.5, -1.0, 0), ("Lamp_HiTech", -1.8, -1.2, 0), ("Lamp_Daisy", 1.6, -2.6, 0),
+               ("Lamp_Console", 4.2, -1.0, 0), ("StallLamp_Bulb", -2.2, 2.4, 0, 2.3), ("StallLamp_Shade", -1.1, 2.4, 0, 2.3),
+               ("StallLamp_Tube", 0.5, 2.4, 0, 2.3), ("StallLamp_Lantern", 2.0, 2.4, 0, 2.3), ("StallLamp_Clamp", 3.0, 2.4, 0, 2.0)],
+              ((0.0, 4.5, 15.0), (0.0, 3.6, 0.0)), 32, 16.0),
     "plants2": ([("Tree_Spruce", -3.2, -1.0, 0), ("Tree_Thuja", -1.2, -0.6, 0), ("Bush_Lilac", 0.6, -0.4, 0),
                  ("Pot_Marigold", 2.0, 1.4, 0), ("Planter_Long", 0.4, 1.7, 0), ("Fountain_Big", 3.8, -2.5, 0)],
                 ((1.0, 3.4, 11.0), (0.3, 1.4, -0.6)), 30, 14.0),

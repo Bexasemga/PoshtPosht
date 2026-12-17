@@ -7,16 +7,47 @@ using UnityEngine.Rendering;
 namespace Posht.EditorTools.Generators
 {
     /// <summary>
-    /// Ночь (2026-12-14): источники света в фонарях базара (StreetLamp — тёплая точка под плафоном) и в уличных
-    /// светильниках на бетонных опорах (UtilityPole — конус вниз на проезжую часть). Все выключены: включает
-    /// <see cref="NightLights"/> ближайшие к камере по бюджету профиля. Окна домов (палитра WindowLit/WindowFar)
-    /// получают эмиссию, которую NightLights гасит днём. Источники лежат в [Atmosphere]/NightLights — пересоздаются
-    /// при каждой генерации, префабы фонарей не трогаем.
+    /// Ночь (2026-12-17): источники света во всех светильниках — по имени модели (таблица <see cref="LampSpecs"/>).
+    /// Цвет — по цветовой температуре, как у настоящих ламп: натрий 2000 K, лампы накаливания 2100–2700 K,
+    /// абажуры 2900 K, светодиоды 4000–6000 K. Все источники выключены: включает <see cref="NightLights"/>
+    /// ближайшие к камере по бюджету профиля, а дальним даёт мягкие пятна света на земле (Posht/LightPool,
+    /// меши по клеткам 60 м). Тени — только у уличных прожекторов, ближайшим, на High/Ultra.
+    /// Окна домов (палитра WindowLit/WindowFar) получают эмиссию, которую NightLights гасит днём.
+    /// Всё лежит в [Atmosphere]/NightLights — пересоздаётся при каждой генерации.
     /// </summary>
     public static partial class ChorsuAtmosphereDresser
     {
-        static readonly Color LampWarm = new(1f, 0.74f, 0.45f);
-        static readonly Color StreetSodium = new(1f, 0.66f, 0.36f);
+        struct LampSpec
+        {
+            public string Name;            // подстрока имени экземпляра модели
+            public LightType Type;
+            public float Kelvin, Intensity, Range, Angle, Inner;
+            public Vector3 Pos, Dir;       // в локальных координатах модели
+            public bool Shadows;
+            public float Pool;             // сила пятна света вдали
+        }
+
+        static LampSpec Spec(string n, LightType t, float k, float i, float r, Vector3 p, Vector3 dir = default,
+            float ang = 0f, float inner = 0f, bool sh = false, float pool = 0.5f)
+            => new() { Name = n, Type = t, Kelvin = k, Intensity = i, Range = r, Pos = p, Dir = dir == default ? Vector3.down : dir,
+                       Angle = ang, Inner = inner, Shadows = sh, Pool = pool };
+
+        // порядок важен: StallLamp_* раньше Lamp_* (подстрока). Позиции — по моделям generate_props.py
+        static readonly LampSpec[] LampSpecs =
+        {
+            Spec("StallLamp_Bulb", LightType.Point, 2300f, 3.4f, 5.5f, new Vector3(0, -0.42f, 0), pool: 0.55f),
+            Spec("StallLamp_Shade", LightType.Spot, 2900f, 7f, 6.5f, new Vector3(0, -0.42f, 0), Vector3.down, 150f, 85f, pool: 0.6f),
+            Spec("StallLamp_Tube", LightType.Spot, 6000f, 6f, 6.5f, new Vector3(0, -0.24f, 0), Vector3.down, 165f, 110f, pool: 0.6f),
+            Spec("StallLamp_Lantern", LightType.Point, 2100f, 2.8f, 5f, new Vector3(0, -0.48f, 0), pool: 0.45f),
+            Spec("StallLamp_Clamp", LightType.Spot, 5200f, 10f, 7.5f, new Vector3(0, -0.06f, 0.3f), new Vector3(0, -0.6f, 0.8f), 80f, 40f, pool: 0.6f),
+            Spec("Lamp_Classic2", LightType.Point, 2700f, 16f, 14f, new Vector3(0, 3.2f, 0), pool: 0.9f),
+            Spec("Lamp_HiTech", LightType.Spot, 4800f, 50f, 18f, new Vector3(1.17f, 4.9f, 0), Vector3.down, 140f, 75f, true, 1f),
+            Spec("Lamp_Daisy", LightType.Spot, 4000f, 110f, 28f, new Vector3(0, 8.9f, 0), Vector3.down, 155f, 95f, true, 1.3f),
+            Spec("Lamp_Console", LightType.Spot, 5600f, 80f, 24f, new Vector3(1.87f, 7.9f, 0), new Vector3(0.25f, -1f, 0), 130f, 70f, true, 1.1f),
+            // старые: чугунный фонарь базара (тёплая лампа под плафоном) и «кобра» на бетонной опоре (натрий)
+            Spec("StreetLamp", LightType.Point, 2700f, 14f, 13f, new Vector3(0.8f, 3.05f, 0), pool: 0.8f),
+            Spec("UtilityPole", LightType.Spot, 2000f, 60f, 22f, new Vector3(1.97f, 7.2f, 0), new Vector3(0.33f, -1f, 0), 128f, 70f, true, 1.1f),
+        };
 
         static int DressNight(Transform parent, Atmosphere atm)
         {
@@ -26,33 +57,88 @@ namespace Posht.EditorTools.Generators
             holder.SetParent(parent, false);
 
             var lights = new List<Light>();
-            int lamps = 0, poles = 0;
+            var shadowable = new List<bool>();
+            var pools = new Dictionary<Vector2Int, (List<Vector3> v, List<Color> c, List<Vector2> uv, List<int> t)>();
+            var count = new Dictionary<string, int>();
+            int poolCount = 0;
+            const int poolMask = ~((1 << 8) | (1 << 9) | (1 << 10) | (1 << 11) | (1 << 13));   // без игрока, тачки, груза, NPC, триггеров
+            Physics.SyncTransforms();
+
             foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Exclude))
             {
                 if (!PrefabUtility.IsAnyPrefabInstanceRoot(t.gameObject)) continue;
                 string n = t.name;
-                if (n.Contains("StreetLamp"))
+                int si = System.Array.FindIndex(LampSpecs, s => n.Contains(s.Name));
+                if (si < 0) continue;
+                var s = LampSpecs[si];
+                var pos = t.TransformPoint(s.Pos);
+                var col = Mathf.CorrelatedColorTemperatureToRGB(s.Kelvin);
+                var l = MakeLight(holder, $"{s.Name}_{lights.Count}", pos, s.Type, col, s.Intensity, s.Range);
+                var dir = t.TransformDirection(s.Dir).normalized;
+                if (s.Type == LightType.Spot)
                 {
-                    // плафон: локально (0.8, 3.18, 0) — см. b_lamp в generate_props.py
-                    var l = MakeLight(holder, "Lamp_" + lamps, t.TransformPoint(new Vector3(0.8f, 3.05f, 0f)), LightType.Point, LampWarm, 14f, 13f);
-                    lights.Add(l); lamps++;
+                    l.transform.rotation = Quaternion.LookRotation(dir, Mathf.Abs(dir.y) > 0.99f ? t.forward : Vector3.up);
+                    l.spotAngle = s.Angle;
+                    l.innerSpotAngle = s.Inner;
                 }
-                else if (n.Contains("UtilityPole"))
-                {
-                    // рассеиватель «кобры»: локально (1.97, 7.29, 0), +X — к дороге
-                    var pos = t.TransformPoint(new Vector3(1.97f, 7.2f, 0f));
-                    var l = MakeLight(holder, "Street_" + poles, pos, LightType.Spot, StreetSodium, 60f, 22f);
-                    // вниз и чуть к середине дороги
-                    l.transform.rotation = Quaternion.LookRotation(Vector3.down * 3f + t.right, t.forward);
-                    l.spotAngle = 128f;
-                    l.innerSpotAngle = 70f;
-                    lights.Add(l); poles++;
-                }
+                lights.Add(l);
+                shadowable.Add(s.Shadows && s.Type == LightType.Spot);
+                count[s.Name] = count.TryGetValue(s.Name, out var c0) ? c0 + 1 : 1;
+
+                // пятно света: куда светит лампа (вниз или вдоль луча прожектора)
+                var rayDir = s.Type == LightType.Spot ? dir : Vector3.down;
+                if (!FindPoolSurface(pos, rayDir, s.Range, poolMask, out var hit)) continue;
+                float h = pos.y - hit.y + 0.3f;
+                float rad = s.Type == LightType.Spot ? h * Mathf.Tan(Mathf.Min(s.Angle, 140f) * 0.5f * Mathf.Deg2Rad) * 0.8f : h * 1.2f;
+                rad = Mathf.Clamp(rad, 1.2f, s.Range * 0.6f);
+                var key = new Vector2Int(Mathf.FloorToInt(hit.x / 60f), Mathf.FloorToInt(hit.z / 60f));
+                if (!pools.TryGetValue(key, out var pm)) pools[key] = pm = (new List<Vector3>(), new List<Color>(), new List<Vector2>(), new List<int>());
+                int b = pm.v.Count;
+                var cc = col * s.Pool;
+                cc.a = 1f;
+                var p0 = hit + Vector3.up * 0.03f;
+                pm.v.Add(p0 + new Vector3(-rad, 0, -rad)); pm.v.Add(p0 + new Vector3(rad, 0, -rad));
+                pm.v.Add(p0 + new Vector3(rad, 0, rad)); pm.v.Add(p0 + new Vector3(-rad, 0, rad));
+                pm.uv.Add(new Vector2(-1, -1)); pm.uv.Add(new Vector2(1, -1)); pm.uv.Add(new Vector2(1, 1)); pm.uv.Add(new Vector2(-1, 1));
+                for (int k = 0; k < 4; k++) pm.c.Add(cc);
+                pm.t.AddRange(new[] { b, b + 2, b + 1, b, b + 3, b + 2 });
+                poolCount++;
+            }
+
+            // меши пятен по клеткам 60 м (сохраняются в сцене, как остальные сгенерированные меши)
+            var poolMat = PoolMaterial();
+            var poolRoot = new GameObject("LightPools").transform;
+            poolRoot.SetParent(holder, false);
+            foreach (var kv in pools)
+            {
+                var mesh = new Mesh { name = $"LightPools_{kv.Key.x}_{kv.Key.y}", indexFormat = IndexFormat.UInt32 };
+                mesh.SetVertices(kv.Value.v);
+                mesh.SetColors(kv.Value.c);
+                mesh.SetUVs(0, kv.Value.uv);
+                mesh.SetTriangles(kv.Value.t, 0);
+                mesh.RecalculateBounds();
+                var go = new GameObject(mesh.name, typeof(MeshFilter), typeof(MeshRenderer));
+                go.transform.SetParent(poolRoot, false);
+                go.GetComponent<MeshFilter>().sharedMesh = mesh;
+                var mr = go.GetComponent<MeshRenderer>();
+                mr.sharedMaterial = poolMat;
+                mr.shadowCastingMode = ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+                mr.lightProbeUsage = LightProbeUsage.Off;
+                mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
             }
 
             var night = parent.GetComponent<NightLights>() ?? parent.gameObject.AddComponent<NightLights>();
             night.lights = lights.ToArray();
-            night.glowMat = AssetDatabase.LoadAssetAtPath<Material>(Posht.EditorTools.Art.PaletteMaterials.PathFor("BulbGlow"));
+            night.shadowable = shadowable.ToArray();
+            // светящиеся плафоны всех цветов: днём приглушены, ночью полные
+            var glows = new List<Material>();
+            foreach (var key in new[] { "BulbGlow", "BulbAmber", "LedGlow", "LedBlue" })
+            {
+                var m = AssetDatabase.LoadAssetAtPath<Material>(Posht.EditorTools.Art.PaletteMaterials.PathFor(key));
+                if (m) glows.Add(m); else Debug.LogWarning($"[Night] нет материала палитры {key} — Build Palette Materials");
+            }
+            night.glowMats = glows.ToArray();
             // окна: эмиссия включена в материале (иначе вариант шейдера вырежется из сборки), цвет — от NightLights
             var mats = new List<Material>();
             var cols = new List<Color>();
@@ -72,8 +158,40 @@ namespace Posht.EditorTools.Generators
             night.nightColors = cols.ToArray();
             atm.night = night;
             EditorUtility.SetDirty(night);
-            Debug.Log($"[Night] фонарей {lamps}, уличных светильников {poles}, материалов окон {mats.Count}");
+            var parts = new List<string>();
+            foreach (var kv in count) parts.Add($"{kv.Key} {kv.Value}");
+            Debug.Log($"[Night] источников {lights.Count} ({string.Join(", ", parts)}), пятен света {poolCount} в {pools.Count} мешах, материалов окон {mats.Count}");
             return lights.Count;
+        }
+
+        /// <summary>Поверхность под лампой: первое попадание в «пол» (нормаль вверх) ниже самой лампы.</summary>
+        static bool FindPoolSurface(Vector3 from, Vector3 dir, float range, int mask, out Vector3 point)
+        {
+            point = default;
+            var hits = Physics.RaycastAll(from, dir, range * 1.2f, mask, QueryTriggerInteraction.Ignore);
+            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            foreach (var h in hits)
+            {
+                if (h.normal.y < 0.6f || h.point.y > from.y - 0.4f) continue;
+                point = h.point;
+                return true;
+            }
+            return false;
+        }
+
+        static Material PoolMaterial()
+        {
+            const string path = "Assets/_Project/Art/Materials/M_LightPool.mat";
+            var sh = Shader.Find("Posht/LightPool");
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (!m)
+            {
+                m = new Material(sh) { name = "M_LightPool" };
+                AssetDatabase.CreateAsset(m, path);
+            }
+            else if (m.shader != sh) m.shader = sh;
+            EditorUtility.SetDirty(m);
+            return m;
         }
 
         static Light MakeLight(Transform holder, string name, Vector3 pos, LightType type, Color c, float intensity, float range)
@@ -87,6 +205,7 @@ namespace Posht.EditorTools.Generators
             l.intensity = intensity;
             l.range = range;
             l.shadows = LightShadows.None;
+            l.shadowStrength = 0.8f;
             l.renderMode = LightRenderMode.Auto;
             l.lightmapBakeType = LightmapBakeType.Realtime;
             l.enabled = false;

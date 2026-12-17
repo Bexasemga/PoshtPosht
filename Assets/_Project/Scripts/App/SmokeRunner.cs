@@ -321,6 +321,9 @@ namespace Posht.App
                     ("smoke_scene_night_road.png", new Vector3(-4f, 1.8f, 124.5f), new Vector3(-40f, 1.2f, 134f)),
                     ("smoke_scene_night_rows.png", new Vector3(75f, 2.1f, 23.5f), new Vector3(75f, 1.5f, 48f)),
                     ("smoke_scene_night_inside.png", new Vector3(0f, 1.7f, 24f), new Vector3(0f, 2.5f, 0f)),
+                    // фонари 17.12: прилавки рядов вблизи, тротуар с hi-tech и консольными
+                    ("smoke_scene_night_stalls.png", new Vector3(62f, 1.7f, 28f), new Vector3(75f, 1.4f, 40f)),
+                    ("smoke_scene_night_street.png", new Vector3(100f, 1.8f, 126f), new Vector3(60f, 2.5f, 134f)),
                     ("smoke_scene_night_garland.png", new Vector3(50f, 1.6f, 32.55f), new Vector3(70f, 2.2f, 32.55f)),
                     ("smoke_scene_night_sky.png", new Vector3(10f, 1.6f, 70f), new Vector3(-20f, 30f, 20f)) })
                 {

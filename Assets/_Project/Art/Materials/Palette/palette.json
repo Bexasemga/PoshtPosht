@@ -477,6 +477,27 @@
    "emission": 6.0
   },
   {
+   "key": "BulbAmber",
+   "hex": "#FFA24A",
+   "roughness": 0.3,
+   "metallic": 0.0,
+   "emission": 6.0
+  },
+  {
+   "key": "LedGlow",
+   "hex": "#EEF4FF",
+   "roughness": 0.3,
+   "metallic": 0.0,
+   "emission": 6.0
+  },
+  {
+   "key": "LedBlue",
+   "hex": "#3D7BFF",
+   "roughness": 0.3,
+   "metallic": 0.0,
+   "emission": 5.0
+  },
+  {
    "key": "Burlap",
    "hex": "#B79567",
    "roughness": 0.95,

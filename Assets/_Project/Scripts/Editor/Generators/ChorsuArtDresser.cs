@@ -95,6 +95,9 @@ namespace Posht.EditorTools.Generators
             ChorsuPropsDresser.Greenery();
             // --- город v3: остановки, опоры с проводами, знаки, столбики, кондиционеры
             ChorsuPropsDresser.CityProps();
+            // --- фонари: у каждой палатки свой светильник, уличные фонари по мотивам ташкентских
+            ChorsuPropsDresser.StallLamps();
+            ChorsuPropsDresser.StreetLamps();
             // --- задний план: город за краем карты
             ChorsuBackdropDresser.Dress(greyboxRoot, art, rep);
 
