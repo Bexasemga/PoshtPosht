@@ -46,8 +46,9 @@ namespace Posht.Tests
             Assert.That(elevation, Is.InRange(15f, 35f), "утреннее низкое солнце → длинные тени");
             Assert.AreEqual(LightShadows.Soft, sun.shadows, "мягкие тени");
             Assert.Greater(sun.color.r, sun.color.b + 0.15f, "тёплый свет");
-            Assert.AreEqual(0, Object.FindObjectsByType<Light>().Count(l => l.enabled && l.type != LightType.Directional),
-                "нет лишних realtime-источников (только солнце)");
+            // единственный разрешённый — дневной луч из фонаря купола (DomeDaylight.sun), он и есть солнце внутри
+            Assert.AreEqual(0, Object.FindObjectsByType<Light>().Count(l => l.enabled && l.type != LightType.Directional && l.name != "LanternSun"),
+                "нет лишних realtime-источников (только солнце и луч из фонаря купола)");
 
             Assert.NotNull(RenderSettings.skybox, "небо");
             Assert.AreEqual("Posht/SkyClouds", RenderSettings.skybox.shader.name, "небо с облаками");

@@ -110,7 +110,7 @@ namespace Posht.EditorTools.Generators
                 float a = (30f + 60f * k) * Mathf.Deg2Rad;
                 var l = MakeLight(holder, "Ring_" + k, new Vector3(Mathf.Sin(a) * 21f, 8.5f, Mathf.Cos(a) * 21f), LightType.Point,
                     new Color(1f, 0.8f, 0.58f), 60f, 22f);
-                l.enabled = true;
+                l.enabled = false;   // включает DomeDaylight в сумерках
                 lamps.Add(l);
             }
             var dl = holder.gameObject.AddComponent<DomeDaylight>();
