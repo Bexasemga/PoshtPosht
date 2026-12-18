@@ -347,6 +347,17 @@ namespace Posht.App
                 if (tag == "fruit")
                     tex.Add(("smoke_scene_tex_fruit_far.png", tr.TransformPoint(new Vector3(1.2f, 1.9f, 6.5f)), tr.TransformPoint(new Vector3(0f, 1.0f, -0.4f))));
             }
+            // палатки (этап 6, раскатка): навес-икат, подзор-сюзане, дерево — общий план от покупателя
+            foreach (var (prefix, tag) in new[] { ("SM_Stall_Textile", "textile"), ("SM_Stall_Sweets", "sweets"),
+                                                  ("SM_Stall_Adras", "adras"), ("SM_Stall_Copper", "copper") })
+            {
+                var sg = FindObjectsByType<LODGroup>(FindObjectsSortMode.None)
+                    .Where(g => g.name.StartsWith(prefix))
+                    .OrderBy(g => (g.transform.position - pos0).sqrMagnitude).FirstOrDefault();
+                if (!sg) { Log($"вид текстур: {prefix} не найден"); continue; }
+                var tr = sg.transform;
+                tex.Add(($"smoke_scene_stall_{tag}.png", tr.TransformPoint(new Vector3(0.7f, 1.6f, 4.0f)), tr.TransformPoint(new Vector3(0f, 1.5f, -0.4f))));
+            }
             foreach (var (file, pos, look) in tex)
             {
                 for (int f = 0; f < 45; f++) { cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(look - pos)); yield return null; }

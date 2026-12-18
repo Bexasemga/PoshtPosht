@@ -57,7 +57,7 @@ def canopy(st, W, cloth, lod, back=(2.75, BZ - 0.1), front=(2.2, FZ + 0.45), fes
     for i in range(stripes):
         x0 = -W / 2 - 0.12 + i * (W + 0.24) / stripes
         x1 = x0 + (W + 0.24) / stripes
-        key = cloth[i % 2] if lod < 2 else cloth[0]
+        key = M.awn_key(cloth[i % 2] if lod < 2 else cloth[0], lod)
         top = [V(x0, *back), V(x1, *back), V(x1, *front), V(x0, *front)]
         st.m.face(top, st.k(key), out=(0, 1, 0.3))
         st.m.face([p - UP * 0.01 for p in top], st.k(key), out=(0, -1, -0.3))
@@ -77,13 +77,8 @@ def table(st, x0, x1, lod, y=TABLE_H, zf=0.0, d=DEPTH, drape=None):
         if lod < 2:
             st.obox((xc, y - 0.12, zf - 0.005), (w + 0.01, 0.08, 0.015), drape[1])
             st.obox((xc, 0.08, zf - 0.005), (w + 0.01, 0.04, 0.015), drape[1])
-    elif lod == 0:
-        n = max(2, int(w / 0.37))
-        for i in range(n):
-            x = x0 + (i + 0.5) * w / n
-            st.obox((x, (y - 0.06) / 2, zf - 0.02), (w / n - 0.015, y - 0.06, 0.03), ["WoodLight", "WoodMid"][i % 2])
-    else:
-        st.obox((xc, (y - 0.06) / 2, zf - 0.02), (w, y - 0.06, 0.03), "WoodLight")
+    else:  # подзор — сюзане (на LOD2 цвет палитры)
+        st.obox((xc, (y - 0.06) / 2, zf - 0.02), (w, y - 0.06, 0.03), M.skirt_key(int(abs(x0) * 10 + w * 3), lod))
     st.obox((xc, (y - 0.06) / 2, zf - d + 0.03), (w, y - 0.06, 0.03), "WoodMid")
     if lod == 0:
         st.obox((xc, 0.04, zf - d / 2), (w - 0.1, 0.04, d - 0.1), "WoodDark")
@@ -1449,7 +1444,7 @@ def build_stall_v2(col, tname, W=2.2, lod=0):
     st = M.Stall()
     objs = TYPES_V2[tname](st, col, W, lod, rnd) or []
     name = f"SM_Stall_{tname}_W{int(round(W * 10))}_LOD{lod}"
-    body = st.m.finish(name, col, st.keys)
+    body = st.finish_body(name, col, lod)
     objs = list(objs) + st.finish_tex(name, col)
     if objs:
         body = M.join([body] + objs, name)

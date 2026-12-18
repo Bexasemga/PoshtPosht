@@ -16,6 +16,7 @@ import sys
 from dataclasses import dataclass, field
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bmesh  # noqa: E402
 import bpy  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
@@ -139,6 +140,27 @@ BASE_KEYS = ["WoodDark", "WoodMid", "WoodLight", "Metal", "BoardDark", "ChalkYel
              "ClothBlue", "ClothOrange", "Turquoise", "NonCrust", "NonCenter"]
 
 
+# --- раскатка текстур на каркас (этап 6, палатки/прилавки): дерево, навесы-икат, сюзане-подзор.
+# Билдеры по-прежнему пишут грани палитровыми ключами; «псевдоключи» с ~ (навес, подзор стола) и ключи дерева
+# переводятся в текстурные грани перед finish() — см. Stall.finish_body. На LOD2 остаётся палитра.
+AWN, SUZ = "~awn:", "~suz:"
+WOOD_MAP = {"WoodDark": "DarkOld", "WoodMid": "PineRaw", "WoodLight": "PineRaw", "CrateGreen": "PaintGreen"}
+AWN_MAP = {"ClothRed": "IkatB", "ClothOrange": "IkatC", "ClothYellow": "IkatC", "ClothGreen": "IkatA",
+           "ClothBlue": "IkatA", "ClothWhite": "Canvas", "Cream": "Canvas", "AdrasPink": "IkatA", "AdrasPurple": "IkatC"}
+SUZ_NAMES = ("SuzaniA", "SuzaniB", "SuzaniC")
+AWN_TILE, CANVAS_TILE, WOOD_TILE, SUZ_TILE = (0.6, 0.9), (0.5, 0.5), (1.0, 0.5), (1.0, 1.75)
+
+
+def awn_key(key, lod):
+    """Ключ полосы навеса: на LOD0/1 — под текстуру (икат/холст), на LOD2 — цвет палитры."""
+    return key if lod >= 2 else AWN + key
+
+
+def skirt_key(n, lod):
+    """Ключ подзора стола: сюзане №n (LOD0/1) либо цвет палитры (LOD2)."""
+    return ("ClothRed", "ClothWhite", "ClothRed")[n % 3] if lod >= 2 else SUZ + str(n % 3)
+
+
 class Stall:
     """Накопитель меша прилавка с картой материалов «ключ палитры -> индекс»."""
 
@@ -150,6 +172,56 @@ class Stall:
     def finish_tex(self, name, col):
         """Текстурные грани отдельным объектом (для join) или []."""
         return [self.tb.finish(name + "_tex", col, smooth_angle=60)] if self.tb.faces else []
+
+    def finish_body(self, name, col, lod):
+        """Палитровый каркас в меш. Грани дерева/навеса/подзора (LOD0–1) уходят в текстурные TEX_Wood/TEX_Cloth."""
+        bm = self.m.bm
+        dead = []
+        if lod < 2:
+            bm.faces.ensure_lookup_table()
+            for f in bm.faces:
+                key = self.keys[f.material_index]
+                if key not in WOOD_MAP and not key.startswith(AWN) and not key.startswith(SUZ):
+                    continue
+                pts = [Vector((-v.co.x, v.co.z, -v.co.y)) for v in f.verts]  # Blender -> Unity
+                nrm = Vector((-f.normal.x, f.normal.z, -f.normal.y))
+                self._tex_face(pts, nrm, key)
+                dead.append(f)
+            if dead:
+                bmesh.ops.delete(bm, geom=dead, context="FACES")
+        keys = [k if not k.startswith("~") else "Cream" for k in self.keys]
+        return self.m.finish(name, col, keys)
+
+    def _tex_face(self, pts, nrm, key):
+        """Грань в TB: плоская проекция по доминирующей оси нормали, мировые метры / тайл."""
+        kx = max(range(3), key=lambda i: abs(nrm[i]))
+        pa_, pb_ = [i for i in range(3) if i != kx]
+        c = sum(pts, Vector()) / len(pts)
+        rs = random.Random("%.2f,%.2f,%.2f" % (c.x, c.y, c.z))  # детерминированный сдвиг узора на грани
+        off = (rs.random(), rs.random())
+        wind = 0.0
+        if key in WOOD_MAP:
+            grp, sl, tile = "TEX_Wood", slice_of("Wood", WOOD_MAP[key]), WOOD_TILE
+            ext = [max(p[i] for p in pts) - min(p[i] for p in pts) for i in (pa_, pb_)]
+            if ext[1] > ext[0]:  # волокна — вдоль длинной стороны грани
+                pa_, pb_ = pb_, pa_
+        elif key.startswith(SUZ):
+            grp, sl, tile = "TEX_Cloth", slice_of("Cloth", SUZ_NAMES[int(key[len(SUZ):])]), SUZ_TILE
+        else:
+            nm = AWN_MAP.get(key[len(AWN):], "IkatB")
+            grp, sl = "TEX_Cloth", slice_of("Cloth", nm)
+            tile = CANVAS_TILE if nm == "Canvas" else AWN_TILE
+        uvs = []
+        for p in pts:
+            if key.startswith(SUZ):  # подзор: узор по центру грани (медальон по середине стола)
+                u, v = (p[pa_] - c[pa_]) / tile[0] + 0.5, (p[pb_] - c[pb_]) / tile[1] + 0.5
+            else:
+                u, v = p[pa_] / tile[0] + off[0], p[pb_] / tile[1] + off[1]
+            w = 0.0
+            if key.startswith(AWN):  # навес качается ветром: сильнее к передней кромке и по фестонам
+                w = max(0.0, min(1.0, (p.z + 1.25) / 1.8))
+            uvs.append(enc(u, v, sl, w))
+        self.tb.face(pts, grp, uvs, out=nrm)
 
     def mound_face(self, pts, key, out, pile, uvo=(0.0, 0.0)):
         """Грань горки: с pile — текстура (проекция сверху, тайл pile[1] м), иначе цвет палитры key."""
@@ -387,13 +459,9 @@ def build_stall(col, t: StallType, width=2.2, lod=0):
     # --- стол
     st.obox((0, TABLE_H - 0.03, -DEPTH / 2), (W, 0.06, DEPTH), "WoodMid")
     if lod == 0:
-        n = int(W / 0.37)
-        for i in range(n):
-            x = -W / 2 + (i + 0.5) * W / n
-            st.obox((x, (TABLE_H - 0.06) / 2, -0.02), (W / n - 0.015, TABLE_H - 0.06, 0.03), ["WoodLight", "WoodMid"][i % 2])
         st.obox((0, 0.04, -DEPTH / 2), (W - 0.1, 0.04, DEPTH - 0.1), "WoodDark")  # нижняя полка
-    else:
-        st.obox((0, (TABLE_H - 0.06) / 2, -0.02), (W, TABLE_H - 0.06, 0.03), "WoodLight")
+    # подзор стола — сюзане (у соседних типов разное)
+    st.obox((0, (TABLE_H - 0.06) / 2, -0.02), (W, TABLE_H - 0.06, 0.03), skirt_key(t.seed, lod))
     st.obox((0, (TABLE_H - 0.06) / 2, -DEPTH + 0.03), (W, TABLE_H - 0.06, 0.03), "WoodMid")
     # --- задняя полка (2 яруса для мелкого товара в мисках)
     if lod < 2:
@@ -436,7 +504,7 @@ def build_stall(col, t: StallType, width=2.2, lod=0):
     for i in range(stripes):
         x0 = -W / 2 - 0.12 + i * (W + 0.24) / stripes
         x1 = x0 + (W + 0.24) / stripes
-        key = t.cloth[i % 2]
+        key = awn_key(t.cloth[i % 2], lod)
         top = [Vector((x0, a_back[0], a_back[1])), Vector((x1, a_back[0], a_back[1])),
                Vector((x1, a_front[0], a_front[1])), Vector((x0, a_front[0], a_front[1]))]
         st.m.face(top, st.k(key), out=(0, 1, 0.3))
@@ -459,7 +527,7 @@ def build_stall(col, t: StallType, width=2.2, lod=0):
         st.m.cyl((bx, 1.93, -0.35), 0.035, 0.07, 6, st.k("BulbGlow"), top_radius=0.03)
 
     name = f"SM_Stall_{t.name}_W{int(round(W * 10))}_LOD{lod}"
-    body = st.m.finish(name, col, st.keys)
+    body = st.finish_body(name, col, lod)
     objs += st.finish_tex(name, col)
     if objs:
         body = join([body] + objs, name)
@@ -498,7 +566,7 @@ def build_prop(col, kind, lod=0):
         for i, g in enumerate(["Pomegranate", "Non"]):
             objs += display(st, col, "basket", g, ((i - 0.5) * 0.6, 0, 0), 0.55, 0.55, rnd, lod)
     name = f"SM_Prop_{kind}_LOD{lod}"
-    body = st.m.finish(name, col, st.keys)
+    body = st.finish_body(name, col, lod)
     objs += st.finish_tex(name, col)
     return join([body] + objs, name) if objs else body
 
