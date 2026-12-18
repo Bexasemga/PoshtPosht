@@ -457,7 +457,9 @@ namespace Posht.App
         void BuildBeacon()
         {
             _beacon = new GameObject("[OrderBeacon]");
-            var src = _cart.GetComponentInChildren<Renderer>();
+            Renderer src = null; // материал для маяка — обычный (не Posht/Textured: у него массивы текстур, маяк стал бы «деревянным»)
+            foreach (var r0 in _cart.GetComponentsInChildren<Renderer>())
+                if (r0.sharedMaterial && r0.sharedMaterial.shader && r0.sharedMaterial.shader.name != "Posht/Textured") { src = r0; break; }
             Material mat = src && src.sharedMaterial ? new Material(src.sharedMaterial) : null;
             if (mat)
             {

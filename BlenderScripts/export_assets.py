@@ -60,12 +60,26 @@ def products():
 
 
 def cart():
-    col = fresh_col("Cart")
-    export([C.build_body(col, 0)], "Cart/SM_Cart_Body.fbx")
-    col = fresh_col("Cart")
-    export([C.build_wheel(col, 0)], "Cart/SM_Cart_Wheel.fbx")
-    col = fresh_col("Cart")
-    export([C.build_upgrade_rails(col)], "Cart/SM_Cart_Up_Rails.fbx")
+    import generate_arch as AR
+    rules = C.tex_rules()
+    for build, rel in ((lambda c: C.build_body(c, 0), "Cart/SM_Cart_Body.fbx"), (lambda c: C.build_wheel(c, 0), "Cart/SM_Cart_Wheel.fbx"),
+                       (C.build_upgrade_rails, "Cart/SM_Cart_Up_Rails.fbx")):
+        col = fresh_col("Cart")
+        ob = build(col)
+        print("CART", rel, "текстурных граней:", AR.texture_in_place(ob, rules), [m.name for m in ob.data.materials])
+        export([ob], rel)
+
+
+def bake_wood():
+    """Этап 7, транспорт: перезапечь T_TEX_Wood_* (слой 4 — мешковина; 0..3 прежние). До cart и transport!"""
+    import posht_tex as T
+    T.bake_group("Wood")
+
+
+def transport():
+    """Арбы с ишаком/лошадью: дерево и мешки -> Wood (LOD0). Машины и мото не трогаем (rig.json не переписываем)."""
+    import generate_transport as GT
+    GT.export_all(["DonkeyCart_Melons", "DonkeyCart_Sacks", "HorseCart_Hay"])
 
 
 def stalls():
@@ -206,7 +220,7 @@ def probe():
 
 
 if __name__ == "__main__":
-    steps = (palette_json, axis_test, bake_arch, bake_cloth, products, cart, stalls, characters, anims, dome, chorsu, facades, hall, market, probe)
+    steps = (palette_json, axis_test, bake_arch, bake_cloth, bake_wood, products, cart, stalls, characters, anims, transport, dome, chorsu, facades, hall, market, probe)
     only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []  # напр.: -- palette_json chorsu
     for step in steps:
         if not only or step.__name__ in only:

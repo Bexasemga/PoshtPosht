@@ -613,6 +613,17 @@ ASSETS = {
     "Car_Sedan": (lambda d: CK.build(d, CK.SPECS["Sedan"]), 2, "car"),
     "Car_Van": (lambda d: CK.build(d, CK.SPECS["Minivan"]), 2, "car"),
 }
+def _tex_rules(name):
+    """Арбы: дерево/мешковина/зелёный ящик -> Wood (этап 7). Остальные ассеты — палитра."""
+    if name not in ("DonkeyCart_Melons", "DonkeyCart_Sacks", "HorseCart_Hay"):
+        return None
+    from generate_arch import Spec
+    wood = (1.0, 0.5)
+    return {"WoodMid": Spec("Wood", "PineRaw", wood, long_u=True), "WoodLight": Spec("Wood", "PineRaw", wood, long_u=True),
+            "WoodDark": Spec("Wood", "DarkOld", wood, long_u=True), "CrateGreen": Spec("Wood", "PaintGreen", wood, long_u=True),
+            "Burlap": Spec("Wood", "Burlap", (0.5, 0.5))}
+
+
 CAR_SPEC = {"Car_Hatch": "Hatch", "Car_Sedan": "Sedan", "Car_Van": "Minivan"}
 
 
@@ -640,6 +651,9 @@ def build(col, name, lod, flat=False):
         d.part = part
         ASSETS[name][0](d)
         ob = d.finish_obj(f"SM_{name}_LOD{lod}" if part == "body" else f"{part}_LOD{lod}", col)
+        if lod == 0 and _tex_rules(name):  # до сдвига к pivot: вершины ещё в координатах построителя
+            import generate_arch as AR
+            AR.texture_in_place(ob, _tex_rules(name))
         objs[part] = ob
     for part, (p, parent) in pv.items():
         ob = objs[part]

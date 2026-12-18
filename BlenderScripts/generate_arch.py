@@ -59,6 +59,36 @@ def project_face(tb, pts, nrm, spec):
     tb.face(pts, "TEX_" + spec.group, face_uvs(pts, nrm, spec), out=nrm)
 
 
+def texture_in_place(ob, rules, group="Wood"):
+    """Текстура прямо в меше (для рига и скиннинга: части, pivot'ы и веса остаются как были).
+    rules: ключ палитры -> Spec; грани слота PAL_<ключ> получают UV (face_uvs) и уходят в слот TEX_<группа>.
+    Вызывать до переноса pivot'а, пока вершины ещё в локальных координатах построителя."""
+    me = ob.data
+    names = [m.name if m else "" for m in me.materials]
+    hit = {i: rules[n[4:]] for i, n in enumerate(names) if n.startswith("PAL_") and n[4:] in rules}
+    if not hit:
+        return 0
+    import posht_tex as T
+    tm = T.material_for("TEX_" + group)
+    if tm.name in names:
+        ti = names.index(tm.name)
+    else:
+        me.materials.append(tm)
+        ti = len(me.materials) - 1
+    uv = me.uv_layers.get("UVMap") or me.uv_layers.new(name="UVMap")
+    n = 0
+    for p in me.polygons:
+        sp = hit.get(p.material_index)
+        if sp is None:
+            continue
+        uvs = face_uvs([me.vertices[v].co.copy() for v in p.vertices], p.normal, sp)
+        for li, t in zip(p.loop_indices, uvs):
+            uv.data[li].uv = t
+        p.material_index = ti
+        n += 1
+    return n
+
+
 def convert_faces(mb, keys, tb, rules):
     """Грани палитрового накопителя mb, чей ключ есть в rules, -> tb (и удалить из mb). Возвращает число граней."""
     bm = mb.bm

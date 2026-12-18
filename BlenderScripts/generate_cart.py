@@ -25,6 +25,14 @@ W_MID, W_DARK, W_LIGHT, METAL, BURLAP = 0, 1, 2, 3, 4
 BODY_KEYS = ["WoodMid", "WoodDark", "WoodLight", "Metal", "Burlap"]
 
 
+def tex_rules():
+    """Дерево и мешковина тележки героя -> группа Wood (металл остаётся палитрой)."""
+    from generate_arch import Spec
+    wood = (1.0, 0.5)
+    return {"WoodMid": Spec("Wood", "PineRaw", wood, long_u=True), "WoodLight": Spec("Wood", "PineRaw", wood, long_u=True),
+            "WoodDark": Spec("Wood", "DarkOld", wood, long_u=True), "Burlap": Spec("Wood", "Burlap", (0.5, 0.5))}
+
+
 def ubox(bm, center, size, mi, bevel=0.006, rot=None):
     """Коробка в координатах Unity (size тоже в Unity-осях)."""
     c = U(*center)
