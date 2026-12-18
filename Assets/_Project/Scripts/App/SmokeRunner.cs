@@ -402,7 +402,7 @@ namespace Posht.App
                 tex.Add(($"smoke_scene_people_{who}.png", c + fwd * 2.4f + Vector3.up * 0.25f, c + Vector3.up * 0.1f));
             }
             // транспорт (этап 7): припаркованная арба с дыней (дерево/мешки в Wood) и тележка героя сбоку
-            foreach (var (nm, file, dist) in new[] { ("SM_DonkeyCart_Melons", "smoke_scene_cart_arava.png", 3.6f), ("SM_Cart_Body", "smoke_scene_cart_hero.png", 2.3f) })
+            foreach (var (nm, file, dist) in new[] { ("SM_DonkeyCart_Melons", "smoke_scene_cart_arava.png", 3.6f), ("Art_Body", "smoke_scene_cart_hero.png", 2.3f) })
             {
                 var mr = FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None)
                     .Where(r => r.name.StartsWith(nm) && !r.name.Contains("LOD1") && !r.name.Contains("LOD2"))
