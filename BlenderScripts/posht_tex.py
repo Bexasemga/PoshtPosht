@@ -43,6 +43,8 @@ GROUPS = {
               "PileTomato", "PileApple", "PilePomegranate", "PileGrapes", "PileCucumber", "PilePepper", "PileMelon",
               "PileWatermelon", "PileKuraga", "PileRaisin", "PileWalnut", "PileAlmond", "PileDate", "PileKurt",
               "SpiceRed", "SpiceYellow", "Zira", "PileGrapesDark"],
+    # здания и интерьер (этап 6, 18.12): плитка зала, мрамор, майолика, ганч, резное дерево, мешковина (слой 1024, ≤16 слоёв)
+    "Arch": ["WallTile", "FloorTile", "FloorTileDark", "Marble", "Majolica", "Ganch", "CarvedWood", "Burlap"],
 }
 # Размер слоя по группе. Строка PNG = слоёв × размер; импорт Unity ограничен 16384 px -> у Goods слой 512 (до 32 слоёв).
 GROUP_SLICE = {"Goods": 512}
@@ -742,6 +744,9 @@ def build_slices(group, n=SLICE):
                 carpet(n, 11), canvas(n, 7)]
     if group == "Goods":
         return goods_slices(n)
+    if group == "Arch":
+        from posht_tex_arch import arch_slices
+        return arch_slices(n)
     raise KeyError(group)
 
 

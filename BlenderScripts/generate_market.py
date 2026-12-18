@@ -23,6 +23,7 @@ from mathutils import Matrix, Vector  # noqa: E402
 import generate_products as P  # noqa: E402
 import posht_lib as L  # noqa: E402
 from generate_chorsu import MB, UP  # noqa: E402
+from generate_arch import Spec, join, project_face  # noqa: E402
 from posht_tex import TB, enc, slice_of  # noqa: E402
 
 TABLE_H, DEPTH = 0.9, 1.1
@@ -193,35 +194,16 @@ class Stall:
         return self.m.finish(name, col, keys)
 
     def _tex_face(self, pts, nrm, key):
-        """Грань в TB: плоская проекция по доминирующей оси нормали, мировые метры / тайл."""
-        kx = max(range(3), key=lambda i: abs(nrm[i]))
-        pa_, pb_ = [i for i in range(3) if i != kx]
-        c = sum(pts, Vector()) / len(pts)
-        rs = random.Random("%.2f,%.2f,%.2f" % (c.x, c.y, c.z))  # детерминированный сдвиг узора на грани
-        off = (rs.random(), rs.random())
-        wind = 0.0
+        """Грань в TB по ключу дерева/навеса/подзора (проекция — в generate_arch.project_face)."""
         if key in WOOD_MAP:
-            grp, sl, tile = "TEX_Wood", slice_of("Wood", WOOD_MAP[key]), WOOD_TILE
-            ext = [max(p[i] for p in pts) - min(p[i] for p in pts) for i in (pa_, pb_)]
-            if ext[1] > ext[0]:  # волокна — вдоль длинной стороны грани
-                pa_, pb_ = pb_, pa_
+            spec = Spec("Wood", WOOD_MAP[key], WOOD_TILE, long_u=True)
         elif key.startswith(SUZ):
-            grp, sl, tile = "TEX_Cloth", slice_of("Cloth", SUZ_NAMES[int(key[len(SUZ):])]), SUZ_TILE
-        else:
+            spec = Spec("Cloth", SUZ_NAMES[int(key[len(SUZ):])], SUZ_TILE, centered=True)
+        else:  # навес качается ветром: сильнее к передней кромке
             nm = AWN_MAP.get(key[len(AWN):], "IkatB")
-            grp, sl = "TEX_Cloth", slice_of("Cloth", nm)
-            tile = CANVAS_TILE if nm == "Canvas" else AWN_TILE
-        uvs = []
-        for p in pts:
-            if key.startswith(SUZ):  # подзор: узор по центру грани (медальон по середине стола)
-                u, v = (p[pa_] - c[pa_]) / tile[0] + 0.5, (p[pb_] - c[pb_]) / tile[1] + 0.5
-            else:
-                u, v = p[pa_] / tile[0] + off[0], p[pb_] / tile[1] + off[1]
-            w = 0.0
-            if key.startswith(AWN):  # навес качается ветром: сильнее к передней кромке и по фестонам
-                w = max(0.0, min(1.0, (p.z + 1.25) / 1.8))
-            uvs.append(enc(u, v, sl, w))
-        self.tb.face(pts, grp, uvs, out=nrm)
+            spec = Spec("Cloth", nm, CANVAS_TILE if nm == "Canvas" else AWN_TILE,
+                        wind=lambda p: max(0.0, min(1.0, (p.z + 1.25) / 1.8)))
+        project_face(self.tb, pts, nrm, spec)
 
     def mound_face(self, pts, key, out, pile, uvo=(0.0, 0.0)):
         """Грань горки: с pile — текстура (проекция сверху, тайл pile[1] м), иначе цвет палитры key."""
@@ -532,19 +514,6 @@ def build_stall(col, t: StallType, width=2.2, lod=0):
     if objs:
         body = join([body] + objs, name)
     return body
-
-
-def join(objs, name):
-    meshes = [o for o in objs if o.type == "MESH"]
-    for o in meshes:
-        o.data = o.data.copy()
-    with bpy.context.temp_override(active_object=meshes[0], object=meshes[0], selected_objects=meshes,
-                                   selected_editable_objects=meshes):
-        bpy.ops.object.join()
-    ob = meshes[0]
-    ob.name = name
-    ob.data.name = name
-    return ob
 
 
 # ===================================================================== реквизит (для россыпи у рядов)

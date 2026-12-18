@@ -358,6 +358,28 @@ namespace Posht.App
                 var tr = sg.transform;
                 tex.Add(($"smoke_scene_stall_{tag}.png", tr.TransformPoint(new Vector3(0.7f, 1.6f, 4.0f)), tr.TransformPoint(new Vector3(0f, 1.5f, -0.4f))));
             }
+            // здания и интерьер (этап 6, группа Arch): стол зала (плитка, мрамор, майолика), лавка галереи (резьба), фасад (икат маркиз)
+            foreach (var (prefix, tag) in new[] { ("SM_HallCounter_W30", "hall"), ("SM_GalleryCounter_W22", "gallery") })
+            {
+                var sg = FindObjectsByType<LODGroup>(FindObjectsSortMode.None)
+                    .Where(g => g.name.StartsWith(prefix))
+                    .OrderBy(g => (g.transform.position - pos0).sqrMagnitude).FirstOrDefault();
+                if (!sg) { Log($"вид Arch: {prefix} не найден"); continue; }
+                var tr = sg.transform;
+                tex.Add(($"smoke_scene_arch_{tag}.png", tr.TransformPoint(new Vector3(0.4f, 1.6f, 3.4f)), tr.TransformPoint(new Vector3(0f, 1.0f, -0.6f))));
+            }
+            {
+                var house = FindObjectsByType<LODGroup>(FindObjectsSortMode.None)
+                    .Where(g => g.name.StartsWith("House_"))
+                    .OrderBy(g => (g.transform.position - pos0).sqrMagnitude).FirstOrDefault();
+                if (house)
+                {
+                    var hp = house.transform.position;
+                    var dir = pos0 - hp; dir.y = 0f; dir = dir.sqrMagnitude > 1e-4f ? dir.normalized : Vector3.back;
+                    tex.Add(("smoke_scene_arch_facade.png", hp + dir * 13f + Vector3.up * 2.2f, hp + Vector3.up * 2.2f));
+                }
+                else Log("вид Arch: House_* не найден");
+            }
             foreach (var (file, pos, look) in tex)
             {
                 for (int f = 0; f < 45; f++) { cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(look - pos)); yield return null; }

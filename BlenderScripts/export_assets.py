@@ -136,14 +136,18 @@ def chorsu():
     col = fresh_col("Chorsu")
     lod0 = join([G.build_metro(col, 0), G.build_metro_text(col)], "SM_Metro_Pavilion_LOD0")
     export([lod0, G.build_metro(col, 1)], "Environment/SM_Metro_Pavilion.fbx")
+    for kind in ("chinar", "poplar"):
+        col = fresh_col("Chorsu")
+        export([G.build_tree(col, kind, lod) for lod in range(3)], f"Environment/Trees/SM_Tree_{kind}.fbx")
+
+
+def facades():
+    """Модули фасадов и крышный хлам (отдельно от chorsu: маркизы/бельё LOD0 теперь с текстурой Arch/Cloth)."""
     for kind in ("window_a", "window_b", "balcony", "shop_a", "shop_b", "roof"):
         col = fresh_col("Chorsu")
         export([G.build_facade(col, kind, lod) for lod in range(2)], f"Environment/Facades/SM_Facade_{kind}.fbx")
     col = fresh_col("Chorsu")
     export([G.build_roof_props(col, 0)], "Environment/Facades/SM_Roof_Props.fbx")
-    for kind in ("chinar", "poplar"):
-        col = fresh_col("Chorsu")
-        export([G.build_tree(col, kind, lod) for lod in range(3)], f"Environment/Trees/SM_Tree_{kind}.fbx")
 
 
 def hall():
@@ -178,6 +182,12 @@ def market():
         print("TRIS_V2", n, *t)
 
 
+def bake_arch():
+    """Этап 6, здания: запечь T_TEX_Arch_{A,N,M}.png (плитка, мрамор, майолика, ганч, резное дерево). До chorsu/hall/market!"""
+    import posht_tex as T
+    T.bake_group("Arch")
+
+
 def probe():
     """Этап 6, проба текстур: запечь T_TEX_* и перезаписать дыни, ящики, палатку «Сюзане» (после market!)."""
     import generate_probe as PR
@@ -186,7 +196,7 @@ def probe():
 
 
 if __name__ == "__main__":
-    steps = (palette_json, axis_test, products, cart, stalls, characters, anims, chorsu, hall, market, probe)
+    steps = (palette_json, axis_test, products, cart, stalls, characters, anims, bake_arch, chorsu, facades, hall, market, probe)
     only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []  # напр.: -- palette_json chorsu
     for step in steps:
         if not only or step.__name__ in only:

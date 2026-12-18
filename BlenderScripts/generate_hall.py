@@ -5,7 +5,7 @@
 Референс: на 1-м этаже под куполом — мясные и молочные ряды (белая плитка, мраморные столешницы,
 стальные крюки), на втором — галерея со специями, орехами, сушёной зеленью (деревянные лавки, мешки).
 Все размеры в метрах, координаты Unity (x вправо, y вверх, z вперёд), pivot прилавка — центр передней
-кромки на полу, лицо к +Z. Только палитра, без текстур: лёгкие меши.
+кромки на полу, лицо к +Z. Палитра + текстуры группы Arch (LOD0): плитка, мрамор, майолика, резное дерево.
 """
 import math
 import os
@@ -14,6 +14,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mathutils import Vector  # noqa: E402
 
+import generate_arch as AR  # noqa: E402
 import generate_chorsu as G  # noqa: E402
 import posht_lib as L  # noqa: E402
 
@@ -23,6 +24,18 @@ PLAT_R, PLAT_H = 8.0, 0.5      # как Center_Platform в ChorsuGreyboxBuilder
 RING_R = (14.0, 21.5, 29.0)    # радиусы колец прилавков (greybox)
 K_HALL = ["PaveLight", "Cream", "Concrete", "ConcreteDark", "Turquoise", "Porcelain", "Silver", "Metal", "Stone", "Gold", "WoodMid"]
 PAV, CRM, CON, CDK, TUR, POR, SIL, MET, STO, GLD, WDM = range(11)
+
+# Текстуры (этап 6, 18.12): плитка и мрамор зала, майолика на бирюзовых кантах, дерево лавок.
+_S = AR.Spec
+HALL_RULES = {
+    "PaveLight": _S("Arch", "FloorTile", (1.2, 1.2)),          # светлый керамогранит 30 см
+    "ConcreteDark": _S("Arch", "FloorTileDark", (1.2, 1.2)),   # тёмная дорожка под рядами
+    "Cream": _S("Arch", "Marble", (2.0, 2.0)),                 # платформа, крестовые проходы, колонны павильона
+    "Turquoise": _S("Arch", "Majolica", (0.5, 0.5)),           # канты 10 см = изразцы 10 см
+    "Porcelain": _S("Arch", "WallTile", (1.2, 1.2)),           # белая плитка 15 см на столах и стенках
+    "Stone": _S("Arch", "Marble", (2.0, 2.0)),                 # мраморная столешница
+    "WoodMid": _S("Wood", "PineRaw", (1.0, 0.5), long_u=True),  # колода
+}
 
 
 def build_floor(col, lod=0):
@@ -91,11 +104,20 @@ def build_hall_counter(col, w=3.0, lod=0, name=None):
         m.box((w / 4 + 0.7, 0.93, -0.5), (0.4, 0.04, 0.3), SIL)
         m.cyl((0.0, 0.89, -0.7), 0.15, 0.05, 10, MET)                             # чаша весов
         m.box((0.0, 1.0, -0.7), (0.04, 0.22, 0.04), MET)
-    return m.finish(name or f"SM_HallCounter_W{int(w * 10)}_LOD{lod}", col, K_HALL)
+    return AR.finish_textured(m, name or f"SM_HallCounter_W{int(w * 10)}_LOD{lod}", col, K_HALL, HALL_RULES, tex=lod == 0)
 
 
-K_GAL = ["WoodMid", "WoodLight", "WoodDark", "Burlap", "Cream", "Metal", "ClothWhite", "Turquoise"]
-WM, WL, WD, BUR, CRMG, MTL, CLW, TQ = range(8)
+K_GAL = ["WoodMid", "WoodLight", "WoodDark", "Burlap", "Cream", "Metal", "ClothWhite", "Turquoise", "~carve"]
+WM, WL, WD, BUR, CRMG, MTL, CLW, TQ, CARVE = range(9)
+GAL_RULES = {
+    "WoodMid": _S("Wood", "PineRaw", (1.0, 0.5), long_u=True),
+    "WoodLight": _S("Wood", "PineRaw", (1.0, 0.5), long_u=True),
+    "WoodDark": _S("Wood", "DarkOld", (1.0, 0.5), long_u=True),
+    "~carve": _S("Arch", "CarvedWood", (1.0, 1.0)),                 # резная задняя панель-панджара
+    "Burlap": _S("Arch", "Burlap", (0.5, 0.5)),                     # мешковина в лотках
+    "ClothWhite": _S("Cloth", "Canvas", (0.5, 0.5)),                # козырёк: холст и икат (в помещении ветра нет)
+    "Turquoise": _S("Cloth", "IkatA", (0.6, 0.9)),
+}
 
 
 def build_gallery_counter(col, w=2.2, lod=0, name=None):
@@ -111,7 +133,7 @@ def build_gallery_counter(col, w=2.2, lod=0, name=None):
         cx = -w / 2 + 0.05 + bw * (i + 0.5)
         m.box((cx, 0.98, -0.4), (bw - 0.06, 0.26, 0.6), WL)
         m.box((cx, 1.09, -0.4), (bw - 0.1, 0.06, 0.52), BUR)
-    m.box((0, 1.0, -d - 0.03), (w, 2.0, 0.05), WD)                                # задняя стенка
+    m.box((0, 1.0, -d - 0.03), (w, 2.0, 0.05), CARVE)                             # задняя стенка (резная)
     for i, yy in enumerate((1.25, 1.6, 1.95)):                                    # полки
         m.box((0, yy, -d + 0.1), (w - 0.1, 0.04, 0.24), WL)
         if lod == 0:
@@ -123,13 +145,14 @@ def build_gallery_counter(col, w=2.2, lod=0, name=None):
         nf = int(w // 0.25)
         for j in range(nf):
             m.box((-w / 2 + 0.125 + j * 0.25, 2.2 - (j % 2) * 0.03, -d / 2 - 0.15), (0.24, 0.03, d + 0.55), CLW if j % 2 else TQ)
-    return m.finish(name or f"SM_GalleryCounter_W{int(w * 10)}_LOD{lod}", col, K_GAL)
+    return AR.finish_textured(m, name or f"SM_GalleryCounter_W{int(w * 10)}_LOD{lod}", col, K_GAL, GAL_RULES,
+                              tex=lod == 0, fallback={"~carve": "WoodDark"})
 
 
 def build_hall(col, lod=0):
     m = build_floor(col, lod)
     build_pavilion(m, lod)
-    return m.finish(f"SM_ChorsuHall_LOD{lod}", col, K_HALL)
+    return AR.finish_textured(m, f"SM_ChorsuHall_LOD{lod}", col, K_HALL, HALL_RULES)
 
 
 if __name__ == "__main__":

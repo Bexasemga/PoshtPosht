@@ -13,7 +13,7 @@ namespace Posht.EditorTools.Art
     public static class TexturedMaterials
     {
         public const string TexRoot = "Assets/_Project/Art/Textures/Tex/";
-        public static readonly string[] Groups = { "Wood", "Cloth", "Goods" };
+        public static readonly string[] Groups = { "Wood", "Cloth", "Goods", "Arch" };
 
         public static string PathFor(string group) => $"{PaletteMaterials.Folder}/M_TEX_{group}.mat";
         static string ArrayPath(string group, string suffix) => $"{TexRoot}T_TEX_{group}_{suffix}.png";

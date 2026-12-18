@@ -17,6 +17,7 @@ import bmesh  # noqa: E402
 import bpy  # noqa: E402
 from mathutils import Vector  # noqa: E402
 
+import generate_arch as AR  # noqa: E402
 import posht_lib as L  # noqa: E402
 
 # ---- ChorsuGreyboxBuilder.cs (BuildDome) ----
@@ -755,6 +756,9 @@ def build_metro_text(col):
 # Цвет стены даёт сам дом (материал коробки greybox меняет ChorsuArtDresser) — модули несут только детали.
 K_FACADE = ["Cream", "MarketBlue", "Turquoise", "WoodDark", "Metal", "ClothRed", "ClothYellow", "Sand", "Olive",
             "ClothBlue", "ClothGreen", "WindowLit"]   # WindowLit — стекло, вечером тёплый свет (NightLights)
+# ткань маркиз и белья на LOD0 — икат (этап 6): +1 подмеш на дом, зато «узбекская» улица; стены даёт Posht/Surface
+_IK = {"ClothRed": "IkatB", "ClothYellow": "IkatC", "ClothBlue": "IkatA", "ClothGreen": "IkatA"}
+FACADE_RULES = {k: AR.Spec("Cloth", v, (0.6, 0.9)) for k, v in _IK.items()}
 
 
 def window(m, cx, y0, w, h, shutters, lod, frame=0, glass=1):
@@ -814,7 +818,7 @@ def build_facade(col, kind, lod):
         m.box((0, 0.2, -0.08), (3.0, 0.4, 0.16), CR)               # карниз
         if lod == 0:
             m.box((0, 0.45, -0.04), (3.0, 0.1, 0.08), TU)
-    return m.finish(f"SM_Facade_{kind}_LOD{lod}", col, K_FACADE)
+    return AR.finish_textured(m, f"SM_Facade_{kind}_LOD{lod}", col, K_FACADE, FACADE_RULES, tex=lod == 0)
 
 
 def build_roof_props(col, lod=0):
