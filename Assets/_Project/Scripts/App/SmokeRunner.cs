@@ -391,6 +391,16 @@ namespace Posht.App
                 }
                 else Log("вид Arch: SM_ChorsuDome не найден");
             }
+            // люди (этап 6, одежда): адрас-чапан/платье, тюбетейка, деним, хлопок — кадры спереди с 2.4 м
+            foreach (var who in new[] { "SaidAka", "Opa", "Elder", "FruitSeller", "Hero", "Kelin" })
+            {
+                var smr = FindObjectsByType<SkinnedMeshRenderer>(FindObjectsSortMode.None)
+                    .Where(r => r.name == $"SM_{who}_Body")
+                    .OrderBy(r => (r.bounds.center - pos0).sqrMagnitude).FirstOrDefault();
+                if (!smr) { Log($"вид людей: {who} не найден"); continue; }
+                var c = smr.bounds.center; var fwd = smr.transform.root.forward; fwd.y = 0f; fwd = fwd.normalized;
+                tex.Add(($"smoke_scene_people_{who}.png", c + fwd * 2.4f + Vector3.up * 0.25f, c + Vector3.up * 0.1f));
+            }
             foreach (var (file, pos, look) in tex)
             {
                 for (int f = 0; f < 45; f++) { cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(look - pos)); yield return null; }

@@ -17,7 +17,17 @@ import bmesh  # noqa: E402
 import bpy  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
+import generate_arch as AR  # noqa: E402
 import posht_lib as L  # noqa: E402
+import posht_tex as T  # noqa: E402
+
+# --- текстуры одежды (этап 6, люди): слои Cloth 8..15 по РОЛИ вещи, а не по цвету (ClothWhite бывает и рубашкой, и пакетом)
+ADRAS = {"AdrasPink": "AdrasPink", "AdrasPurple": "AdrasPurple", "ClothRed": "AdrasRed", "MarketBlue": "AdrasBlue",
+         "ClothGreen": "AdrasGreen"}                                      # цвет чапана/платья -> слой адраса
+SHIRT_TEX = {"ClothWhite": "CottonWhite", "ShirtCream": "CottonWhite", "Cream": "CottonWhite"}
+PANTS_TEX = {"Denim": "Denim"}
+WEAR_TILE = {"AdrasPink": (0.35, 0.35), "AdrasPurple": (0.35, 0.35), "AdrasRed": (0.35, 0.35), "AdrasBlue": (0.35, 0.35),
+             "AdrasGreen": (0.35, 0.35), "Doppi": (0.3, 0.3), "Denim": (0.3, 0.3), "CottonWhite": (0.3, 0.3)}
 
 
 @dataclass
@@ -94,11 +104,22 @@ class PartBuilder:
         self.spec = spec
         self.keys = []
         self.parts = {}
+        self.tex = {}      # имя «~слой:цвет» -> слой Cloth (грань получит UV и материал TEX_Cloth, веса костей не трогаем)
 
     def m(self, key):
         if key not in self.keys:
             self.keys.append(key)
         return self.keys.index(key)
+
+    def t(self, key, layer):
+        """Цвет key, но с текстурой слоя layer группы Cloth (layer None — просто палитра)."""
+        if layer is None:
+            return self.m(key)
+        name = f"~{layer}:{key}"
+        if name not in self.keys:
+            self.keys.append(name)
+            self.tex[name] = layer
+        return self.keys.index(name)
 
     def bm(self, bone):
         if bone not in self.parts:
@@ -125,12 +146,23 @@ class PartBuilder:
         big.to_mesh(me)
         big.free()
         for k in self.keys:
-            me.materials.append(L.mat(k))
+            me.materials.append(T.material_for("TEX_Cloth") if k in self.tex else L.mat(k))
         ob = bpy.data.objects.new(name, me)
         col.objects.link(ob)
         for bone in bones:
             ob.vertex_groups.new(name=bone)
         L.recalc_normals(ob)
+        if self.tex:  # UV прямо в меше: вершины и группы весов остаются как есть (в отличие от переноса граней в TB)
+            uv = me.uv_layers.new(name="UVMap")
+            specs = {i: AR.Spec("Cloth", self.tex[k], WEAR_TILE[self.tex[k]], jitter=False)
+                     for i, k in enumerate(self.keys) if k in self.tex}
+            for p in me.polygons:
+                sp = specs.get(p.material_index)
+                if sp is None:
+                    continue
+                uvs = AR.face_uvs([me.vertices[v].co.copy() for v in p.vertices], p.normal, sp)
+                for li, t in zip(p.loop_indices, uvs):
+                    uv.data[li].uv = t
         L.shade(ob)
         return ob
 
@@ -180,7 +212,7 @@ def build_armature(col, spec, s):
 
 def build_body(spec, pb: PartBuilder, s):
     """Геометрия тела по костям."""
-    sk, sh, pa, shoe = pb.m(spec.skin), pb.m(spec.shirt), pb.m(spec.pants), pb.m(spec.shoes)
+    sk, sh, pa, shoe = pb.m(spec.skin), pb.t(spec.shirt, SHIRT_TEX.get(spec.shirt)), pb.t(spec.pants, PANTS_TEX.get(spec.pants)), pb.m(spec.shoes)
     hair, eye, skd = pb.m(spec.hair), pb.m("EyeDark"), pb.m("SkinShadow")
     bel = spec.belly * 0.05
     V = lambda x, y, z: Vector((x, y, z)) * s  # noqa: E731
@@ -191,9 +223,9 @@ def build_body(spec, pb: PartBuilder, s):
     bw = spec.build
     top_w = (0.39 if spec.female else 0.44) * bw
     if spec.chapan:
-        sh = pb.m(spec.chapan)
+        sh = pb.t(spec.chapan, ADRAS.get(spec.chapan))
     elif spec.female and spec.dress:
-        sh = pb.m(spec.dress)
+        sh = pb.t(spec.dress, ADRAS.get(spec.dress))
     bm_prism(pb.bm("Spine"), V(0, 0, 1.01), V(0, 0, 1.22), 0.35 * bw, 0.22 + bel * 1.4, 0.37 * bw if spec.female else 0.39 * bw, 0.23 + bel, sh, 0.02)
     bm_prism(pb.bm("Spine1"), V(0, 0, 1.2), V(0, 0, 1.43), 0.41 * bw if not spec.female else 0.38, 0.23 + bel * 0.5 + (0.02 if spec.female else 0), top_w, 0.22, sh, 0.03)
     if spec.vest:
@@ -204,7 +236,7 @@ def build_body(spec, pb: PartBuilder, s):
             bm_prism(pb.bm("Spine1"), V(side * 0.12, 0.0, 1.21), V(side * 0.135, 0.004, 1.42), 0.175, 0.243 + bel * 0.5, 0.165, 0.232, ve, 0.012)
     # --- платье / чапан: юбка-полы от пояса до колена на кости Hips (ноги ниже — штаны)
     if (spec.female and spec.dress) or spec.chapan:
-        col_ = pb.m(spec.chapan or spec.dress)
+        col_ = pb.t(spec.chapan or spec.dress, ADRAS.get(spec.chapan or spec.dress))
         bot = 0.40 if spec.chapan else 0.47
         bm_prism(pb.bm("Hips"), V(0, 0, 1.04), V(0, 0, bot), 0.38 + bel * 0.4, 0.25 + bel, 0.5, 0.33, col_, 0.02)
         bm_prism(pb.bm("Hips"), V(0, 0, bot + 0.07), V(0, 0, bot - 0.005), 0.505, 0.335, 0.51, 0.34,
@@ -268,11 +300,8 @@ def build_body(spec, pb: PartBuilder, s):
         bm_prism(H, V(0, 0.01, 1.715), V(0, 0.0, 1.80), 0.275, 0.285, 0.26, 0.265, hc, 0.025)          # тулья
         bm_prism(H, V(0, -0.16, 1.715), V(0, -0.165, 1.735), 0.24, 0.12, 0.22, 0.1, hc, 0.006)          # козырёк
     elif spec.hat == "doppi":
-        hc = pb.m(spec.hat_color)
+        hc = pb.t(spec.hat_color, "Doppi")  # узор «бадом» — теперь в текстуре (белые коробочки-«перцы» убраны)
         bm_prism(H, V(0, 0.01, 1.7), V(0, 0.01, 1.8), 0.265, 0.265, 0.22, 0.22, hc, 0.012)
-        for side in (-1, 1):  # белые «перцы» узора тюбетейки
-            L.bm_box(H, V(side * 0.07, -0.128, 1.745), Vector((0.035, 0.006, 0.04)) * s, pb.m("Cream"))
-        L.bm_box(H, V(0, -0.128, 1.75), Vector((0.03, 0.006, 0.035)) * s, pb.m("Cream"))
     elif spec.hat == "panama":
         hc = pb.m(spec.hat_color)
         bm_prism(H, V(0, 0.01, 1.71), V(0, 0.01, 1.73), 0.42, 0.42, 0.42, 0.42, hc, 0.01)

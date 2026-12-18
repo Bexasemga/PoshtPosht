@@ -29,8 +29,10 @@ class Spec:
         self.long_u, self.centered, self.wind, self.jitter = long_u, centered, wind, jitter
 
 
-def project_face(tb, pts, nrm, spec):
-    """Грань (точки Unity, нормаль Unity) -> TB: плоская проекция по доминирующей оси нормали."""
+def face_uvs(pts, nrm, spec):
+    """UV грани (формат enc) по плоской проекции вдоль доминирующей оси нормали; метры / тайл.
+    Оси — как у точек: для Unity-координат вертикаль Y, для Blender (персонажи) — Z; из двух оставшихся осей
+    u — первая по номеру, v — вторая (в Blender получается v = вертикаль, полосы ткани вертикальны)."""
     kx = max(range(3), key=lambda i: abs(nrm[i]))
     pa_, pb_ = [i for i in range(3) if i != kx]
     c = sum(pts, Vector()) / len(pts)
@@ -49,7 +51,12 @@ def project_face(tb, pts, nrm, spec):
         else:
             u, v = p[pa_] / tile[0] + off[0], p[pb_] / tile[1] + off[1]
         uvs.append(enc(u, v, sl, spec.wind(p) if spec.wind else 0.0))
-    tb.face(pts, "TEX_" + spec.group, uvs, out=nrm)
+    return uvs
+
+
+def project_face(tb, pts, nrm, spec):
+    """Грань (точки Unity, нормаль Unity) -> TB: плоская проекция по доминирующей оси нормали."""
+    tb.face(pts, "TEX_" + spec.group, face_uvs(pts, nrm, spec), out=nrm)
 
 
 def convert_faces(mb, keys, tb, rules):

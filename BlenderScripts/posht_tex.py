@@ -34,7 +34,9 @@ PREVIEW = False  # рендер в Blender: без кода ветра (его �
 # Слои групп. Порядок = индекс слоя в массиве; новые слои — только в конец.
 GROUPS = {
     "Wood": ["PineRaw", "DarkOld", "PaintGreen", "PaintBlue"],
-    "Cloth": ["IkatA", "IkatB", "IkatC", "SuzaniA", "SuzaniB", "SuzaniC", "Carpet", "Canvas"],
+    "Cloth": ["IkatA", "IkatB", "IkatC", "SuzaniA", "SuzaniB", "SuzaniC", "Carpet", "Canvas",
+              # одежда (этап 6, люди, 19.12): адрас ×5, тюбетейка, деним, белый хлопок — posht_tex_wear.py
+              "AdrasPink", "AdrasPurple", "AdrasRed", "AdrasBlue", "AdrasGreen", "Doppi", "Denim", "CottonWhite"],
     "Goods": ["MelonGulyabi", "MelonTorpedo",
               # кожура товаров (этап 6, раскатка 17.12)
               "Watermelon", "Tomato", "AppleRed", "AppleGreen", "Pomegranate", "Cucumber", "PepperRed", "PepperYellow",
@@ -731,6 +733,11 @@ def goods_slices(n):
     return T_
 
 
+def _wear(n):
+    from posht_tex_wear import wear_slices
+    return wear_slices(n)
+
+
 def build_slices(group, n=SLICE):
     if group == "Wood":
         return [wood_pine(n, 1), wood_dark(n, 2), wood_paint(n, 3, "#4E7A45"), wood_paint(n, 4, "#3E7FA6")]
@@ -741,7 +748,7 @@ def build_slices(group, n=SLICE):
                 suzani(n, 31, "#EEE3CC", "#B82C2C", "#6E1A26", "#D9A13C", "#5E7044"),
                 suzani(n, 32, "#7A1E2A", "#EADBB8", "#C3412F", "#D8A43E", "#3E5A3A"),
                 suzani(n, 33, "#E9DFC6", "#7D1F2C", "#B6402E", "#2C4F7C", "#6A7A3E"),
-                carpet(n, 11), canvas(n, 7)]
+                carpet(n, 11), canvas(n, 7)] + _wear(n)
     if group == "Goods":
         return goods_slices(n)
     if group == "Arch":

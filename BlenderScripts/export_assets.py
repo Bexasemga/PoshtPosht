@@ -186,6 +186,12 @@ def market():
         print("TRIS_V2", n, *t)
 
 
+def bake_cloth():
+    """Этап 6, люди: перезапечь T_TEX_Cloth_* (слои 8..15 — одежда; 0..7 прежние). До characters!"""
+    import posht_tex as T
+    T.bake_group("Cloth")
+
+
 def bake_arch():
     """Этап 6, здания: запечь T_TEX_Arch_{A,N,M}.png (плитка, мрамор, майолика, ганч, резное дерево). До chorsu/hall/market!"""
     import posht_tex as T
@@ -200,7 +206,7 @@ def probe():
 
 
 if __name__ == "__main__":
-    steps = (palette_json, axis_test, products, cart, stalls, characters, anims, bake_arch, dome, chorsu, facades, hall, market, probe)
+    steps = (palette_json, axis_test, bake_arch, bake_cloth, products, cart, stalls, characters, anims, dome, chorsu, facades, hall, market, probe)
     only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []  # напр.: -- palette_json chorsu
     for step in steps:
         if not only or step.__name__ in only:
