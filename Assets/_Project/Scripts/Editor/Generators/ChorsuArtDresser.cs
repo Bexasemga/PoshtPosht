@@ -52,6 +52,7 @@ namespace Posht.EditorTools.Generators
 
             // --- галерея второго этажа внутри купола (2026-12-17): бетон на колоннах, лестницы, лавки наверху
             DressGallery(art, rng, rep);
+            DressHall(art, rep);
 
             // --- метро
             if (Place(MetroModel, art, MetroCenter, 0, rep) != null)
@@ -212,6 +213,9 @@ namespace Posht.EditorTools.Generators
             { "Rows_Textiles", new[] { "Textile", "Suzani", "Adras", "Hats", "Jewelry" } },
         };
 
+        public const string HallModel = EnvFolder + "/SM_ChorsuHall.fbx";
+        public const string HallCounterModel = Stalls + "/SM_HallCounter_W30.fbx";
+        public const string GalleryCounterModel = Stalls + "/SM_GalleryCounter_W22.fbx";
         public const string GalleryModel = EnvFolder + "/SM_ChorsuGallery.fbx";
         // размеры — как в generate_chorsu.py (GAL_*, STAIR_*)
         public const float GalleryY = 4.5f, GalleryR0 = 31.4f, GalleryR1 = 35.4f;
@@ -253,14 +257,32 @@ namespace Posht.EditorTools.Generators
                 }
                 if (stair || (i % 7 == 3)) continue;              // изредка — пустое место (проход к стене)
                 var pos = new Vector3(Mathf.Sin(a * Mathf.Deg2Rad), 0, Mathf.Cos(a * Mathf.Deg2Rad)) * r + Vector3.up * GalleryY;
-                var type = GalleryTypes[rng.Next(GalleryTypes.Length)];
-                var go = Place($"{Stalls}/SM_Stall_{type}_W22.fbx", parent, pos, a + 180f, rep);
+                var go = Place(GalleryCounterModel, parent, pos, a + 180f, rep);
                 if (go == null) continue;
                 AddFrontCollider(go, 2.2f);
                 rep.Stalls++;
                 placed++;
             }
             Debug.Log($"[Gallery] галерея второго этажа: лавок {placed}");
+        }
+
+        /// <summary>Пол зала и павильон в центре (SM_ChorsuHall): визуал без коллайдера, кроме 8 колонн павильона.</summary>
+        static void DressHall(Transform art, Report rep)
+        {
+            var hall = Place(HallModel, art, Vector3.zero, 0, rep);
+            if (hall == null) return;
+            GameObjectUtility.SetStaticEditorFlags(hall, (StaticEditorFlags)~0);
+            var cols = new GameObject("Hall_PavilionColliders").transform;
+            cols.SetParent(art, false);
+            for (int i = 0; i < 8; i++)
+            {
+                float a = (22.5f + 45f * i) * Mathf.Deg2Rad;
+                var go = new GameObject($"Pillar_{i}");
+                go.transform.SetParent(cols, false);
+                go.transform.localPosition = new Vector3(Mathf.Sin(a), 0.5f, Mathf.Cos(a)) * 6.6f + Vector3.up * 1.5f;
+                go.layer = ProjectLayers.Environment;
+                var c = go.AddComponent<CapsuleCollider>(); c.radius = 0.3f; c.height = 3.5f;
+            }
         }
 
         /// <summary>Кольца под куполом: прилавок 3.0 м на месте каждого Counter, лицом к центру.</summary>
@@ -277,8 +299,8 @@ namespace Posht.EditorTools.Generators
                 var fwd = t.rotation * Vector3.forward; fwd.y = 0; fwd.Normalize();
                 float baseY = t.position.y - t.localScale.y / 2;
                 var front = new Vector3(t.position.x, baseY, t.position.z) - fwd * (t.localScale.z / 2);
-                var type = types[rng.Next(types.Length)];
-                var go = Place($"{Stalls}/SM_Stall_{type}_W30.fbx", parent, front, t.eulerAngles.y + 180f, rep);
+                // 2026-12-18: «голые» торговые столы зала (плитка, мрамор, крюки); оснащение рядов — позже
+                var go = Place(HallCounterModel, parent, front, t.eulerAngles.y + 180f, rep);
                 if (go == null) continue;
                 AddFrontCollider(go, 3.0f);
                 HideOne(t);

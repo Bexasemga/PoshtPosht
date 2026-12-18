@@ -14,6 +14,7 @@ import bpy  # noqa: E402
 import generate_cart as C  # noqa: E402
 import generate_characters as Ch  # noqa: E402
 import generate_chorsu as G  # noqa: E402
+import generate_hall as H  # noqa: E402
 import generate_market as M  # noqa: E402
 import generate_products as P  # noqa: E402
 import generate_stalls as S  # noqa: E402
@@ -145,6 +146,15 @@ def chorsu():
         export([G.build_tree(col, kind, lod) for lod in range(3)], f"Environment/Trees/SM_Tree_{kind}.fbx")
 
 
+def hall():
+    """Этап 2б (2026-12-18): интерьер Чорсу — пол/павильон, прилавки зала и лавки галереи."""
+    col = fresh_col("Chorsu")
+    export([H.build_hall(col, lod) for lod in range(2)], "Environment/SM_ChorsuHall.fbx")
+    for name, fn, w in (("HallCounter", H.build_hall_counter, 3.0), ("GalleryCounter", H.build_gallery_counter, 2.2)):
+        col = fresh_col("Chorsu")
+        export([fn(col, w, lod) for lod in range(2)], f"Stalls/SM_{name}_W{int(w * 10)}.fbx")
+
+
 def market():
     """Этап 3: прилавки 6 типов × ширина 2.2/3.0 (LOD0–2) и реквизит."""
     for tname, t in M.TYPES.items():
@@ -176,7 +186,7 @@ def probe():
 
 
 if __name__ == "__main__":
-    steps = (palette_json, axis_test, products, cart, stalls, characters, anims, chorsu, market, probe)
+    steps = (palette_json, axis_test, products, cart, stalls, characters, anims, chorsu, hall, market, probe)
     only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []  # напр.: -- palette_json chorsu
     for step in steps:
         if not only or step.__name__ in only:

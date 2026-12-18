@@ -503,7 +503,7 @@ def pile(n, seed, cols, cells, elong=1.0, size=0.62, smooth=0.55, wrinkle=0.0, w
     """Плотная укладка плодов сверху (тайл, см. sphere_pack): купола перекрываются, нижний слой виден в просветах.
     elong — вытянутость (огурцы, финики, миндаль, зира), повёрнуты случайно; wrinkle — морщинки (курага, изюм,
     орехи); dot — хвостик/чашечка (цвет), stripes — (цвет, число) полосы вдоль плода (арбуз); net — сетка дыни."""
-    H, dome, cid, a, b = sphere_pack(n, cells, seed, size, elong)
+    H, dome, cid, a, b = sphere_pack(n, cells, seed, size, elong, jit=0.85 if cells <= 8 else 0.6)
     ea = eb = 1.0  # a, b уже нормированы на полуоси
     pal = np.array([hexc(q) for q in cols])
     k = np.minimum((_fr(cid, 13.7) * len(cols)).astype(int), len(cols) - 1)
@@ -709,7 +709,7 @@ def goods_slices(n):
            pomegranate(n, 65), cucumber(n, 66),
            pepper(n, 67, "#C8261E", "#DA3A22"), pepper(n, 68, "#E8B321", "#F0C43A"), non_top(n, 69)]
     T_ += [pile(n, 71, ["#C9281B", "#D7361F", "#B92218", "#E0471F"], 7, dot="#4E6E25", smooth=0.8),
-           pile(n, 72, ["#B3202A", "#C8352C", "#9DBE3E", "#D9C24A", "#A82830"], 7, dot="#5A3A1E", dot_r=0.08, smooth=0.65),
+           pile(n, 72, ["#B3202A", "#C8352C", "#A82830", "#B3202A", "#C0392F", "#C9A445"], 7, dot="#5A3A1E", dot_r=0.08, smooth=0.65),
            pile(n, 73, ["#A6222A", "#C0392F", "#8E1C26", "#B5452F"], 6, dot="#5A1A1A", dot_r=0.2, smooth=0.38),
            pile(n, 74, ["#A7B84A", "#B9C45A", "#9AAE40"], 18, smooth=0.3, gap="#2E3018"),
            pile(n, 75, ["#2C5520", "#3E6A2A", "#355F24"], 6, elong=2.4, smooth=0.5, wrinkle=0.3, wr_cells=96),

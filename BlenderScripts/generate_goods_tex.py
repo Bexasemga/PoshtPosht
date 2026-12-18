@@ -23,7 +23,7 @@ def SL(name):
     return slice_of("Goods", name)
 
 
-def lathe(tb, pos, segs, rings, sl, key=GOODS, urep=1.0, vrep=1.0):
+def lathe(tb, pos, segs, rings, sl, key=GOODS, urep=1.0, vrep=1.0, uvf=None):
     """Поверхность вращения: pos(u, t) -> точка (Unity), u 0..1 вокруг оси, t 0..1 от полюса до полюса.
     Шов по u дублирует вершины (UV на шве не рвутся), обход наружу проверяется на экваторе."""
     idx = [[tb.vert(pos(i / segs, j / rings)) for j in range(rings + 1)] for i in range(segs + 1)]
@@ -36,7 +36,8 @@ def lathe(tb, pos, segs, rings, sl, key=GOODS, urep=1.0, vrep=1.0):
             cells = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
             if flip:
                 cells = cells[::-1]
-            tb.face_idx([idx[p][q] for p, q in cells], key, [enc(p / segs * urep, q / rings * vrep, sl) for p, q in cells])
+            uv = (lambda p, q: uvf(p / segs, q / rings)) if uvf else (lambda p, q: (p / segs * urep, q / rings * vrep))
+            tb.face_idx([idx[p][q] for p, q in cells], key, [enc(*uv(p, q), sl) for p, q in cells])
 
 
 def _star(tb, c, n, r_tip, half_w, key, y_drop=0.0):
@@ -259,7 +260,149 @@ def build_atlas(col, variant=0, lod=0):
     return tb.finish(f"SM_Atlas_V{variant}_LOD{lod}", col, smooth_angle=35)
 
 
+# ======================================================================== сухофрукты, виноград, курт — «живые» плоды на горках
+_PEAKS = {}
+
+
+def _peaks(name, k=12):
+    """Макушки плодов в слое-россыпи (u, v 0..1): окно UV вокруг макушки даёт чистую шкурку без щелей."""
+    if not _PEAKS:
+        import numpy as np
+        import posht_tex as T
+        n = 128
+        names, sl = T.GROUPS["Goods"], T.goods_slices(n)
+        for nm, t in zip(names, sl):
+            if not nm.startswith("Pile"):
+                continue
+            h = T.blur(t.height, 1.5)
+            pts = []
+            for f in np.argsort(h, axis=None)[::-1][:6000]:
+                y, x = divmod(int(f), n)
+                if all(((x - px + n / 2) % n - n / 2) ** 2 + ((y - py + n / 2) % n - n / 2) ** 2 > (0.07 * n) ** 2 for px, py in pts):
+                    pts.append((x, y))
+                    if len(pts) >= k:
+                        break
+            _PEAKS[nm] = [(x / n, 1 - y / n) for x, y in pts]
+    return _PEAKS[name]
+
+
+def blob(tb, c, r, segs, rings, name, rnd, w, jit=0.0, taper=0.0, yaw=0.0):
+    """Эллипсоид-плод (полуоси r) с шкуркой — окном w×w вокруг случайной макушки слоя name (зеркально по шву)."""
+    u0, v0 = rnd.choice(_peaks(name))
+    u0, v0 = min(max(u0 - w / 2, 0.0), 1 - w), min(max(v0 - w / 2, 0.0), 1 - w)
+    ph = rnd.uniform(0, 6.28)
+    c = Vector(c)
+
+    def pos(u, t):
+        a, phi = 2 * math.pi * u + yaw, math.pi * t
+        s_ = math.sin(phi)
+        j = 1 + jit * math.sin(3 * a + ph) * s_
+        z = -r[2] * math.cos(phi) * j
+        k = 1 - taper * max(0.0, z / r[2])
+        return (c.x + r[0] * s_ * math.cos(a) * j * k, c.y + r[1] * s_ * math.sin(a) * j * k, c.z + z)
+    lathe(tb, pos, segs, rings, SL(name), uvf=lambda uu, vv: (u0 + w * abs(2 * uu - 1), v0 + w * abs(2 * vv - 1)))
+
+
+def _lod(a, lod, lo=3):
+    return max(lo, round(a * (1, 0.7, 0.5)[lod]))
+
+
+def build_grapes(col, variant=0, lod=0):
+    """Гроздь ~16 см: ягоды-шарики с шкуркой PileGrapes(Dark), веточка. LOD2 — одна «капля»."""
+    tb, rnd = TB(), random.Random(400 + variant)
+    name = ("PileGrapes", "PileGrapesDark")[variant % 2]
+    if lod == 2:
+        for x, y, z, r in ((0, 0, 0.03, 0.026), (0.022, 0.01, -0.005, 0.022), (-0.02, -0.012, -0.012, 0.022),
+                           (0.004, 0.018, -0.03, 0.02), (-0.004, -0.004, -0.058, 0.016)):  # гроздь из 5 крупных «ягод»
+            blob(tb, (x, y, z), (r,) * 3, 6, 3, name, rnd, 0.02)
+    else:
+        for y, n in [(0.055, 7), (0.03, 7), (0.005, 6), (-0.02, 5), (-0.045, 3), (-0.068, 1)]:
+            rr = 0.012 + 0.03 * (y + 0.07) / 0.125
+            for k in range(n):
+                a = 2 * math.pi * k / n + rnd.uniform(-0.2, 0.2) + y * 20
+                blob(tb, (rr * math.cos(a), rr * math.sin(a) * 0.85, y), (0.0125,) * 3, 6 if lod == 0 else 5, 3,
+                     name, rnd, 0.02)
+        tb.cyl((0, 0, 0.06), (0, 0, 0.09), 0.003, 4, "Stem", 0, r1=0.002)
+    return tb.finish(f"SM_Grapes_V{variant}_LOD{lod}", col, smooth_angle=60)
+
+
+def _single(name, r, win, taper=0.0, jit=0.08, seed=500):
+    def build(col, variant=0, lod=0, _n=name):
+        tb, rnd = TB(), random.Random(seed + variant)
+        sc = (1, 1, 1) if variant == 0 else (1.12, 0.8, 1.05)
+        blob(tb, (0, 0, 0), tuple(a * b for a, b in zip(r, sc)), _lod(10, lod), _lod(7, lod, 3), _n, rnd, win, jit=jit, taper=taper)
+        return tb
+    return build
+
+
+def build_kuraga(col, variant=0, lod=0):
+    """Курага: приплюснутая половинка 3.5 см."""
+    tb = _single("PileKuraga", (0.018, 0.016, 0.006), 0.03, seed=500)(col, variant, lod)
+    return tb.finish(f"SM_Kuraga_V{variant}_LOD{lod}", col, smooth_angle=60)
+
+
+def build_raisin(col, variant=0, lod=0):
+    """Изюм: горсть-кучка 6 см (14/8/1 изюминок), шкурка PileRaisin."""
+    tb, rnd = TB(), random.Random(550 + variant)
+    if lod == 2:
+        blob(tb, (0, 0, 0.01), (0.032, 0.03, 0.016), 6, 3, "PileRaisin", rnd, 0.03)
+    else:
+        for k in range((14, 8)[lod]):
+            a, rr = rnd.uniform(0, 6.28), rnd.uniform(0, 0.022)
+            blob(tb, (rr * math.cos(a), rr * math.sin(a), 0.005 + (0.022 - rr) * 0.5 + rnd.uniform(0, 0.004)),
+                 (0.006, 0.0078, 0.0042), 6, 4, "PileRaisin", rnd, 0.03, yaw=rnd.uniform(0, 6.28))
+    return tb.finish(f"SM_Raisin_V{variant}_LOD{lod}", col, smooth_angle=60)
+
+
+def build_walnut(col, variant=0, lod=0):
+    """Грецкий орех 3.2 см: бугристый."""
+    tb = _single("PileWalnut", (0.016, 0.0152, 0.0173), 0.05, jit=0.1, seed=600)(col, variant, lod)
+    return tb.finish(f"SM_Walnut_V{variant}_LOD{lod}", col, smooth_angle=70)
+
+
+def build_almond(col, variant=0, lod=0):
+    """Миндаль 2.4 см: заострённая «капля», плоская."""
+    tb = _single("PileAlmond", (0.008, 0.005, 0.012), 0.04, taper=0.55, jit=0.0, seed=620)(col, variant, lod)
+    return tb.finish(f"SM_Almond_V{variant}_LOD{lod}", col, smooth_angle=60)
+
+
+def build_date(col, variant=0, lod=0):
+    """Финик 3.5 см: вытянутый, глянцевый."""
+    tb = _single("PileDate", (0.011, 0.01, 0.018), 0.04, jit=0.06, seed=650)(col, variant, lod)
+    return tb.finish(f"SM_Date_V{variant}_LOD{lod}", col, smooth_angle=60)
+
+
+def build_kurt(col, variant=0, lod=0):
+    """Курт: шарик 3.5 см; V1 — приплюснутый «таблеткой»."""
+    sc = (0.0175, 0.0175, 0.0175) if variant == 0 else (0.0201, 0.0201, 0.01225)
+    tb = _single("PileKurt", sc, 0.03, jit=0.08, seed=700)(col, 0, lod)
+    return tb.finish(f"SM_Kurt_V{variant}_LOD{lod}", col, smooth_angle=50)
+
+
+def fruit_ball(tb, c, rp, rq, skin, segs, rnd, rings=4, up=True, yaw=None, jit=0.04):
+    """Целый плод с кожурой (весь слой skin на плод): rp — полуось по полюсам, rq — поперёк; up — полюс вверх.
+    Для горок: сотни таких плодов на низких гранях дают настоящий объём, а не рельеф на плоскости."""
+    yaw = rnd.uniform(0, 6.28) if yaw is None else yaw
+    ph, cy, sy = rnd.uniform(0, 6.28), math.cos(yaw), math.sin(yaw)
+    tilt = rnd.uniform(-0.35, 0.35)
+    ct, st_ = math.cos(tilt), math.sin(tilt)
+    c = Vector(c)
+
+    def pos(u, t):
+        a, phi = 2 * math.pi * u, math.pi * t
+        s_ = math.sin(phi)
+        j = 1 + jit * math.sin(3 * a + ph) * s_
+        px, py, pz = -rp * math.cos(phi) * j, rq * s_ * math.sin(a) * j, rq * s_ * math.cos(a) * j  # полюс по x
+        if up:  # полюс вверх + лёгкий наклон
+            px, py = py, px
+            px, py = px * ct - py * st_, px * st_ + py * ct
+        return (c.x + px * cy - pz * sy, c.y + py, c.z + px * sy + pz * cy)
+    lathe(tb, pos, segs, rings, SL(skin))
+
+
 TEX_BUILDERS = {
     "Melon": build_melon, "Watermelon": build_watermelon, "Pomegranate": build_pomegranate, "Tomato": build_tomato,
     "Apple": build_apple, "Pepper": build_pepper, "Cucumber": build_cucumber, "Non": build_non, "Atlas": build_atlas,
+    "Grapes": build_grapes, "Kuraga": build_kuraga, "Raisin": build_raisin, "Walnut": build_walnut, "Almond": build_almond,
+    "Date": build_date, "Kurt": build_kurt,
 }

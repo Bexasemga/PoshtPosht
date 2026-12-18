@@ -1,0 +1,141 @@
+"""Внутреннее пространство Чорсу (2026-12-18): плиточный пол 1-го этажа, центральный павильон,
+длинные торговые столы (мясной/молочный зал внизу, деревянные лавки на галерее).
+Оснащение рядов товаром — позже; сейчас только архитектура и «голые» прилавки.
+
+Референс: на 1-м этаже под куполом — мясные и молочные ряды (белая плитка, мраморные столешницы,
+стальные крюки), на втором — галерея со специями, орехами, сушёной зеленью (деревянные лавки, мешки).
+Все размеры в метрах, координаты Unity (x вправо, y вверх, z вперёд), pivot прилавка — центр передней
+кромки на полу, лицо к +Z. Только палитра, без текстур: лёгкие меши.
+"""
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from mathutils import Vector  # noqa: E402
+
+import generate_chorsu as G  # noqa: E402
+import posht_lib as L  # noqa: E402
+
+HALL_R = G.GAL_R1 - 0.1        # внутренняя грань стены барабана
+FLOOR_Y = 0.03                 # плитка чуть выше greybox-земли, коллайдера нет
+PLAT_R, PLAT_H = 8.0, 0.5      # как Center_Platform в ChorsuGreyboxBuilder
+RING_R = (14.0, 21.5, 29.0)    # радиусы колец прилавков (greybox)
+K_HALL = ["PaveLight", "Cream", "Concrete", "ConcreteDark", "Turquoise", "Porcelain", "Silver", "Metal", "Stone", "Gold", "WoodMid"]
+PAV, CRM, CON, CDK, TUR, POR, SIL, MET, STO, GLD, WDM = range(11)
+
+
+def build_floor(col, lod=0):
+    """Пол зала: светлая плитка, тёмные дорожки под рядами, крестовые проходы, кайма платформы."""
+    m = G.MB()
+    step = (5.0, 10.0)[lod]
+    r_in, r_out = PLAT_R, HALL_R
+    sec, y = G.sector, FLOOR_Y
+    sec(m, r_in, r_out, 0, 360, y - 0.02, y, PAV, CON, step, ends=False, bottom=False)
+    for r in RING_R:                                      # дорожка под рядом (тёмная плитка + бирюзовые кромки)
+        sec(m, r - 1.6, r + 2.0, 0, 360, y, y + 0.012, CDK, CDK, step, ends=False, bottom=False)
+        sec(m, r - 1.6, r - 1.5, 0, 360, y + 0.012, y + 0.02, TUR, TUR, step, ends=False, bottom=False)
+        sec(m, r + 1.9, r + 2.0, 0, 360, y + 0.012, y + 0.02, TUR, TUR, step, ends=False, bottom=False)
+    for a in (0, 90, 180, 270):                           # крестовые проходы от порталов — светлая полоса с каймой
+        sec(m, r_in + 3, r_out, a - 3.2, a + 3.2, y + 0.012, y + 0.025, CRM, CRM, 2.0, ends=False, bottom=False)
+    # платформа: плитка сверху, бирюзовая кайма и стальной бортик
+    sec(m, 0, PLAT_R - 0.3, 0, 360, PLAT_H, PLAT_H + 0.015, CRM, CRM, step, ends=False, bottom=False)
+    sec(m, PLAT_R - 0.7, PLAT_R - 0.3, 0, 360, PLAT_H + 0.015, PLAT_H + 0.03, TUR, TUR, step, ends=False, bottom=False)
+    sec(m, 2.0, 2.4, 0, 360, PLAT_H + 0.015, PLAT_H + 0.03, GLD, GLD, step, ends=False, bottom=False)
+    return m
+
+
+def build_pavilion(m, lod=0):
+    """Павильон в центре платформы: 8 колонн и кольцо-козырёк (светильники/вывески повесим позже)."""
+    n = 8
+    top = 4.4
+    for i in range(n):
+        a = 22.5 + 45 * i
+        b = G._dirp(6.6, a, PLAT_H)
+        m.cyl(tuple(b), 0.28, 0.25, 10 if lod == 0 else 6, CON)
+        m.cyl(tuple(b + Vector((0, 0.25, 0))), 0.17, top - PLAT_H - 0.9, 10 if lod == 0 else 6, CRM)
+        m.cyl(tuple(b + Vector((0, top - PLAT_H - 0.65, 0))), 0.17, 0.65, 10 if lod == 0 else 6, CRM, top_radius=0.42)
+    G.sector(m, 5.4, 7.8, 0, 360, top, top + 0.3, SIL, TUR, 5.0 if lod == 0 else 15.0, ends=False)
+    if lod == 0:
+        G.sector(m, 5.3, 5.5, 0, 360, top - 0.25, top, TUR, TUR, 5.0, ends=False, bottom=False)
+
+
+def _hooks(m, w, y, z, n_step=0.28):
+    x = -w / 2 + 0.3
+    while x < w / 2 - 0.2:
+        m.box((x, y - 0.12, z), (0.025, 0.24, 0.025), SIL)
+        m.box((x, y - 0.25, z + 0.03), (0.025, 0.03, 0.08), SIL)
+        x += n_step
+
+
+def build_hall_counter(col, w=3.0, lod=0, name=None):
+    """Мясной/молочный стол 1-го этажа: плиточное основание, мраморная столешница, стенка с полкой и крюками."""
+    m = G.MB()
+    d = 1.1
+    m.box((0, 0.42, -d / 2), (w, 0.84, d), POR)                                    # основание в белой плитке
+    m.box((0, 0.6, 0.006), (w - 0.1, 0.1, 0.012), TUR)                              # бирюзовый бордюр плитки
+    m.box((0, 0.86, -d / 2 + 0.03), (w + 0.12, 0.06, d + 0.16), STO)                # мраморная столешница с вылетом
+    m.box((0, 0.86, 0.1), (w + 0.12, 0.04, 0.025), SIL)                             # стальной кант
+    m.box((0, 0.9, -d + 0.1), (w, 0.05, 0.12), STO)                                 # бортик-отбойник
+    m.box((0, 0.97, -d - 0.04), (w, 1.9, 0.07), POR)                                # стенка-экран в плитке (общий проход сзади)
+    m.box((0, 1.75, -d - 0.0), (w + 0.1, 0.05, 0.28), POR)                          # полка
+    m.box((0, 0.8, -d - 0.02), (w, 0.05, 0.02), TUR)
+    for sx in (-w / 2, w / 2):                                                     # стальные стойки рамы
+        m.cyl((sx, 0, -d), 0.035, 2.35, 8 if lod == 0 else 5, SIL)
+    m.box((0, 2.3, -d), (w + 0.06, 0.05, 0.05), SIL)                               # верхняя балка
+    if lod == 0:
+        m.box((0, 2.1, -d + 0.15), (w, 0.03, 0.03), SIL)                           # рельс с крюками
+        _hooks(m, w, 2.1, -d + 0.15)
+        m.cyl((-w / 3, 0.89, -0.5), 0.26, 0.3, 14, WDM)    # колода
+        m.box((w / 4, 0.93, -0.45), (0.55, 0.04, 0.36), SIL)                       # стальной лоток
+        m.box((w / 4 + 0.7, 0.93, -0.5), (0.4, 0.04, 0.3), SIL)
+        m.cyl((0.0, 0.89, -0.7), 0.15, 0.05, 10, MET)                             # чаша весов
+        m.box((0.0, 1.0, -0.7), (0.04, 0.22, 0.04), MET)
+    return m.finish(name or f"SM_HallCounter_W{int(w * 10)}_LOD{lod}", col, K_HALL)
+
+
+K_GAL = ["WoodMid", "WoodLight", "WoodDark", "Burlap", "Cream", "Metal", "ClothWhite", "Turquoise"]
+WM, WL, WD, BUR, CRMG, MTL, CLW, TQ = range(8)
+
+
+def build_gallery_counter(col, w=2.2, lod=0, name=None):
+    """Лавка второго этажа: деревянный стол, наклонные лотки с мешками (пусты), полки с банками, ткань-козырёк."""
+    m = G.MB()
+    d = 1.1
+    m.box((0, 0.4, -d / 2), (w, 0.8, d), WM)
+    m.box((0, 0.82, -d / 2), (w + 0.08, 0.05, d + 0.08), WL)                       # столешница
+    m.box((0, 0.35, 0.01), (w - 0.1, 0.5, 0.02), WD)                              # филёнка
+    nb = int(w // 0.55)
+    bw = (w - 0.1) / nb
+    for i in range(nb):                                                           # открытые лотки-ящики с мешковиной
+        cx = -w / 2 + 0.05 + bw * (i + 0.5)
+        m.box((cx, 0.98, -0.4), (bw - 0.06, 0.26, 0.6), WL)
+        m.box((cx, 1.09, -0.4), (bw - 0.1, 0.06, 0.52), BUR)
+    m.box((0, 1.0, -d - 0.03), (w, 2.0, 0.05), WD)                                # задняя стенка
+    for i, yy in enumerate((1.25, 1.6, 1.95)):                                    # полки
+        m.box((0, yy, -d + 0.1), (w - 0.1, 0.04, 0.24), WL)
+        if lod == 0:
+            for j in range(int(w // 0.3)):
+                m.cyl((-w / 2 + 0.2 + j * 0.3, yy + 0.02, -d + 0.1), 0.08, 0.17 + 0.03 * (j % 2), 8, CRMG if (i + j) % 2 else MTL)
+    for sx in (-w / 2, w / 2):
+        m.box((sx, 1.15, -d), (0.07, 2.3, 0.07), WD)                              # стойки
+    if lod == 0:                                                                  # тканевый козырёк со складками
+        nf = int(w // 0.25)
+        for j in range(nf):
+            m.box((-w / 2 + 0.125 + j * 0.25, 2.2 - (j % 2) * 0.03, -d / 2 - 0.15), (0.24, 0.03, d + 0.55), CLW if j % 2 else TQ)
+    return m.finish(name or f"SM_GalleryCounter_W{int(w * 10)}_LOD{lod}", col, K_GAL)
+
+
+def build_hall(col, lod=0):
+    m = build_floor(col, lod)
+    build_pavilion(m, lod)
+    return m.finish(f"SM_ChorsuHall_LOD{lod}", col, K_HALL)
+
+
+if __name__ == "__main__":
+    import bpy
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    c = L.reset_collection("Hall")
+    for o in (build_hall(c, 0), build_hall_counter(c, 3.0, 0), build_gallery_counter(c, 2.2, 0)):
+        o.data.calc_loop_triangles()
+        print(o.name, len(o.data.loop_triangles))

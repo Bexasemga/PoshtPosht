@@ -57,6 +57,51 @@ def pile_of(goods, key=None):
     return (slice_of("Goods", p[0]), p[1] * 0.75) if p else None  # ×0.75: проекция сверху растягивает на склонах
 
 
+# Товары, у которых на горке лежат настоящие плоды (весь видимый слой, а не рисунок на плоскости):
+# goods -> (полуось по полюсу, поперёк, [(кожура, вес)], шаг укладки м, сегменты, кольца)
+COVER = {
+    "Tomato": (0.028, 0.036, [("Tomato", 1)], 0.062, 6, 4),
+    "Apple": (0.036, 0.038, [("AppleRed", 4), ("AppleGreen", 1)], 0.066, 6, 4),
+    "Pomegranate": (0.043, 0.045, [("Pomegranate", 1)], 0.08, 6, 4),
+    "Pepper": (0.04, 0.034, [("PepperRed", 1), ("PepperYellow", 1)], 0.06, 6, 4),
+}
+BERRY = {"GrapeGreen": "PileGrapes", "GrapeDark": "PileGrapesDark"}
+
+
+def cover_fruit(st, base, R, w, d, h, goods, key, rnd, rad):
+    """Выкладывает плоды по всей поверхности холма (как у mound_rect: высота h в центре) — настоящая геометрия."""
+    import generate_goods_tex as GT
+    if goods == "Cucumber":  # огурцы лежат вдоль ящика рядами
+        for j in range(int((d - 0.05) / 0.048) + 1):
+            for i in range(int((w - 0.1) / 0.12) + 1):
+                u = (i - (int((w - 0.1) / 0.12)) / 2) * 0.12 + rnd.uniform(-0.03, 0.03)
+                v = (j - (int((d - 0.05) / 0.048)) / 2) * 0.048 + rnd.uniform(-0.008, 0.008)
+                dome = max(0.0, 1 - 0.55 * (u / (w / 2)) ** 2 - 0.55 * (v / (d / 2)) ** 2)
+                GT.fruit_ball(st.tb, base + R @ Vector((u, h * dome + 0.02 + rnd.uniform(0, 0.012), v)),
+                              0.07, 0.021, "Cucumber", 6, rnd, up=False, yaw=rnd.uniform(-0.45, 0.45))
+        return True
+    if goods == "Grapes":
+        step, berry = 0.034, BERRY.get(key, "PileGrapes")
+    elif goods in COVER:
+        rp, rq, skins, step, sg, rg = COVER[goods]
+    else:
+        return False
+    nx, nz = int((w - step) / step) + 1, int((d - step) / step) + 1
+    for i in range(nx):
+        for j in range(nz):
+            u = (i - (nx - 1) / 2) * step + rnd.uniform(-0.25, 0.25) * step
+            v = (j - (nz - 1) / 2) * step + rnd.uniform(-0.25, 0.25) * step
+            dome = max(0.0, 1 - 0.55 * (u / (w / 2)) ** 2 - 0.55 * (v / (d / 2)) ** 2)
+            y = h * dome + (0.016 if goods == "Grapes" else rq * 0.55) + rnd.uniform(0, 0.01)
+            p = base + R @ Vector((u, y, v))
+            if goods == "Grapes":
+                GT.blob(st.tb, p, (0.019,) * 3, 5, 3, berry, rnd, 0.02)
+            else:
+                skin = rnd.choices([k for k, _ in skins], [wt for _, wt in skins])[0]
+                GT.fruit_ball(st.tb, p, rp, rq, skin, sg, rnd, rings=rg)
+    return True
+
+
 @dataclass
 class StallType:
     name: str
@@ -182,7 +227,7 @@ def mound_round(st, base, r, h, key, radius, rnd, segs=10, rings=3, pile=None):
 def items_on(col, goods, base, R, area, n, rnd, y_of, lod=2):
     """n настоящих плодов поверх холма (отдельные объекты, потом присоединяются к прилавку)."""
     out = []
-    if goods not in P.BUILDERS:
+    if goods not in P.BUILDERS or goods in ("Zira",):  # зира — сама горка-текстура, поверх мини-мешки не нужны
         return out
     w, d = area
     for k in range(n):
@@ -228,7 +273,8 @@ def display(st, col, kind, goods, c, w, d, rnd, lod, tilt_deg=12):
         if lod < 2:
             mound_rect(st, c + R @ Vector((0, h * 0.45, 0)), R, w - 0.04, d - 0.04, mh, key, rad, rnd,
                        pile=pile_of(goods, key))
-        if lod == 0 and rad < 0.1:
+        covered = lod == 0 and cover_fruit(st, c + R @ Vector((0, h * 0.45, 0)), R, w - 0.06, d - 0.06, mh, goods, key, rnd, rad)
+        if lod == 0 and rad < 0.1 and not covered:
             objs += items_on(col, goods, c + R @ Vector((0, h * 0.45, 0)), R, (w, d), 8, rnd,
                              lambda u, v: mh * max(0.0, 1 - 0.55 * u * u - 0.55 * v * v) + rad * 0.6)
         elif lod == 0:  # крупные (дыни/арбузы) — несколько штук целиком сверху
@@ -242,7 +288,8 @@ def display(st, col, kind, goods, c, w, d, rnd, lod, tilt_deg=12):
             st.obox(c + R @ Vector((s * (w / 2 - 0.01), 0.05, 0)), (0.02, 0.06, d), "WoodDark", R)
         if lod < 2:
             mh = 0.07 + rad * 2
-            mound_rect(st, c + R @ Vector((0, 0.04, 0)), R, w - 0.05, d - 0.05, mh, key, max(rad, 0.012), rnd, nx=5, nz=4,
+            mound_rect(st, c + R @ Vector((0, 0.04, 0)), R, w - 0.05, d - 0.05, mh, key, max(rad, 0.012), rnd,
+                       nx=5 if lod else max(6, int((w - 0.05) / 0.035)), nz=4 if lod else max(5, int((d - 0.05) / 0.035)),
                        pile=pile_of(goods, key))
             if lod == 0:
                 objs += items_on(col, goods, c + R @ Vector((0, 0.04, 0)), R, (w, d), 6, rnd,
