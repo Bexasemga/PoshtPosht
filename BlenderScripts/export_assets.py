@@ -127,10 +127,14 @@ def palette_json():
     written.append(os.path.relpath(path, OUT))
 
 
-def chorsu():
-    """Этап 2: купол, метро, модули фасадов, крышный хлам, деревья (Environment/...)."""
+def dome():
+    """Купол с порталами (LOD0: ганч и резное дерево Arch на порталах); отдельный шаг, до chorsu."""
     col = fresh_col("Chorsu")
     export([G.build_dome(col, lod) for lod in range(3)], "Environment/SM_ChorsuDome.fbx")
+
+
+def chorsu():
+    """Этап 2: купол, метро, модули фасадов, крышный хлам, деревья (Environment/...)."""
     col = fresh_col("Chorsu")
     export([G.build_gallery(col, lod) for lod in range(2)], "Environment/SM_ChorsuGallery.fbx")
     col = fresh_col("Chorsu")
@@ -196,7 +200,7 @@ def probe():
 
 
 if __name__ == "__main__":
-    steps = (palette_json, axis_test, products, cart, stalls, characters, anims, bake_arch, chorsu, facades, hall, market, probe)
+    steps = (palette_json, axis_test, products, cart, stalls, characters, anims, bake_arch, dome, chorsu, facades, hall, market, probe)
     only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []  # напр.: -- palette_json chorsu
     for step in steps:
         if not only or step.__name__ in only:

@@ -380,6 +380,17 @@ namespace Posht.App
                 }
                 else Log("вид Arch: House_* не найден");
             }
+            // порталы купола (этап 6, Arch): ганчевые панели на пилонах снаружи и резные стенки проезда изнутри (портал a=0: +Z от центра купола)
+            {
+                var dg = FindObjectsByType<LODGroup>(FindObjectsSortMode.None).FirstOrDefault(g => g.name.StartsWith("SM_ChorsuDome"));
+                if (dg)
+                {
+                    var tr = dg.transform;
+                    tex.Add(("smoke_scene_arch_portal.png", tr.TransformPoint(new Vector3(1f, 5.5f, 55f)), tr.TransformPoint(new Vector3(0f, 6.2f, 37f))));
+                    tex.Add(("smoke_scene_arch_passage.png", tr.TransformPoint(new Vector3(0f, 1.7f, 46f)), tr.TransformPoint(new Vector3(0f, 2.4f, 36f))));
+                }
+                else Log("вид Arch: SM_ChorsuDome не найден");
+            }
             foreach (var (file, pos, look) in tex)
             {
                 for (int f = 0; f < 45; f++) { cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(look - pos)); yield return null; }

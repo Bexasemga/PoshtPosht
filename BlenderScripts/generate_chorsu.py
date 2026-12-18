@@ -166,8 +166,14 @@ def arch_poly(hw, y0, spring, apex, n):
 
 
 # ===================================================================== купол
-K_DOME = ["Sand", "Cream", "Turquoise", "MarketBlue", "Gold", "Terracotta", "WoodDark", "Olive"]
-SAND, CREAM, TURQ, BLUE, GOLD, TERRA, WOOD, OLIVE = range(8)
+K_DOME = ["Sand", "Cream", "Turquoise", "MarketBlue", "Gold", "Terracotta", "WoodDark", "Olive", "~ganch", "~carve"]
+SAND, CREAM, TURQ, BLUE, GOLD, TERRA, WOOD, OLIVE, GANCH, CARVE = range(10)
+# Резьба порталов (LOD0, этап 6): ганч на пилонах, резное дерево на стенках проезда; на LOD1–2 — Cream / WoodDark
+DOME_RULES = {
+    "~ganch": AR.Spec("Arch", "Ganch", (1.2, 1.2), centered=True, jitter=False),
+    "~carve": AR.Spec("Arch", "CarvedWood", (0.8, 0.8)),
+}
+DOME_FALLBACK = {"~ganch": "Cream", "~carve": "WoodDark"}
 
 
 def kept_segments():
@@ -487,6 +493,12 @@ def build_portal(m, a, lod):
     m.prism([(-u, y) for u, y in poly_l], F, d0, d1, CREAM)
     if lod == 2:
         return
+    if lod == 0:  # резные деревянные панели на внутренних стенках проезда (по ходу видны с тачки)
+        for s_ in (-1, 1):
+            u = s_ * (OPEN_U - 0.04)
+            for y0, y1 in ((0.5, 2.1), (2.2, 3.8)):
+                m.face([F(u, y0, d0 + 0.3), F(u, y0, d1 - 0.3), F(u, y1, d1 - 0.3), F(u, y1, d0 + 0.3)], CARVE,
+                       out=F(-s_, 0, 0) - F(0, 0, 0))
     for sgn, dd in ((1, d1), (-1, d0)):
         decorate_face(m, F, dd, sgn, lod)
     # гульдасты (башенки) и зубцы по верху
@@ -553,6 +565,15 @@ def decorate_face(m, F, dd, sgn, lod):
                 ang = math.pi * 2 * k / 16
                 star.append(S(cu + rr * math.cos(ang), cy + rr * math.sin(ang)))
             m.face(star, GOLD, out=nrm)
+        # ганчевые панели на пилонах: золотая подложка-рамка + резной ганч (3 по высоте, свободная полоса u 4.55..6.0)
+        G0, G1 = at(0.07), at(0.085)
+        for s in (-1, 1):
+            u0, u1 = OPEN_U + 0.7, OPEN_U + 1.9
+            for y0 in (0.9, 4.3, 7.7):
+                y1 = y0 + 3.0
+                m.face([G0(s * (u0 - 0.08), y0 - 0.08), G0(s * (u1 + 0.08), y0 - 0.08), G0(s * (u1 + 0.08), y1 + 0.08),
+                        G0(s * (u0 - 0.08), y1 + 0.08)], GOLD, out=nrm)
+                m.face([G1(s * u0, y0), G1(s * u1, y0), G1(s * u1, y1), G1(s * u0, y1)], GANCH, out=nrm)
 
 
 def build_dome(col, lod):
@@ -562,7 +583,7 @@ def build_dome(col, lod):
     build_lantern(m, lod)
     for a in (0, 90, 180, 270):
         build_portal(m, a, lod)
-    return m.finish(f"SM_ChorsuDome_LOD{lod}", col, K_DOME)
+    return AR.finish_textured(m, f"SM_ChorsuDome_LOD{lod}", col, K_DOME, DOME_RULES, tex=lod == 0, fallback=DOME_FALLBACK)
 
 
 # ===================================================================== галерея второго этажа (2026-12-17)
