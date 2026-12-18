@@ -27,15 +27,14 @@ PAV, CRM, CON, CDK, TUR, POR, SIL, MET, STO, GLD, WDM = range(11)
 
 # Текстуры (этап 6, 18.12): плитка и мрамор зала, майолика на бирюзовых кантах, дерево лавок.
 _S = AR.Spec
-HALL_RULES = {
-    "PaveLight": _S("Arch", "FloorTile", (1.2, 1.2)),          # светлый керамогранит 30 см
-    "ConcreteDark": _S("Arch", "FloorTileDark", (1.2, 1.2)),   # тёмная дорожка под рядами
-    "Cream": _S("Arch", "Marble", (2.0, 2.0)),                 # платформа, крестовые проходы, колонны павильона
-    "Turquoise": _S("Arch", "Majolica", (0.5, 0.5)),           # канты 10 см = изразцы 10 см
-    "Porcelain": _S("Arch", "WallTile", (1.2, 1.2)),           # белая плитка 15 см на столах и стенках
-    "Stone": _S("Arch", "Marble", (2.0, 2.0)),                 # мраморная столешница
-    "WoodMid": _S("Wood", "PineRaw", (1.0, 0.5), long_u=True),  # колода
-}
+HALL_RULES = {                                                  # jitter=False: плитка/мрамор по общей мировой сетке (клинья пола без швов)
+    "PaveLight": _S("Arch", "FloorTile", (1.2, 1.2), jitter=False),          # светлый керамогранит 30 см
+    "ConcreteDark": _S("Arch", "FloorTileDark", (1.2, 1.2), jitter=False),   # тёмная дорожка под рядами
+    "Cream": _S("Arch", "Marble", (2.0, 2.0), jitter=False),                 # платформа, крестовые проходы, колонны павильона
+    "Turquoise": _S("Arch", "Majolica", (0.5, 0.5), jitter=False),           # канты 10 см = изразцы 10 см
+    "Porcelain": _S("Arch", "WallTile", (1.2, 1.2), jitter=False),           # белая плитка 15 см на столах и стенках
+    "Stone": _S("Arch", "Marble", (2.0, 2.0), jitter=False),                 # мраморная столешница
+}                                                                            # колода (WoodMid) осталась палитрой: иначе +1 подмеш на стол
 
 
 def build_floor(col, lod=0):

@@ -18,13 +18,15 @@ class Spec:
 
     long_u  — u вдоль длинной стороны грани (волокна дерева, плетение);
     centered — узор по центру грани (медальон сюзане на подзоре стола);
-    wind    — функция точки Unity -> 0..1 (качание ткани ветром); None — не качается (в помещении)."""
+    wind    — функция точки Unity -> 0..1 (качание ткани ветром); None — не качается (в помещении);
+    jitter  — случайный сдвиг узора на каждой грани (доски, ткань: соседи разные). False — общая мировая сетка
+              у всех граней одной плоскости: плитка, мрамор, майолика на полу из клиньев 5–10° без швов узора."""
 
-    __slots__ = ("group", "layer", "tile", "long_u", "centered", "wind")
+    __slots__ = ("group", "layer", "tile", "long_u", "centered", "wind", "jitter")
 
-    def __init__(self, group, layer, tile, long_u=False, centered=False, wind=None):
+    def __init__(self, group, layer, tile, long_u=False, centered=False, wind=None, jitter=True):
         self.group, self.layer, self.tile = group, layer, tile
-        self.long_u, self.centered, self.wind = long_u, centered, wind
+        self.long_u, self.centered, self.wind, self.jitter = long_u, centered, wind, jitter
 
 
 def project_face(tb, pts, nrm, spec):
@@ -33,7 +35,7 @@ def project_face(tb, pts, nrm, spec):
     pa_, pb_ = [i for i in range(3) if i != kx]
     c = sum(pts, Vector()) / len(pts)
     rs = random.Random("%.2f,%.2f,%.2f" % (c.x, c.y, c.z))  # детерминированный сдвиг узора на грани
-    off = (rs.random(), rs.random())
+    off = (rs.random(), rs.random()) if spec.jitter else (0.0, 0.0)
     if spec.long_u:
         ext = [max(p[i] for p in pts) - min(p[i] for p in pts) for i in (pa_, pb_)]
         if ext[1] > ext[0]:
