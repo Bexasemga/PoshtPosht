@@ -34,6 +34,9 @@ namespace Posht.EditorTools.Tools
             ("10_wholesale_transport", new Vector3(-40, 3.5f, 66), new Vector3(-48, 0.8f, 74)),
             ("19_road_grime",      new Vector3(40, 1.7f, 131), new Vector3(52, 0, 136)),
             ("20_dome_floor",      new Vector3(6, 1.6f, -2),   new Vector3(9, 0, 6)),
+            ("22_hall_floor",      new Vector3(0, 1.7f, 33),   new Vector3(0, 1.2f, 8)),
+            ("23_hall_counters",   new Vector3(16, 1.7f, 4),   new Vector3(24, 1.0f, 14)),
+            ("24_hall_gallery",    new Vector3(3, 6.2f, -30),  new Vector3(0, 3.5f, 10)),
             ("21_road_east",       new Vector3(131, 1.7f, -20), new Vector3(136, 0, -8)),
         };
 
