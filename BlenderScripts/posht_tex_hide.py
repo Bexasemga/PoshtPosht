@@ -52,8 +52,34 @@ def kurpacha(n, seed=431):
     return Tex(np.clip(img * weave[..., None], 0, 1), puff * 0.5 + wh * 0.2, 0.25, bump=3.0)
 
 
+def car_carpet(n, seed=441):
+    """Автомобильный ковролин: плотный короткий ворс, вытертые пятна от обуви и пыль. Тайл 0.25 м."""
+    pile = 0.5 * vnoise(n, 300, 300, seed) + 0.5 * vnoise(n, 140, 140, seed + 1)
+    wear = sstep(0.55, 0.8, fbm(n, 3, 3, seed + 2))
+    img = mix(hexc("#3A3634"), hexc("#5A524B"), wear * 0.6)
+    img = img * (0.75 + 0.5 * pile)[..., None]
+    return Tex(np.clip(img, 0, 1), pile * 0.7, 0.05, bump=2.5, hp=1 / 128)
+
+
+def seat_cloth(n, seed=451):
+    """Серая обивочная ткань сидений: крупное полотняное плетение с «крапом». Тайл 0.25 м."""
+    weave, wh = _weave(n, seed, 0.28, 0.2)
+    fleck = sstep(0.7, 0.9, vnoise(n, 200, 200, seed + 1))
+    img = mix(hexc("#3B3B3D"), hexc("#6A6A6C"), fleck * 0.6) * weave[..., None] * 1.15
+    return Tex(np.clip(img, 0, 1), wh * 0.7, 0.08, bump=3.5)
+
+
+def velour(n, seed=461):
+    """Велюр цвета бордо: короткий ворс с «заломом» по направлению, лёгкий блеск на ворсе. Тайл 0.25 м."""
+    nap = 0.6 * vnoise(n, 260, 260, seed) + 0.4 * vnoise(n, 90, 90, seed + 1)
+    shade = fbm(n, 3, 3, seed + 2)
+    img = mix(hexc("#6A1826"), hexc("#8E2A3A"), shade * 0.7) * (0.82 + 0.34 * nap)[..., None]
+    return Tex(np.clip(img, 0, 1), nap * 0.5, 0.3, bump=2.0, hp=1 / 128)
+
+
 def hide_slices(n):
     """Слои Wood 5..9 в порядке GROUPS['Wood']."""
     return [fur(n, 401, "#8A8780", "#6F6C66", "#B1ADA4"),     # DonkeyFur  (Stone)
             fur(n, 402, "#5A3A26", "#3E2517", "#7B5136"),     # HorseFur   (HairBrown)
-            leather(n), blanket(n), kurpacha(n)]
+            leather(n), blanket(n), kurpacha(n),
+            car_carpet(n), seat_cloth(n), velour(n)]  # 10..12 — салоны машин

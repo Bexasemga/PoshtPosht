@@ -613,11 +613,24 @@ ASSETS = {
     "Car_Sedan": (lambda d: CK.build(d, CK.SPECS["Sedan"]), 2, "car"),
     "Car_Van": (lambda d: CK.build(d, CK.SPECS["Minivan"]), 2, "car"),
 }
-def _tex_rules(name):
+def _tex_rules(name, part=None, lod=0):
     """Арбы, ишак и лошадь: дерево/мешковина/шерсть/кожа/попоны -> Wood (этап 7, LOD0). Остальные ассеты — палитра."""
     from generate_arch import Spec
     wood = (1.0, 0.5)
     carts = ("DonkeyCart_Melons", "DonkeyCart_Sacks", "HorseCart_Hay")
+    if name in CAR_SPEC:  # машины: только детальный салон (часть interior, LOD0): ковролин и обивка. Кузов, стёкла, лампы, колёса — палитра
+        if part != "interior" or lod != 0:
+            return None
+        sp = lambda layer: Spec("Wood", layer, (0.25, 0.25))  # noqa: E731
+        r = {"Carpet": sp("CarCarpet")}
+        if name == "Car_Hatch":
+            r["CapGrey"] = sp("SeatCloth")
+        elif name == "Car_Sedan":
+            r["Bordo"] = sp("Velour")
+        else:
+            r["Leather"] = sp("Leather")
+            r["WoodDark"] = Spec("Wood", "DarkOld", (0.5, 0.25), long_u=True)
+        return r
     r = {}
     if name in carts:
         r.update({"WoodMid": Spec("Wood", "PineRaw", wood, long_u=True), "WoodLight": Spec("Wood", "PineRaw", wood, long_u=True),
@@ -662,9 +675,9 @@ def build(col, name, lod, flat=False):
         d.part = part
         ASSETS[name][0](d)
         ob = d.finish_obj(f"SM_{name}_LOD{lod}" if part == "body" else f"{part}_LOD{lod}", col)
-        if lod == 0 and _tex_rules(name):  # до сдвига к pivot: вершины ещё в координатах построителя
+        if lod == 0 and _tex_rules(name, part, lod):  # до сдвига к pivot: вершины ещё в координатах построителя
             import generate_arch as AR
-            AR.texture_in_place(ob, _tex_rules(name))
+            AR.texture_in_place(ob, _tex_rules(name, part, lod))
         objs[part] = ob
     for part, (p, parent) in pv.items():
         ob = objs[part]

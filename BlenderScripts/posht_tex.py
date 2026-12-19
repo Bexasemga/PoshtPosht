@@ -34,7 +34,8 @@ PREVIEW = False  # рендер в Blender: без кода ветра (его �
 # Слои групп. Порядок = индекс слоя в массиве; новые слои — только в конец.
 GROUPS = {
     "Wood": ["PineRaw", "DarkOld", "PaintGreen", "PaintBlue", "Burlap",  # Burlap (слой 4) — мешки и тележки, 19.12
-             "DonkeyFur", "HorseFur", "Leather", "Blanket", "Kurpacha"],  # 5..9 — ишак, лошадь, упряжь (posht_tex_hide.py)
+             "DonkeyFur", "HorseFur", "Leather", "Blanket", "Kurpacha",  # 5..9 — ишак, лошадь, упряжь (posht_tex_hide.py)
+             "CarCarpet", "SeatCloth", "Velour"],  # 10..12 — салоны машин
     "Cloth": ["IkatA", "IkatB", "IkatC", "SuzaniA", "SuzaniB", "SuzaniC", "Carpet", "Canvas",
               # одежда (этап 6, люди, 19.12): адрас ×5, тюбетейка, деним, белый хлопок — posht_tex_wear.py
               "AdrasPink", "AdrasPurple", "AdrasRed", "AdrasBlue", "AdrasGreen", "Doppi", "Denim", "CottonWhite"],
