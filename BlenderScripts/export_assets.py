@@ -77,9 +77,9 @@ def bake_wood():
 
 
 def transport():
-    """Арбы с ишаком/лошадью: дерево и мешки -> Wood (LOD0). Машины и мото не трогаем (rig.json не переписываем)."""
+    """Арбы, ишак (с хурджином) и лошадь под седлом: дерево, мешки, шерсть, кожа, попоны -> Wood (LOD0). Машины и мото не трогаем (rig.json не переписываем)."""
     import generate_transport as GT
-    GT.export_all(["DonkeyCart_Melons", "DonkeyCart_Sacks", "HorseCart_Hay"])
+    GT.export_all(["DonkeyCart_Melons", "DonkeyCart_Sacks", "HorseCart_Hay", "Donkey_Khurjun", "Horse_Saddled"])
 
 
 def stalls():

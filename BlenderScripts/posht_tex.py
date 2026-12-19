@@ -33,7 +33,8 @@ PREVIEW = False  # рендер в Blender: без кода ветра (его �
 
 # Слои групп. Порядок = индекс слоя в массиве; новые слои — только в конец.
 GROUPS = {
-    "Wood": ["PineRaw", "DarkOld", "PaintGreen", "PaintBlue", "Burlap"],  # Burlap (слой 4) — мешки и тележки, 19.12
+    "Wood": ["PineRaw", "DarkOld", "PaintGreen", "PaintBlue", "Burlap",  # Burlap (слой 4) — мешки и тележки, 19.12
+             "DonkeyFur", "HorseFur", "Leather", "Blanket", "Kurpacha"],  # 5..9 — ишак, лошадь, упряжь (posht_tex_hide.py)
     "Cloth": ["IkatA", "IkatB", "IkatC", "SuzaniA", "SuzaniB", "SuzaniC", "Carpet", "Canvas",
               # одежда (этап 6, люди, 19.12): адрас ×5, тюбетейка, деним, белый хлопок — posht_tex_wear.py
               "AdrasPink", "AdrasPurple", "AdrasRed", "AdrasBlue", "AdrasGreen", "Doppi", "Denim", "CottonWhite"],
@@ -741,7 +742,8 @@ def _wear(n):
 def build_slices(group, n=SLICE):
     if group == "Wood":
         from posht_tex_arch import burlap
-        return [wood_pine(n, 1), wood_dark(n, 2), wood_paint(n, 3, "#4E7A45"), wood_paint(n, 4, "#3E7FA6"), burlap(n)]
+        from posht_tex_hide import hide_slices
+        return [wood_pine(n, 1), wood_dark(n, 2), wood_paint(n, 3, "#4E7A45"), wood_paint(n, 4, "#3E7FA6"), burlap(n)] + hide_slices(n)
     if group == "Cloth":
         return [ikat(n, 21, ("#17808A", "#D8336F", "#F0B52A", "#F3E7CF", "#4A1F63")),
                 ikat(n, 22, ("#B8282E", "#F3E7CF", "#24479A", "#E8BE45", "#1D1A33")),

@@ -614,14 +614,25 @@ ASSETS = {
     "Car_Van": (lambda d: CK.build(d, CK.SPECS["Minivan"]), 2, "car"),
 }
 def _tex_rules(name):
-    """Арбы: дерево/мешковина/зелёный ящик -> Wood (этап 7). Остальные ассеты — палитра."""
-    if name not in ("DonkeyCart_Melons", "DonkeyCart_Sacks", "HorseCart_Hay"):
-        return None
+    """Арбы, ишак и лошадь: дерево/мешковина/шерсть/кожа/попоны -> Wood (этап 7, LOD0). Остальные ассеты — палитра."""
     from generate_arch import Spec
     wood = (1.0, 0.5)
-    return {"WoodMid": Spec("Wood", "PineRaw", wood, long_u=True), "WoodLight": Spec("Wood", "PineRaw", wood, long_u=True),
-            "WoodDark": Spec("Wood", "DarkOld", wood, long_u=True), "CrateGreen": Spec("Wood", "PaintGreen", wood, long_u=True),
-            "Burlap": Spec("Wood", "Burlap", (0.5, 0.5))}
+    carts = ("DonkeyCart_Melons", "DonkeyCart_Sacks", "HorseCart_Hay")
+    r = {}
+    if name in carts:
+        r.update({"WoodMid": Spec("Wood", "PineRaw", wood, long_u=True), "WoodLight": Spec("Wood", "PineRaw", wood, long_u=True),
+                  "WoodDark": Spec("Wood", "DarkOld", wood, long_u=True), "CrateGreen": Spec("Wood", "PaintGreen", wood, long_u=True),
+                  "Burlap": Spec("Wood", "Burlap", (0.5, 0.5))})
+    fur_d = Spec("Wood", "DonkeyFur", (0.5, 0.5), jitter=False)
+    fur_h = Spec("Wood", "HorseFur", (0.5, 0.5), jitter=False)
+    lea = Spec("Wood", "Leather", (0.5, 0.5))
+    if name in ("DonkeyCart_Melons", "DonkeyCart_Sacks", "Donkey_Khurjun"):
+        r.update({"Stone": fur_d, "Leather": lea, "Bordo": Spec("Wood", "Blanket", (0.5, 0.5))})
+    elif name == "HorseCart_Hay":
+        r.update({"HairBrown": fur_h, "Leather": lea, "Bordo": Spec("Wood", "Blanket", (0.5, 0.5))})
+    elif name == "Horse_Saddled":
+        r.update({"HairBrown": fur_h, "Leather": lea, "AdrasPurple": Spec("Wood", "Kurpacha", (0.5, 0.5))})
+    return r or None
 
 
 CAR_SPEC = {"Car_Hatch": "Hatch", "Car_Sedan": "Sedan", "Car_Van": "Minivan"}
