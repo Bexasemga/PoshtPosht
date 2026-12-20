@@ -30,8 +30,8 @@ Material:
     m_Ints: []
     m_Floats:
     - _DstBlend: 1
-    - _Lit: 1
-    - _SrcBlend: 5
+    - _Lit: 0.6
+    - _SrcBlend: 1
     - _SunBoost: 0
     m_Colors: []
   m_BuildTextureStacks: []

@@ -47,6 +47,7 @@ namespace Posht.EditorTools.Tools
             ("33_gallery_goods", new Vector3(0f, 6.0f, -20f), new Vector3(0f, 5.2f, -33f)),
             ("34_gallery_kinds", new Vector3(-6f, 5.9f, 24f), new Vector3(-12f, 5.4f, 33.5f)),
             ("35_hall_people", new Vector3(4f, 1.7f, -9f), new Vector3(4f, 1.4f, -20f)),
+            ("38_hall_haze_side", new Vector3(-15f, 1.7f, -3f), new Vector3(8f, 7f, 6f)),
             ("37_hall_beams", new Vector3(0f, 1.7f, -4f), new Vector3(8f, 11f, 12f)),
             ("36_hall_floor_low", new Vector3(-3f, 0.9f, 12f), new Vector3(-8f, 0.1f, 20f)),
             ("32_hall_wide", new Vector3(0f, 3.5f, 6f), new Vector3(14f, 1.5f, 20f)),
@@ -83,6 +84,12 @@ namespace Posht.EditorTools.Tools
             Directory.CreateDirectory(OutDir);
             foreach (var lg0 in Object.FindObjectsByType<LODGroup>(FindObjectsInactive.Exclude))
                 if (lg0.name.StartsWith("SM_HallCounter_")) { Debug.Log($"[SceneCapture] LOD {lg0.name}: fadeMode={lg0.fadeMode}, lods={lg0.lodCount}, width={lg0.GetLODs()[0].fadeTransitionWidth}"); break; }
+            // глобалы атмосферы в рантайме ставит Atmosphere; в батч-съёмке задаём дневные, иначе добавочные лучи/пыль чёрные
+            Shader.SetGlobalVector("_PoshtSunColor", new Vector4(1f, 0.92f, 0.75f, 1f));
+            Shader.SetGlobalVector("_PoshtSunDir", new Vector4(0.35f, 0.8f, 0.3f, 0f));
+            Shader.SetGlobalVector("_PoshtHorizon", new Vector4(0.62f, 0.72f, 0.85f, 1f));
+            foreach (var ps in Object.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Exclude))
+                if (ps.name.StartsWith("Hall_")) ps.Simulate(30f, true, true);
             var go = new GameObject("CaptureCam");
             var cam = go.AddComponent<Camera>();
             cam.farClipPlane = 800;
