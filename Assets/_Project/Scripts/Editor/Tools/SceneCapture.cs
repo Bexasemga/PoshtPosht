@@ -159,6 +159,9 @@ namespace Posht.EditorTools.Tools
             cam.farClipPlane = 800; cam.fieldOfView = 60;
             var day = Object.FindAnyObjectByType<Posht.Graphics.DayCycle>();
             if (day) { day.Minutes = () => minutes; day.Apply(); }
+            var grade = new Posht.Graphics.DayGrade(); grade.Init();
+            if (day && grade.Ready) grade.Update(day.Elevation, day.Night, day.Overcast);
+            Debug.Log($"[NightCapture] grade {(grade.Ready ? "включён" : "НЕТ Volume")}");
             Debug.Log($"[NightCapture] {tag} t={minutes}: день {(day ? "есть" : "НЕТ")}, ночь {(day ? day.Night : -1):0.00}, высота солнца {(day ? day.Elevation : 0):0.0}");
             var rt = new RenderTexture(1280, 720, 24);
             var tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);

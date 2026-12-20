@@ -53,6 +53,7 @@ namespace Posht.Graphics
         public ParticleSystem Dust => _dust;
         public ParticleSystem RainFx => _rain;
         public Weather Weather { get; } = new();
+        readonly DayGrade _grade = new();
 
         public void Init(Camera cam, System.Func<float> minutes)
         {
@@ -72,6 +73,7 @@ namespace Posht.Graphics
             GraphicsProfileService.Changed -= Apply;
             GraphicsProfileService.Changed += Apply;
             Apply(GraphicsProfileService.Current);
+            _grade.Init();
         }
 
         void OnDestroy()
@@ -151,6 +153,7 @@ namespace Posht.Graphics
             if (!cam) return;
             if (_dust) _dust.transform.position = cam.transform.position + cam.transform.forward * 4f;
             ApplyWeather(cam);
+            if (day && _grade.Ready) _grade.Update(day.Elevation, day.Night, Mathf.Clamp01(day.Overcast + Weather.Rain));
             // ночью солнечный блик, лучи и пыль в лучах не нужны (направленный свет — это луна)
             float nightK = day ? day.Night : 0f;
             if (sunFlare) sunFlare.enabled = (int)_tier >= 1 && nightK < 0.3f;
