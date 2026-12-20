@@ -48,6 +48,10 @@ namespace Posht.EditorTools.Tools
             ("33_gallery_goods", new Vector3(0f, 6.0f, -20f), new Vector3(0f, 5.2f, -33f)),
             ("34_gallery_kinds", new Vector3(-6f, 5.9f, 24f), new Vector3(-12f, 5.4f, 33.5f)),
             ("35_hall_people", new Vector3(4f, 1.7f, -9f), new Vector3(4f, 1.4f, -20f)),
+            ("44_lanterns_stairs", new Vector3(3.5f, 1.7f, -4f), new Vector3(0f, 0.8f, -12f)),
+            ("45_lanterns_gallery", new Vector3(-4f, 1.7f, 22f), new Vector3(0f, 3.8f, 33f)),
+            ("46_lanterns_pavilion", new Vector3(0f, 1.7f, -12f), new Vector3(0f, 3.6f, -3f)),
+            ("47_lanterns_portal", new Vector3(0f, 1.7f, 24f), new Vector3(0f, 2.0f, 34f)),
             ("43_oculus", new Vector3(10f, 1.7f, -10f), new Vector3(0f, 22f, 0f)),
             ("42_central_column", new Vector3(0f, 1.7f, -13f), new Vector3(0f, 6f, 0f)),
             ("40_basement_people", new Vector3(15.7f, -2.3f, -2.7f), new Vector3(16.2f, -2.5f, 6.5f)),
@@ -164,6 +168,9 @@ namespace Posht.EditorTools.Tools
                 ("hall_up",   new Vector3(0f, 1.7f, -4f), new Vector3(8f, 11f, 12f)),
                 ("hall_centre", new Vector3(0f, 1.7f, -13f), new Vector3(0f, 6f, 0f)),
                 ("hall_meat", new Vector3(-3f, 1.7f, 9f), new Vector3(-3f, 1.4f, 21f)),
+                ("pavilion", new Vector3(0f, 1.7f, -12f), new Vector3(0f, 3.6f, -3f)),
+                ("gallery", new Vector3(-4f, 1.7f, 22f), new Vector3(0f, 3.8f, 33f)),
+                ("stairs", new Vector3(3.5f, 1.7f, -4f), new Vector3(0f, 0.8f, -12f)),
             };
             foreach (var (name, pos, tgt) in look)
             {

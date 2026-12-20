@@ -99,9 +99,7 @@ def stair_heads(m, lod=0):
             m.cyl((sx * (STAIR_X + 0.12), 2.5, zh), 0.11, 0.2, 8 if lod == 0 else 5, GLD)
             if lod == 0:
                 m.cyl((sx * (STAIR_X + 0.12), 2.45, zh), 0.1, 0.2, 8, LED)
-        m.box((0, 2.2, zh), (STAIR_X * 2 + 0.5, 0.5, 0.06), TUR)
-        m.box((0, 2.48, zh), (STAIR_X * 2 + 0.56, 0.05, 0.08), GLD)
-        m.box((0, 1.94, zh), (STAIR_X * 2 + 0.56, 0.05, 0.08), GLD)
+        # 22.12: вывеска-лента над спуском убрана по просьбе (мешала виду на центр); остались стойки с фонарями
 
 
 def build_pavilion(m, lod=0):

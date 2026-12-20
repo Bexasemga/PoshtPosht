@@ -72,6 +72,8 @@ namespace Posht.EditorTools.Generators
             hl.oculus = BuildOculus(parent, shader);
             hl.pools = BuildLightPools(parent, shader);
             hl.tableLights = BuildTableLights(parent);
+            hl.lanternLights = ChorsuHallLanterns.Build(parent, out var lb);
+            hl.lanternBase = lb;
             Debug.Log("[HallBeams] окна 16: веера лучей, пятна на полу, ореолы — свет по солнцу и луне (HallLighting)");
         }
 

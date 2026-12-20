@@ -25,6 +25,9 @@ namespace Posht.Graphics
         public Renderer oculus, lampGlow, pools;
         public Light[] tableLights;
         public float tableLightMax = 2.2f;
+        [Tooltip("Восточные фонари: ночью включаются с базовой яркостью lanternBase[i]")]
+        public Light[] lanternLights;
+        public float[] lanternBase;
 
         static readonly int SunDirId = Shader.PropertyToID("_PoshtSunDir");
         static readonly int SunColId = Shader.PropertyToID("_PoshtSunColor");
@@ -105,6 +108,17 @@ namespace Posht.Graphics
             float lf0 = LightFactor(hz, sc, 0f);
             if (lampGlow) Set(lampGlow, 0f, Mathf.Min((0.2f + 0.85f * lamp) / lf0, 10f), LampTint);
             if (pools) Set(pools, 0f, Mathf.Min(0.42f * lamp / lf0, 10f), LampTint);
+            if (lanternLights != null)
+            {
+                bool on = lamp > 0.01f;
+                for (int i = 0; i < lanternLights.Length; i++)
+                {
+                    var l = lanternLights[i];
+                    if (!l) continue;
+                    l.enabled = on;
+                    l.intensity = (lanternBase != null && i < lanternBase.Length ? lanternBase[i] : 1.5f) * lamp;
+                }
+            }
             if (tableLights != null)
             {
                 bool on = lamp > 0.01f;

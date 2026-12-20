@@ -1394,6 +1394,89 @@ def b_stall_clamp(d):
     d.tb((0, -0.05, 0.29), (0, -0.054, 0.296), 0.06, d.seg(10), "LedGlow")
 
 
+def _fanus(d, x, ytop, z, k=1.0, glass="BulbAmber", frame="Gold", sides=8, finial=True):
+    """Тело восточного фонаря-«фануса»: крышка-конус, расширяющееся к верху стекло, рёбра, поддон. ytop — точка подвеса, тело идёт вниз (≈0.7·k)."""
+    s = d.seg(sides)
+    d.cyl_y((x, ytop - 0.16 * k, z), 0.17 * k, 0.14 * k, s, frame, r1=0.025 * k)           # крышка
+    d.cyl_y((x, ytop - 0.19 * k, z), 0.15 * k, 0.035 * k, s, frame)                         # венчик
+    d.cyl_y((x, ytop - 0.56 * k, z), 0.12 * k, 0.37 * k, s, glass, r1=0.15 * k)             # светящиеся стёкла
+    if d.lod == 0:
+        for i in range(sides):
+            p0, p1 = dir_(360.0 / sides * i) * 0.125 * k, dir_(360.0 / sides * i) * 0.155 * k
+            d.tb((x + p0.x, ytop - 0.56 * k, z + p0.z), (x + p1.x, ytop - 0.19 * k, z + p1.z), 0.008 * k, 3, frame, cap=False)
+    d.cyl_y((x, ytop - 0.62 * k, z), 0.04 * k, 0.06 * k, s, frame, r1=0.13 * k)             # поддон
+    if finial:
+        d.bl((x, ytop - 0.70 * k, z), 0.028 * k, frame, sub=0, jit=0.0)
+
+
+def b_lantern_fanus(d):
+    """Подвесной латунный фонарь-фанус на цепи, тёплый янтарь. Пивот — точка крепления к потолку."""
+    d.tb((0, 0, 0), (0, -0.35, 0), 0.006, 4, "Gold")
+    _fanus(d, 0, -0.35, 0)
+
+
+def b_lantern_onion(d):
+    """Подвесной фонарь с луковичным куполом: бирюзовая «луковка», светящийся бочонок, шнурок с кисточкой."""
+    s = d.seg(10)
+    d.tb((0, 0, 0), (0, -0.3, 0), 0.006, 4, "Gold")
+    d.sp((0, -0.46, 0), 0.13, "Turquoise", segs=s, rings=5, sc=(1, 1.35, 1))
+    d.tb((0, -0.3, 0), (0, -0.34, 0), 0.012, 4, "Gold")
+    d.cyl_y((0, -0.86, 0), 0.1, 0.32, s, "BulbGlow", r1=0.12)
+    d.cyl_y((0, -0.89, 0), 0.115, 0.04, s, "Gold")
+    d.cyl_y((0, -0.545, 0), 0.125, 0.03, s, "Gold")
+    d.tb((0, -0.89, 0), (0, -1.08, 0), 0.016, 4, "Rope")
+
+
+def b_lantern_chandelier(d):
+    """Люстра из фонарей: кольцо на трёх цепях, большой фанус в центре и шесть малых по кругу."""
+    for i in range(3):
+        p = dir_(120.0 * i) * 0.55
+        d.tb((0, 0, 0), (p.x, -0.55, p.z), 0.006, 4, "Gold")
+    n = 12
+    for i in range(n):
+        a, b = dir_(360.0 / n * i) * 0.55, dir_(360.0 / n * (i + 1)) * 0.55
+        d.tb((a.x, -0.55, a.z), (b.x, -0.55, b.z), 0.015, 4, "Gold")
+    _fanus(d, 0, -0.55, 0, k=1.0)
+    for i in range(6):
+        p = dir_(60.0 * i + 30) * 0.55
+        _fanus(d, p.x, -0.55, p.z, k=0.5, sides=6)
+
+
+def b_lantern_pole(d):
+    """Напольный столб-светильник 3.1 м в восточном стиле: чугунное основание, золотые кольца, фанус на капители."""
+    s = d.seg(10)
+    d.cyl_y((0, 0, 0), 0.22, 0.25, s, "CastIron", r1=0.14)
+    d.cyl_y((0, 0.25, 0), 0.1, 0.15, s, "Gold", r1=0.08)
+    d.cyl_y((0, 0.4, 0), 0.075, 1.9, s, "CastIron", r1=0.055)
+    if d.lod == 0:
+        for y in (1.1, 2.0):
+            d.cyl_y((0, y, 0), 0.095, 0.05, s, "Gold")
+    d.cyl_y((0, 2.3, 0), 0.055, 0.1, s, "Gold", r1=0.14)
+    _fanus(d, 0, 2.4 + 0.62, 0, k=1.0, finial=False)
+    d.bl((0, 2.4 + 0.62 + 0.04, 0), 0.03, "Gold", sub=0, jit=0.0)
+
+
+def b_lantern_sconce(d):
+    """Настенное бра: пластина, изогнутая консоль, подвесной малый фонарь. Пивот — на стене, выступ вперёд (+Z)."""
+    d.bx((0, 0, -0.02), (0.12, 0.34, 0.04), "CastIron")
+    d.tb((0, 0.04, 0), (0, 0.1, 0.3), 0.018, d.seg(6), "Gold")
+    d.tb((0, 0.1, 0.3), (0, 0.06, 0.34), 0.016, d.seg(6), "Gold")
+    d.tb((0, 0.06, 0.34), (0, 0.0, 0.34), 0.006, 4, "Gold")
+    _fanus(d, 0, 0.0, 0.34, k=0.65, sides=6)
+
+
+def b_lantern_kerb(d):
+    """Низкий фонарик на бортик лестницы 1 м: чугунная стойка, квадратный фонарь с пирамидальной крышей."""
+    d.bx((0, 0.05, 0), (0.18, 0.1, 0.18), "CastIron")
+    d.tb((0, 0.1, 0), (0, 0.5, 0), 0.03, d.seg(6), "CastIron")
+    d.bx((0, 0.68, 0), (0.19, 0.3, 0.19), "BulbAmber")
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            d.tb((sx * 0.1, 0.53, sz * 0.1), (sx * 0.1, 0.83, sz * 0.1), 0.012, 3, "Gold")
+    d.cyl_y((0, 0.83, 0), 0.19, 0.14, 4, "Gold", r1=0.01)
+    d.bl((0, 0.99, 0), 0.025, "Gold", sub=0, jit=0.0)
+
+
 def _lantern_hang(d, x, y):
     """Подвесной фонарь классического столба: крышка, стёкла (BulbGlow), каркас, поддон. y — верх крюка."""
     s = d.seg(8)
@@ -1545,11 +1628,17 @@ ASSETS = {
     "Lamp_HiTech": (b_lamp_hitech, 2, "lamps"),
     "Lamp_Daisy": (b_lamp_daisy, 2, "lamps"),
     "Lamp_Console": (b_lamp_console, 2, "lamps"),
+    "Lantern_Fanus": (b_lantern_fanus, 2, "lamps"),
+    "Lantern_Onion": (b_lantern_onion, 2, "lamps"),
+    "Lantern_Chandelier": (b_lantern_chandelier, 2, "lamps"),
+    "Lantern_Pole": (b_lantern_pole, 2, "lamps"),
+    "Lantern_Sconce": (b_lantern_sconce, 2, "lamps"),
+    "Lantern_Kerb": (b_lantern_kerb, 2, "lamps"),
     # Cat_Sleeping и голуби — живые, из частей: generate_animals.py
 }
 # pivot не на земле (подвес) — не проверяем minY
 HANGING = {"Garland_Flags_8m", "Garland_Bulbs_8m", "AC_Unit", "StallLamp_Bulb", "StallLamp_Shade", "StallLamp_Tube",
-           "StallLamp_Lantern", "StallLamp_Clamp"}
+           "StallLamp_Lantern", "StallLamp_Clamp", "Lantern_Fanus", "Lantern_Onion", "Lantern_Chandelier", "Lantern_Sconce"}
 
 
 def build(col, name, lod):
