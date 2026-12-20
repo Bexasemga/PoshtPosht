@@ -503,8 +503,6 @@ namespace Posht.EditorTools.Generators
             }
             var go = (GameObject)PrefabUtility.InstantiatePrefab(src, parent);
             go.transform.SetPositionAndRotation(pos, Quaternion.Euler(0, yaw, 0));
-            // 21.12: у прилавков без перекрёстного растворения LOD — шейдер Textured дизерит поверхность в зоне перехода («рябь» на столах)
-            if (path.Contains("/Stalls/")) foreach (var lg in go.GetComponentsInChildren<LODGroup>(true)) lg.fadeMode = LODFadeMode.None;
             rep.Placed++;
             return go;
         }

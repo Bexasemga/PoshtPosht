@@ -3,6 +3,7 @@ using Posht.EditorTools.Generators;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 namespace Posht.EditorTools.Tools
 {
@@ -78,6 +79,52 @@ namespace Posht.EditorTools.Tools
             Capture();
         }
 
+        /// <summary>Диагностика «ряби» на прилавках: один и тот же кадр при выключенных SSAO / тенях / постобработке.</summary>
+        public static void DiagnoseDither()
+        {
+            EditorSceneManager.OpenScene(ChorsuSceneGenerator.ChorsuScenePath, OpenSceneMode.Single);
+            Directory.CreateDirectory(OutDir);
+            Shader.SetGlobalVector("_PoshtSunColor", new Vector4(1f, 0.92f, 0.75f, 1f));
+            Shader.SetGlobalVector("_PoshtSunDir", new Vector4(0.35f, 0.8f, 0.3f, 0f));
+            Shader.SetGlobalVector("_PoshtHorizon", new Vector4(0.62f, 0.72f, 0.85f, 1f));
+            var go = new GameObject("DiagCam");
+            var cam = go.AddComponent<Camera>();
+            cam.fieldOfView = 60; cam.farClipPlane = 800;
+            var data = cam.GetUniversalAdditionalCameraData();
+            var rt = new RenderTexture(1280, 720, 24);
+            var tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+            cam.targetTexture = rt;
+            go.transform.position = new Vector3(-3f, 0.9f, 12f);
+            go.transform.LookAt(new Vector3(-8f, 0.1f, 20f));
+            var ssao = new System.Collections.Generic.List<ScriptableRendererFeature>();
+            foreach (var d in AssetDatabase.FindAssets("t:UniversalRendererData"))
+            {
+                var rd = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(AssetDatabase.GUIDToAssetPath(d));
+                foreach (var f in rd.rendererFeatures) if (f is ScreenSpaceAmbientOcclusion) ssao.Add(f);
+            }
+            Debug.Log($"[Diag] SSAO-фич {ssao.Count}, активных {ssao.FindAll(f => f.isActive).Count}");
+            void Shot(string name, bool noSsao, bool noShadows, bool noPost)
+            {
+                var was = ssao.ConvertAll(f => f.isActive);
+                for (int i = 0; i < ssao.Count; i++) if (noSsao) ssao[i].SetActive(false);
+                data.renderShadows = !noShadows; data.renderPostProcessing = !noPost;
+                cam.Render(); cam.Render();
+                RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); tex.Apply();
+                File.WriteAllBytes(Path.Combine(OutDir, "diag_" + name + ".png"), tex.EncodeToPNG());
+                for (int i = 0; i < ssao.Count; i++) ssao[i].SetActive(was[i]);
+                data.renderShadows = true; data.renderPostProcessing = true;
+            }
+            Shot("a_default", false, false, false);
+            Shot("b_noSsao", true, false, false);
+            Shot("c_noShadows", false, true, false);
+            Shot("d_noPost", false, false, true);
+            Shot("e_after", false, false, false);
+            RenderTexture.active = null; cam.targetTexture = null;
+            Object.DestroyImmediate(go); Object.DestroyImmediate(rt); Object.DestroyImmediate(tex);
+            AssetDatabase.SaveAssets();
+        }
+
         [MenuItem("Tools/Posht/Capture Chorsu Screenshots")]
         public static void Capture()
         {
@@ -89,6 +136,7 @@ namespace Posht.EditorTools.Tools
             Shader.SetGlobalVector("_PoshtSunColor", new Vector4(1f, 0.92f, 0.75f, 1f));
             Shader.SetGlobalVector("_PoshtSunDir", new Vector4(0.35f, 0.8f, 0.3f, 0f));
             Shader.SetGlobalVector("_PoshtHorizon", new Vector4(0.62f, 0.72f, 0.85f, 1f));
+            Debug.Log($"[SceneCapture] LodFadeFix: {Posht.App.LodFadeFix.Apply()} групп");   // как в игре (ChorsuSceneInstaller)
             foreach (var ps in Object.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Exclude))
                 if (ps.name.StartsWith("Hall_")) ps.Simulate(30f, true, true);
             var go = new GameObject("CaptureCam");
