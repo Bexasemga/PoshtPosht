@@ -37,8 +37,18 @@ namespace Posht.EditorTools.Tools
             ("22_hall_floor",      new Vector3(0, 1.7f, 33),   new Vector3(0, 1.2f, 8)),
             ("23_hall_counters",   new Vector3(16, 1.7f, 4),   new Vector3(24, 1.0f, 14)),
             ("24_hall_gallery",    new Vector3(3, 6.2f, -30),  new Vector3(0, 3.5f, 10)),
+            ("25_service_gate",    new Vector3(10.3f, 1.7f, 25.5f), new Vector3(12.7f, 1.7f, 31f)),
+            ("26_turret_outside",  new Vector3(52f, 12f, 21f), new Vector3(36f, 10f, 15f)),
+            ("27_hall_counters_in", new Vector3(10f, 1.7f, 2f), new Vector3(13f, 1.1f, 7f)),
             ("21_road_east",       new Vector3(131, 1.7f, -20), new Vector3(136, 0, -8)),
         };
+
+        /// <summary>Один запуск: пересборка сцены и кадры (графика нужна, без -nographics).</summary>
+        public static void GenerateAndCapture()
+        {
+            ChorsuSceneGenerator.GenerateAll();
+            Capture();
+        }
 
         [MenuItem("Tools/Posht/Capture Chorsu Screenshots")]
         public static void Capture()

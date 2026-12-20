@@ -15,6 +15,8 @@ import generate_cart as C  # noqa: E402
 import generate_characters as Ch  # noqa: E402
 import generate_chorsu as G  # noqa: E402
 import generate_hall as H  # noqa: E402
+import generate_interior2 as I2  # noqa: E402
+import generate_hall_variants as HV  # noqa: E402
 import generate_market as M  # noqa: E402
 import generate_products as P  # noqa: E402
 import generate_stalls as S  # noqa: E402
@@ -178,6 +180,17 @@ def hall():
         export([fn(col, w, lod) for lod in range(2)], f"Stalls/SM_{name}_W{int(w * 10)}.fbx")
 
 
+def interior2():
+    """20.12: служебные ворота под галереей (4 шт.) и малые купола-башенки (7 шт.)."""
+    col = fresh_col("Chorsu")
+    export([I2.build_service_gate(col, lod) for lod in range(2)], "Environment/SM_ChorsuServiceGate.fbx")
+    col = fresh_col("Chorsu")
+    export([I2.build_turret(col, lod) for lod in range(3)], "Environment/SM_ChorsuTurret.fbx")
+    for kind in HV.TYPES:                                       # 15 типов столов зала
+        col = fresh_col("Chorsu")
+        export([HV.build_counter(col, kind, lod) for lod in range(2)], f"Stalls/SM_HallCounter_{kind}_W30.fbx")
+
+
 def market():
     """Этап 3: прилавки 6 типов × ширина 2.2/3.0 (LOD0–2) и реквизит."""
     for tname, t in M.TYPES.items():
@@ -221,7 +234,7 @@ def probe():
 
 
 if __name__ == "__main__":
-    steps = (palette_json, axis_test, bake_arch, bake_cloth, bake_wood, products, cart, stalls, characters, anims, transport, dome, chorsu, facades, hall, market, probe)
+    steps = (palette_json, axis_test, bake_arch, bake_cloth, bake_wood, products, cart, stalls, characters, anims, transport, dome, chorsu, facades, hall, interior2, market, probe)
     only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []  # напр.: -- palette_json chorsu
     for step in steps:
         if not only or step.__name__ in only:

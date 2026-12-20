@@ -215,6 +215,16 @@ namespace Posht.EditorTools.Generators
 
         public const string HallModel = EnvFolder + "/SM_ChorsuHall.fbx";
         public const string HallCounterModel = Stalls + "/SM_HallCounter_W30.fbx";
+        // 2026-12-20: 15 типов столов зала (+ старый мясной «Meat») по кольцам: молоко и сыр ближе к центру, мясо/птица/рыба снаружи
+        static readonly Dictionary<string, string[]> HallCounterTypes = new()
+        {
+            { "Ring_Center", new[] { "Honey", "Cheese", "Eggs", "NonRack", "Honey" } },
+            { "Ring_Inner", new[] { "MilkFridge", "DairyChest", "Churns", "Cheese", "Eggs", "MilkFridge" } },
+            { "Ring_Middle", new[] { "Meat", "Butcher", "Sausage", "Poultry", "Kebab", "Freezer", "Tubs" } },
+            { "Ring_Outer", new[] { "Fish", "Poultry", "Meat", "Island", "Freezer", "Butcher", "Tubs" } },
+        };
+        public const string ServiceGateModel = EnvFolder + "/SM_ChorsuServiceGate.fbx";
+        public const string TurretModel = EnvFolder + "/SM_ChorsuTurret.fbx";
         public const string GalleryCounterModel = Stalls + "/SM_GalleryCounter_W22.fbx";
         public const string GalleryModel = EnvFolder + "/SM_ChorsuGallery.fbx";
         // размеры — как в generate_chorsu.py (GAL_*, STAIR_*)
@@ -272,6 +282,7 @@ namespace Posht.EditorTools.Generators
             var hall = Place(HallModel, art, Vector3.zero, 0, rep);
             if (hall == null) return;
             GameObjectUtility.SetStaticEditorFlags(hall, (StaticEditorFlags)~0);
+            DressServiceGatesAndTurrets(art, rep);
             var cols = new GameObject("Hall_PavilionColliders").transform;
             cols.SetParent(art, false);
             for (int i = 0; i < 8; i++)
@@ -282,6 +293,32 @@ namespace Posht.EditorTools.Generators
                 go.transform.localPosition = new Vector3(Mathf.Sin(a), 0.5f, Mathf.Cos(a)) * 6.6f + Vector3.up * 1.5f;
                 go.layer = ProjectLayers.Environment;
                 var c = go.AddComponent<CapsuleCollider>(); c.radius = 0.3f; c.height = 3.5f;
+            }
+        }
+
+        /// <summary>4 служебные «подвальные» ворота под галереей (решётка, коридор за ней) и 7 малых куполов-башенок на барабане.
+        /// Ворота — сплошной объём (коробка-коллайдер), спуска вниз нет: земля цельная. Башенки без коллайдера (выше 7 м).</summary>
+        static void DressServiceGatesAndTurrets(Transform art, Report rep)
+        {
+            foreach (float a in new[] { 22.5f, 112.5f, 202.5f, 292.5f })
+            {
+                float r = a * Mathf.Deg2Rad;
+                var pos = new Vector3(Mathf.Sin(r), 0, Mathf.Cos(r)) * 33.3f;
+                var go = Place(ServiceGateModel, art, pos, a + 180f, rep);
+                if (go == null) continue;
+                GameObjectUtility.SetStaticEditorFlags(go, (StaticEditorFlags)~0);
+                var box = new GameObject("Gate_Collider");
+                box.transform.SetParent(go.transform, false);
+                box.transform.localPosition = new Vector3(0, 1.75f, -1.0f);
+                box.layer = ProjectLayers.Environment;
+                box.AddComponent<BoxCollider>().size = new Vector3(4.4f, 3.5f, 2.0f);
+            }
+            foreach (float a in new[] { 22.5f, 67.5f, 112.5f, 157.5f, 202.5f, 247.5f, 337.5f })
+            {
+                float r = a * Mathf.Deg2Rad;
+                var pos = new Vector3(Mathf.Sin(r), 0, Mathf.Cos(r)) * (36.6f + 2.4f);
+                var go = Place(TurretModel, art, pos, a, rep);
+                if (go != null) GameObjectUtility.SetStaticEditorFlags(go, (StaticEditorFlags)~0);
             }
         }
 
@@ -300,7 +337,10 @@ namespace Posht.EditorTools.Generators
                 float baseY = t.position.y - t.localScale.y / 2;
                 var front = new Vector3(t.position.x, baseY, t.position.z) - fwd * (t.localScale.z / 2);
                 // 2026-12-18: «голые» торговые столы зала (плитка, мрамор, крюки); оснащение рядов — позже
-                var go = Place(HallCounterModel, parent, front, t.eulerAngles.y + 180f, rep);
+                var kinds = HallCounterTypes[ring];
+                string kind = kinds[rng.Next(kinds.Length)];
+                string model = kind == "Meat" ? HallCounterModel : $"{Stalls}/SM_HallCounter_{kind}_W30.fbx";
+                var go = Place(model, parent, front, t.eulerAngles.y + 180f, rep);
                 if (go == null) continue;
                 AddFrontCollider(go, 3.0f);
                 HideOne(t);

@@ -28,6 +28,7 @@ IKAT = [slice_of("Cloth", n) for n in ("IkatA", "IkatB", "IkatC")]
 SUZ = [slice_of("Cloth", n) for n in ("SuzaniA", "SuzaniB", "SuzaniC")]
 C_CARPET, C_CANVAS = slice_of("Cloth", "Carpet"), slice_of("Cloth", "Canvas")
 IKAT_TILE = (0.6, 0.9)  # м: поперёк × вдоль основы
+CARPET_TILE = 1.2  # м: один тайл ковра, одинаково у W22 и W30
 
 
 def ry(deg):
@@ -88,7 +89,7 @@ def build_suzani_tex(col, W=2.2, lod=0):
     фестоны, ковёр через жердь, рулоны ковров, стопка подушек. Всё дерево/ткань — текстуры."""
     rnd = random.Random(4200 + int(W * 10) + lod)
     tb = TB()
-    bev = (0.006, 0.004, 0.0)[lod]
+    bev = (0.0, 0.0, 0.0)[lod]  # фаски на досках почти не видны, а утраивают число треугольников (20.12: ужато до ~1.8k)
     fz = -0.95
     # --- рама-вешала
     for x in (-W / 2 + 0.05, W / 2 - 0.05):
@@ -96,8 +97,8 @@ def build_suzani_tex(col, W=2.2, lod=0):
         if lod < 2:
             tb.box((x, 0.03, fz), (0.08, 0.06, 0.6), WOOD, W_DARK, bevel=bev)
             for s in (1, -1):
-                tb.cyl((x, 0.05, fz + 0.28 * s), (x, 0.7, fz + 0.02 * s), 0.02, 5, WOOD, W_BLUE)
-    tb.cyl((-W / 2 + 0.02, 2.5, fz + 0.06), (W / 2 - 0.02, 2.5, fz + 0.06), 0.025, (10, 8, 5)[lod], WOOD, W_BLUE)
+                tb.cyl((x, 0.05, fz + 0.28 * s), (x, 0.7, fz + 0.02 * s), 0.02, (4, 4, 3)[lod], WOOD, W_BLUE, cap=False)
+    tb.cyl((-W / 2 + 0.02, 2.5, fz + 0.06), (W / 2 - 0.02, 2.5, fz + 0.06), 0.025, (8, 6, 4)[lod], WOOD, W_BLUE)
     # подзор (полоса иката) с бахромой-треугольниками и золотой планкой
     tb.box((0, 2.66, fz + 0.06), (W + 0.1, 0.18, 0.03), CLOTH, IKAT[1], tile=IKAT_TILE)
     if lod < 2:
@@ -111,7 +112,7 @@ def build_suzani_tex(col, W=2.2, lod=0):
     # --- сюзане на кольцах: висят складками, низ чуть колышется
     n = 2 if W < 2.6 else 3
     pw = (W - 0.2) / n - 0.05
-    nx, ny = (10, 6, 1)[lod], (16, 8, 1)[lod]
+    nx, ny = (6, 4, 1)[lod], (8, 4, 1)[lod]
     for p in range(n):
         xc = -W / 2 + 0.1 + (p + 0.5) * (W - 0.2) / n
         ph_ = 1.75 - (p % 2) * 0.12
@@ -125,19 +126,16 @@ def build_suzani_tex(col, W=2.2, lod=0):
             return (x0 + pw * u, top - ph_ * v, zc + fold + 0.012 * v * v)
         tb.grid(nx, ny, pos, lambda i, j: (i / nx, 1 - j / ny), CLOTH, SUZ[(p + (1 if W > 2.6 else 0)) % 3],
                 out=(0, 0, 1), wind=lambda i, j: 0.15 * j / ny, back_sl=C_CANVAS, thick=0.006)
-        if lod == 0:
-            for s_ in (-0.4, 0.0, 0.4):
-                tb.cyl((xc + s_ * pw, 2.44, zc), (xc + s_ * pw, 2.535, zc), 0.012, 6, "Gold", 0)
     # --- передняя перекладина и ковёр через неё
     bz = -0.25
     for x in (-W / 2 + 0.25, W / 2 - 0.25):
         tb.box((x, 0.65, bz), (0.06, 1.3, 0.06), WOOD, W_DARK, bevel=bev, uvoff=(rnd.random(), 0))
         tb.box((x, 0.03, bz), (0.3, 0.06, 0.08), WOOD, W_DARK, bevel=bev)
-    tb.cyl((-W / 2 + 0.2, 1.3, bz), (W / 2 - 0.2, 1.3, bz), 0.03, (10, 8, 5)[lod], WOOD, W_BLUE)
+    tb.cyl((-W / 2 + 0.2, 1.3, bz), (W / 2 - 0.2, 1.3, bz), 0.03, (8, 6, 4)[lod], WOOD, W_BLUE)
     cw = W - 0.7
     rr = 0.038
     path = []  # (y, z) сзади снизу -> через жердь -> спереди вниз
-    nb, na, nfr = (5, 3, 1)[lod], (6, 4, 2)[lod], (7, 5, 1)[lod]
+    nb, na, nfr = (3, 2, 1)[lod], (4, 3, 2)[lod], (4, 3, 1)[lod]
     for k in range(nb + 1):
         path.append((1.3 - 0.55 * (1 - k / nb), bz - rr - 0.004 * (1 - k / nb)))
     for k in range(1, na):
@@ -148,7 +146,7 @@ def build_suzani_tex(col, W=2.2, lod=0):
     sacc = [0.0]
     for k in range(1, len(path)):
         sacc.append(sacc[-1] + math.dist(path[k], path[k - 1]))
-    cnx = (14, 6, 1)[lod]
+    cnx = (7, 4, 1)[lod]
 
     def cpos(i, j):
         x = -cw / 2 + cw * i / cnx
@@ -156,26 +154,24 @@ def build_suzani_tex(col, W=2.2, lod=0):
         hang = min(1.0, abs(1.3 - y) / 0.4)
         sgn = 1 if z > bz else -1
         return (x, y, z + sgn * 0.012 * math.sin(2 * math.pi * x / 0.24) * hang)
-    tb.grid(cnx, len(path) - 1, cpos, lambda i, j: (i / cnx, sacc[j] / cw), CLOTH, C_CARPET, out=(0, 0, -1),
+    tb.grid(cnx, len(path) - 1, cpos, lambda i, j: (i / cnx * cw / CARPET_TILE, sacc[j] / CARPET_TILE), CLOTH, C_CARPET, out=(0, 0, -1),
             thick=0.009)
     if lod == 0:
-        for i in range(int(cw / 0.04)):  # бахрома
-            x = -cw / 2 + 0.02 + i * 0.04
-            tb.box((x, 1.3 - 0.75 - 0.03, bz + rr + 0.004), (0.012, 0.06, 0.006), "Cream", 0)
+        tb.box((0, 1.3 - 0.75 - 0.03, bz + rr + 0.004), (cw, 0.06, 0.006), "Cream", 0)  # бахрома одной полосой
     # --- рулоны ковров и стопка подушек
     rl = 0.95 if W < 2.6 else 1.25
     rx0 = -W / 2 + 0.1 + rl / 2
     rolls = [(-0.11, 0.1, 0.42), (0.11, 0.1, 0.42), (0.0, 0.28, 0.42)]
     for k, (dx, y, z) in enumerate(rolls if lod < 2 else rolls[:2]):
         zz = z + dx * 1.9
-        tb.cyl((rx0 - rl / 2, y, zz), (rx0 + rl / 2, y, zz), 0.1, (14, 10, 5)[lod], CLOTH, C_CARPET,
+        tb.cyl((rx0 - rl / 2, y, zz), (rx0 + rl / 2, y, zz), 0.1, (8, 8, 5)[lod], CLOTH, C_CARPET,
                tile=(rl, rl), uvoff=(0, k * 0.37))
     px_ = W / 2 - 0.35
     for k in range(4 if lod < 2 else 1):
         hgt = 0.1 if lod < 2 else 0.4
         y = 0.05 + k * 0.1 if lod < 2 else 0.2
         tb.box((px_, y, 0.45), (0.42, hgt, 0.42), CLOTH, IKAT[k % 3], R=ry(k * 7 - 10),
-               bevel=(0.03, 0.02, 0.0)[lod], tile=IKAT_TILE, uvoff=(k * 0.3, 0))
+               bevel=(0.0, 0.0, 0.0)[lod], tile=IKAT_TILE, uvoff=(k * 0.3, 0))
     # --- атласный навес: стойки, полосы иката (каждая — свой рисунок), фестоны спереди
     for x in (-W / 2 + 0.035, W / 2 - 0.035):
         tb.box((x, 2.95 / 2, -1.3), (0.06, 2.95, 0.06), WOOD, W_DARK, bevel=bev, uvoff=(rnd.random(), 0))
@@ -187,7 +183,7 @@ def build_suzani_tex(col, W=2.2, lod=0):
     span = W + 0.2
     nstrip = max(1, round(span / 0.6)) if lod < 2 else 1
     sw = span / nstrip
-    snx, sny = (6, 3, 2)[lod], (14, 7, 1)[lod]
+    snx, sny = (3, 3, 2)[lod], (6, 4, 1)[lod]
     for s_ in range(nstrip):
         xa = -span / 2 + s_ * sw
         sl_ = IKAT[(s_ + int(W > 2.6)) % 3]

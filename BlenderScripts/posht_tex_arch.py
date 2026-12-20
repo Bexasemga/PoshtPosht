@@ -55,22 +55,28 @@ def floor_tile(n, seed=111, base="#C6AB86", grout="#8A7C6B", speck=0.18):
 
 
 def floor_tile_dark(n, seed=121):
-    return floor_tile(n, seed, base="#5E4D44", grout="#2B2521", speck=0.12)
+    """Тёмный керамогранит дорожек под рядами: графитово-серый без фиолетового оттенка, светлый шов (читается плитка)."""
+    return floor_tile(n, seed, base="#55524D", grout="#9A9285", speck=0.1)
 
 
 def marble(n, seed=131):
-    """Белый мрамор с серыми прожилками (столешницы, подоконники), полированный. Тайл 2 м."""
+    """Серо-белый мрамор типа «Каррара» (столешницы, подоконники), полированный. Тайл 2 м.
+    20.12: крупные мягкие облака и широкие серые прожилки двух направлений; без мелкой «крошки» (на расстоянии
+    давала белый шум) и с лёгким рельефом."""
     x, y = _grid(n)
-    warp = fbm(n, 3, 3, seed, octaves=5) * 1.6 + fbm(n, 8, 8, seed + 1) * 0.35
+    warp = fbm(n, 2, 2, seed, octaves=5) * 1.8 + fbm(n, 5, 5, seed + 1) * 0.5
     v1 = np.abs(np.sin((x * 2 + y * 1 + warp) * np.pi))
-    v2 = np.abs(np.sin((x * 3 - y * 2 + warp * 1.4 + 0.3) * np.pi))
-    vein1 = 1 - sstep(0.0, 0.07, v1)
-    vein2 = (1 - sstep(0.0, 0.035, v2)) * sstep(0.35, 0.7, fbm(n, 3, 3, seed + 2))
-    cloud = fbm(n, 5, 5, seed + 3)
-    base = mix(hexc("#EFEBE3"), hexc("#D9D5CC"), cloud * 0.7)
-    col = mix(base, np.broadcast_to(hexc("#7F7C78"), base.shape), np.clip(vein1 * 0.6 + vein2 * 0.8, 0, 1) * 0.75)
-    col = np.clip(col * (0.97 + 0.06 * vnoise(n, 300, 300, seed + 4))[..., None], 0, 1)
-    return Tex(col, fbm(n, 6, 6, seed + 5) * 0.1, 0.78, bump=1.0, hp=1 / 64)
+    v2 = np.abs(np.sin((x * 1 - y * 2 + warp * 1.3 + 0.3) * np.pi))
+    v3 = np.abs(np.sin((x * 3 + y * 1 + warp * 2.1 + 0.7) * np.pi))
+    vein1 = 1 - sstep(0.0, 0.16, v1)                                   # широкие размытые
+    vein2 = (1 - sstep(0.0, 0.07, v2)) * sstep(0.25, 0.6, fbm(n, 2, 2, seed + 2))
+    vein3 = (1 - sstep(0.0, 0.03, v3)) * sstep(0.45, 0.75, fbm(n, 3, 3, seed + 6))   # редкие тонкие
+    cloud = fbm(n, 3, 3, seed + 3)
+    base = mix(hexc("#ECEAE5"), hexc("#CFCCC4"), np.clip(cloud * 1.2, 0, 1))
+    vein = np.clip(vein1 * 0.5 + vein2 * 0.6 + vein3 * 0.6, 0, 1)
+    col = mix(base, np.broadcast_to(hexc("#7C7A77"), base.shape), vein * 0.7)
+    col = np.clip(col * (0.985 + 0.03 * vnoise(n, 40, 40, seed + 4))[..., None], 0, 1)
+    return Tex(col, fbm(n, 4, 4, seed + 5) * 0.05, 0.8, bump=0.35, hp=1 / 32)
 
 
 def majolica(n, seed=141):
