@@ -634,6 +634,16 @@ namespace Posht.EditorTools.Generators
                     Put(t, disc, new Vector3(0f, 1.31f, 0f), new Vector3(1.86f, 1f, 1.86f)); // верхняя чаша
                 }
             }
+            // 22.12: вода в чаше центральной колонны зала (чаша r 1.95, верх 0.95; зеркало чуть выше)
+            Put(holder, disc, new Vector3(0f, 0.89f, 0f), new Vector3(1.76f, 1f, 1.76f));
+            var basin = Mat("M_WaterBasin", "Water.shader");            // глубже и темнее арыка: чаша зала — бирюзовая вода
+            basin.SetTexture("_Noise", mat.GetTexture("_Noise"));
+            basin.SetColor("_Shallow", new Color(0.10f, 0.48f, 0.52f, 0.92f));
+            basin.SetColor("_Deep", new Color(0.02f, 0.18f, 0.26f, 0.97f));
+            basin.SetVector("_Flow", new Vector4(0.05f, 0.08f, 0f, 0f));
+            basin.SetFloat("_DepthMeters", 0.7f);
+            basin.SetFloat("_WaveHeight", 0.012f);
+            holder.GetChild(holder.childCount - 1).GetComponent<MeshRenderer>().sharedMaterial = basin;
             return n;
         }
 

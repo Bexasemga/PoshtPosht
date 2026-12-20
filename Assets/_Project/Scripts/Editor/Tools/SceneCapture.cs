@@ -54,6 +54,7 @@ namespace Posht.EditorTools.Tools
             ("47_lanterns_portal", new Vector3(0f, 1.7f, 24f), new Vector3(0f, 2.0f, 34f)),
             ("48_walkway_close", new Vector3(1.2f, 1.7f, 12f), new Vector3(0f, 0.0f, 20f)),
             ("49_walkway_far", new Vector3(0f, 1.7f, 12f), new Vector3(0f, 0.8f, 32f)),
+            ("50_basin", new Vector3(3.2f, 3.0f, -5.0f), new Vector3(0f, 1.0f, 0f)),
             ("43_oculus", new Vector3(10f, 1.7f, -10f), new Vector3(0f, 22f, 0f)),
             ("42_central_column", new Vector3(0f, 1.7f, -13f), new Vector3(0f, 6f, 0f)),
             ("40_basement_people", new Vector3(15.7f, -2.3f, -2.7f), new Vector3(16.2f, -2.5f, 6.5f)),

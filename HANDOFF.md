@@ -145,3 +145,4 @@
 - 22.12: вывеска-лента над спусками убрана (generate_hall.stair_heads). Восточные фонари: 6 моделей Lantern_* (generate_props, группа lamps) + ChorsuHallLanterns (павильон: люстры и подвесы; галерея: 40 подвесов под плитой; бортики спусков; порталы; бра в подвале; ~80 шт., 24 ночных света + 6 постоянных). HallLighting.lanternLights включает их ночью.
 - 22.12: крестовые проходы зала — травертин 60 см (слои Arch Travertine/TravertineWorn, bake_arch), кайма из тёмного камня и майолики, протоптанная середина; пятна грязи теперь бурые (Grime.cs).
 - 22.12: DayGrade (Graphics/Atmosphere) — цветокоррекция по времени суток через глобальный Volume (баланс белого, насыщенность, тени/света, виньетка, bloom); вызывается из Atmosphere.Update; NightCapture тоже его вызывает.
+- 22.12: рёбра окна-фонаря (generate_hall.build_oculus_ribs), борт чаши колонны + вода Posht/Water (M_WaterBasin, ChorsuAtmosphereDresser.BuildWater), кадры 50_basin.

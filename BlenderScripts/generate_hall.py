@@ -132,8 +132,11 @@ def build_central_column(m, lod=0):
     голубые пояса на стволе и расширяющееся «капительное» навершие у основания купола."""
     sg = 24 if lod == 0 else 10
     y0 = PLAT_H + 0.03
-    m.cyl((0, y0, 0), 1.95, 0.42, sg, TUR)                                  # чаша-бассейн в майолике
-    m.cyl((0, y0 + 0.42, 0), 1.7, 0.04, sg, SIL)                            # «зеркало» воды (стальной блик)
+    m.cyl((0, y0, 0), 1.95, 0.2, sg, TUR)                                   # дно чаши в майолике
+    wn = 24 if lod == 0 else 12
+    for i in range(wn):                                                       # борт чаши: кольцо стенок h 0.42, толщина 0.2 (вода внутри — шейдер, BuildWater)
+        a = 360.0 / wn * i + 180.0 / wn
+        m.box(tuple(G._dirp(1.85, a, y0 + 0.21)), (0.2, 0.42, 2 * math.pi * 1.85 / wn + 0.04), TUR, yaw=a + 90.0)
     m.cyl((0, y0, 0), 1.25, 0.9, sg, CRM)                                   # постамент
     m.cyl((0, y0 + 0.9, 0), 0.9, 6.3, sg, CRM, top_radius=0.82)             # ствол, чуть сужается вверх
     for yy in (1.6, 2.0):                                                    # голубые пояса
@@ -141,6 +144,22 @@ def build_central_column(m, lod=0):
     m.cyl((0, y0 + 7.2, 0), 0.82, 0.25, sg, CON)                            # шейка
     m.cyl((0, y0 + 7.45, 0), 0.82, 1.6, sg, CRM, top_radius=1.95)            # раструб-капитель
     m.cyl((0, y0 + 9.05, 0), 1.95, 0.22, sg, CON)                           # верхняя плита
+
+
+def build_oculus_ribs(m, lod=0):
+    """22.12: переплёт круглого окна-фонаря в вершине купола: 12 радиальных рёбер, два кольца и ступица, тёмный металл. Плоскость y 27.3 (под диском света)."""
+    y = 27.33
+    n = 12 if lod == 0 else 8
+    for i in range(n):
+        a = 360.0 / n * i
+        m.box(tuple(G._dirp(2.6, a, y)), (0.14, 0.2, 5.2), CDK, yaw=a)
+    ring_n = 24 if lod == 0 else 12
+    for r in (1.5, 3.2, 4.85):
+        for i in range(ring_n):
+            a = 360.0 / ring_n * i + 180.0 / ring_n
+            ln = 2 * math.pi * r / ring_n + 0.03
+            m.box(tuple(G._dirp(r, a, y)), (0.12, 0.2, ln), CDK, yaw=a + 90.0)
+    m.cyl((0, y - 0.1, 0), 0.55, 0.26, 12, GLD)                       # ступица
 
 
 def _hooks(m, w, y, z, n_step=0.5):
@@ -236,6 +255,7 @@ def build_hall(col, lod=0):
     m = build_floor(col, lod)
     build_pavilion(m, lod)
     build_central_column(m, lod)
+    build_oculus_ribs(m, lod)
     stair_heads(m, lod)
     return AR.finish_textured(m, f"SM_ChorsuHall_LOD{lod}", col, K_HALL, HALL_RULES)
 
