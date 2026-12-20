@@ -97,6 +97,8 @@ namespace Posht.EditorTools.Generators
             Debug.Log($"[HallBeams] лучей 8, вершин {v.Count}");
             BuildHaze(parent, shader);
             BuildGlow(parent, shader);
+            BuildFloorLight(parent, shader);
+            BuildContactShadows(parent, shader);
         }
 
         /// <summary>Свечение в каждом окне: мягкий яркий диск лицом к залу (ореол вокруг источника лучей).</summary>
@@ -131,6 +133,78 @@ namespace Posht.EditorTools.Generators
             go.GetComponent<MeshFilter>().sharedMesh = mesh;
             var mr = go.GetComponent<MeshRenderer>();
             mr.sharedMaterial = mat; mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = false;
+        }
+
+        static Material SoftMat(string name, Shader shader, BlendMode src, BlendMode dst, float lit)
+        {
+            string p = Dir + "/" + name + ".mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(p);
+            if (mat == null) { mat = new Material(shader) { name = name }; AssetDatabase.CreateAsset(mat, p); }
+            mat.shader = shader;
+            mat.SetTexture("_MainTex", SoftTexture());
+            mat.SetFloat("_SrcBlend", (float)src); mat.SetFloat("_DstBlend", (float)dst);
+            mat.SetFloat("_SunBoost", 0f); mat.SetFloat("_Lit", lit);
+            mat.renderQueue = (int)RenderQueue.Transparent;
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        /// <summary>Мягкая плоская накладка на пол: центр, оси (u вдоль a, v вдоль b), размеры, цвет. Пишет в общие списки меша.</summary>
+        static void Patch(List<Vector3> v, List<Vector2> uv, List<Color> col, List<int> tri, Vector3 c, Vector3 axisU, Vector3 axisV, float hu, float hv, Color color)
+        {
+            int i0 = v.Count;
+            v.Add(c - axisU * hu - axisV * hv); v.Add(c + axisU * hu - axisV * hv); v.Add(c + axisU * hu + axisV * hv); v.Add(c - axisU * hu + axisV * hv);
+            uv.Add(new Vector2(0, 0)); uv.Add(new Vector2(1, 0)); uv.Add(new Vector2(1, 1)); uv.Add(new Vector2(0, 1));
+            for (int i = 0; i < 4; i++) col.Add(color);
+            tri.AddRange(new[] { i0, i0 + 2, i0 + 1, i0, i0 + 3, i0 + 2 });
+        }
+
+        static void Emit(Transform parent, string name, string meshName, Material mat, List<Vector3> v, List<Vector2> uv, List<Color> col, List<int> tri)
+        {
+            string path = Dir + "/" + meshName + ".asset";
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (mesh == null) { mesh = new Mesh { name = meshName }; AssetDatabase.CreateAsset(mesh, path); }
+            mesh.Clear();
+            mesh.SetVertices(v); mesh.SetUVs(0, uv); mesh.SetColors(col); mesh.SetTriangles(tri, 0);
+            mesh.RecalculateBounds();
+            EditorUtility.SetDirty(mesh);
+            var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(parent, false);
+            go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            var mr = go.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = mat; mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = false;
+        }
+
+        /// <summary>Солнечные пятна на плитке там, где лучи достигают пола: тёплые мягкие эллипсы, вытянутые вдоль луча (по 2 на окно).</summary>
+        static void BuildFloorLight(Transform parent, Shader shader)
+        {
+            var mat = SoftMat("M_HallSunPatch", shader, BlendMode.One, BlendMode.One, 0.6f);
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var col = new List<Color>(); var tri = new List<int>();
+            for (int k = 0; k < 16; k++)
+            {
+                float th = (11.25f + 22.5f * k) * Mathf.Deg2Rad;
+                var radial = new Vector3(Mathf.Sin(th), 0, Mathf.Cos(th));
+                var tangent = new Vector3(Mathf.Cos(th), 0, -Mathf.Sin(th));
+                // луч идёт от (r 23.2, y 24) к центру с уклоном 0.55 — на пол попадает около r ≈ 10; пятно чуть вытянуто вдоль радиуса
+                Patch(v, uv, col, tri, radial * 10.8f + Vector3.up * 0.068f, tangent, radial, 1.9f, 3.4f, new Color(1f, 0.9f, 0.7f, 0.2f));
+                Patch(v, uv, col, tri, radial * 12.6f + tangent * 1.1f + Vector3.up * 0.07f, tangent, radial, 1.0f, 1.8f, new Color(1f, 0.92f, 0.75f, 0.14f));
+            }
+            Emit(parent, "Hall_SunPatches", "M_HallSunPatches", mat, v, uv, col, tri);
+        }
+
+        /// <summary>Контактные тени под столами зала: тёмный мягкий овал на полу (дешёвая замена запечённому AO).</summary>
+        static void BuildContactShadows(Transform parent, Shader shader)
+        {
+            var mat = SoftMat("M_HallContactShadow", shader, BlendMode.SrcAlpha, BlendMode.OneMinusSrcAlpha, 0f);
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var col = new List<Color>(); var tri = new List<int>();
+            foreach (var (pos, yaw, kind) in ChorsuArtDresser.HallSpots)
+            {
+                var q = Quaternion.Euler(0, yaw, 0);
+                var fwd = q * Vector3.forward; var right = q * Vector3.right;
+                var c = new Vector3(pos.x, 0.066f, pos.z) - fwd * 0.35f;
+                Patch(v, uv, col, tri, c, right, fwd, 2.0f, 1.25f, new Color(0.05f, 0.04f, 0.03f, 0.5f));
+            }
+            Emit(parent, "Hall_ContactShadows", "M_HallContactShadows", mat, v, uv, col, tri);
         }
 
         const string SoftTexPath = Dir + "/T_Soft.png";
