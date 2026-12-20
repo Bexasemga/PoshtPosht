@@ -556,6 +556,7 @@ namespace Posht.App
             for (int i = 0; i < TransportShop.Catalog.Length; i++)
             {
                 var e = TransportShop.Catalog[i];
+                if (e.Transport == OwnedTransport.Van && !ChorsuRiding.VanEnabled) continue; // микровэн убран из игры
                 var row = _ui.Box(card, "Row_" + e.Transport, new Color(1f, 1f, 1f, 0.06f));
                 OrderUi.Place(row, new Vector2(0.5f, 1f), new Vector2(0f, -126f - i * 140f), new Vector2(940f, 126f), new Vector2(0.5f, 1f));
                 var name = _ui.Label(row, $"{e.Name} — {PlayerProgress.FormatSum(e.Price)}", 30, TextAnchor.UpperLeft, OrderUi.Gold, FontStyle.Bold);
