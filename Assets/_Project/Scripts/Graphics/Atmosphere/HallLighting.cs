@@ -61,7 +61,8 @@ namespace Posht.Graphics
 
             float sunUp = Mathf.Clamp01(Mathf.InverseLerp(-0.03f, 0.10f, sd.y));
             float lumSun = (sc.x + sc.y + sc.z) / 3f;
-            float brightDay = Mathf.Clamp01(lumSun / 1.4f);
+            float rain = Mathf.Clamp01(Shader.GetGlobalFloat("_PoshtRain"));
+            float brightDay = Mathf.Clamp01(lumSun / 1.4f) * (1f - 0.88f * rain);        // дождь и тучи: лучи и солнечные пятна гаснут
             var toSrc = Vector3.Lerp(new Vector3(md.x, md.y, md.z), new Vector3(sd.x, sd.y, sd.z), sunUp).normalized;
             var hDir = new Vector3(toSrc.x, 0, toSrc.z);
             hDir = hDir.sqrMagnitude < 1e-4f ? Vector3.forward : hDir.normalized;
@@ -107,6 +108,7 @@ namespace Posht.Graphics
 
             // искусственный свет: нарастает с сумерек (comp — поправка на дневной множитель шейдера: _Lit 0 → цвет неба)
             float lamp = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.05f, 0.7f, night));
+            lamp = Mathf.Max(lamp, 0.55f * rain * sunUp);                     // в ливень днём в зале зажигают фонари
             float lf0 = LightFactor(hz, sc, 0f);
             if (lampGlow) Set(lampGlow, 0f, Mathf.Min((0.2f + 0.85f * lamp) / lf0, 10f), LampTint);
             if (pools) Set(pools, 0f, Mathf.Min(0.42f * lamp / lf0, 10f), LampTint);
