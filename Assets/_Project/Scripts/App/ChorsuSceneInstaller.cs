@@ -143,7 +143,7 @@ namespace Posht.App
 
             // Заказы (Ф9): старая зона доставки у Саид-аки больше не нужна — сдачу считает ChorsuOrders
             deliveryZone.enabled = false;
-            Traffic = StreetTraffic.Install(events);
+            Traffic = StreetTraffic.Install(events, 0, 0); // Матиз («Шаҳар») и Кобальт («Ипак») временно убраны (20.12); вернуть — Install(events)
             Orders = ChorsuOrders.Install(events, cart, initialCargo, cartController, Riding, npcDirector, hud);
             if (Orders) Haggle = OrderHaggle.Install(Orders);
             FirstMinuteTutorial.Install(events, hud, playerMotor.transform, Orders);
