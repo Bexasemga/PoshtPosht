@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Posht.Core;
 using Posht.Gameplay.World;
 using UnityEditor;
@@ -63,9 +64,88 @@ namespace Posht.EditorTools.Generators
 
         void BuildGround(Transform g)
         {
-            Box(g, "Ground_Asphalt", new Vector3(0, -0.25f, 0), new Vector3(AreaSize, 0.5f, AreaSize), _p.Ground);
+            var ground = Box(g, "Ground_Asphalt", new Vector3(0, -0.25f, 0), new Vector3(AreaSize, 0.5f, AreaSize), _p.Ground);
+            CutStairHoles(ground);
             // Площадь у купола — мощение, уровень земли
-            Cylinder(g, "Plaza_Dome", new Vector3(0, -0.24f, 0), DomeRadius + 12f, 0.25f, _p.Paving, collider: false); // верх +1 см
+            var plaza = Cylinder(g, "Plaza_Dome", new Vector3(0, -0.24f, 0), DomeRadius + 12f, 0.25f, _p.Paving, collider: false); // верх +1 см
+            HollowPlaza(plaza, 33f, DomeRadius + 12f);
+        }
+
+        // ---- спуски в подвал (20.12): два прямоугольных проёма в земле, те же числа в BlenderScripts/generate_hall.py
+        public const float StairHalfWidth = 1.5f, StairZ0 = 9.0f, StairZ1 = 14.2f;
+        public static readonly Rect[] StairHoles =
+        {
+            new Rect(-StairHalfWidth, StairZ0, 2 * StairHalfWidth, StairZ1 - StairZ0),
+            new Rect(-StairHalfWidth, -StairZ1, 2 * StairHalfWidth, StairZ1 - StairZ0),
+        };
+
+        /// <summary>Единичный куб земли (UV верха 0..1 по всей площади — тайлинг материала прежний) с прямоугольными дырами:
+        /// верх и низ сеткой клеток без дыр, стенки дыр, внешние борта. Коллайдер — MeshCollider по этому же мешу.</summary>
+        static void CutStairHoles(GameObject ground)
+        {
+            float k = AreaSize;                       // мир -> локальные координаты куба (масштаб k × 0.5 × k, центр y = -0.25)
+            var xs = new SortedSet<float> { -0.5f, 0.5f };
+            var zs = new SortedSet<float> { -0.5f, 0.5f };
+            foreach (var h in StairHoles) { xs.Add(h.xMin / k); xs.Add(h.xMax / k); zs.Add(h.yMin / k); zs.Add(h.yMax / k); }
+            var X = new List<float>(xs); var Z = new List<float>(zs);
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>();
+            void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 n)
+            {
+                if (Vector3.Dot(Vector3.Cross(b - a, c - a), n) < 0) { var tmp = b; b = d; d = tmp; }
+                int i0 = v.Count;
+                v.Add(a); v.Add(b); v.Add(c); v.Add(d);
+                foreach (var p in new[] { a, b, c, d }) uv.Add(new Vector2(p.x + 0.5f, p.z + 0.5f));
+                t.AddRange(new[] { i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3 });
+            }
+            bool InHole(float x, float z) { foreach (var h in StairHoles) if (x > h.xMin / k && x < h.xMax / k && z > h.yMin / k && z < h.yMax / k) return true; return false; }
+            for (int i = 0; i + 1 < X.Count; i++)
+                for (int j = 0; j + 1 < Z.Count; j++)
+                {
+                    if (InHole((X[i] + X[i + 1]) / 2, (Z[j] + Z[j + 1]) / 2)) continue;
+                    Quad(new Vector3(X[i], 0.5f, Z[j]), new Vector3(X[i], 0.5f, Z[j + 1]), new Vector3(X[i + 1], 0.5f, Z[j + 1]), new Vector3(X[i + 1], 0.5f, Z[j]), Vector3.up);
+                    Quad(new Vector3(X[i], -0.5f, Z[j]), new Vector3(X[i], -0.5f, Z[j + 1]), new Vector3(X[i + 1], -0.5f, Z[j + 1]), new Vector3(X[i + 1], -0.5f, Z[j]), Vector3.down);
+                }
+            foreach (var h in StairHoles)                                       // стенки проёма — нормалью в проём
+            {
+                float x0 = h.xMin / k, x1 = h.xMax / k, z0 = h.yMin / k, z1 = h.yMax / k;
+                Quad(new Vector3(x0, 0.5f, z0), new Vector3(x0, 0.5f, z1), new Vector3(x0, -0.5f, z1), new Vector3(x0, -0.5f, z0), Vector3.right);
+                Quad(new Vector3(x1, 0.5f, z0), new Vector3(x1, 0.5f, z1), new Vector3(x1, -0.5f, z1), new Vector3(x1, -0.5f, z0), Vector3.left);
+                Quad(new Vector3(x0, 0.5f, z0), new Vector3(x1, 0.5f, z0), new Vector3(x1, -0.5f, z0), new Vector3(x0, -0.5f, z0), Vector3.forward);
+                Quad(new Vector3(x0, 0.5f, z1), new Vector3(x1, 0.5f, z1), new Vector3(x1, -0.5f, z1), new Vector3(x0, -0.5f, z1), Vector3.back);
+            }
+            Quad(new Vector3(-0.5f, 0.5f, -0.5f), new Vector3(-0.5f, 0.5f, 0.5f), new Vector3(-0.5f, -0.5f, 0.5f), new Vector3(-0.5f, -0.5f, -0.5f), Vector3.left);
+            Quad(new Vector3(0.5f, 0.5f, -0.5f), new Vector3(0.5f, 0.5f, 0.5f), new Vector3(0.5f, -0.5f, 0.5f), new Vector3(0.5f, -0.5f, -0.5f), Vector3.right);
+            Quad(new Vector3(-0.5f, 0.5f, -0.5f), new Vector3(0.5f, 0.5f, -0.5f), new Vector3(0.5f, -0.5f, -0.5f), new Vector3(-0.5f, -0.5f, -0.5f), Vector3.back);
+            Quad(new Vector3(-0.5f, 0.5f, 0.5f), new Vector3(0.5f, 0.5f, 0.5f), new Vector3(0.5f, -0.5f, 0.5f), new Vector3(-0.5f, -0.5f, 0.5f), Vector3.forward);
+            var mesh = new Mesh { name = "Ground_Asphalt_Holes", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+            mesh.SetVertices(v); mesh.SetUVs(0, uv); mesh.SetTriangles(t, 0);
+            mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            ground.GetComponent<MeshFilter>().sharedMesh = mesh;
+            Object.DestroyImmediate(ground.GetComponent<Collider>());
+            ground.AddComponent<MeshCollider>().sharedMesh = mesh;
+        }
+
+        /// <summary>Площадь-мощение под залом заменена кольцом r inner..outer: иначе диск закрывает проёмы спусков (внутри r 33 пол — SM_ChorsuHall).</summary>
+        static void HollowPlaza(GameObject plaza, float inner, float outer)
+        {
+            const int n = 96;
+            float ri = inner / (outer * 2f), ro = 0.5f;           // радиусы локального цилиндра Unity: 0.5 = внешний радиус, верх на y = +1
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>();
+            for (int i = 0; i <= n; i++)
+            {
+                float a = 2 * Mathf.PI * i / n, s = Mathf.Sin(a), c = Mathf.Cos(a);
+                v.Add(new Vector3(s * ri, 1f, c * ri)); uv.Add(new Vector2(0.5f + s * ri, 0.5f + c * ri));
+                v.Add(new Vector3(s * ro, 1f, c * ro)); uv.Add(new Vector2(0.5f + s * ro, 0.5f + c * ro));
+            }
+            for (int i = 0; i < n; i++)
+            {
+                int a = i * 2;
+                t.AddRange(new[] { a, a + 1, a + 3, a, a + 3, a + 2 });      // по часовой сверху — нормаль вверх
+            }
+            var mesh = new Mesh { name = "Plaza_Dome_Ring" };
+            mesh.SetVertices(v); mesh.SetUVs(0, uv); mesh.SetTriangles(t, 0);
+            mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            plaza.GetComponent<MeshFilter>().sharedMesh = mesh;
         }
 
         void BuildDome(Transform g)

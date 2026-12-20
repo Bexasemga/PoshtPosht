@@ -72,6 +72,16 @@ namespace Posht.EditorTools.Generators
                 bargains++;
             }
 
+            // --- зал (20.12): за каждым девятым столом стоит продавец; лицом к проходу, над задней стенкой виден по пояс
+            var hallCounters = Find("SM_HallCounter_");
+            var hallModels = new[] { "FruitSeller", "SpiceSeller", "Restaurateur" };
+            for (int i = 4, k = 0; i < hallCounters.Count && k < 14; i += 9, k++)
+            {
+                var t = hallCounters[i];
+                Seller($"Seller_Hall_{k:00}", hallModels[k % 3], t, new Vector3(((k % 3) - 1) * 0.6f, 0, -1.55f), 0);
+                sellers++;
+            }
+
             // --- кафе: повар/продавец + посетители
             foreach (var cafe in Find("SM_Cafe_"))
             {

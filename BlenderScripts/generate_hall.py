@@ -22,8 +22,8 @@ HALL_R = G.GAL_R1 - 0.1        # внутренняя грань стены ба
 FLOOR_Y = 0.03                 # плитка чуть выше greybox-земли, коллайдера нет
 PLAT_R, PLAT_H = 8.0, 0.5      # как Center_Platform в ChorsuGreyboxBuilder
 RING_R = (14.0, 21.5, 29.0)    # радиусы колец прилавков (greybox)
-K_HALL = ["PaveLight", "Cream", "Concrete", "ConcreteDark", "Turquoise", "Porcelain", "Silver", "Metal", "Stone", "Gold", "WoodMid"]
-PAV, CRM, CON, CDK, TUR, POR, SIL, MET, STO, GLD, WDM = range(11)
+K_HALL = ["PaveLight", "Cream", "Concrete", "ConcreteDark", "Turquoise", "Porcelain", "Silver", "Metal", "Stone", "Gold", "WoodMid", "LedGlow"]
+PAV, CRM, CON, CDK, TUR, POR, SIL, MET, STO, GLD, WDM, LED = range(12)
 
 # Текстуры (этап 6, 18.12): плитка и мрамор зала, майолика на бирюзовых кантах, дерево лавок.
 _S = AR.Spec
@@ -54,7 +54,54 @@ def build_floor(col, lod=0):
     sec(m, 0, PLAT_R - 0.3, 0, 360, PLAT_H, PLAT_H + 0.015, CRM, CRM, step, ends=False, bottom=False)
     sec(m, PLAT_R - 0.7, PLAT_R - 0.3, 0, 360, PLAT_H + 0.015, PLAT_H + 0.03, TUR, TUR, step, ends=False, bottom=False)
     sec(m, 2.0, 2.4, 0, 360, PLAT_H + 0.015, PLAT_H + 0.03, GLD, GLD, step, ends=False, bottom=False)
+    cut_holes(m)
     return m
+
+
+# Спуски в подвал (20.12): два прямоугольных проёма в земле на крестовых проходах (север и юг), x ±1.5, z 9.0..14.2 по модулю.
+# Те же числа — в ChorsuGreyboxBuilder (дыра в Ground_Asphalt) и generate_basement.
+STAIR_X, STAIR_Z0, STAIR_Z1 = 1.5, 9.0, 14.2
+HOLES = ((-STAIR_X, STAIR_X, STAIR_Z0, STAIR_Z1), (-STAIR_X, STAIR_X, -STAIR_Z1, -STAIR_Z0))
+
+
+def cut_holes(m):
+    """Вырезать из пола прямоугольные проёмы: разрезать грани по границам проёма и удалить те, что внутри."""
+    import bmesh
+    from mathutils import Vector as V
+    bm = m.bm
+    for (x0, x1, z0, z1) in HOLES:
+        for co, no in (((x0, 0, 0), (1, 0, 0)), ((x1, 0, 0), (1, 0, 0)), ((0, 0, z0), (0, 0, 1)), ((0, 0, z1), (0, 0, 1))):
+            geom = list(bm.verts) + list(bm.edges) + list(bm.faces)
+            bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-5, plane_co=V(L.U(*co)), plane_no=V(L.U(*no)))
+        bm.faces.ensure_lookup_table()
+        kill = []
+        for f in bm.faces:
+            c = f.calc_center_median()
+            ux, uz = -c.x, -c.y                                # Blender (x, y, z) -> Unity (-x, z, -y)
+            if x0 + 1e-4 < ux < x1 - 1e-4 and z0 + 1e-4 < uz < z1 - 1e-4:
+                kill.append(f)
+        bmesh.ops.delete(bm, geom=kill, context="FACES")
+
+
+def stair_heads(m, lod=0):
+    """Ограждение спуска: мраморные бортики по длинным сторонам, поручень, фонарные стойки и вывеска у верхней ступени."""
+    for sgn in (1, -1):
+        zc = sgn * (STAIR_Z0 + STAIR_Z1) / 2
+        ln = STAIR_Z1 - STAIR_Z0
+        for sx in (-1, 1):
+            m.box((sx * (STAIR_X + 0.12), 0.5, zc), (0.24, 1.0, ln), STO)
+            m.box((sx * (STAIR_X + 0.12), 1.04, zc), (0.3, 0.07, ln + 0.1), CRM)
+            if lod == 0:
+                m.box((sx * (STAIR_X - 0.05), 0.5 + 0.55, zc), (0.05, 0.05, ln), MET)
+        zh = sgn * (STAIR_Z0 - 0.15)
+        for sx in (-1, 1):
+            m.cyl((sx * (STAIR_X + 0.12), 1.0, zh), 0.07, 1.5, 8 if lod == 0 else 5, MET)
+            m.cyl((sx * (STAIR_X + 0.12), 2.5, zh), 0.11, 0.2, 8 if lod == 0 else 5, GLD)
+            if lod == 0:
+                m.cyl((sx * (STAIR_X + 0.12), 2.45, zh), 0.1, 0.2, 8, LED)
+        m.box((0, 2.2, zh), (STAIR_X * 2 + 0.5, 0.5, 0.06), TUR)
+        m.box((0, 2.48, zh), (STAIR_X * 2 + 0.56, 0.05, 0.08), GLD)
+        m.box((0, 1.94, zh), (STAIR_X * 2 + 0.56, 0.05, 0.08), GLD)
 
 
 def build_pavilion(m, lod=0):
@@ -110,8 +157,10 @@ def build_hall_counter(col, w=3.0, lod=0, name=None):
     return AR.finish_textured(m, name or f"SM_HallCounter_W{int(w * 10)}_LOD{lod}", col, K_HALL, HALL_RULES, tex=lod == 0)
 
 
-K_GAL = ["WoodMid", "WoodLight", "WoodDark", "Burlap", "Cream", "Metal", "ClothWhite", "Turquoise", "~carve"]
+K_GAL = ["WoodMid", "WoodLight", "WoodDark", "Burlap", "Cream", "Metal", "ClothWhite", "Turquoise", "~carve",
+         "SpiceRed", "SpiceYellow", "Zira", "Pistachio", "Walnut", "Almond", "Raisin", "Kuraga", "ClothRed", "Leaf"]
 WM, WL, WD, BUR, CRMG, MTL, CLW, TQ, CARVE = range(9)
+GOODS = list(range(9, 17))                                   # специи, орехи, сухофрукты — горки в лотках
 GAL_RULES = {
     "WoodMid": _S("Wood", "PineRaw", (1.0, 0.5), long_u=True),
     "WoodLight": _S("Wood", "PineRaw", (1.0, 0.5), long_u=True),
@@ -136,6 +185,11 @@ def build_gallery_counter(col, w=2.2, lod=0, name=None):
         cx = -w / 2 + 0.05 + bw * (i + 0.5)
         m.box((cx, 0.98, -0.4), (bw - 0.06, 0.26, 0.6), WL)
         m.box((cx, 1.09, -0.4), (bw - 0.1, 0.06, 0.52), BUR)
+        if lod == 0:                                                              # горка товара в лотке: конус + хребет
+            g = GOODS[(i * 3 + int(w * 10)) % len(GOODS)]
+            m.cyl((cx, 1.12, -0.4), min(0.24, bw / 2 - 0.06), 0.2, 8, g, top_radius=0.07)
+            g2 = GOODS[(i * 3 + 5) % len(GOODS)]
+            m.cyl((cx - 0.1, 1.12, -0.25), 0.1, 0.1, 6, g2, top_radius=0.04)
     m.box((0, 1.0, -d - 0.03), (w, 2.0, 0.05), CARVE)                             # задняя стенка (резная)
     for i, yy in enumerate((1.25, 1.6, 1.95)):                                    # полки
         m.box((0, yy, -d + 0.1), (w - 0.1, 0.04, 0.24), WL)
@@ -148,6 +202,8 @@ def build_gallery_counter(col, w=2.2, lod=0, name=None):
         nf = int(w // 0.25)
         for j in range(nf):
             m.box((-w / 2 + 0.125 + j * 0.25, 2.2 - (j % 2) * 0.03, -d / 2 - 0.15), (0.24, 0.03, d + 0.55), CLW if j % 2 else TQ)
+        for j in range(int(w // 0.2)):                                           # связки перца, чеснока и трав под козырьком
+            m.cyl((-w / 2 + 0.2 + j * 0.2, 1.85, -0.1), 0.035, 0.32, 5, (17, 4, 17, 18)[j % 4], top_radius=0.02, cap=False)
     return AR.finish_textured(m, name or f"SM_GalleryCounter_W{int(w * 10)}_LOD{lod}", col, K_GAL, GAL_RULES,
                               tex=lod == 0, fallback={"~carve": "WoodDark"})
 
@@ -155,6 +211,7 @@ def build_gallery_counter(col, w=2.2, lod=0, name=None):
 def build_hall(col, lod=0):
     m = build_floor(col, lod)
     build_pavilion(m, lod)
+    stair_heads(m, lod)
     return AR.finish_textured(m, f"SM_ChorsuHall_LOD{lod}", col, K_HALL, HALL_RULES)
 
 

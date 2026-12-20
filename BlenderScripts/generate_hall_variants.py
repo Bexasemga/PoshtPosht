@@ -1,324 +1,527 @@
-"""15 типов столов зала Чорсу (2026-12-20): каждому товару — своя форма. Ширина 3.0 м, глубина 1.1 м, pivot — центр передней
-кромки на полу, лицо к +Z. Только LOD0 несёт детали; LOD1 — сплошной «ящик» (таблица столов в зале ~125 шт., детали дороги).
-Типы: MilkFridge, DairyChest, Butcher, Sausage, Poultry, Fish, Cheese, Churns, Eggs, Honey, NonRack, Freezer, Island, Kebab, Tubs.
-Старый «мясной с крюками» остаётся как тип Meat (generate_hall.build_hall_counter).
+"""16 типов торговых столов зала Чорсу с товаром (2026-12-20, переписано: прилавки больше не пустые).
+Ширина 3.0 м, глубина 1.1 м, pivot — центр передней кромки на полу, лицо к +Z. LOD0 несёт весь товар, LOD1 — основа и рама
+(дальние ряды). Типы: Meat, Butcher, Sausage, Poultry, Fish, MilkFridge, DairyChest, Cheese, Churns, Eggs, Honey, NonRack,
+Freezer, Island, Kebab, Tubs.
+Общая рама (стойки, балки, подвесные лампы, гирлянда флажков, вывеска цвета товара) нужна, чтобы каждый стол цеплял взгляд.
+Ключи палитры регистрируются на лету (key()), материалы создаёт finish_textured.
 """
 import math
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
 import generate_arch as AR  # noqa: E402
 import generate_chorsu as G  # noqa: E402
 import generate_hall as H  # noqa: E402
 
-K = H.K_HALL + ["GlassDark", "LedGlow", "LedBlue", "Terracotta", "WoodLight", "ClothRed", "Sand"]
-PAV, CRM, CON, CDK, TUR, POR, SIL, MET, STO, GLD, WDM, GL, LED, LEDB, TER, WLT, RED, SND = range(18)
 D = 1.1
+TOP = 0.89                                    # верх мраморной столешницы
+_K = []
 
 
-def base(m, w, h=0.84, top=True):
-    """Плиточное основание, бирюзовый пояс, мраморная столешница со стальным кантом."""
-    m.box((0, h / 2 - 0.02, -D / 2), (w, h - 0.04, D), POR)
-    m.box((0, h * 0.7, 0.006), (w - 0.1, 0.1, 0.012), TUR)
+def key(name):
+    if name not in _K:
+        _K.append(name)
+    return _K.index(name)
+
+
+class C:
+    """Обёртка над MB: короткие методы с ключами палитры по имени."""
+
+    def __init__(self, f=True):
+        self.m = G.MB()
+        self.f = f
+
+    def box(self, c, s, k, yaw=0.0):
+        self.m.box(c, s, key(k), yaw)
+
+    def cyl(self, c, r, h, segs, k, top=None, cap=True):
+        self.m.cyl(c, r, h, segs, key(k), top_radius=top, cap=cap)
+
+    def two(self, pts, k, out):
+        self.m.face(pts, key(k), out=out)
+        self.m.face(pts[::-1], key(k), out=(-out[0], -out[1], -out[2]))
+
+
+def base(c, w, h=0.84, top=True):
+    c.box((0, h / 2 - 0.02, -D / 2), (w, h - 0.04, D), "Porcelain")
+    c.box((0, h * 0.7, 0.006), (w - 0.1, 0.1, 0.012), "Turquoise")
     if top:
-        m.box((0, h + 0.02, -D / 2 + 0.03), (w + 0.12, 0.06, D + 0.16), STO)
-        m.box((0, h + 0.02, 0.1), (w + 0.12, 0.04, 0.025), SIL)
+        c.box((0, h + 0.02, -D / 2 + 0.03), (w + 0.12, 0.06, D + 0.16), "Stone")
+        c.box((0, h + 0.02, 0.1), (w + 0.12, 0.04, 0.025), "Silver")
 
 
-def glass(m, pts, out):
-    m.face(pts, GL, out=out)
-    m.face(pts[::-1], GL, out=(-out[0], -out[1], -out[2]))
+def backwall(c, w, hgt=1.9):
+    c.box((0, hgt / 2 + 0.05, -D - 0.04), (w, hgt, 0.07), "Porcelain")
+    c.box((0, 0.93, -D), (w, 0.04, 0.02), "Turquoise")
 
 
-def posts(m, w, hgt=2.35, z=-D):
+def frame(c, w, hgt, accent, bunting=True, lamps=2):
+    """Рама над столом: задние стойки, боковые балки, передняя перекладина, гирлянда флажков, подвесные лампы, вывеска."""
     for sx in (-w / 2, w / 2):
-        m.cyl((sx, 0, z), 0.04, hgt, 6, MET)
+        c.cyl((sx, 0, -D), 0.045, hgt, 6, "Metal")
+        c.box((sx, hgt - 0.03, -D / 2), (0.05, 0.05, D + 0.1), "Metal")
+    c.box((0, hgt - 0.03, -D), (w, 0.06, 0.06), "Metal")
+    c.box((0, hgt - 0.03, 0.06), (w, 0.05, 0.05), "Metal")
+    c.box((0, hgt - 0.2, -D + 0.04), (w * 0.62, 0.28, 0.04), accent)
+    c.box((0, hgt - 0.2, -D + 0.065), (w * 0.62 + 0.06, 0.03, 0.01), "Gold")
+    c.box((0, hgt - 0.34, -D + 0.065), (w * 0.62 + 0.06, 0.03, 0.01), "Gold")
+    if not c.f:
+        return
+    if bunting:
+        cols = ("ClothRed", "ClothYellow", "Turquoise", "ClothBlue", "ClothGreen", "AdrasPink")
+        n = int(w / 0.27)
+        for i in range(n):
+            x = -w / 2 + 0.2 + i * (w - 0.4) / (n - 1)
+            y = hgt - 0.06 - 0.12 * (1 - (2 * x / w) ** 2)
+            c.two([(x - 0.065, y, 0.06), (x + 0.065, y, 0.06), (x, y - 0.15, 0.06)], cols[i % len(cols)], (0, 0, 1))
+    for i in range(lamps):
+        x = (i - (lamps - 1) / 2) * w * 0.5
+        c.box((x, hgt - 0.28, -0.35), (0.012, 0.42, 0.012), "Metal")
+        c.cyl((x, hgt - 0.52, -0.35), 0.15, 0.1, 8, "Metal", top=0.04)
+        c.cyl((x, hgt - 0.56, -0.35), 0.06, 0.06, 6, "BulbAmber")
 
 
-def backwall(m, w, hgt=1.9):
-    m.box((0, hgt / 2 + 0.05, -D - 0.04), (w, hgt, 0.07), POR)
-    m.box((0, 0.9, -D - 0.0), (w, 0.04, 0.02), TUR)
-
-
-def sign(m, w, y=2.2, z=-D + 0.05):
-    """Вывеска-планка: бирюзовая с золотым кантом (под цену/название)."""
-    posts(m, w, y + 0.2, z=-D)                                                     # вывеска всегда на стойках, не висит в воздухе
-    m.box((0, y + 0.1, -D), (w, 0.05, 0.05), MET)
-    m.box((0, y, z), (w * 0.6, 0.22, 0.04), TUR)
-    m.box((0, y, z + 0.022), (w * 0.6 + 0.04, 0.025, 0.01), GLD)
-    m.box((0, y - 0.125, z + 0.022), (w * 0.6 + 0.04, 0.025, 0.01), GLD)
-
-
-def rail_hooks(m, w, y, z, step, hook=True, drop=0.3):
-    m.box((0, y, z), (w, 0.045, 0.045), MET)
+def hook_rail(c, w, y, z, step, drop=0.3):
+    c.box((0, y, z), (w - 0.1, 0.045, 0.045), "Metal")
     x = -w / 2 + 0.3
     while x < w / 2 - 0.2:
-        if hook:
-            m.box((x, y - drop / 2, z), (0.03, drop, 0.03), MET)
-            m.box((x, y - drop, z + 0.04), (0.03, 0.03, 0.1), MET)
+        c.box((x, y - drop / 2, z), (0.03, drop, 0.03), "Metal")
+        c.box((x, y - drop, z + 0.04), (0.03, 0.03, 0.1), "Metal")
         x += step
 
 
-def hang(m, w, y, z, step, length, rad, key, segs=5):
-    """Подвешенные штуки (колбасы, тушки): вертикальные цилиндры без крышек вдоль перекладины."""
-    x = -w / 2 + 0.25
-    while x < w / 2 - 0.2:
-        m.cyl((x, y - length, z), rad, length, segs, key, cap=False)
-        x += step
+# ------------------------------------------------------------------ товары
+def carcass(c, x, ytop, z, s=1.0):
+    """Подвешенная туша барана: торс, полоса жира, задние ноги."""
+    h = 0.75 * s
+    c.cyl((x, ytop - h, z), 0.1 * s, h, 6, "Pomegranate", top=0.14 * s, cap=False)
+    c.box((x, ytop - h * 0.55, z + 0.1 * s), (0.09 * s, h * 0.5, 0.02), "Cream")
+    for sx in (-1, 1):
+        c.box((x + sx * 0.05 * s, ytop - 0.1 * s, z), (0.035 * s, 0.2 * s, 0.035 * s), "RosePink")
+
+
+def cut(c, x, y, z, k="Bordo", yaw=0.0, s=(0.14, 0.05, 0.1)):
+    c.box((x, y + s[1] / 2, z), s, k, yaw)
+    c.box((x, y + s[1] + 0.006, z), (s[0] * 0.9, 0.012, s[2] * 0.7), "Cream", yaw)
+
+
+def tray(c, x, z, w, d, k="Silver"):
+    c.box((x, TOP + 0.02, z), (w, 0.04, d), k)
+
+
+def bottle(c, x, y, z, body="Cream", cap="Turquoise", s=1.0):
+    c.cyl((x, y, z), 0.036 * s, 0.2 * s, 5, body, top=0.022 * s)
+    c.cyl((x, y + 0.2 * s, z), 0.022 * s, 0.03 * s, 4, cap, top=0.02 * s)
+
+
+def cup(c, x, y, z, lid="ClothBlue"):
+    c.cyl((x, y, z), 0.045, 0.07, 6, "Cream", top=0.038)
+    c.cyl((x, y + 0.07, z), 0.046, 0.012, 6, lid)
+
+
+def wheel(c, x, y, z, r, h, k):
+    c.cyl((x, y, z), r, h, 9, k)
+    c.cyl((x, y + h * 0.9, z), r * 0.98, h * 0.12, 9, "Cream")
+
+
+def mound(c, x, y, z, r, h, k, segs=7):
+    c.cyl((x, y, z), r, h, segs, k, top=r * 0.35)
+
+
+def fish(c, x, y, z, yaw=0.0, k="Silver"):
+    c.box((x, y + 0.025, z), (0.34, 0.05, 0.1), k, yaw)
+    c.box((x, y + 0.052, z), (0.3, 0.012, 0.07), "SpruceBlue", yaw)
+    a = math.radians(yaw)
+    c.box((x + math.cos(a) * 0.2, y + 0.022, z - math.sin(a) * 0.2), (0.07, 0.03, 0.09), k, yaw + 20)
+
+
+def loaf(c, x, y, z):
+    c.cyl((x, y, z), 0.17, 0.045, 7, "NonCrust")
+    c.cyl((x, y + 0.045, z), 0.07, 0.008, 5, "NonCenter")
+
+
+def jar(c, x, y, z, k="Honey", lid="ClothRed"):
+    c.cyl((x, y, z), 0.07, 0.17, 6, k)
+    c.cyl((x, y + 0.17, z), 0.072, 0.025, 6, lid)
+
+
+def egg(c, x, y, z):
+    c.cyl((x, y, z), 0.026, 0.06, 5, "Cream", top=0.016)
 
 
 # ------------------------------------------------------------------ типы
-def milk_fridge(m, w, f):
-    base(m, w)
-    backwall(m, w, 1.5)
-    n = 3
-    cw = (w - 0.1) / n
-    for i in range(n):
-        cx = -w / 2 + 0.05 + cw * (i + 0.5)
-        m.box((cx, 1.5, -D + 0.3), (cw - 0.04, 1.2, 0.56), POR)                       # корпус холодильника на прилавке
-        glass(m, [(cx - cw / 2 + 0.08, 0.95, -D + 0.585), (cx + cw / 2 - 0.08, 0.95, -D + 0.585),
-                  (cx + cw / 2 - 0.08, 2.0, -D + 0.585), (cx - cw / 2 + 0.08, 2.0, -D + 0.585)], (0, 0, 1))
-        m.box((cx, 2.12, -D + 0.3), (cw - 0.04, 0.1, 0.58), TUR)
-        m.box((cx, 2.05, -D + 0.58), (cw * 0.7, 0.03, 0.02), LED)
-        if f:
-            for k in range(4):
-                m.box((cx, 1.05 + k * 0.26, -D + 0.3), (cw - 0.14, 0.018, 0.5), SIL)  # полки за стеклом
-    m.box((0, 0.96, -0.05), (w * 0.5, 0.2, 0.2), POR)                                # ценник-стойка спереди
+def meat(c, w):
+    base(c, w)
+    backwall(c, w, 1.2)
+    frame(c, w, 2.4, "ClothRed")
+    hook_rail(c, w, 2.1, -D + 0.2, 0.42)
+    if c.f:
+        for i in range(6):
+            carcass(c, -w / 2 + 0.3 + i * 0.5, 2.1, -D + 0.2, 0.95 + 0.08 * (i % 3))
+        for i in range(3):
+            tray(c, -w / 2 + 0.55 + i * 0.95, -0.55, 0.8, 0.6)
+            for j in range(3):
+                cut(c, -w / 2 + 0.3 + i * 0.95 + j * 0.25, TOP + 0.04, -0.45 - (j % 2) * 0.2,
+                    k=("Bordo", "Pomegranate", "RosePink")[(i + j) % 3])
+        c.cyl((w / 2 - 0.3, TOP, -0.7), 0.2, 0.25, 9, "WoodMid")
+        c.box((w / 2 - 0.3, TOP + 0.3, -0.7), (0.2, 0.12, 0.015), "Silver", 20)
+        c.box((0, TOP + 0.05, -0.12), (0.8, 0.1, 0.05), "Metal")
 
 
-def dairy_chest(m, w, f):
-    base(m, w)
-    backwall(m, w, 1.2)
-    cw = w - 0.5
-    m.box((0, 1.1, -0.55), (cw, 0.4, 0.78), POR)
-    glass(m, [(-cw / 2, 1.3, -0.2), (cw / 2, 1.3, -0.2), (cw / 2, 1.62, -0.78), (-cw / 2, 1.62, -0.78)], (0, 1, 0.6))
-    for sx in (-1, 1):
-        m.face([(sx * cw / 2, 1.3, -0.2), (sx * cw / 2, 1.3, -0.94), (sx * cw / 2, 1.62, -0.94), (sx * cw / 2, 1.62, -0.78),
-                (sx * cw / 2, 1.3, -0.2)][:4], SIL, out=(sx, 0, 0))
-    m.box((0, 1.31, -0.19), (cw, 0.04, 0.03), LEDB)
-    if f:
-        for k in range(8):                                                           # бутылки молока на полке сзади
-            m.cyl((-w / 2 + 0.3 + k * 0.33, 1.4, -D + 0.1), 0.045, 0.22, 6, CRM)
-            m.cyl((-w / 2 + 0.3 + k * 0.33, 1.62, -D + 0.1), 0.02, 0.05, 5, TUR)
-        m.box((0, 1.38, -D + 0.1), (w - 0.1, 0.03, 0.22), WLT)
-    posts(m, w, 1.9)
-    sign(m, w, 2.05)
+def butcher(c, w):
+    base(c, w)
+    backwall(c, w, 1.2)
+    frame(c, w, 2.4, "Bordo")
+    hook_rail(c, w, 2.15, -D + 0.2, 0.7, drop=0.4)
+    if not c.f:
+        return
+    for x in (-0.9, 0.0, 0.9):
+        c.cyl((x, 2.15 - 1.1, -D + 0.2), 0.17, 1.1, 7, "Pomegranate", top=0.22, cap=False)
+        c.box((x, 1.5, -D + 0.38), (0.12, 0.8, 0.02), "Cream")
+    for x in (-w / 4, w / 4):
+        c.cyl((x, TOP, -0.55), 0.3, 0.38, 10, "WoodMid")
+        c.cyl((x, TOP + 0.38, -0.55), 0.29, 0.015, 10, "WoodLight")
+    for j in range(5):
+        cut(c, -w / 4 - 0.12 + (j % 3) * 0.1, TOP + 0.4, -0.55 + (j // 3) * 0.12, k=("Bordo", "Pomegranate")[j % 2])
+    for j in range(4):
+        cut(c, w / 4 - 0.12 + (j % 2) * 0.12, TOP + 0.4 + (j // 2) * 0.06, -0.55, k=("RosePink", "Bordo")[j % 2])
+    c.box((0, 1.62, -D + 0.02), (w * 0.5, 0.4, 0.03), "WoodLight")
+    for j in range(6):
+        c.box((-0.55 + j * 0.22, 1.64, -D + 0.04), (0.035, 0.3, 0.01), "Silver")
+    for j in range(4):
+        c.box((-w / 2 + 0.2 + j * 0.2, 1.9, -0.28), (0.08, 0.16, 0.05), ("Bordo", "Pomegranate")[j % 2])
 
 
-def butcher(m, w, f):
-    base(m, w)
-    backwall(m, w, 1.1)
-    for x in (-w / 4, w / 4 - 0.1):
-        m.cyl((x, 0.9, -0.5), 0.3, 0.36, 12 if f else 6, WDM)                       # колоды
-    posts(m, w)
-    rail_hooks(m, w, 2.2, -D + 0.2, 0.55)
-    m.box((0, 1.6, -D - 0.02), (w * 0.6, 0.35, 0.04), WLT)                        # доска с ножами
-    if f:
-        for k in range(6):
-            m.box((-0.55 + k * 0.22, 1.62, -D + 0.005), (0.035, 0.28, 0.01), MET)
-    m.box((0, 2.38, -D), (w + 0.1, 0.07, 0.07), MET)
+def sausage(c, w):
+    base(c, w)
+    backwall(c, w, 1.6)
+    frame(c, w, 2.4, "Kazy")
+    if not c.f:
+        return
+    for y, z, ln, k in ((2.2, -D + 0.12, 0.42, "Kazy"), (1.9, -D + 0.3, 0.36, "Leather"), (2.2, -0.2, 0.3, "Kazy")):
+        c.box((0, y, z), (w - 0.1, 0.035, 0.035), "Metal")
+        x = -w / 2 + 0.25
+        while x < w / 2 - 0.15:
+            c.cyl((x, y - ln, z), 0.034, ln, 5, k, cap=False)
+            x += 0.15
+    tray(c, -0.7, -0.55, 0.9, 0.6, "WoodLight")
+    for j in range(9):
+        c.cyl((-1.0 + j * 0.065, TOP + 0.04, -0.55), 0.04, 0.02, 6, "Kazy" if j % 3 else "Cream", top=0.04)
+    for j in range(3):
+        c.cyl((0.5 + j * 0.3, TOP, -0.55), 0.11, 0.1, 7, "Rope")
+        for q in range(3):
+            c.cyl((0.5 + j * 0.3 - 0.05 + q * 0.05, TOP + 0.1, -0.55), 0.03, 0.12, 5, "Kazy")
 
 
-def sausage(m, w, f):
-    base(m, w)
-    backwall(m, w, 1.6)
-    posts(m, w)
-    for y, z in ((2.25, -D + 0.1), (1.95, -D + 0.3)):
-        m.box((0, y, z), (w, 0.04, 0.04), MET)
-        hang(m, w, y, z, 0.17, 0.42 if y > 2.1 else 0.36, 0.03, RED if y > 2.1 else TER, 5 if f else 4)
-    m.box((0, 0.93, -0.5), (0.9, 0.05, 0.4), WLT)                                   # деревянный лоток с казы
-    m.box((w * 0.25, 0.93, -0.55), (0.5, 0.05, 0.35), MET)
-    sign(m, w, 2.55)
+def poultry(c, w):
+    base(c, w)
+    backwall(c, w, 1.2)
+    frame(c, w, 2.35, "Orange")
+    hook_rail(c, w, 2.05, -D + 0.2, 0.45, drop=0.2)
+    if not c.f:
+        return
+    for i in range(6):
+        x = -w / 2 + 0.3 + i * 0.5
+        c.cyl((x, 2.05 - 0.55, -D + 0.2), 0.09, 0.4, 7, "Sand", top=0.1)
+        c.cyl((x, 2.05 - 0.2, -D + 0.2), 0.05, 0.15, 5, "Sand", top=0.04)
+        for sx in (-1, 1):
+            c.box((x + sx * 0.06, 2.05 - 0.62, -D + 0.2), (0.025, 0.12, 0.025), "Orange")
+    tray(c, 0, -0.5, w - 0.4, 0.75)
+    for i in range(6):
+        for j in range(2):
+            x, z = -w / 2 + 0.45 + i * 0.42, -0.32 - j * 0.34
+            c.cyl((x, TOP + 0.04, z), 0.1, 0.1, 7, "Sand", top=0.07)
+            c.box((x, TOP + 0.045, z + 0.1), (0.02, 0.02, 0.1), "Orange")
+    for i in range(2):
+        c.cyl((w / 2 - 0.35 - i * 0.4, TOP, -0.9), 0.14, 0.1, 8, "Rope")
+        for q in range(4):
+            egg(c, w / 2 - 0.4 - i * 0.4 + (q % 2) * 0.06, TOP + 0.1, -0.9 + (q // 2) * 0.06 - 0.03)
 
 
-def poultry(m, w, f):
-    base(m, w)
-    backwall(m, w, 1.3)
-    m.box((0, 0.93, -0.5), (w - 0.5, 0.06, 0.8), SIL)                              # лоток со льдом
-    m.box((0, 0.97, -0.5), (w - 0.6, 0.03, 0.7), POR)
-    glass(m, [(-w / 2 + 0.3, 0.98, -0.1), (w / 2 - 0.3, 0.98, -0.1), (w / 2 - 0.3, 1.35, -0.2), (-w / 2 + 0.3, 1.35, -0.2)], (0, 0.5, 1))
-    if f:
-        for k in range(6):
-            x = -w / 2 + 0.45 + k * 0.42
-            m.cyl((x, 1.0, -0.5), 0.12, 0.12, 7, SND, top_radius=0.08)               # тушки
-    posts(m, w)
-    rail_hooks(m, w, 2.1, -D + 0.15, 0.45, drop=0.28)
-    if f:
-        hang(m, w, 2.1, -D + 0.15, 0.45, 0.3, 0.07, SND, 6)
-    sign(m, w, 2.3)
-
-
-def fish(m, w, f):
-    base(m, w, 0.84, top=False)
+def fish_t(c, w):
+    base(c, w, top=False)
     cw = w - 0.2
-    m.face([(-cw / 2, 0.84, 0.0), (cw / 2, 0.84, 0.0), (cw / 2, 1.0, -D + 0.1), (-cw / 2, 1.0, -D + 0.1)], POR, out=(0, 1, 0.1))   # наклонный лоток
-    m.face([(-cw / 2, 0.84, 0.0), (-cw / 2, 1.0, -D + 0.1), (-cw / 2, 0.84, -D + 0.1)], SIL, out=(-1, 0, 0))
-    m.face([(cw / 2, 0.84, 0.0), (cw / 2, 1.0, -D + 0.1), (cw / 2, 0.84, -D + 0.1)], SIL, out=(1, 0, 0))
-    m.box((0, 0.86, 0.0), (w + 0.1, 0.05, 0.05), SIL)
-    if f:
+    c.m.face([(-cw / 2, 0.84, 0.0), (cw / 2, 0.84, 0.0), (cw / 2, 1.0, -D + 0.1), (-cw / 2, 1.0, -D + 0.1)], key("Porcelain"), out=(0, 1, 0.1))
+    for sx in (-1, 1):
+        c.m.face([(sx * cw / 2, 0.84, 0.0), (sx * cw / 2, 1.0, -D + 0.1), (sx * cw / 2, 0.84, -D + 0.1)], key("Silver"), out=(sx, 0, 0))
+    c.box((0, 0.86, 0.0), (w + 0.1, 0.05, 0.05), "Silver")
+    backwall(c, w, 1.4)
+    frame(c, w, 2.3, "MarketBlue")
+    if not c.f:
+        return
+    for r in range(3):
+        for k in range(7):
+            fish(c, -cw / 2 + 0.3 + k * 0.4, 0.92 + r * 0.045, -0.15 - r * 0.28 + 0.04 * (k % 2), yaw=(k * 23) % 50 - 25,
+                 k=("Silver", "Glint", "PigeonGrey")[(k + r) % 3])
+    for k in range(10):
+        c.box((-cw / 2 + 0.15 + k * 0.28, 0.93, -0.88 + (k % 3) * 0.05), (0.1, 0.04, 0.1), "Glint", k * 12)
+    for k in range(4):
+        c.cyl((w / 2 - 0.3 + (k % 2) * 0.1, 0.99, -0.85 + (k // 2) * 0.1), 0.045, 0.07, 6, "ClothYellow")
+
+
+def chiller(c, x0, x1, y0, y1, zf, zb, levels, fill):
+    """Открытая холодильная витрина: каркас, полки и товар fill(c, xa, xb, y, z, уровень)."""
+    w = x1 - x0
+    xc = (x0 + x1) / 2
+    c.box((xc, (y0 + y1) / 2, zb - 0.02), (w, y1 - y0, 0.03), "Silver")
+    for sx in (x0, x1):
+        c.box((sx, (y0 + y1) / 2, (zf + zb) / 2), (0.04, y1 - y0, zf - zb), "Silver")
+    c.box((xc, y1, (zf + zb) / 2), (w + 0.04, 0.04, zf - zb + 0.04), "Silver")
+    c.box((xc, y1 - 0.06, zf), (w * 0.9, 0.025, 0.02), "LedGlow")
+    c.box((xc, y0 + 0.03, zf), (w, 0.06, 0.03), "LedBlue")
+    for i in range(levels):
+        y = y0 + 0.08 + i * (y1 - y0 - 0.12) / levels
+        c.box((xc, y, (zf + zb) / 2), (w - 0.06, 0.02, zf - zb), "Silver")
+        if c.f:
+            fill(c, x0 + 0.08, x1 - 0.08, y + 0.01, (zf + zb) / 2, i)
+
+
+def milk_fill(c, xa, xb, y, z, lv):
+    n = int((xb - xa) / 0.1)
+    for i in range(n):
+        x = xa + 0.05 + i * 0.1
+        if lv % 4 == 0:
+            bottle(c, x, y, z, "Cream", ("Turquoise", "ClothBlue", "ClothGreen")[i % 3])
+        elif lv % 4 == 1:
+            cup(c, x, y, z, ("ClothBlue", "ClothRed", "ClothGreen", "ClothYellow")[i % 4])
+        elif lv % 4 == 2:
+            c.box((x, y + 0.03, z), (0.08, 0.06, 0.12), ("ClothYellow", "Cream")[i % 2])
+        else:
+            bottle(c, x, y, z, "Cream", ("ClothYellow", "ClothRed")[i % 2], 0.9)
+
+
+def milk_fridge(c, w):
+    base(c, w)
+    backwall(c, w, 1.5)
+    frame(c, w, 2.45, "ClothBlue")
+    cw = (w - 0.1) / 3
+    for i in range(3):
+        x0 = -w / 2 + 0.05 + cw * i + 0.03
+        chiller(c, x0, x0 + cw - 0.06, 0.93, 1.92, -0.2, -D + 0.1, 4, milk_fill)
+
+
+def dairy_chest(c, w):
+    base(c, w)
+    backwall(c, w, 1.2)
+    frame(c, w, 2.4, "Turquoise")
+    c.box((0, 1.05, -0.55), (w - 0.5, 0.35, 0.78), "Silver")
+    c.box((0, 1.1, -0.55), (w - 0.6, 0.3, 0.68), "Porcelain")
+    c.box((0, 1.22, -0.19), (w - 0.5, 0.03, 0.03), "LedBlue")
+    if not c.f:
+        return
+    for i in range(7):
+        x = -(w - 0.9) / 2 + i * (w - 0.9) / 6
         for r in range(3):
-            for k in range(6):
-                m.box((-cw / 2 + 0.3 + k * 0.45, 0.93 + r * 0.05, -0.2 - r * 0.28), (0.3, 0.03, 0.1), SIL if (k + r) % 2 else TUR, yaw=(k * 17) % 40 - 20)
-    m.box((0, 1.9, -D), (w, 0.08, 0.7), TUR)                                       # навес
-    m.box((0, 1.86, -D + 0.34), (w * 0.9, 0.03, 0.03), LEDB)
-    posts(m, w, 1.95)
-    backwall(m, w, 1.4)
+            cup(c, x, 1.25, -0.3 - r * 0.2, ("ClothBlue", "ClothRed", "ClothGreen", "ClothYellow")[(i + r) % 4])
+    c.box((0, 1.4, -D + 0.1), (w - 0.1, 0.03, 0.22), "WoodLight")
+    for i in range(6):
+        bottle(c, -w / 2 + 0.3 + i * 0.42, 1.43, -D + 0.12, "Cream", ("Turquoise", "ClothGreen", "ClothBlue")[i % 3])
+    for i in range(5):
+        c.box((-w / 2 + 0.3 + i * 0.55, 1.5, -D + 0.1), (0.14, 0.08, 0.1), ("ClothYellow", "Cream")[i % 2])
 
 
-def cheese(m, w, f):
-    base(m, w)
-    backwall(m, w, 1.2)
-    for t, (y, wd) in enumerate(((0.9, 2.4), (1.22, 1.9), (1.54, 1.4))):
-        m.box((0, y + 0.04, -D + 0.3 + 0.0), (wd, 0.05, 0.5), WLT)
-        if f:
-            nn = int(wd // 0.36)
-            for k in range(nn):
-                x = -wd / 2 + 0.2 + k * (wd - 0.4) / max(1, nn - 1)
-                m.cyl((x, y + 0.065, -D + 0.3), 0.16, 0.1 + 0.02 * (k % 2), 9, SND if (k + t) % 2 else CRM)
-    posts(m, w, 2.0)
-    sign(m, w, 2.15)
+def cheese(c, w):
+    base(c, w)
+    backwall(c, w, 1.2)
+    frame(c, w, 2.4, "Honey")
+    cols = ("Sand", "Kuraga", "Cream", "Honey", "Navvot")
+    for t, (y, wd) in enumerate(((0.9, 2.5), (1.25, 2.0), (1.6, 1.5))):
+        c.box((0, y + 0.04, -D + 0.32), (wd, 0.04, 0.5), "WoodLight")
+        if not c.f:
+            continue
+        nn = int(wd // 0.36)
+        for k in range(nn):
+            x = -wd / 2 + 0.2 + k * (wd - 0.4) / max(1, nn - 1)
+            wheel(c, x, y + 0.06, -D + 0.32, 0.15 + 0.02 * (k % 2), 0.09 + 0.02 * (k % 3), cols[(k + t) % 5])
+    if not c.f:
+        return
+    for k in range(3):
+        c.box((-0.8 + k * 0.3, TOP + 0.03, -0.35), (0.2, 0.06, 0.12), cols[k], k * 15)
+    for xx, zz, nq in ((0.9, -0.4, 5), (1.2, -0.75, 4)):
+        c.cyl((xx, TOP, zz), 0.16, 0.1, 9, "Rope")
+        for q in range(nq):
+            c.cyl((xx - 0.06 + (q % 3) * 0.06, TOP + 0.1, zz + (q // 3) * 0.06 - 0.03), 0.04, 0.05, 5, "Kurt")
 
 
-def churns(m, w, f):
-    base(m, w)
-    backwall(m, w, 1.0)
+def churns(c, w):
+    base(c, w)
+    backwall(c, w, 1.0)
+    frame(c, w, 2.4, "Cobalt")
+    c.box((0, 1.4, -D - 0.02), (w * 0.85, 0.7, 0.03), "ClothBlue")
+    hook_rail(c, w, 2.0, -D + 0.2, 0.5, drop=0.2)
+    if not c.f:
+        return
     for k in range(4):
         x = -w / 2 + 0.45 + k * 0.7
-        m.cyl((x, 0.9, -0.5), 0.17, 0.48, 10 if f else 6, SIL)
-        m.cyl((x, 1.38, -0.5), 0.1, 0.1, 8 if f else 5, SIL)
-        m.cyl((x, 1.48, -0.5), 0.12, 0.04, 8 if f else 5, MET)
-    posts(m, w, 2.0)
-    rail_hooks(m, w, 1.9, -D + 0.15, 0.5, drop=0.2)                                 # черпаки
-    m.box((0, 1.45, -D - 0.02), (w * 0.8, 0.5, 0.03), TUR)                           # цветная панель позади
+        c.cyl((x, TOP, -0.5), 0.17, 0.5, 9, "Silver")
+        c.cyl((x, TOP + 0.5, -0.5), 0.1, 0.1, 7, "Silver")
+        c.cyl((x, TOP + 0.6, -0.5), 0.12, 0.04, 7, "Metal")
+        c.box((x + 0.16, TOP + 0.35, -0.5), (0.05, 0.1, 0.05), "Metal")
+    for k in range(5):
+        jar(c, -1.2 + k * 0.28, TOP, -0.15, "Cream", "Gold" if k % 2 else "ClothBlue")
+    for k in range(5):
+        c.cyl((-w / 2 + 0.3 + k * 0.5, 1.6, -D + 0.24), 0.05, 0.06, 6, "Metal", top=0.07)
 
 
-def eggs(m, w, f):
-    base(m, w)
-    backwall(m, w, 1.3)
+def eggs(c, w):
+    base(c, w)
+    backwall(c, w, 1.3)
+    frame(c, w, 2.4, "ClothYellow")
     for t in range(3):
-        m.box((0, 0.93 + t * 0.14, -0.35 - t * 0.2), (w - 0.5 - t * 0.2, 0.05, 0.38), WLT)
-        if f:
-            for k in range(int((w - 0.7 - t * 0.2) // 0.34)):
-                m.box((-(w - 0.7) / 2 + 0.17 + k * 0.34, 0.99 + t * 0.14, -0.35 - t * 0.2), (0.3, 0.05, 0.32), CRM)
-                m.box((-(w - 0.7) / 2 + 0.17 + k * 0.34, 1.03 + t * 0.14, -0.35 - t * 0.2), (0.26, 0.03, 0.28), SND)
-    posts(m, w, 1.95)
-    sign(m, w, 2.1)
-    m.box((w / 2 - 0.3, 1.0, -0.2), (0.3, 0.08, 0.3), MET)                          # весы
-    m.box((w / 2 - 0.3, 1.2, -0.3), (0.05, 0.35, 0.05), MET)
+        c.box((0, TOP + 0.05 + t * 0.14, -0.4 - t * 0.2), (w - 0.5 - t * 0.2, 0.04, 0.4), "WoodLight")
+    c.box((w / 2 - 0.3, TOP + 0.05, -0.15), (0.3, 0.08, 0.3), "Metal")
+    c.box((w / 2 - 0.3, TOP + 0.3, -0.25), (0.05, 0.4, 0.05), "Metal")
+    if not c.f:
+        return
+    for t in range(3):
+        wd = w - 0.5 - t * 0.2
+        for i in range(int((wd - 0.1) // 0.33)):
+            x = -(wd - 0.1) / 2 + 0.165 + i * 0.33
+            c.box((x, TOP + 0.09 + t * 0.14, -0.4 - t * 0.2), (0.3, 0.05, 0.34), ("Cream", "Sand", "Cream")[(i + t) % 3])
+            for r in range(2):
+                for q in range(3):
+                    egg(c, x - 0.08 + q * 0.08, TOP + 0.115 + t * 0.14, -0.4 - t * 0.2 - 0.07 + r * 0.14)
 
 
-def honey(m, w, f):
-    base(m, w)
+def honey(c, w):
+    base(c, w)
+    frame(c, w, 2.4, "Honey")
+    c.box((0, 1.5, -D - 0.12), (w, 1.5, 0.04), "WoodDark")
     for t in range(4):
-        m.box((0, 1.15 + t * 0.38, -D - 0.05), (w, 0.04, 0.3), WLT)                 # настенные полки
-    m.box((0, 1.5, -D - 0.12), (w, 1.5, 0.04), WDM)
-    if f:
-        for t in range(4):
+        y = 1.15 + t * 0.35
+        c.box((0, y, -D - 0.05), (w, 0.04, 0.3), "WoodLight")
+        if c.f:
             for k in range(int((w - 0.3) // 0.27)):
-                x = -w / 2 + 0.25 + k * 0.27
-                m.cyl((x, 1.19 + t * 0.38, -D - 0.05), 0.075, 0.2, 5, GLD if (k + t) % 3 else SND)
-    m.cyl((-w / 4, 0.9, -0.45), 0.28, 0.3, 10 if f else 6, SND)                       # бочонок мёда
-    m.cyl((-w / 4, 1.2, -0.45), 0.29, 0.03, 10 if f else 6, WDM)
-    posts(m, w, 2.35)
-    sign(m, w, 2.5, -D)
-
-
-def nonrack(m, w, f):
-    base(m, w)
-    backwall(m, w, 1.0)
-    posts(m, w, 2.0)
-    for t in range(2):
-        m.box((0, 1.25 + t * 0.5, -0.55), (w - 0.3, 0.04, 0.7), WLT)
-    m.box((0, 1.5, -D + 0.02), (w - 0.3, 1.0, 0.03), WDM)
-    if f:
-        for t in range(2):
-            for k in range(5):
-                x = -w / 2 + 0.4 + k * 0.55
-                m.cyl((x, 1.27 + t * 0.5, -0.55), 0.18, 0.14, 6, SND)
+                jar(c, -w / 2 + 0.25 + k * 0.27, y + 0.02, -D - 0.05, ("Honey", "RaisinGold", "Honey", "Navvot")[(k + t) % 4],
+                    ("ClothRed", "Gold", "Metal")[(k + t) % 3])
+    c.cyl((-w / 4, TOP, -0.45), 0.28, 0.3, 10, "Honey")
+    c.cyl((-w / 4, TOP + 0.3, -0.45), 0.29, 0.03, 10, "WoodDark")
+    if not c.f:
+        return
     for k in range(4):
-        x = -w / 2 + 0.5 + k * 0.65
-        m.cyl((x, 0.9, -0.4), 0.17, 0.2, 6, SND)
-    sign(m, w, 2.2)
-    m.box((0, 2.0, -0.05), (w - 0.2, 0.3, 0.03), CRM)                               # полотняный козырёк
+        c.box((0.1 + k * 0.28, TOP + 0.15, -0.35), (0.04, 0.3, 0.24), "WoodLight")
+    for k in range(3):
+        jar(c, w / 2 - 0.9 + k * 0.28, TOP, -0.2, "Honey", "ClothRed")
+    for k in range(3):
+        c.cyl((w / 2 - 0.5, TOP + k * 0.07, -0.65), 0.12, 0.06, 8, ("Walnut", "Almond", "Pistachio")[k])
 
 
-def freezer(m, w, f):
-    m.box((0, 0.42, -D / 2), (w, 0.84, D), SIL)
-    m.box((0, 0.6, 0.006), (w - 0.1, 0.12, 0.012), LEDB)
-    m.box((0, 0.86, -D / 2), (w + 0.08, 0.06, D + 0.08), POR)
-    for sx in (-1, 1):
-        glass(m, [(sx * (w / 4) - w / 4 + 0.1, 0.89, 0.0), (sx * (w / 4) + w / 4 - 0.1, 0.89, 0.0),
-                  (sx * (w / 4) + w / 4 - 0.1, 0.89, -D + 0.1), (sx * (w / 4) - w / 4 + 0.1, 0.89, -D + 0.1)], (0, 1, 0))
-        if f:
-            m.box((sx * (w / 4), 0.9, -0.05), (0.3, 0.03, 0.03), MET)
-    m.box((0, 0.89, -D / 2), (0.06, 0.03, D), SIL)
-    backwall(m, w, 1.6)
-    posts(m, w, 2.0)
-    sign(m, w, 2.15)
-
-
-def island(m, w, f):
-    base(m, w)
-    m.box((0, 1.5, -D + 0.35), (w - 0.1, 1.3, 0.72), SIL)                            # высокий холодильный шкаф
-    glass(m, [(-w / 2 + 0.15, 0.95, -D + 0.72), (w / 2 - 0.15, 0.95, -D + 0.72), (w / 2 - 0.15, 2.1, -D + 0.72), (-w / 2 + 0.15, 2.1, -D + 0.72)], (0, 0, 1))
-    if f:
-        for k in range(4):
-            m.box((0, 1.05 + k * 0.28, -D + 0.45), (w - 0.3, 0.02, 0.5), SIL)
-            m.box((0, 1.12 + k * 0.28, -D + 0.5), (w - 0.5, 0.1, 0.35), CRM if k % 2 else SND)
-    m.box((0, 2.3, -D + 0.35), (w, 0.2, 0.74), TUR)
-    m.box((0, 2.42, -D + 0.35), (w + 0.04, 0.03, 0.76), GLD)
-    m.box((0, 2.1, -D + 0.72), (w - 0.3, 0.03, 0.02), LED)
-
-
-def kebab(m, w, f):
-    base(m, w, 0.84, top=False)
-    m.box((0, 0.88, -0.45), (w - 0.4, 0.3, 0.6), MET)                                # мангал
-    m.box((0, 1.04, -0.45), (w - 0.5, 0.03, 0.5), TER)                                # угли
-    if f:
-        for k in range(int((w - 0.7) // 0.2)):
-            m.box((-w / 2 + 0.4 + k * 0.2, 1.1, -0.45), (0.015, 0.015, 0.7), MET)      # шампуры
-            m.box((-w / 2 + 0.4 + k * 0.2, 1.105, -0.45), (0.05, 0.04, 0.35), RED if k % 2 else TER)
-    posts(m, w, 2.2)
-    m.face([(-w / 2, 1.9, -D - 0.05), (w / 2, 1.9, -D - 0.05), (w / 2 - 0.2, 1.65, -0.15), (-w / 2 + 0.2, 1.65, -0.15)], SIL, out=(0, 1, 1))
-    m.face([(-w / 2, 1.9, -D - 0.05), (w / 2, 1.9, -D - 0.05), (w / 2 - 0.2, 1.65, -0.15), (-w / 2 + 0.2, 1.65, -0.15)][::-1], SIL, out=(0, -1, -1))
-    m.cyl((0.4, 1.9, -D + 0.1), 0.12, 0.45, 8, MET)                                   # вытяжка
-    m.box((0, 0.7, 0.006), (w - 0.1, 0.1, 0.012), TER)
-
-
-def tubs(m, w, f):
-    base(m, w)
-    backwall(m, w, 1.2)
-    m.box((0, 1.02, -0.62), (w - 0.3, 0.2, 0.5), SIL)                               # ступенчатый ряд лотков
-    m.box((0, 1.14, -0.88), (w - 0.3, 0.2, 0.3), SIL)
-    if f:
+def nonrack(c, w):
+    base(c, w)
+    backwall(c, w, 1.0)
+    frame(c, w, 2.4, "NonCrust")
+    for t in range(2):
+        c.box((0, 1.25 + t * 0.5, -0.6), (w - 0.3, 0.04, 0.7), "WoodLight")
+    c.box((0, 1.5, -D + 0.02), (w - 0.3, 1.0, 0.03), "WoodDark")
+    if not c.f:
+        return
+    for t in range(2):
         for k in range(5):
-            x = -w / 2 + 0.35 + k * 0.6
-            m.box((x, 1.13, -0.62), (0.5, 0.04, 0.42), RED if k % 2 else TER)       # содержимое: субпродукты
-            m.box((x, 1.25, -0.88), (0.5, 0.04, 0.24), SND if k % 2 else RED)
-            m.box((x, 1.2, -0.38), (0.45, 0.06, 0.02), TUR)                          # ценник
-    posts(m, w, 2.0)
-    rail_hooks(m, w, 1.9, -D + 0.2, 0.6, drop=0.22)
-    sign(m, w, 2.2)
+            for s in range(2):
+                loaf(c, -w / 2 + 0.4 + k * 0.55, 1.27 + t * 0.5 + s * 0.055, -0.6)
+    for k in range(4):
+        for s in range(4):
+            loaf(c, -w / 2 + 0.5 + k * 0.65, TOP + s * 0.055, -0.35 + (s % 2) * 0.03)
+    c.cyl((w / 2 - 0.4, TOP, -0.75), 0.2, 0.12, 8, "Rope")
+    for k in range(3):
+        c.box((w / 2 - 0.45 + k * 0.1, TOP + 0.14, -0.75), (0.12, 0.06, 0.1), "SamsaCrust", k * 30)
 
 
-TYPES = {"MilkFridge": milk_fridge, "DairyChest": dairy_chest, "Butcher": butcher, "Sausage": sausage, "Poultry": poultry,
-         "Fish": fish, "Cheese": cheese, "Churns": churns, "Eggs": eggs, "Honey": honey, "NonRack": nonrack,
+def freezer(c, w):
+    c.box((0, 0.42, -D / 2), (w, 0.84, D), "Silver")
+    c.box((0, 0.6, 0.006), (w - 0.1, 0.12, 0.012), "LedBlue")
+    c.box((0, 0.86, -D / 2 - 0.02), (w + 0.08, 0.06, D + 0.08), "Porcelain")
+    for z in (-0.05, -D + 0.05):
+        c.box((0, 0.9, z), (w, 0.04, 0.05), "Silver")
+    for x in (-w / 2, 0, w / 2):
+        c.box((x, 0.9, -D / 2), (0.05, 0.04, D), "Silver")
+    c.box((w / 4, 0.93, -D / 2), (w / 2 - 0.1, 0.012, D - 0.12), "GlassDark")
+    backwall(c, w, 1.6)
+    frame(c, w, 2.35, "LedBlue")
+    if not c.f:
+        return
+    kinds = ("Cream", "ClothBlue", "RosePink", "ClothGreen", "ClothYellow", "ClothRed")
+    for i in range(4):
+        for j in range(3):
+            c.box((-w / 2 + 0.25 + i * 0.3, 0.97, -0.25 - j * 0.28), (0.24, 0.1 + 0.03 * ((i + j) % 2), 0.22), kinds[(i * 2 + j) % 6])
+    for i in range(3):
+        c.box((-w / 2 + 0.4 + i * 0.5, 1.6, -D + 0.02), (0.3, 0.3, 0.02), kinds[i * 2 % 6])
+
+
+def island(c, w):
+    base(c, w)
+    cols = ("ClothRed", "ClothBlue", "Cream", "ClothGreen", "ClothYellow", "Orange")
+
+    def fill(c_, xa, xb, y, z, lv):
+        for i in range(int((xb - xa - 0.1) // 0.16)):
+            c_.box((xa + 0.1 + i * 0.16, y + 0.06, z), (0.13, 0.12 + 0.04 * ((i + lv) % 3), 0.2), cols[(i + lv) % 6])
+    chiller(c, -w / 2 + 0.05, w / 2 - 0.05, 0.93, 2.1, -0.22, -D + 0.08, 4, fill)
+    c.box((0, 2.3, -D + 0.35), (w, 0.2, 0.74), "Turquoise")
+    c.box((0, 2.42, -D + 0.35), (w + 0.04, 0.03, 0.76), "Gold")
+    c.box((w / 4, TOP + 0.12, -0.1), (0.35, 0.24, 0.3), "Metal")
+    c.box((w / 4, TOP + 0.3, -0.05), (0.3, 0.12, 0.02), "LedBlue")
+    c.box((-w / 4, TOP + 0.04, -0.1), (0.4, 0.06, 0.25), "Metal")
+
+
+def kebab(c, w):
+    base(c, w, 0.84, top=False)
+    c.box((0, 0.88, -0.45), (w - 0.4, 0.3, 0.6), "CastIron")
+    c.box((0, 1.04, -0.45), (w - 0.5, 0.03, 0.5), "Orange")
+    c.box((0, 0.7, 0.006), (w - 0.1, 0.1, 0.012), "Terracotta")
+    frame(c, w, 2.3, "Terracotta", bunting=False)
+    pts = [(-w / 2, 1.9, -D - 0.05), (w / 2, 1.9, -D - 0.05), (w / 2 - 0.2, 1.65, -0.15), (-w / 2 + 0.2, 1.65, -0.15)]
+    c.two(pts, "Silver", (0, 1, 1))
+    c.cyl((0.4, 1.9, -D + 0.1), 0.12, 0.4, 8, "Metal")
+    if not c.f:
+        return
+    for k in range(int((w - 0.7) // 0.2)):
+        x = -w / 2 + 0.4 + k * 0.2
+        c.box((x, 1.1, -0.45), (0.014, 0.014, 0.8), "Silver")
+        for q in range(4):
+            c.box((x, 1.12, -0.7 + q * 0.14), (0.06, 0.05, 0.1), ("Pomegranate", "Bordo", "Cream", "Orange")[(k + q) % 4])
+    for k in range(5):
+        c.box((-w / 2 + 0.3 + k * 0.1, 1.0, -0.95), (0.014, 0.014, 0.4), "Silver")
+
+
+def tubs(c, w):
+    base(c, w)
+    backwall(c, w, 1.2)
+    frame(c, w, 2.4, "Pomegranate")
+    c.box((0, 1.02, -0.62), (w - 0.3, 0.2, 0.5), "Silver")
+    c.box((0, 1.14, -0.88), (w - 0.3, 0.2, 0.3), "Silver")
+    hook_rail(c, w, 1.95, -D + 0.2, 0.55, drop=0.25)
+    if not c.f:
+        return
+    kinds = ("Bordo", "Sand", "Pomegranate", "RosePink", "Bordo")
+    for k in range(5):
+        x = -w / 2 + 0.35 + k * 0.6
+        mound(c, x, 1.12, -0.62, 0.2, 0.09, kinds[k], 8)
+        mound(c, x, 1.24, -0.88, 0.17, 0.08, kinds[(k + 2) % 5], 8)
+        c.box((x, 1.2, -0.37), (0.45, 0.06, 0.02), "ChalkYellow")
+        c.box((-w / 2 + 0.3 + k * 0.55, 1.78, -D + 0.2), (0.1, 0.2, 0.06), ("Bordo", "Pomegranate")[k % 2])
+
+
+TYPES = {"Meat": meat, "Butcher": butcher, "Sausage": sausage, "Poultry": poultry, "Fish": fish_t, "MilkFridge": milk_fridge,
+         "DairyChest": dairy_chest, "Cheese": cheese, "Churns": churns, "Eggs": eggs, "Honey": honey, "NonRack": nonrack,
          "Freezer": freezer, "Island": island, "Kebab": kebab, "Tubs": tubs}
 
 
 def build_counter(col, kind, lod=0, w=3.0):
-    m = G.MB()
-    TYPES[kind](m, w, lod == 0)
-    return AR.finish_textured(m, f"SM_HallCounter_{kind}_LOD{lod}", col, K, H.HALL_RULES, tex=lod == 0)
+    del _K[:]
+    c = C(lod == 0)
+    TYPES[kind](c, w)
+    return AR.finish_textured(c.m, f"SM_HallCounter_{kind}_LOD{lod}", col, list(_K), H.HALL_RULES, tex=lod == 0)
 
 
 if __name__ == "__main__":
     import bpy
     import posht_lib as L
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    c = L.reset_collection("HV")
+    cl = L.reset_collection("HV")
     for k in TYPES:
-        o = build_counter(c, k, 0)
-        o.data.calc_loop_triangles()
-        print("TRIS_HV", k, len(o.data.loop_triangles))
+        for lod in (0, 1):
+            o = build_counter(cl, k, lod)
+            o.data.calc_loop_triangles()
+            print("TRIS_HV", k, lod, len(o.data.loop_triangles))

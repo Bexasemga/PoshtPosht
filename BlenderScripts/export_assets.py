@@ -17,6 +17,7 @@ import generate_chorsu as G  # noqa: E402
 import generate_hall as H  # noqa: E402
 import generate_interior2 as I2  # noqa: E402
 import generate_hall_variants as HV  # noqa: E402
+import generate_basement as BS  # noqa: E402
 import generate_market as M  # noqa: E402
 import generate_products as P  # noqa: E402
 import generate_stalls as S  # noqa: E402
@@ -186,9 +187,15 @@ def interior2():
     export([I2.build_service_gate(col, lod) for lod in range(2)], "Environment/SM_ChorsuServiceGate.fbx")
     col = fresh_col("Chorsu")
     export([I2.build_turret(col, lod) for lod in range(3)], "Environment/SM_ChorsuTurret.fbx")
-    for kind in HV.TYPES:                                       # 15 типов столов зала
+    for kind in HV.TYPES:                                       # 16 типов столов зала с товаром
         col = fresh_col("Chorsu")
         export([HV.build_counter(col, kind, lod) for lod in range(2)], f"Stalls/SM_HallCounter_{kind}_W30.fbx")
+
+
+def basement():
+    """20.12: подвал под залом (спуски, кольцевой коридор, кладовые) — один меш, коллайдер в Unity."""
+    col = fresh_col("Chorsu")
+    export([BS.build_basement(col, 0)], "Environment/SM_ChorsuBasement.fbx")
 
 
 def market():
@@ -234,7 +241,7 @@ def probe():
 
 
 if __name__ == "__main__":
-    steps = (palette_json, axis_test, bake_arch, bake_cloth, bake_wood, products, cart, stalls, characters, anims, transport, dome, chorsu, facades, hall, interior2, market, probe)
+    steps = (palette_json, axis_test, bake_arch, bake_cloth, bake_wood, products, cart, stalls, characters, anims, transport, dome, chorsu, facades, hall, interior2, basement, market, probe)
     only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []  # напр.: -- palette_json chorsu
     for step in steps:
         if not only or step.__name__ in only:

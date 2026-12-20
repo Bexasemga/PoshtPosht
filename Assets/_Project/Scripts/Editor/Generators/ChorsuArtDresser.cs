@@ -283,6 +283,7 @@ namespace Posht.EditorTools.Generators
             if (hall == null) return;
             GameObjectUtility.SetStaticEditorFlags(hall, (StaticEditorFlags)~0);
             DressServiceGatesAndTurrets(art, rep);
+            DressBasement(art, rep);
             var cols = new GameObject("Hall_PavilionColliders").transform;
             cols.SetParent(art, false);
             for (int i = 0; i < 8; i++)
@@ -293,6 +294,58 @@ namespace Posht.EditorTools.Generators
                 go.transform.localPosition = new Vector3(Mathf.Sin(a), 0.5f, Mathf.Cos(a)) * 6.6f + Vector3.up * 1.5f;
                 go.layer = ProjectLayers.Environment;
                 var c = go.AddComponent<CapsuleCollider>(); c.radius = 0.3f; c.height = 3.5f;
+            }
+        }
+
+        const string BasementModel = "Assets/_Project/Art/Models/Environment/SM_ChorsuBasement.fbx";
+
+        /// <summary>Подвал (20.12): меш на нулевой отметке, коллайдер по самому мешу, бордюры вокруг двух спусков (пол зала в проёме вырезан,
+        /// земля — тоже: см. ChorsuGreyboxBuilder.CutStairHoles) и тёплые лампы в кольцевом коридоре.</summary>
+        static void DressBasement(Transform art, Report rep)
+        {
+            var b = Place(BasementModel, art, Vector3.zero, 0, rep);
+            if (b == null) return;
+            GameObjectUtility.SetStaticEditorFlags(b, (StaticEditorFlags)~0);
+            foreach (var mf in b.GetComponentsInChildren<MeshFilter>())
+            {
+                if (mf.name.Contains("LOD1") || mf.name.Contains("LOD2")) continue;
+                mf.gameObject.layer = ProjectLayers.Environment;
+                var mc = mf.gameObject.GetComponent<MeshCollider>();
+                if (mc == null) mc = mf.gameObject.AddComponent<MeshCollider>();
+                mc.sharedMesh = mf.sharedMesh;
+            }
+            var kerbs = new GameObject("Stair_Kerbs").transform;
+            kerbs.SetParent(art, false);
+            foreach (float sgn in new[] { 1f, -1f })
+                foreach (float sx in new[] { -1f, 1f })
+                {
+                    var k = new GameObject("Kerb");
+                    k.transform.SetParent(kerbs, false);
+                    k.layer = ProjectLayers.Environment;
+                    float zc = sgn * (ChorsuGreyboxBuilder.StairZ0 + ChorsuGreyboxBuilder.StairZ1) / 2f;
+                    k.transform.localPosition = new Vector3(sx * (ChorsuGreyboxBuilder.StairHalfWidth + 0.12f), 0.5f, zc);
+                    k.AddComponent<BoxCollider>().size = new Vector3(0.24f, 1.0f, ChorsuGreyboxBuilder.StairZ1 - ChorsuGreyboxBuilder.StairZ0 + 0.2f);
+                }
+            var lights = new GameObject("Basement_Lights").transform;
+            lights.SetParent(art, false);
+            for (int i = 0; i < 12; i++)
+            {
+                float a = (15f + 30f * i) * Mathf.Deg2Rad;
+                var go = new GameObject($"BasementLamp_{i:00}");
+                go.transform.SetParent(lights, false);
+                go.transform.localPosition = new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * 17f + Vector3.up * -1.2f;
+                var l = go.AddComponent<Light>();
+                l.type = LightType.Point; l.range = 9f; l.intensity = 2.2f; l.shadows = LightShadows.None;
+                l.color = new Color(1f, 0.72f, 0.42f);
+            }
+            foreach (float z in new[] { 11f, -11f })                                   // свет на лестницах
+            {
+                var go = new GameObject("StairLamp");
+                go.transform.SetParent(lights, false);
+                go.transform.localPosition = new Vector3(0, -0.6f, z);
+                var l = go.AddComponent<Light>();
+                l.type = LightType.Point; l.range = 8f; l.intensity = 2.0f; l.shadows = LightShadows.None;
+                l.color = new Color(1f, 0.78f, 0.5f);
             }
         }
 
@@ -339,7 +392,7 @@ namespace Posht.EditorTools.Generators
                 // 2026-12-18: «голые» торговые столы зала (плитка, мрамор, крюки); оснащение рядов — позже
                 var kinds = HallCounterTypes[ring];
                 string kind = kinds[rng.Next(kinds.Length)];
-                string model = kind == "Meat" ? HallCounterModel : $"{Stalls}/SM_HallCounter_{kind}_W30.fbx";
+                string model = $"{Stalls}/SM_HallCounter_{kind}_W30.fbx";
                 var go = Place(model, parent, front, t.eulerAngles.y + 180f, rep);
                 if (go == null) continue;
                 AddFrontCollider(go, 3.0f);

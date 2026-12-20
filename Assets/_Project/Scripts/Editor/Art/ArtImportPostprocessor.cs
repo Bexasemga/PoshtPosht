@@ -107,6 +107,7 @@ namespace Posht.EditorTools.Art
                 : assetPath.Contains("/Facades/") ? new[] { 0.05f, 0.012f }
                 : assetPath.Contains("/Trees/") ? new[] { 0.2f, 0.06f, 0.008f }
                 : assetPath.Contains("/Stalls/SM_Stall_") ? new[] { 0.3f, 0.1f, 0.012f }
+                : assetPath.Contains("/Stalls/SM_HallCounter_") || assetPath.Contains("/Stalls/SM_GalleryCounter_") ? new[] { 0.1f, 0.012f }
                 : assetPath.Contains("/Stalls/SM_Prop_") ? new[] { 0.15f, 0.02f }
                 : assetPath.Contains("/Environment/Props/") ? new[] { 0.12f, 0.02f, 0.006f }
                 : assetPath.Contains("/Environment/") ? new[] { 0.15f, 0f }
