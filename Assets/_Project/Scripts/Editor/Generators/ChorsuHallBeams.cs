@@ -101,6 +101,7 @@ namespace Posht.EditorTools.Generators
             BuildContactShadows(parent, shader);
             BuildWetFloor(parent);
             BuildLampGlow(parent, shader);
+            BuildOculus(parent, shader);
         }
 
         /// <summary>Свечение в каждом окне: мягкий яркий диск лицом к залу (ореол вокруг источника лучей).</summary>
@@ -264,6 +265,53 @@ namespace Posht.EditorTools.Generators
                 }
             }
             Emit(parent, "Hall_LampGlow", "M_HallLampGlow", mat, v, uv, col, tri);
+        }
+
+        /// <summary>
+        /// Круглое окно-фонарь в вершине купола (на фото Чорсу): яркий диск под фонарём и столб из почти отвесных лучей вниз, на центральную колонну.
+        /// Фонарь купола — LANTERN_Y0 27.5, радиус 5 (generate_chorsu).
+        /// </summary>
+        static void BuildOculus(Transform parent, Shader shader)
+        {
+            var mat = SoftMat("M_HallOculus", shader, BlendMode.One, BlendMode.One, 0.3f);
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var col = new List<Color>(); var tri = new List<int>();
+            var white = new Color(1f, 0.96f, 0.86f, 1f);
+            Patch(v, uv, col, tri, new Vector3(0, 27.38f, 0), Vector3.right, Vector3.forward, 5.6f, 5.6f, white);
+            Patch(v, uv, col, tri, new Vector3(0, 27.36f, 0), Vector3.right, Vector3.forward, 3.4f, 3.4f, new Color(1f, 1f, 0.95f, 0.8f));
+            var rnd = new System.Random(909);
+            float R() => (float)rnd.NextDouble();
+            const int rows = 6, rays = 26;
+            float[] prof = { 1f, 0.9f, 0.7f, 0.45f, 0.2f, 0f };
+            for (int q = 0; q < rays; q++)
+            {
+                float ang = R() * Mathf.PI * 2f, rad = Mathf.Sqrt(R()) * 3.9f;
+                var start = new Vector3(Mathf.Sin(ang) * rad, 27.3f, Mathf.Cos(ang) * rad);
+                var dir = new Vector3((R() - 0.5f) * 0.1f, -1f, (R() - 0.5f) * 0.1f).normalized;
+                float len = Mathf.Lerp(18f, 27f, R());
+                float w0 = Mathf.Lerp(0.15f, 0.35f, R()), w1 = Mathf.Lerp(0.5f, 1.2f, R());
+                float peak = Mathf.Lerp(0.06f, 0.25f, R() * R());
+                for (int plane = 0; plane < 2; plane++)
+                {
+                    var across = plane == 0 ? Vector3.right : Vector3.forward;
+                    int i0 = v.Count;
+                    for (int r = 0; r < rows; r++)
+                    {
+                        float t = r / (float)(rows - 1);
+                        var c = start + dir * (len * t);
+                        float half = Mathf.Lerp(w0, w1, t);
+                        v.Add(c - across * half); v.Add(c); v.Add(c + across * half);
+                        uv.Add(new Vector2(0, t)); uv.Add(new Vector2(0.5f, t)); uv.Add(new Vector2(1, t));
+                        col.Add(new Color(1f, 0.95f, 0.82f, 0f)); col.Add(new Color(1f, 0.95f, 0.82f, peak * prof[r])); col.Add(new Color(1f, 0.95f, 0.82f, 0f));
+                    }
+                    for (int r = 0; r < rows - 1; r++)
+                        for (int c2 = 0; c2 < 2; c2++)
+                        {
+                            int b0 = i0 + r * 3 + c2;
+                            tri.AddRange(new[] { b0, b0 + 3, b0 + 1, b0 + 1, b0 + 3, b0 + 4 });
+                        }
+                }
+            }
+            Emit(parent, "Hall_Oculus", "M_HallOculus", mat, v, uv, col, tri);
         }
 
         const string SoftTexPath = Dir + "/T_Soft.png";
