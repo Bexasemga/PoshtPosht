@@ -100,6 +100,7 @@ namespace Posht.EditorTools.Generators
             BuildFloorLight(parent, shader);
             BuildContactShadows(parent, shader);
             BuildWetFloor(parent);
+            BuildLampGlow(parent, shader);
         }
 
         /// <summary>Свечение в каждом окне: мягкий яркий диск лицом к залу (ореол вокруг источника лучей).</summary>
@@ -242,6 +243,27 @@ namespace Posht.EditorTools.Generators
                 }
             }
             Debug.Log($"[HallBeams] луж в зале {n}");
+        }
+
+        /// <summary>Тёплые ореолы вокруг подвесных ламп над столами: три пересекающиеся мягкие плоскости на лампу (3 лампы на стол).</summary>
+        static void BuildLampGlow(Transform parent, Shader shader)
+        {
+            var mat = SoftMat("M_HallLampGlow", shader, BlendMode.One, BlendMode.One, 0f);
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var col = new List<Color>(); var tri = new List<int>();
+            var warm = new Color(1f, 0.78f, 0.5f, 0.28f);
+            foreach (var (pos, yaw, kind) in ChorsuArtDresser.HallSpots)
+            {
+                var q = Quaternion.Euler(0, yaw, 0);
+                for (int i = -1; i <= 1; i++)
+                {
+                    var c = pos + q * new Vector3(i * 0.85f, 2.3f, 0.1f);
+                    float h = 0.75f;
+                    Patch(v, uv, col, tri, c, Vector3.right, Vector3.up, h, h, warm);
+                    Patch(v, uv, col, tri, c, Vector3.forward, Vector3.up, h, h, warm);
+                    Patch(v, uv, col, tri, c, Vector3.right, Vector3.forward, h, h, warm * 0.8f);
+                }
+            }
+            Emit(parent, "Hall_LampGlow", "M_HallLampGlow", mat, v, uv, col, tri);
         }
 
         const string SoftTexPath = Dir + "/T_Soft.png";

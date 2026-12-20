@@ -48,6 +48,8 @@ namespace Posht.EditorTools.Tools
             ("33_gallery_goods", new Vector3(0f, 6.0f, -20f), new Vector3(0f, 5.2f, -33f)),
             ("34_gallery_kinds", new Vector3(-6f, 5.9f, 24f), new Vector3(-12f, 5.4f, 33.5f)),
             ("35_hall_people", new Vector3(4f, 1.7f, -9f), new Vector3(4f, 1.4f, -20f)),
+            ("40_basement_people", new Vector3(2.9f, -2.0f, 16.2f), new Vector3(14.7f, -2.5f, 8.5f)),
+            ("41_hall_lamps", new Vector3(-4f, 1.7f, -8f), new Vector3(-4f, 2.4f, -20f)),
             ("39_hall_floor_light", new Vector3(-6f, 2.6f, -14f), new Vector3(6f, 0.3f, 4f)),
             ("38_hall_haze_side", new Vector3(-15f, 1.7f, -3f), new Vector3(8f, 7f, 6f)),
             ("37_hall_beams", new Vector3(0f, 1.7f, -4f), new Vector3(8f, 11f, 12f)),

@@ -157,6 +157,7 @@ namespace Posht.EditorTools.Generators
             hallWalkers += Walker("Porter_Hall_E", new[] { new Vector3(10f, 0, 0.3f), new Vector3(31f, 0, 0.3f) }, 1.0f, true) ? 1 : 0;
             hallWalkers += Walker("Porter_Hall_W", new[] { new Vector3(-10f, 0, -0.3f), new Vector3(-31f, 0, -0.3f) }, 1.05f, true) ? 1 : 0;
             porters += hallWalkers;
+            BuildBasementLife(ref porters);
             BuildHallLife(sellerT, sellerK);
             Debug.Log($"[AmbientLife] зал: столов {hallCounters.Count}, продавцов {hallSellers} (торг {hallBargains}), галерея: {galCounters.Count} лавок, людей {galPeople}, компаний {hallChats}, ходячих {hallWalkers}");
 
@@ -388,6 +389,47 @@ namespace Posht.EditorTools.Generators
         }
 
         /// <summary>Ходячий по маршруту (дуга прохода): без NavMesh, как грузчик; в руках сумка или ящик. Маршрут проверяется капсулой — занятые участки отбрасываются целиком.</summary>
+        /// <summary>
+        /// Подвал (22.12): у каждой из 6 кладовых — продавец в коридоре перед аркой; две пары болтают между арками; по кольцу (r 16.4)
+        /// ходят грузчики с ящиками и покупатели. Углы арок — как ALCOVES в generate_basement.py.
+        /// </summary>
+        static void BuildBasementLife(ref int porters)
+        {
+            const float FloorY = -3.4f;
+            float[] alc = { 36f, 72f, 108f, 252f, 288f, 324f };
+            string[] models = { "Restaurateur", "FruitSeller", "FruitSeller", "SpiceSeller", "FruitSeller", "SpiceSeller" };
+            Vector3 Pol(float deg, float r, float u = 0f) { float t = deg * Mathf.Deg2Rad; return new Vector3(r * Mathf.Sin(t) + u * Mathf.Cos(t), FloorY, r * Mathf.Cos(t) - u * Mathf.Sin(t)); }
+            int people = 0;
+            for (int i = 0; i < alc.Length; i++)
+            {
+                if (!SellerPrefabs.TryGetValue(models[i], out var pf))
+                    SellerPrefabs[models[i]] = pf = ChorsuGameplayRigBuilder.BuildSellerPrefab(models[i], _ac);
+                if (!pf) continue;
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(pf, _root);
+                go.name = $"Seller_Basement_{i}";
+                go.transform.SetPositionAndRotation(Ground(Pol(alc[i], 17.75f, 0.4f)), Quaternion.Euler(0, alc[i] + 180f, 0));   // лицом к проходу
+                people++;
+            }
+            foreach (float a in new[] { 90f, 270f })                                          // болтающие пары между арками
+            {
+                var c = Pol(a, 16.7f);
+                var tang = new Vector3(Mathf.Cos(a * Mathf.Deg2Rad), 0, -Mathf.Sin(a * Mathf.Deg2Rad));
+                GroupWorld($"Chat_Basement_{a:0}", MarketScene.Kind.Chat, (c - tang * 0.45f, Quaternion.LookRotation(tang).eulerAngles.y), (c + tang * 0.45f, Quaternion.LookRotation(-tang).eulerAngles.y));
+                people += 2;
+            }
+            int walkers = 0;
+            (float from, float to, bool crate)[] arcs = { (196f, 244f, true), (296f, 350f, true), (12f, 62f, true), (116f, 166f, false), (200f, 246f, false), (300f, 346f, false) };
+            for (int k = 0; k < arcs.Length; k++)
+            {
+                var pts = new List<Vector3>();
+                float r = arcs[k].crate ? 16.2f : 17.1f;
+                for (float a = arcs[k].from; a <= arcs[k].to; a += 6f) pts.Add(Pol(a, r));
+                if (Walker($"Walker_Basement_{k}", pts.ToArray(), arcs[k].crate ? 0.95f : 0.75f, arcs[k].crate)) walkers++;
+            }
+            porters += walkers;
+            Debug.Log($"[AmbientLife] подвал: людей {people}, ходячих {walkers}");
+        }
+
         static bool Walker(string name, Vector3[] route, float speed, bool crate)
         {
             for (int i = 0; i < route.Length; i++) route[i] = Ground(route[i]);
@@ -422,6 +464,12 @@ namespace Posht.EditorTools.Generators
 
         static Vector3 Ground(Vector3 p)
         {
+            if (p.y < -1f)   // подвал (пол на −3.4): ищем пол под потолком кольцевого коридора
+            {
+                if (Physics.Raycast(p + Vector3.up * 1.2f, Vector3.down, out var bh, 3f, 1 << ProjectLayers.Environment, QueryTriggerInteraction.Ignore))
+                    p.y = bh.point.y;
+                return p;
+            }
             if (p.y > 2f)   // галерея второго этажа: ищем пол вблизи заданной высоты, а не на нулевой отметке
             {
                 if (Physics.Raycast(p + Vector3.up * 1.5f, Vector3.down, out var gh, 3.5f, 1 << ProjectLayers.Environment, QueryTriggerInteraction.Ignore))
