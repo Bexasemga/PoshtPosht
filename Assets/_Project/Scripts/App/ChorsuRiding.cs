@@ -28,8 +28,6 @@ namespace Posht.App
         /// </summary>
         public static readonly Vector3 VanPos = new(-62f, 0.05f, 38f);
         public const float VanYaw = 90f;
-        /// <summary>Микровэн «Карвон» временно убран из игры (20.12): на улицах только «Шаҳар»/«Ипак» (Матиз/Кобальт) из StreetTraffic. true — вернуть (модель и лавка на месте).</summary>
-        public const bool VanEnabled = false;
         /// <summary>Сколько свободной дороги нужно перед машиной на старте, м.</summary>
         public const float VanFreePath = 45f;
         /// <summary>Где в итоге встал микровэн и сколько свободного пути перед ним (для smoke-отчёта).</summary>
@@ -157,7 +155,7 @@ namespace Posht.App
 
             r.Donkey = DonkeyFactory.Spawn(assets.DonkeyModel, DonkeyPos, DonkeyYaw, r._rideCam, r._ui, go.transform);
             r._ride.AddVehicle(r.Donkey);
-            if (VanEnabled && assets.MinivanModel)
+            if (assets.MinivanModel)
             {
                 r.Van = CarFactory.Spawn(assets.MinivanModel, assets.CarGlass, VanPos, VanYaw, r._rideCam, r._ui, assets.MinivanRig);
                 r.Van.transform.SetParent(go.transform, true);
