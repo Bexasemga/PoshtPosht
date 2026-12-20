@@ -172,6 +172,23 @@ def burlap(n, seed=171):
     return Tex(np.clip(col, 0, 1), thread * 0.8, 0.06, bump=6.0, hp=1 / 64)
 
 
+def travertine(n, seed=161, worn=False):
+    """Травертин 60×60 см: тёплый бежевый, тон у каждой плиты свой, тонкий шов, горизонтальные поры и полосы, лёгкая полировка.
+    worn=True — протоптанная полоса: темнее, больше царапин и потёртостей. Тайл 1.2 м (2×2 плиты)."""
+    base, grout = ("#C9B58E", "#8E7F68") if worn else ("#D9C9A6", "#9B8E78")
+    col, h, sm = _tiles(n, 2, 0.011, seed, base, 0.07, grout, 0.52 if not worn else 0.4, 0.12, speck=0.0, wear=0.10 if worn else 0.05, bevel=0.03)
+    band = fbm(n, 2, 26, seed + 9)                                      # полосы травертина вдоль плиты
+    col = col * (0.96 + 0.08 * band)[..., None]
+    pore = sstep(0.8, 0.92, vnoise(n, 14, 120, seed + 7)) * sstep(0.25, 0.65, fbm(n, 3, 3, seed + 8))
+    col = col * (1 - 0.22 * pore)[..., None]                            # поры — тёмные горизонтальные чёрточки
+    if worn:
+        scuff = sstep(0.62, 0.8, fbm(n, 9, 9, seed + 11)) * (0.5 + 0.5 * vnoise(n, 90, 90, seed + 12))
+        col = col * (1 - 0.12 * scuff)[..., None]
+        sm = sm * (1 - 0.25 * scuff)
+    return Tex(np.clip(col, 0, 1), h - 0.04 * pore, sm, bump=2.5, hp=1 / 96)
+
+
 def arch_slices(n):
     """Слои Arch в порядке GROUPS['Arch']."""
-    return [wall_tile(n), floor_tile(n), floor_tile_dark(n), marble(n), majolica(n), ganch(n), carved_wood(n), burlap(n)]
+    return [wall_tile(n), floor_tile(n), floor_tile_dark(n), marble(n), majolica(n), ganch(n), carved_wood(n), burlap(n),
+            travertine(n), travertine(n, seed=171, worn=True)]

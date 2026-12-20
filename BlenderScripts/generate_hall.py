@@ -22,8 +22,8 @@ HALL_R = G.GAL_R1 - 0.1        # внутренняя грань стены ба
 FLOOR_Y = 0.03                 # плитка чуть выше greybox-земли, коллайдера нет
 PLAT_R, PLAT_H = 8.0, 0.5      # как Center_Platform в ChorsuGreyboxBuilder
 RING_R = (14.0, 21.5, 29.0)    # радиусы колец прилавков (greybox)
-K_HALL = ["PaveLight", "Cream", "Concrete", "ConcreteDark", "Turquoise", "Porcelain", "Silver", "Metal", "Stone", "Gold", "WoodMid", "LedGlow"]
-PAV, CRM, CON, CDK, TUR, POR, SIL, MET, STO, GLD, WDM, LED = range(12)
+K_HALL = ["PaveLight", "Cream", "Concrete", "ConcreteDark", "Turquoise", "Porcelain", "Silver", "Metal", "Stone", "Gold", "WoodMid", "LedGlow", "Travertine", "TravertineWorn"]
+PAV, CRM, CON, CDK, TUR, POR, SIL, MET, STO, GLD, WDM, LED, TRV, TRW = range(14)
 
 # Текстуры (этап 6, 18.12): плитка и мрамор зала, майолика на бирюзовых кантах, дерево лавок.
 _S = AR.Spec
@@ -34,6 +34,8 @@ HALL_RULES = {                                                  # jitter=False: 
     "Turquoise": _S("Arch", "Majolica", (0.5, 0.5), jitter=False),           # канты 10 см = изразцы 10 см
     "Porcelain": _S("Arch", "WallTile", (1.2, 1.2), jitter=False),           # белая плитка 15 см на столах и стенках
     "Stone": _S("Arch", "Marble", (2.0, 2.0), jitter=False),                 # мраморная столешница
+    "Travertine": _S("Arch", "Travertine", (1.2, 1.2), jitter=False),        # крестовые проходы: плиты 60 см
+    "TravertineWorn": _S("Arch", "TravertineWorn", (1.2, 1.2), jitter=False),
 }                                                                            # колода (WoodMid) осталась палитрой: иначе +1 подмеш на стол
 
 
@@ -48,8 +50,16 @@ def build_floor(col, lod=0):
         sec(m, r - 1.6, r + 2.0, 0, 360, y, y + 0.012, CDK, CDK, step, ends=False, bottom=False)
         sec(m, r - 1.6, r - 1.5, 0, 360, y + 0.012, y + 0.02, TUR, TUR, step, ends=False, bottom=False)
         sec(m, r + 1.9, r + 2.0, 0, 360, y + 0.012, y + 0.02, TUR, TUR, step, ends=False, bottom=False)
-    for a in (0, 90, 180, 270):                           # крестовые проходы от порталов — светлая полоса с каймой
-        sec(m, r_in + 3, r_out, a - 3.2, a + 3.2, y + 0.012, y + 0.025, CRM, CRM, 2.0, ends=False, bottom=False)
+    for a in (0, 90, 180, 270):                           # крестовые проходы от порталов (22.12: плиты травертина, кайма, протоптанная середина)
+        r0, r1 = r_in + 3, r_out
+        sec(m, r0, r1, a - 3.2, a + 3.2, y + 0.012, y + 0.025, TRV, TRV, 2.0, ends=False, bottom=False)
+        mid, ln = (r0 + r1) / 2, r1 - r0
+        m.box(tuple(G._dirp(mid, a, y + 0.0262)), (1.15, 0.0024, ln), TRW, yaw=a)           # протоптанная полоса посередине
+        for sgn in (-1, 1):                                                                   # кайма: тёмный камень + изразцовая вставка по краям клина
+            ang = a + sgn * 3.2
+            m.box(tuple(G._dirp(mid, ang, y + 0.0295)), (0.06, 0.009, ln), CDK, yaw=ang)
+            inner = ang - sgn * 0.45
+            m.box(tuple(G._dirp(mid, inner, y + 0.0275)), (0.09, 0.005, ln), TUR, yaw=inner)
     # платформа: плитка сверху, бирюзовая кайма и стальной бортик
     sec(m, 0, PLAT_R - 0.3, 0, 360, PLAT_H, PLAT_H + 0.015, CRM, CRM, step, ends=False, bottom=False)
     sec(m, PLAT_R - 0.7, PLAT_R - 0.3, 0, 360, PLAT_H + 0.015, PLAT_H + 0.03, TUR, TUR, step, ends=False, bottom=False)

@@ -321,8 +321,8 @@ namespace Posht.EditorTools.Generators
             // масляное пятно: темнее в центре, кольцо по краю, лёгкий радужный отлив
             float t = r / 0.36f;
             float n = Fbm(u, v, 16, 3, 5);
-            var c = Color.Lerp(new Color(0.08f, 0.075f, 0.07f), new Color(0.2f, 0.18f, 0.15f), t * 0.8f + n * 0.25f);
-            if (t > 0.85f) c *= 0.75f;
+            var c = Color.Lerp(new Color(0.30f, 0.24f, 0.18f), new Color(0.46f, 0.39f, 0.31f), t * 0.8f + n * 0.25f);   // 22.12: влажное бурое пятно вместо чёрной кляксы
+            if (t > 0.85f) c *= 0.85f;
             c += new Color(0.02f, 0.0f, 0.03f) * Mathf.Sin(t * 18f);
             c.a = 1f;
             return c;

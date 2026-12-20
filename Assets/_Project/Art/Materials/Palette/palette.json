@@ -4,7 +4,7 @@
   "cell": 8,
   "cols": 16,
   "width": 128,
-  "height": 64
+  "height": 128
  },
  "colors": [
   {
@@ -452,6 +452,20 @@
    "key": "PaveDark",
    "hex": "#957A60",
    "roughness": 0.9,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Travertine",
+   "hex": "#D5C39F",
+   "roughness": 0.5,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "TravertineWorn",
+   "hex": "#C3AE88",
+   "roughness": 0.5,
    "metallic": 0.0,
    "emission": 0.0
   },

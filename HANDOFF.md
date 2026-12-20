@@ -143,3 +143,4 @@
 - Кадры по времени суток: `SceneCapture.NightCapture` (env `POSHT_NIGHTTAG`, `POSHT_NIGHTMINUTES`), кадры `Screenshots/night_{before,after,morning,evening}_*`. После запуска откатывать `M_PAL_WindowFar/Lit.mat` (`git checkout`) — NightLights меняет их в редакторе.
 - Не проверено в реальной игре: производительность 18 ламп и 100+ MPB-вызовов (обновление раз в 0.08 с), ночь с дождём.
 - 22.12: вывеска-лента над спусками убрана (generate_hall.stair_heads). Восточные фонари: 6 моделей Lantern_* (generate_props, группа lamps) + ChorsuHallLanterns (павильон: люстры и подвесы; галерея: 40 подвесов под плитой; бортики спусков; порталы; бра в подвале; ~80 шт., 24 ночных света + 6 постоянных). HallLighting.lanternLights включает их ночью.
+- 22.12: крестовые проходы зала — травертин 60 см (слои Arch Travertine/TravertineWorn, bake_arch), кайма из тёмного камня и майолики, протоптанная середина; пятна грязи теперь бурые (Grime.cs).

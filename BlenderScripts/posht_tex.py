@@ -48,7 +48,8 @@ GROUPS = {
               "PileWatermelon", "PileKuraga", "PileRaisin", "PileWalnut", "PileAlmond", "PileDate", "PileKurt",
               "SpiceRed", "SpiceYellow", "Zira", "PileGrapesDark"],
     # здания и интерьер (этап 6, 18.12): плитка зала, мрамор, майолика, ганч, резное дерево, мешковина (слой 1024, ≤16 слоёв)
-    "Arch": ["WallTile", "FloorTile", "FloorTileDark", "Marble", "Majolica", "Ganch", "CarvedWood", "Burlap"],
+    "Arch": ["WallTile", "FloorTile", "FloorTileDark", "Marble", "Majolica", "Ganch", "CarvedWood", "Burlap",
+             "Travertine", "TravertineWorn"],   # 22.12: плиты крестовых проходов зала (слои 8, 9)
 }
 # Размер слоя по группе. Строка PNG = слоёв × размер; импорт Unity ограничен 16384 px -> у Goods слой 512 (до 32 слоёв).
 GROUP_SLICE = {"Goods": 512}
