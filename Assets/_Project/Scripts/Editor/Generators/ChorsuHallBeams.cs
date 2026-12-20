@@ -99,6 +99,7 @@ namespace Posht.EditorTools.Generators
             BuildGlow(parent, shader);
             BuildFloorLight(parent, shader);
             BuildContactShadows(parent, shader);
+            BuildWetFloor(parent);
         }
 
         /// <summary>Свечение в каждом окне: мягкий яркий диск лицом к залу (ореол вокруг источника лучей).</summary>
@@ -205,6 +206,42 @@ namespace Posht.EditorTools.Generators
                 Patch(v, uv, col, tri, c, right, fwd, 2.0f, 1.25f, new Color(0.05f, 0.04f, 0.03f, 0.5f));
             }
             Emit(parent, "Hall_ContactShadows", "M_HallContactShadows", mat, v, uv, col, tri);
+        }
+
+        /// <summary>
+        /// Мокрый пол у мясных, рыбных и птичных столов: настоящие лужи (Posht/Puddle — отражения купола, ламп и людей на High/Ultra),
+        /// по 2–3 перед каждым влажным столом. Диск и материал общие с уличными лужами атмосферы.
+        /// </summary>
+        static void BuildWetFloor(Transform parent)
+        {
+            var disc = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/_Project/Art/Generated/M_PuddleDisc.asset");
+            var mat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/Atmos/M_Puddle.mat")
+                      ?? AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Generated/M_Puddle.mat");
+            if (!disc || !mat) { Debug.LogWarning("[HallBeams] нет диска или материала лужи — мокрого пола не будет (сначала должна отработать атмосфера)"); return; }
+            var holder = new GameObject("Hall_Puddles").transform;
+            holder.SetParent(parent, false);
+            var rnd = new System.Random(77);
+            float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
+            int n = 0;
+            foreach (var (pos, yaw, kind) in ChorsuArtDresser.HallSpots)
+            {
+                if (kind != "Meat" && kind != "Butcher" && kind != "Fish" && kind != "Poultry" && kind != "Freezer") continue;
+                var q = Quaternion.Euler(0, yaw, 0);
+                int count = kind == "Fish" ? 3 : 2;
+                for (int i = 0; i < count; i++)
+                {
+                    var p = pos + q * new Vector3(R(-1.3f, 1.3f), 0, R(0.55f, 1.4f));
+                    var go = new GameObject("HallPuddle_" + n++, typeof(MeshFilter), typeof(MeshRenderer));
+                    go.transform.SetParent(holder, false);
+                    go.transform.SetPositionAndRotation(new Vector3(p.x, 0.068f, p.z), Quaternion.Euler(0, R(0f, 180f), 0));
+                    float r = R(0.35f, 0.8f);
+                    go.transform.localScale = new Vector3(r * 2f * R(1.1f, 1.8f), 1f, r * 2f);
+                    go.GetComponent<MeshFilter>().sharedMesh = disc;
+                    var mr = go.GetComponent<MeshRenderer>();
+                    mr.sharedMaterial = mat; mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = false;
+                }
+            }
+            Debug.Log($"[HallBeams] луж в зале {n}");
         }
 
         const string SoftTexPath = Dir + "/T_Soft.png";
