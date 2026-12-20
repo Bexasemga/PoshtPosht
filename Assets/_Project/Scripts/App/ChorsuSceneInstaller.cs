@@ -148,6 +148,7 @@ namespace Posht.App
             if (Orders) Haggle = OrderHaggle.Install(Orders);
             FirstMinuteTutorial.Install(events, hud, playerMotor.transform, Orders);
             Life = BazaarLife.Install(events, hud, mainCamera, npcDirector, playerMotor.transform, cartController, Orders);
+            HallLife.Install(events, hud, mainCamera, playerMotor.transform);
             Crowd = CrowdLines.Install(events, hud);
             Smash = MelonSmash.Install(events, hud);
             foreach (var item in initialCargo) if (item && item.itemId == "melon") item.smashSpeed = 4.5f;

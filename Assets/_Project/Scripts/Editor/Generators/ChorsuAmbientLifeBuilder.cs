@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Posht.App;
 using Posht.Core;
 using Posht.EditorTools.Art;
 using Posht.Gameplay.NPC;
@@ -76,6 +77,8 @@ namespace Posht.EditorTools.Generators
             // --- зал (21.12): продавец за КАЖДЫМ столом, у каждого третьего — покупатель торгуется перед столом
             var hallCounters = Find("SM_HallCounter_");
             int hallSellers = 0, hallBargains = 0;
+            var sellerT = new List<Transform>();
+            var sellerK = new List<string>();
             for (int i = 0; i < hallCounters.Count && hallSellers < 70; i++)
             {
                 var t = hallCounters[i];
@@ -90,6 +93,13 @@ namespace Posht.EditorTools.Generators
                     hallBargains++;
                 }
                 else Seller($"Seller_Hall_{i:00}", model, t, new Vector3(x, 0, -1.55f), 0);
+                var made = _root.childCount > 0 ? _root.GetChild(_root.childCount - 1) : null;      // только что созданная группа
+                if (made && made.childCount > 0 && made.GetComponent<MarketScene>()) made = made.GetChild(0);   // у торга продавец — первый
+                if (made)
+                {
+                    int a = kn.IndexOf("SM_HallCounter_") + 15, b = kn.IndexOf("_W", a);
+                    sellerT.Add(made); sellerK.Add(b > a ? kn.Substring(a, b - a) : kn.Substring(a));
+                }
                 hallSellers++;
             }
             sellers += hallSellers; bargains += hallBargains;
@@ -147,6 +157,7 @@ namespace Posht.EditorTools.Generators
             hallWalkers += Walker("Porter_Hall_E", new[] { new Vector3(10f, 0, 0.3f), new Vector3(31f, 0, 0.3f) }, 1.0f, true) ? 1 : 0;
             hallWalkers += Walker("Porter_Hall_W", new[] { new Vector3(-10f, 0, -0.3f), new Vector3(-31f, 0, -0.3f) }, 1.05f, true) ? 1 : 0;
             porters += hallWalkers;
+            BuildHallLife(sellerT, sellerK);
             Debug.Log($"[AmbientLife] зал: столов {hallCounters.Count}, продавцов {hallSellers} (торг {hallBargains}), галерея: {galCounters.Count} лавок, людей {galPeople}, компаний {hallChats}, ходячих {hallWalkers}");
 
             // --- кафе: повар/продавец + посетители
@@ -334,6 +345,46 @@ namespace Posht.EditorTools.Generators
             load.GetComponent<MeshRenderer>().sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(PaletteMaterials.PathFor("WoodLight"));
             go.AddComponent<PorterWalker>().Configure(new[] { a, b }, speed);
             return true;
+        }
+
+        /// <summary>Жизнь зала: корень Hall_Life (вне Ambient_Life, не выключается дальностью) со ссылками на ходячих, точки звука и потерявшегося туриста; лучи света.</summary>
+        static void BuildHallLife(List<Transform> sellerT, List<string> sellerK)
+        {
+            var holder = new GameObject("Hall_Life").transform;
+            var life = holder.gameObject.AddComponent<HallLife>();
+            var walkers = _root.GetComponentsInChildren<PorterWalker>(true);
+            var shop = walkers.Where(w => w.name.StartsWith("Shopper_Hall")).ToArray();
+            var port = walkers.Where(w => w.name.StartsWith("Porter_Hall")).ToArray();
+            Transform Spot(string nm, Vector3 pos)
+            {
+                var g = new GameObject(nm).transform;
+                g.SetParent(holder, false);
+                g.position = pos;
+                return g;
+            }
+            var chops = new List<Transform>();
+            var sizzles = new List<Transform>();
+            foreach (var (pos, yaw, kind) in ChorsuArtDresser.HallSpots)
+            {
+                var fwd = Quaternion.Euler(0, yaw, 0) * Vector3.forward;
+                var at = pos - fwd * 0.5f + Vector3.up * 1.0f;           // над столешницей, чуть за ней
+                if (kind == "Meat" || kind == "Butcher" || kind == "Poultry" || kind == "Sausage") chops.Add(Spot("Chop_" + chops.Count, at));
+                else if (kind == "Kebab") sizzles.Add(Spot("Sizzle_" + sizzles.Count, at));
+            }
+            var lost = new List<Transform>();
+            float[] angs = { 58f, 148f, 238f, 328f };
+            for (int i = 0; i < angs.Length; i++)
+            {
+                float a = angs[i] * Mathf.Deg2Rad;
+                var sp = Spot("LostSpot_" + i, Ground(new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * 17.75f));
+                sp.rotation = Quaternion.Euler(0, angs[i] + 90f, 0);
+                lost.Add(sp);
+            }
+            var tourist = Actor("Tourist", holder, lost[0].position, 0);
+            if (tourist) tourist.name = "LostTourist";
+            life.Setup(shop, port, chops.ToArray(), sizzles.ToArray(), lost.ToArray(), tourist, sellerT.ToArray(), sellerK.ToArray());
+            ChorsuHallBeams.Build(holder);
+            Debug.Log($"[HallLife] ходячих {shop.Length}+{port.Length}, звук: рубка {chops.Count}, шипение {sizzles.Count}, зазывал {sellerT.Count}, точек для туриста {lost.Count}");
         }
 
         /// <summary>Ходячий по маршруту (дуга прохода): без NavMesh, как грузчик; в руках сумка или ящик. Маршрут проверяется капсулой — занятые участки отбрасываются целиком.</summary>

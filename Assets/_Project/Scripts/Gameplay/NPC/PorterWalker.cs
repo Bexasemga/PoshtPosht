@@ -27,6 +27,8 @@ namespace Posht.Gameplay.NPC
 
         public bool Carrying => _carrying;
         public float CurrentSpeed { get; private set; }
+        /// <summary>Множитель скорости (события зала: воришка убегает, грузчики спешат).</summary>
+        public float SpeedScale { get; set; } = 1f;
 
         public void Configure(Vector3[] points, float walkSpeed = 1.15f)
         {
@@ -72,7 +74,7 @@ namespace Posht.Gameplay.NPC
                     var want = Quaternion.LookRotation(to / dist);
                     rot = Quaternion.RotateTowards(rot, want, turnSpeed * dt);
                     float align = Mathf.Clamp01(Vector3.Dot(rot * Vector3.forward, to / dist));
-                    v = speed * align * align;
+                    v = speed * SpeedScale * align * align;
                     pos += rot * Vector3.forward * Mathf.Min(v * dt, dist);
                 }
             }

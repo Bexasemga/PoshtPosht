@@ -47,6 +47,7 @@ namespace Posht.EditorTools.Tools
             ("33_gallery_goods", new Vector3(0f, 6.0f, -20f), new Vector3(0f, 5.2f, -33f)),
             ("34_gallery_kinds", new Vector3(-6f, 5.9f, 24f), new Vector3(-12f, 5.4f, 33.5f)),
             ("35_hall_people", new Vector3(4f, 1.7f, -9f), new Vector3(4f, 1.4f, -20f)),
+            ("37_hall_beams", new Vector3(0f, 1.7f, -4f), new Vector3(8f, 11f, 12f)),
             ("36_hall_floor_low", new Vector3(-3f, 0.9f, 12f), new Vector3(-8f, 0.1f, 20f)),
             ("32_hall_wide", new Vector3(0f, 3.5f, 6f), new Vector3(14f, 1.5f, 20f)),
             ("21_road_east",       new Vector3(131, 1.7f, -20), new Vector3(136, 0, -8)),
@@ -80,6 +81,8 @@ namespace Posht.EditorTools.Tools
         {
             var scene = EditorSceneManager.OpenScene(ChorsuSceneGenerator.ChorsuScenePath, OpenSceneMode.Single);
             Directory.CreateDirectory(OutDir);
+            foreach (var lg0 in Object.FindObjectsByType<LODGroup>(FindObjectsInactive.Exclude))
+                if (lg0.name.StartsWith("SM_HallCounter_")) { Debug.Log($"[SceneCapture] LOD {lg0.name}: fadeMode={lg0.fadeMode}, lods={lg0.lodCount}, width={lg0.GetLODs()[0].fadeTransitionWidth}"); break; }
             var go = new GameObject("CaptureCam");
             var cam = go.AddComponent<Camera>();
             cam.farClipPlane = 800;
