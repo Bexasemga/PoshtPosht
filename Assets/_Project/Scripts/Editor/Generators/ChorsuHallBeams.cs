@@ -22,39 +22,50 @@ namespace Posht.EditorTools.Generators
             if (!shader) { Debug.LogWarning("[HallBeams] нет шейдера Posht/SoftParticle — лучей не будет"); return; }
             System.IO.Directory.CreateDirectory(Dir);
 
+            // 16 световых окон купола (generate_chorsu.windows: phi 50°, смещение 11.25°, шаг 22.5°); из каждого — пучок тонких лучей, как на фото:
+            // у окна ярко, книзу луч расширяется и гаснет, длина и яркость у каждого свои, бока мягкие
             var v = new List<Vector3>(); var uv = new List<Vector2>(); var col = new List<Color>(); var tri = new List<int>();
-            float[] alpha = { 0f, 0.3f, 0.24f, 0f };                       // верх, 1/3, 2/3, низ
-            const int rows = 4;
-            for (int k = 0; k < 8; k++)
+            var rnd = new System.Random(2112);
+            float R() => (float)rnd.NextDouble();
+            const int rows = 5, rays = 9;
+            float[] prof = { 1f, 0.85f, 0.55f, 0.25f, 0f };               // яркость по длине: от окна к полу
+            for (int k = 0; k < 16; k++)
             {
-                float a = (22.5f + 45f * k + (k % 2 == 0 ? 6f : -6f)) * Mathf.Deg2Rad;
-                var radial = new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a));
-                var tangent = new Vector3(Mathf.Cos(a), 0, -Mathf.Sin(a));
-                var top = radial * 18f + Vector3.up * 22f;
-                var bottom = radial * (9f + (k % 3) * 2.5f) + Vector3.up * 0.3f;
-                for (int plane = 0; plane < 2; plane++)
+                float th = (11.25f + 22.5f * k) * Mathf.Deg2Rad;
+                var radial = new Vector3(Mathf.Sin(th), 0, Mathf.Cos(th));
+                var tangent = new Vector3(Mathf.Cos(th), 0, -Mathf.Sin(th));
+                var origin = radial * 23.2f + Vector3.up * 24.0f;
+                for (int q = 0; q < rays; q++)
                 {
-                    var side = plane == 0 ? tangent : (radial + tangent).normalized;
-                    int i0 = v.Count;
-                    for (int r = 0; r < rows; r++)
+                    float spreadA = (R() - 0.5f) * 0.34f, spreadB = (R() - 0.5f) * 0.22f;
+                    var dir = (-radial * (0.55f + spreadB) + tangent * spreadA + Vector3.down).normalized;
+                    float len = Mathf.Lerp(14f, 30f, R());
+                    float w0 = Mathf.Lerp(0.12f, 0.3f, R()), w1 = Mathf.Lerp(0.5f, 1.5f, R());
+                    float peak = Mathf.Lerp(0.07f, 0.28f, R() * R());       // много слабых, несколько ярких
+                    var start = origin + tangent * ((R() - 0.5f) * 1.2f);
+                    for (int plane = 0; plane < 2; plane++)
                     {
-                        float t = r / (float)(rows - 1);
-                        var c = Vector3.Lerp(top, bottom, t);
-                        float half = Mathf.Lerp(0.9f, 1.9f, t);
-                        // три вершины в ряду: края прозрачны, центр — полная яркость (мягкие бока луча, без «линейки»)
-                        v.Add(c - side * half); v.Add(c); v.Add(c + side * half);
-                        uv.Add(new Vector2(0, t)); uv.Add(new Vector2(0.5f, t)); uv.Add(new Vector2(1, t));
-                        var colr = new Color(1f, 0.93f, 0.78f, alpha[r]);
-                        var edge = new Color(1f, 0.93f, 0.78f, 0f);
-                        col.Add(edge); col.Add(colr); col.Add(edge);
-                    }
-                    for (int r = 0; r < rows - 1; r++)
-                    {
-                        int a0 = i0 + r * 3;
-                        for (int q = 0; q < 2; q++)
+                        var across = plane == 0 ? tangent : radial;
+                        int i0 = v.Count;
+                        for (int r = 0; r < rows; r++)
                         {
-                            int b = a0 + q;
-                            tri.AddRange(new[] { b, b + 3, b + 1, b + 1, b + 3, b + 4 });
+                            float t = r / (float)(rows - 1);
+                            var c = start + dir * (len * t);
+                            float half = Mathf.Lerp(w0, w1, t);
+                            v.Add(c - across * half); v.Add(c); v.Add(c + across * half);
+                            uv.Add(new Vector2(0, t)); uv.Add(new Vector2(0.5f, t)); uv.Add(new Vector2(1, t));
+                            var mid = new Color(1f, 0.92f, 0.76f, peak * prof[r]);
+                            var edge = new Color(1f, 0.92f, 0.76f, 0f);
+                            col.Add(edge); col.Add(mid); col.Add(edge);
+                        }
+                        for (int r = 0; r < rows - 1; r++)
+                        {
+                            int a0 = i0 + r * 3;
+                            for (int c2 = 0; c2 < 2; c2++)
+                            {
+                                int b0 = a0 + c2;
+                                tri.AddRange(new[] { b0, b0 + 3, b0 + 1, b0 + 1, b0 + 3, b0 + 4 });
+                            }
                         }
                     }
                 }
@@ -85,6 +96,41 @@ namespace Posht.EditorTools.Generators
             mr.receiveShadows = false;
             Debug.Log($"[HallBeams] лучей 8, вершин {v.Count}");
             BuildHaze(parent, shader);
+            BuildGlow(parent, shader);
+        }
+
+        /// <summary>Свечение в каждом окне: мягкий яркий диск лицом к залу (ореол вокруг источника лучей).</summary>
+        static void BuildGlow(Transform parent, Shader shader)
+        {
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(Dir + "/M_HallHaze.mat");
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var col = new List<Color>(); var tri = new List<int>();
+            for (int k = 0; k < 16; k++)
+            {
+                float th = (11.25f + 22.5f * k) * Mathf.Deg2Rad;
+                var radial = new Vector3(Mathf.Sin(th), 0, Mathf.Cos(th));
+                var tangent = new Vector3(Mathf.Cos(th), 0, -Mathf.Sin(th));
+                var n = (-radial * 0.55f + Vector3.down).normalized;          // от окна к залу, вдоль лучей
+                var up = Vector3.Cross(n, tangent).normalized;
+                var c = radial * 22.2f + Vector3.up * 22.8f;   // чуть внутрь от свода, иначе диск режется поверхностью купола
+                float h = 2.4f;
+                int i0 = v.Count;
+                v.Add(c - tangent * h - up * h); v.Add(c + tangent * h - up * h); v.Add(c + tangent * h + up * h); v.Add(c - tangent * h + up * h);
+                uv.Add(new Vector2(0, 0)); uv.Add(new Vector2(1, 0)); uv.Add(new Vector2(1, 1)); uv.Add(new Vector2(0, 1));
+                for (int i = 0; i < 4; i++) col.Add(new Color(1f, 0.93f, 0.78f, 0.55f));
+                tri.AddRange(new[] { i0, i0 + 2, i0 + 1, i0, i0 + 3, i0 + 2 });
+            }
+            const string path = Dir + "/M_HallGlow.asset";
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (mesh == null) { mesh = new Mesh { name = "M_HallGlow" }; AssetDatabase.CreateAsset(mesh, path); }
+            mesh.Clear();
+            mesh.SetVertices(v); mesh.SetUVs(0, uv); mesh.SetColors(col); mesh.SetTriangles(tri, 0);
+            mesh.RecalculateBounds();
+            EditorUtility.SetDirty(mesh);
+            var go = new GameObject("Hall_WindowGlow", typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(parent, false);
+            go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            var mr = go.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = mat; mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = false;
         }
 
         const string SoftTexPath = Dir + "/T_Soft.png";
@@ -157,7 +203,8 @@ namespace Posht.EditorTools.Generators
                 r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
                 return ps;
             }
-            Make("Hall_Haze", new Vector3(40f, 12f, 40f), 8f, 90, 3.6f, 26f, new Vector2(5f, 9f), new Color(1f, 0.94f, 0.82f, 0.035f), 0.5f);
+            Make("Hall_Haze", new Vector3(42f, 16f, 42f), 10f, 140, 5.5f, 26f, new Vector2(6f, 11f), new Color(1f, 0.94f, 0.82f, 0.06f), 0.5f);
+            Make("Hall_Mist", new Vector3(44f, 2.5f, 44f), 1.6f, 90, 3.5f, 26f, new Vector2(6f, 10f), new Color(1f, 0.95f, 0.85f, 0.05f), 0.35f);
             Make("Hall_Dust", new Vector3(38f, 14f, 38f), 8f, 300, 22f, 14f, new Vector2(0.04f, 0.09f), new Color(1f, 0.95f, 0.8f, 0.8f), 0.25f);
         }
     }
