@@ -412,17 +412,20 @@ namespace Posht.App
                 var c = mr.bounds.center; var side = mr.transform.right; side.y = 0f; side = side.normalized;
                 tex.Add((file, c + side * dist + Vector3.up * 0.9f, c));
             }
-            // машины (этап 7в): салон сквозь боковое окно у трафика (ковролин, обивка); машину замораживаем — иначе уедет из кадра
-            foreach (var model in new[] { "Hatch", "Sedan", "Minivan" })
-            {
-                var car = FindObjectsByType<Transform>(FindObjectsSortMode.None)
-                    .Where(t => t.name.StartsWith($"Traffic_{model}_") && t.GetComponentInParent<StreetTraffic>() != null && t.parent == t.GetComponentInParent<StreetTraffic>().transform)
-                    .OrderBy(t => (t.position - pos0).sqrMagnitude).FirstOrDefault();
-                if (!car) { Log($"вид машин: {model} не найден"); continue; }
-                foreach (var mb in car.GetComponents<MonoBehaviour>()) mb.enabled = false;
-                var c = car.position + Vector3.up * 0.8f;
-                tex.Add(($"smoke_scene_car_{model}.png", c + car.right * 1.45f + Vector3.up * 0.65f - car.forward * 0.25f, c + Vector3.up * 0.05f - car.forward * 0.2f));
-            }
+            // машины (этап 7в): салон сквозь боковое окно у каждого трафик-автомобиля (их 4; имя Traffic_<модель>_N берём как есть);
+            // машину замораживаем — иначе уедет из кадра
+            var traffic = FindFirstObjectByType<StreetTraffic>();
+            if (!traffic) Log("вид машин: StreetTraffic не найден");
+            else
+                for (int ci = 0; ci < traffic.transform.childCount; ci++)
+                {
+                    var car = traffic.transform.GetChild(ci);
+                    if (!car.name.StartsWith("Traffic_")) continue;
+                    foreach (var mb in car.GetComponents<MonoBehaviour>()) mb.enabled = false;
+                    var c = car.position + Vector3.up * 0.8f;
+                    Log($"вид машин: {car.name} @ {car.position}");
+                    tex.Add(($"smoke_scene_car_{car.name}.png", c + car.right * 1.45f + Vector3.up * 0.65f - car.forward * 0.25f, c + Vector3.up * 0.05f - car.forward * 0.2f));
+                }
             foreach (var (file, pos, look) in tex)
             {
                 for (int f = 0; f < 45; f++) { cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(look - pos)); yield return null; }
