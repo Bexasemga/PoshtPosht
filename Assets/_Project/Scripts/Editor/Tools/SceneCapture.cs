@@ -129,6 +129,58 @@ namespace Posht.EditorTools.Tools
             AssetDatabase.SaveAssets();
         }
 
+        static void Call(object o, string method) =>
+            o.GetType().GetMethod(method, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)?.Invoke(o, null);
+
+        static string ArgAfter(string key)
+        {
+            return System.Environment.GetEnvironmentVariable("POSHT_" + key.TrimStart('-').ToUpperInvariant());   // -nightTag → POSHT_NIGHTTAG
+        }
+
+        /// <summary>
+        /// Кадры зала в заданное время суток (аргументы: -nightTag до|после, -nightMinutes 1320). Имитирует то, что в игре делают DayCycle,
+        /// NightLights, DomeDaylight и HallLighting. Сцену и материалы не сохраняет — запускать отдельно от генерации.
+        /// </summary>
+        public static void NightCapture()
+        {
+            string tag = ArgAfter("-nightTag") ?? "night";
+            float minutes = float.TryParse(ArgAfter("-nightMinutes"), out var mm) ? mm : 22 * 60;
+            EditorSceneManager.OpenScene(ChorsuSceneGenerator.ChorsuScenePath, OpenSceneMode.Single);
+            Directory.CreateDirectory(OutDir);
+            Posht.App.LodFadeFix.Apply();
+            var go = new GameObject("NightCam");
+            var cam = go.AddComponent<Camera>();
+            cam.farClipPlane = 800; cam.fieldOfView = 60;
+            var day = Object.FindAnyObjectByType<Posht.Graphics.DayCycle>();
+            if (day) { day.Minutes = () => minutes; day.Apply(); }
+            Debug.Log($"[NightCapture] {tag} t={minutes}: день {(day ? "есть" : "НЕТ")}, ночь {(day ? day.Night : -1):0.00}, высота солнца {(day ? day.Elevation : 0):0.0}");
+            var rt = new RenderTexture(1280, 720, 24);
+            var tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+            cam.targetTexture = rt;
+            var nl = Object.FindAnyObjectByType<Posht.Graphics.NightLights>();
+            var look = new (string, Vector3, Vector3)[]
+            {
+                ("hall_wide", new Vector3(-6f, 2.6f, -14f), new Vector3(6f, 0.8f, 4f)),
+                ("hall_up",   new Vector3(0f, 1.7f, -4f), new Vector3(8f, 11f, 12f)),
+                ("hall_centre", new Vector3(0f, 1.7f, -13f), new Vector3(0f, 6f, 0f)),
+                ("hall_meat", new Vector3(-3f, 1.7f, 9f), new Vector3(-3f, 1.4f, 21f)),
+            };
+            foreach (var (name, pos, tgt) in look)
+            {
+                go.transform.position = pos; go.transform.LookAt(tgt);
+                if (day) day.Apply();
+                if (nl) { nl.Init(cam, day); Call(nl, "LateUpdate"); }
+                foreach (var d in Object.FindObjectsByType<Posht.Graphics.DomeDaylight>(FindObjectsInactive.Include)) Call(d, "Update");
+                foreach (var h in Object.FindObjectsByType<Posht.Graphics.HallLighting>(FindObjectsInactive.Include)) Call(h, "Update");
+                cam.Render(); cam.Render();
+                RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); tex.Apply();
+                File.WriteAllBytes(Path.Combine(OutDir, $"night_{tag}_{name}.png"), tex.EncodeToPNG());
+            }
+            RenderTexture.active = null; cam.targetTexture = null;
+            Object.DestroyImmediate(go); Object.DestroyImmediate(rt); Object.DestroyImmediate(tex);
+        }
+
         [MenuItem("Tools/Posht/Capture Chorsu Screenshots")]
         public static void Capture()
         {

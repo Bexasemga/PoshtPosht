@@ -21,121 +21,137 @@ namespace Posht.EditorTools.Generators
             var shader = Shader.Find("Posht/SoftParticle");
             if (!shader) { Debug.LogWarning("[HallBeams] нет шейдера Posht/SoftParticle — лучей не будет"); return; }
             System.IO.Directory.CreateDirectory(Dir);
+            var hl = parent.gameObject.AddComponent<Posht.Graphics.HallLighting>();
 
-            // 16 световых окон купола (generate_chorsu.windows: phi 50°, смещение 11.25°, шаг 22.5°); из каждого — пучок тонких лучей, как на фото:
-            // у окна ярко, книзу луч расширяется и гаснет, длина и яркость у каждого свои, бока мягкие
-            var v = new List<Vector3>(); var uv = new List<Vector2>(); var col = new List<Color>(); var tri = new List<int>();
-            var rnd = new System.Random(2112);
-            float R() => (float)rnd.NextDouble();
-            const int rows = 5, rays = 9;
-            float[] prof = { 1f, 0.85f, 0.55f, 0.25f, 0f };               // яркость по длине: от окна к полу
+            // материал лучей без текстуры (ленты сами мягкие по вершинным цветам)
+            var beamMat = AssetDatabase.LoadAssetAtPath<Material>(MatPath);
+            if (beamMat == null) { beamMat = new Material(shader) { name = "M_HallBeam" }; AssetDatabase.CreateAsset(beamMat, MatPath); }
+            beamMat.shader = shader;
+            beamMat.SetTexture("_MainTex", null);
+            beamMat.SetFloat("_SrcBlend", (float)BlendMode.One); beamMat.SetFloat("_DstBlend", (float)BlendMode.One);
+            beamMat.SetFloat("_SunBoost", 0f); beamMat.SetFloat("_Lit", 0.6f);
+            beamMat.renderQueue = (int)RenderQueue.Transparent;
+            EditorUtility.SetDirty(beamMat);
+            var patchMat = SoftMat("M_HallSunPatch", shader, BlendMode.One, BlendMode.One, 0.6f);
+            var glowMat = AssetDatabase.LoadAssetAtPath<Material>(Dir + "/M_HallHaze.mat");
+            BuildHaze(parent, shader);                                      // создаёт M_HallHaze, нужен для ореолов окон
+            glowMat = AssetDatabase.LoadAssetAtPath<Material>(Dir + "/M_HallHaze.mat");
+
+            // 4 шаблона веера в местных осях окна (радиус = +Z, касательная = +X), общие меши на все 16 окон
+            var fans = new Mesh[4];
+            for (int i = 0; i < 4; i++) fans[i] = FanTemplate(i);
+            var patchMesh = PatchTemplate();
+            var glowMesh = GlowTemplate();
+
+            hl.wins = new Posht.Graphics.HallLighting.Win[16];
+            var root = new GameObject("Hall_Windows").transform;
+            root.SetParent(parent, false);
             for (int k = 0; k < 16; k++)
             {
-                float th = (11.25f + 22.5f * k) * Mathf.Deg2Rad;
+                float thDeg = 11.25f + 22.5f * k, th = thDeg * Mathf.Deg2Rad;
                 var radial = new Vector3(Mathf.Sin(th), 0, Mathf.Cos(th));
-                var tangent = new Vector3(Mathf.Cos(th), 0, -Mathf.Sin(th));
                 var origin = radial * 23.2f + Vector3.up * 24.0f;
-                for (int q = 0; q < rays; q++)
+                var fan = Part(root, $"Fan_{k:00}", fans[k % 4], beamMat);
+                var patch = Part(root, $"Patch_{k:00}", patchMesh, patchMat);
+                var glow = Part(root, $"Glow_{k:00}", glowMesh, glowMat);
+                var n = (-radial * 0.55f + Vector3.down).normalized;
+                glow.transform.SetPositionAndRotation(radial * 22.2f + Vector3.up * 22.8f, Quaternion.LookRotation(n));
+                fan.transform.SetPositionAndRotation(origin, Quaternion.Euler(0, thDeg, 0));
+                hl.wins[k] = new Posht.Graphics.HallLighting.Win
                 {
-                    float spreadA = (R() - 0.5f) * 0.34f, spreadB = (R() - 0.5f) * 0.22f;
-                    var dir = (-radial * (0.55f + spreadB) + tangent * spreadA + Vector3.down).normalized;
-                    float len = Mathf.Lerp(14f, 30f, R());
-                    float w0 = Mathf.Lerp(0.12f, 0.3f, R()), w1 = Mathf.Lerp(0.5f, 1.5f, R());
-                    float peak = Mathf.Lerp(0.07f, 0.28f, R() * R());       // много слабых, несколько ярких
-                    var start = origin + tangent * ((R() - 0.5f) * 1.2f);
-                    for (int plane = 0; plane < 2; plane++)
-                    {
-                        var across = plane == 0 ? tangent : radial;
-                        int i0 = v.Count;
-                        for (int r = 0; r < rows; r++)
-                        {
-                            float t = r / (float)(rows - 1);
-                            var c = start + dir * (len * t);
-                            float half = Mathf.Lerp(w0, w1, t);
-                            v.Add(c - across * half); v.Add(c); v.Add(c + across * half);
-                            uv.Add(new Vector2(0, t)); uv.Add(new Vector2(0.5f, t)); uv.Add(new Vector2(1, t));
-                            var mid = new Color(1f, 0.92f, 0.76f, peak * prof[r]);
-                            var edge = new Color(1f, 0.92f, 0.76f, 0f);
-                            col.Add(edge); col.Add(mid); col.Add(edge);
-                        }
-                        for (int r = 0; r < rows - 1; r++)
-                        {
-                            int a0 = i0 + r * 3;
-                            for (int c2 = 0; c2 < 2; c2++)
-                            {
-                                int b0 = a0 + c2;
-                                tri.AddRange(new[] { b0, b0 + 3, b0 + 1, b0 + 1, b0 + 3, b0 + 4 });
-                            }
-                        }
-                    }
-                }
+                    fan = fan.transform, fanR = fan.GetComponent<MeshRenderer>(),
+                    patch = patch.transform, patchR = patch.GetComponent<MeshRenderer>(),
+                    glow = glow.transform, glowR = glow.GetComponent<MeshRenderer>(),
+                    origin = origin, radial = radial, yawDeg = thDeg
+                };
             }
-            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(MeshPath);
-            if (mesh == null) { mesh = new Mesh { name = "M_HallBeams" }; AssetDatabase.CreateAsset(mesh, MeshPath); }
-            mesh.Clear();
-            mesh.SetVertices(v); mesh.SetUVs(0, uv); mesh.SetColors(col); mesh.SetTriangles(tri, 0);
-            mesh.RecalculateBounds();
-            EditorUtility.SetDirty(mesh);
-
-            var mat = AssetDatabase.LoadAssetAtPath<Material>(MatPath);
-            if (mat == null) { mat = new Material(shader) { name = "M_HallBeam" }; AssetDatabase.CreateAsset(mat, MatPath); }
-            mat.shader = shader;
-            mat.SetFloat("_SrcBlend", (float)BlendMode.One);
-            mat.SetFloat("_DstBlend", (float)BlendMode.One);                // сложение (шейдер сам умножает цвет на альфу)
-            mat.SetFloat("_SunBoost", 0f);
-            mat.SetFloat("_Lit", 0.6f);                                     // 0 — цвет неба, 1 — цвет солнца
-            mat.renderQueue = (int)RenderQueue.Transparent;
-            EditorUtility.SetDirty(mat);
-
-            var go = new GameObject("Hall_Beams", typeof(MeshFilter), typeof(MeshRenderer));
-            go.transform.SetParent(parent, false);
-            go.GetComponent<MeshFilter>().sharedMesh = mesh;
-            var mr = go.GetComponent<MeshRenderer>();
-            mr.sharedMaterial = mat;
-            mr.shadowCastingMode = ShadowCastingMode.Off;
-            mr.receiveShadows = false;
-            Debug.Log($"[HallBeams] лучей 8, вершин {v.Count}");
-            BuildHaze(parent, shader);
-            BuildGlow(parent, shader);
             BuildFloorLight(parent, shader);
             BuildContactShadows(parent, shader);
             BuildWetFloor(parent);
-            BuildLampGlow(parent, shader);
-            BuildOculus(parent, shader);
+            hl.lampGlow = BuildLampGlow(parent, shader);
+            hl.oculus = BuildOculus(parent, shader);
+            hl.pools = BuildLightPools(parent, shader);
+            hl.tableLights = BuildTableLights(parent);
+            Debug.Log("[HallBeams] окна 16: веера лучей, пятна на полу, ореолы — свет по солнцу и луне (HallLighting)");
         }
 
-        /// <summary>Свечение в каждом окне: мягкий яркий диск лицом к залу (ореол вокруг источника лучей).</summary>
-        static void BuildGlow(Transform parent, Shader shader)
+        static GameObject Part(Transform parent, string name, Mesh mesh, Material mat)
         {
-            var mat = AssetDatabase.LoadAssetAtPath<Material>(Dir + "/M_HallHaze.mat");
-            var v = new List<Vector3>(); var uv = new List<Vector2>(); var col = new List<Color>(); var tri = new List<int>();
-            for (int k = 0; k < 16; k++)
-            {
-                float th = (11.25f + 22.5f * k) * Mathf.Deg2Rad;
-                var radial = new Vector3(Mathf.Sin(th), 0, Mathf.Cos(th));
-                var tangent = new Vector3(Mathf.Cos(th), 0, -Mathf.Sin(th));
-                var n = (-radial * 0.55f + Vector3.down).normalized;          // от окна к залу, вдоль лучей
-                var up = Vector3.Cross(n, tangent).normalized;
-                var c = radial * 22.2f + Vector3.up * 22.8f;   // чуть внутрь от свода, иначе диск режется поверхностью купола
-                float h = 2.4f;
-                int i0 = v.Count;
-                v.Add(c - tangent * h - up * h); v.Add(c + tangent * h - up * h); v.Add(c + tangent * h + up * h); v.Add(c - tangent * h + up * h);
-                uv.Add(new Vector2(0, 0)); uv.Add(new Vector2(1, 0)); uv.Add(new Vector2(1, 1)); uv.Add(new Vector2(0, 1));
-                for (int i = 0; i < 4; i++) col.Add(new Color(1f, 0.93f, 0.78f, 0.55f));
-                tri.AddRange(new[] { i0, i0 + 2, i0 + 1, i0, i0 + 3, i0 + 2 });
-            }
-            const string path = Dir + "/M_HallGlow.asset";
-            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
-            if (mesh == null) { mesh = new Mesh { name = "M_HallGlow" }; AssetDatabase.CreateAsset(mesh, path); }
-            mesh.Clear();
-            mesh.SetVertices(v); mesh.SetUVs(0, uv); mesh.SetColors(col); mesh.SetTriangles(tri, 0);
-            mesh.RecalculateBounds();
-            EditorUtility.SetDirty(mesh);
-            var go = new GameObject("Hall_WindowGlow", typeof(MeshFilter), typeof(MeshRenderer));
+            var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
             go.transform.SetParent(parent, false);
             go.GetComponent<MeshFilter>().sharedMesh = mesh;
             var mr = go.GetComponent<MeshRenderer>();
             mr.sharedMaterial = mat; mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = false;
+            return go;
+        }
+
+        static Mesh SaveMesh(string name, List<Vector3> v, List<Vector2> uv, List<Color> col, List<int> tri)
+        {
+            string path = Dir + "/" + name + ".asset";
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (mesh == null) { mesh = new Mesh { name = name }; AssetDatabase.CreateAsset(mesh, path); }
+            mesh.Clear();
+            mesh.SetVertices(v); mesh.SetUVs(0, uv); mesh.SetColors(col); mesh.SetTriangles(tri, 0);
+            mesh.RecalculateBounds();
+            EditorUtility.SetDirty(mesh);
+            return mesh;
+        }
+
+        /// <summary>Веер из 9 тонких лучей в местных осях окна: базовое направление (0,−1,−0.55) — к центру зала и вниз; HallLighting довернёт по солнцу.</summary>
+        static Mesh FanTemplate(int seed)
+        {
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var col = new List<Color>(); var tri = new List<int>();
+            var rnd = new System.Random(2112 + seed * 31);
+            float R() => (float)rnd.NextDouble();
+            const int rows = 5, rays = 9;
+            float[] prof = { 1f, 0.85f, 0.55f, 0.25f, 0f };
+            for (int q = 0; q < rays; q++)
+            {
+                float spreadA = (R() - 0.5f) * 0.34f, spreadB = (R() - 0.5f) * 0.22f;
+                var dir = new Vector3(spreadA, -1f, -(0.55f + spreadB)).normalized;
+                float len = Mathf.Lerp(14f, 30f, R());
+                float w0 = Mathf.Lerp(0.12f, 0.3f, R()), w1 = Mathf.Lerp(0.5f, 1.5f, R());
+                float peak = Mathf.Lerp(0.07f, 0.28f, R() * R());
+                var start = Vector3.right * ((R() - 0.5f) * 1.2f);
+                for (int plane = 0; plane < 2; plane++)
+                {
+                    var across = plane == 0 ? Vector3.right : Vector3.forward;
+                    int i0 = v.Count;
+                    for (int r = 0; r < rows; r++)
+                    {
+                        float t = r / (float)(rows - 1);
+                        var c = start + dir * (len * t);
+                        float half = Mathf.Lerp(w0, w1, t);
+                        v.Add(c - across * half); v.Add(c); v.Add(c + across * half);
+                        uv.Add(new Vector2(0, t)); uv.Add(new Vector2(0.5f, t)); uv.Add(new Vector2(1, t));
+                        col.Add(new Color(1f, 0.92f, 0.76f, 0f)); col.Add(new Color(1f, 0.92f, 0.76f, peak * prof[r])); col.Add(new Color(1f, 0.92f, 0.76f, 0f));
+                    }
+                    for (int r = 0; r < rows - 1; r++)
+                        for (int c2 = 0; c2 < 2; c2++)
+                        {
+                            int b0 = i0 + r * 3 + c2;
+                            tri.AddRange(new[] { b0, b0 + 3, b0 + 1, b0 + 1, b0 + 3, b0 + 4 });
+                        }
+                }
+            }
+            return SaveMesh("M_HallFan" + seed, v, uv, col, tri);
+        }
+
+        /// <summary>Пятно солнца на полу: два мягких эллипса, вытянутых вдоль +Z (вдоль луча).</summary>
+        static Mesh PatchTemplate()
+        {
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var col = new List<Color>(); var tri = new List<int>();
+            Patch(v, uv, col, tri, Vector3.zero, Vector3.right, Vector3.forward, 1.9f, 3.4f, new Color(1f, 0.9f, 0.7f, 0.2f));
+            Patch(v, uv, col, tri, new Vector3(1.1f, 0.002f, 1.8f), Vector3.right, Vector3.forward, 1.0f, 1.8f, new Color(1f, 0.92f, 0.75f, 0.14f));
+            return SaveMesh("M_HallSunPatch", v, uv, col, tri);
+        }
+
+        /// <summary>Ореол окна: мягкий диск 4.8 м в плоскости XY (лицом по оси света).</summary>
+        static Mesh GlowTemplate()
+        {
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var col = new List<Color>(); var tri = new List<int>();
+            Patch(v, uv, col, tri, Vector3.zero, Vector3.right, Vector3.up, 2.4f, 2.4f, new Color(1f, 0.93f, 0.78f, 0.55f));
+            return SaveMesh("M_HallGlowQuad", v, uv, col, tri);
         }
 
         static Material SoftMat(string name, Shader shader, BlendMode src, BlendMode dst, float lit)
@@ -162,7 +178,7 @@ namespace Posht.EditorTools.Generators
             tri.AddRange(new[] { i0, i0 + 2, i0 + 1, i0, i0 + 3, i0 + 2 });
         }
 
-        static void Emit(Transform parent, string name, string meshName, Material mat, List<Vector3> v, List<Vector2> uv, List<Color> col, List<int> tri)
+        static Renderer Emit(Transform parent, string name, string meshName, Material mat, List<Vector3> v, List<Vector2> uv, List<Color> col, List<int> tri)
         {
             string path = Dir + "/" + meshName + ".asset";
             var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
@@ -176,24 +192,10 @@ namespace Posht.EditorTools.Generators
             go.GetComponent<MeshFilter>().sharedMesh = mesh;
             var mr = go.GetComponent<MeshRenderer>();
             mr.sharedMaterial = mat; mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = false;
+            return mr;
         }
 
-        /// <summary>Солнечные пятна на плитке там, где лучи достигают пола: тёплые мягкие эллипсы, вытянутые вдоль луча (по 2 на окно).</summary>
-        static void BuildFloorLight(Transform parent, Shader shader)
-        {
-            var mat = SoftMat("M_HallSunPatch", shader, BlendMode.One, BlendMode.One, 0.6f);
-            var v = new List<Vector3>(); var uv = new List<Vector2>(); var col = new List<Color>(); var tri = new List<int>();
-            for (int k = 0; k < 16; k++)
-            {
-                float th = (11.25f + 22.5f * k) * Mathf.Deg2Rad;
-                var radial = new Vector3(Mathf.Sin(th), 0, Mathf.Cos(th));
-                var tangent = new Vector3(Mathf.Cos(th), 0, -Mathf.Sin(th));
-                // луч идёт от (r 23.2, y 24) к центру с уклоном 0.55 — на пол попадает около r ≈ 10; пятно чуть вытянуто вдоль радиуса
-                Patch(v, uv, col, tri, radial * 10.8f + Vector3.up * 0.068f, tangent, radial, 1.9f, 3.4f, new Color(1f, 0.9f, 0.7f, 0.2f));
-                Patch(v, uv, col, tri, radial * 12.6f + tangent * 1.1f + Vector3.up * 0.07f, tangent, radial, 1.0f, 1.8f, new Color(1f, 0.92f, 0.75f, 0.14f));
-            }
-            Emit(parent, "Hall_SunPatches", "M_HallSunPatches", mat, v, uv, col, tri);
-        }
+        static void BuildFloorLight(Transform parent, Shader shader) { }   // пятна теперь по окнам (Hall_Windows/Patch_*)
 
         /// <summary>Контактные тени под столами зала: тёмный мягкий овал на полу (дешёвая замена запечённому AO).</summary>
         static void BuildContactShadows(Transform parent, Shader shader)
@@ -247,7 +249,7 @@ namespace Posht.EditorTools.Generators
         }
 
         /// <summary>Тёплые ореолы вокруг подвесных ламп над столами: три пересекающиеся мягкие плоскости на лампу (3 лампы на стол).</summary>
-        static void BuildLampGlow(Transform parent, Shader shader)
+        static Renderer BuildLampGlow(Transform parent, Shader shader)
         {
             var mat = SoftMat("M_HallLampGlow", shader, BlendMode.One, BlendMode.One, 0f);
             var v = new List<Vector3>(); var uv = new List<Vector2>(); var col = new List<Color>(); var tri = new List<int>();
@@ -264,14 +266,14 @@ namespace Posht.EditorTools.Generators
                     Patch(v, uv, col, tri, c, Vector3.right, Vector3.forward, h, h, warm * 0.8f);
                 }
             }
-            Emit(parent, "Hall_LampGlow", "M_HallLampGlow", mat, v, uv, col, tri);
+            return Emit(parent, "Hall_LampGlow", "M_HallLampGlow", mat, v, uv, col, tri);
         }
 
         /// <summary>
         /// Круглое окно-фонарь в вершине купола (на фото Чорсу): яркий диск под фонарём и столб из почти отвесных лучей вниз, на центральную колонну.
         /// Фонарь купола — LANTERN_Y0 27.5, радиус 5 (generate_chorsu).
         /// </summary>
-        static void BuildOculus(Transform parent, Shader shader)
+        static Renderer BuildOculus(Transform parent, Shader shader)
         {
             var mat = SoftMat("M_HallOculus", shader, BlendMode.One, BlendMode.One, 0.3f);
             var v = new List<Vector3>(); var uv = new List<Vector2>(); var col = new List<Color>(); var tri = new List<int>();
@@ -311,7 +313,45 @@ namespace Posht.EditorTools.Generators
                         }
                 }
             }
-            Emit(parent, "Hall_Oculus", "M_HallOculus", mat, v, uv, col, tri);
+            return Emit(parent, "Hall_Oculus", "M_HallOculus", mat, v, uv, col, tri);
+        }
+
+        /// <summary>Тёплые пятна света на плитке перед каждым столом: ночью «столы светятся» на полу (HallLighting включает по ночи).</summary>
+        static Renderer BuildLightPools(Transform parent, Shader shader)
+        {
+            var mat = SoftMat("M_HallLightPool", shader, BlendMode.One, BlendMode.One, 0f);
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var col = new List<Color>(); var tri = new List<int>();
+            foreach (var (pos, yaw, kind) in ChorsuArtDresser.HallSpots)
+            {
+                var q = Quaternion.Euler(0, yaw, 0);
+                var fwd = q * Vector3.forward; var right = q * Vector3.right;
+                var c = new Vector3(pos.x, 0.064f, pos.z) + fwd * 0.9f;
+                Patch(v, uv, col, tri, c, right, fwd, 2.3f, 1.7f, new Color(1f, 0.8f, 0.55f, 0.34f));
+            }
+            return Emit(parent, "Hall_LightPools", "M_HallLightPools", mat, v, uv, col, tri);
+        }
+
+        /// <summary>Настоящие тёплые лампы над рядами (18 точечных, без теней): по 6 на кольцо; ночью HallLighting включает их.</summary>
+        static Light[] BuildTableLights(Transform parent)
+        {
+            var holder = new GameObject("Hall_TableLights").transform;
+            holder.SetParent(parent, false);
+            var list = new List<Light>();
+            float[] ringR = { 14f, 21.5f, 29f };
+            for (int ring = 0; ring < 3; ring++)
+                for (int i = 0; i < 6; i++)
+                {
+                    float a = (ring * 17f + i * 60f + 20f) * Mathf.Deg2Rad;
+                    var go = new GameObject($"TableLight_{ring}_{i}");
+                    go.transform.SetParent(holder, false);
+                    go.transform.localPosition = new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * (ringR[ring] + 0.6f) + Vector3.up * 2.6f;
+                    var l = go.AddComponent<Light>();
+                    l.type = LightType.Point; l.range = 11f; l.intensity = 0f; l.shadows = LightShadows.None;
+                    l.color = new Color(1f, 0.74f, 0.44f);
+                    l.enabled = false;
+                    list.Add(l);
+                }
+            return list.ToArray();
         }
 
         const string SoftTexPath = Dir + "/T_Soft.png";

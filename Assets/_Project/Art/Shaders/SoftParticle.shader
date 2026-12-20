@@ -9,6 +9,8 @@ Shader "Posht/SoftParticle"
         [Enum(UnityEngine.Rendering.BlendMode)] _DstBlend ("Dst", Float) = 10
         _SunBoost ("Ярче против солнца", Float) = 0
         _Lit ("Освещённость солнцем", Range(0, 1)) = 0.6
+        _Gain ("Яркость (HallLighting по времени суток)", Float) = 1
+        _Tint ("Оттенок", Color) = (1, 1, 1, 1)
     }
     SubShader
     {
@@ -23,7 +25,7 @@ Shader "Posht/SoftParticle"
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
-            CBUFFER_START(UnityPerMaterial) float4 _MainTex_ST; half _SunBoost, _Lit; half _SrcBlend, _DstBlend; CBUFFER_END
+            CBUFFER_START(UnityPerMaterial) float4 _MainTex_ST; half _SunBoost, _Lit; half _SrcBlend, _DstBlend; half _Gain; half4 _Tint; CBUFFER_END
             float4 _PoshtSunDir, _PoshtSunColor, _PoshtHorizon;
             struct A { float4 pos : POSITION; float2 uv : TEXCOORD0; half4 col : COLOR; };
             struct V { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; half4 col : COLOR; float fog : TEXCOORD1; };
@@ -37,7 +39,7 @@ Shader "Posht/SoftParticle"
                 half toward = pow(saturate(dot(vd, normalize(_PoshtSunDir.xyz))), 4);
                 half3 light = lerp(_PoshtHorizon.rgb * 0.9 + 0.1, _PoshtSunColor.rgb * 0.75 + _PoshtHorizon.rgb * 0.35, _Lit);
                 o.col = i.col;
-                o.col.rgb *= light * (1 + toward * _SunBoost);
+                o.col.rgb *= light * (1 + toward * _SunBoost) * _Tint.rgb * _Gain;
                 o.fog = ComputeFogFactor(o.pos.z);
                 return o;
             }
