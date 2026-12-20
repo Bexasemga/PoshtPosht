@@ -45,6 +45,9 @@ namespace Posht.EditorTools.Tools
             ("30_basement_ring", new Vector3(-2f, -2.2f, 16.5f), new Vector3(6f, -2.4f, 16f)),
             ("31_hall_meat_close", new Vector3(8f, 1.8f, 12f), new Vector3(11f, 1.3f, 17f)),
             ("33_gallery_goods", new Vector3(0f, 6.0f, -20f), new Vector3(0f, 5.2f, -33f)),
+            ("34_gallery_kinds", new Vector3(-6f, 5.9f, 24f), new Vector3(-12f, 5.4f, 33.5f)),
+            ("35_hall_people", new Vector3(4f, 1.7f, -9f), new Vector3(4f, 1.4f, -20f)),
+            ("36_hall_floor_low", new Vector3(-3f, 0.9f, 12f), new Vector3(-8f, 0.1f, 20f)),
             ("32_hall_wide", new Vector3(0f, 3.5f, 6f), new Vector3(14f, 1.5f, 20f)),
             ("21_road_east",       new Vector3(131, 1.7f, -20), new Vector3(136, 0, -8)),
         };
@@ -58,6 +61,17 @@ namespace Posht.EditorTools.Tools
                 if (ap.Contains("SM_HallCounter_") || ap.Contains("SM_GalleryCounter_")) AssetDatabase.ImportAsset(ap, ImportAssetOptions.ForceUpdate);
             }
             ChorsuSceneGenerator.GenerateAll();
+            Capture();
+        }
+
+        /// <summary>Только переимпорт моделей прилавков и кадры, без пересборки сцены (минуты вместо десяти).</summary>
+        public static void ReimportAndCapture()
+        {
+            foreach (var g in AssetDatabase.FindAssets("t:Model", new[] { "Assets/_Project/Art/Models/Stalls" }))
+            {
+                var ap = AssetDatabase.GUIDToAssetPath(g);
+                if (ap.Contains("SM_HallCounter_") || ap.Contains("SM_GalleryCounter_")) AssetDatabase.ImportAsset(ap, ImportAssetOptions.ForceUpdate);
+            }
             Capture();
         }
 

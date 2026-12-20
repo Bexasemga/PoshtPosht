@@ -17,6 +17,7 @@ import generate_chorsu as G  # noqa: E402
 import generate_hall as H  # noqa: E402
 import generate_interior2 as I2  # noqa: E402
 import generate_hall_variants as HV  # noqa: E402
+import generate_gallery_variants as GV  # noqa: E402
 import generate_basement as BS  # noqa: E402
 import generate_market as M  # noqa: E402
 import generate_products as P  # noqa: E402
@@ -179,6 +180,9 @@ def hall():
     for name, fn, w in (("HallCounter", H.build_hall_counter, 3.0), ("GalleryCounter", H.build_gallery_counter, 2.2)):
         col = fresh_col("Chorsu")
         export([fn(col, w, lod) for lod in range(2)], f"Stalls/SM_{name}_W{int(w * 10)}.fbx")
+    for kind in GV.TYPES:                                       # 21.12: 7 типов лавок галереи
+        col = fresh_col("Chorsu")
+        export([GV.build_gallery_counter(col, kind, lod) for lod in range(2)], f"Stalls/SM_GalleryCounter_{kind}_W22.fbx")
 
 
 def interior2():

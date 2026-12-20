@@ -121,6 +121,8 @@ namespace Posht.EditorTools.Art
                 if (lods[i].screenRelativeTransitionHeight >= lods[i - 1].screenRelativeTransitionHeight)
                     lods[i].screenRelativeTransitionHeight = lods[i - 1].screenRelativeTransitionHeight * 0.5f;
             group.SetLODs(lods);
+            // 21.12: без перекрёстного растворения — шейдер Textured дизерит объект в зоне перехода и даёт «шум» на столах
+            if (assetPath.Contains("/Stalls/")) group.fadeMode = LODFadeMode.None;
         }
     }
 }

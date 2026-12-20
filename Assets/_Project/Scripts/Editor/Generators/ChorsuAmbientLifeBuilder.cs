@@ -72,15 +72,82 @@ namespace Posht.EditorTools.Generators
                 bargains++;
             }
 
-            // --- зал (20.12): за каждым девятым столом стоит продавец; лицом к проходу, над задней стенкой виден по пояс
-            var hallCounters = Find("SM_HallCounter_");
             var hallModels = new[] { "FruitSeller", "SpiceSeller", "Restaurateur" };
-            for (int i = 4, k = 0; i < hallCounters.Count && k < 14; i += 9, k++)
+            // --- зал (21.12): продавец за КАЖДЫМ столом, у каждого третьего — покупатель торгуется перед столом
+            var hallCounters = Find("SM_HallCounter_");
+            int hallSellers = 0, hallBargains = 0;
+            for (int i = 0; i < hallCounters.Count && hallSellers < 70; i++)
             {
                 var t = hallCounters[i];
-                Seller($"Seller_Hall_{k:00}", hallModels[k % 3], t, new Vector3(((k % 3) - 1) * 0.6f, 0, -1.55f), 0);
-                sellers++;
+                string kn = t.name;
+                string model = kn.Contains("_Meat") || kn.Contains("_Butcher") || kn.Contains("_Poultry") || kn.Contains("_Fish")
+                               || kn.Contains("_Sausage") || kn.Contains("_Kebab") ? "Restaurateur"
+                             : kn.Contains("_Honey") || kn.Contains("_Cheese") || kn.Contains("_Eggs") ? "SpiceSeller" : "FruitSeller";
+                float x = ((i % 3) - 1) * 0.35f;
+                if (i % 3 == 1 && hallBargains < 24)
+                {
+                    Bargain($"Bargain_Hall_{i:00}", t, new Vector3(x, 0, -1.55f), 0, new Vector3(x + 0.4f, 0, 1.3f), 180, model);
+                    hallBargains++;
+                }
+                else Seller($"Seller_Hall_{i:00}", model, t, new Vector3(x, 0, -1.55f), 0);
+                hallSellers++;
             }
+            sellers += hallSellers; bargains += hallBargains;
+
+            // --- галерея (21.12): продавец стоит перед лавкой сбоку (сзади стена), каждая восьмая лавка — торг
+            var galCounters = Find("SM_GalleryCounter_");
+            int galPeople = 0;
+            for (int i = 0; i < galCounters.Count; i++)
+            {
+                var t = galCounters[i];
+                if (i % 8 == 4)
+                {
+                    Bargain($"Bargain_Gal_{i:00}", t, new Vector3(0.55f, 0, 0.55f), 0, new Vector3(0.45f, 0, 1.55f), 180, hallModels[i % 3]);
+                    galPeople++; bargains++;
+                }
+                else if (i % 3 == 0)
+                {
+                    Seller($"Seller_Gal_{i:00}", hallModels[(i / 3) % 3], t, new Vector3(0.6f, 0, 0.55f), 0);
+                    galPeople++; sellers++;
+                }
+            }
+
+            // --- зал: компании в проходах между кольцами (радиусы 11, 17.75, 25.25; углы вне спусков в подвал)
+            int hallChats = 0;
+            float[] aisleR = { 11f, 17.75f, 25.25f };
+            for (int k = 0; k < 9; k++)
+            {
+                float a = (35f + k * 37f) * Mathf.Deg2Rad;
+                float r = aisleR[k % 3];
+                var c0 = new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * r;
+                var tang = new Vector3(Mathf.Cos(a), 0, -Mathf.Sin(a));
+                float face = Quaternion.LookRotation(tang).eulerAngles.y;
+                if ((k & 1) == 0)
+                    GroupWorld($"Chat_Hall_{k}", MarketScene.Kind.Chat, (c0, face + 90f), (c0 + tang * 0.9f, face - 90f));
+                else
+                    GroupWorld($"Chat_Hall_{k}", MarketScene.Kind.Chat, (c0, face + 80f), (c0 + tang * 0.9f, face - 100f), (c0 + tang * 0.45f - Vector3.Cross(tang, Vector3.up) * 0.8f, face + 180f));
+                hallChats++;
+            }
+            chats += hallChats;
+
+            // --- зал: ходячие покупатели с сумками по дугам проходов и грузчики по крестовым проходам (с проверкой пути)
+            int hallWalkers = 0;
+            for (int k = 0; k < 9; k++)
+            {
+                float r = aisleR[k % 3];
+                float a0 = (12f + k * 41f);
+                var pts = new List<Vector3>();
+                for (int j = 0; j <= 8; j++)
+                {
+                    float a = (a0 + j * 5f) * Mathf.Deg2Rad;
+                    pts.Add(new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * (r + ((k & 1) == 0 ? 0.5f : -0.5f)));
+                }
+                if (Walker($"Shopper_Hall_{k}", pts.ToArray(), 0.8f + 0.08f * (k % 3), false)) hallWalkers++;
+            }
+            hallWalkers += Walker("Porter_Hall_E", new[] { new Vector3(10f, 0, 0.3f), new Vector3(31f, 0, 0.3f) }, 1.0f, true) ? 1 : 0;
+            hallWalkers += Walker("Porter_Hall_W", new[] { new Vector3(-10f, 0, -0.3f), new Vector3(-31f, 0, -0.3f) }, 1.05f, true) ? 1 : 0;
+            porters += hallWalkers;
+            Debug.Log($"[AmbientLife] зал: столов {hallCounters.Count}, продавцов {hallSellers} (торг {hallBargains}), галерея: {galCounters.Count} лавок, людей {galPeople}, компаний {hallChats}, ходячих {hallWalkers}");
 
             // --- кафе: повар/продавец + посетители
             foreach (var cafe in Find("SM_Cafe_"))
@@ -269,8 +336,47 @@ namespace Posht.EditorTools.Generators
             return true;
         }
 
+        /// <summary>Ходячий по маршруту (дуга прохода): без NavMesh, как грузчик; в руках сумка или ящик. Маршрут проверяется капсулой — занятые участки отбрасываются целиком.</summary>
+        static bool Walker(string name, Vector3[] route, float speed, bool crate)
+        {
+            for (int i = 0; i < route.Length; i++) route[i] = Ground(route[i]);
+            Physics.SyncTransforms();
+            for (int i = 0; i + 1 < route.Length; i++)
+            {
+                var d = route[i + 1] - route[i]; d.y = 0;
+                if (Physics.CapsuleCast(route[i] + Vector3.up * 0.45f, route[i] + Vector3.up * 1.5f, 0.35f, d.normalized, d.magnitude,
+                        ~(1 << ProjectLayers.NPC), QueryTriggerInteraction.Ignore))
+                {
+                    Debug.LogWarning($"[AmbientLife] {name}: путь занят на участке {i} — не ставлю");
+                    return false;
+                }
+            }
+            var dir = route[1] - route[0]; dir.y = 0;
+            var go = Actor(crate ? "Porter" : NextBuyer(), _root, route[0], Quaternion.LookRotation(dir).eulerAngles.y);
+            if (!go) return false;
+            go.name = name;
+            var rb = go.AddComponent<Rigidbody>();
+            rb.isKinematic = true;
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+            var load = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            load.name = "Load";
+            Object.DestroyImmediate(load.GetComponent<Collider>());
+            load.transform.SetParent(go.transform, false);
+            load.transform.localPosition = crate ? new Vector3(0, 1.08f, 0.36f) : new Vector3(0.28f, 0.75f, 0.12f);
+            load.transform.localScale = crate ? new Vector3(0.55f, 0.32f, 0.4f) : new Vector3(0.22f, 0.3f, 0.12f);
+            load.GetComponent<MeshRenderer>().sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(PaletteMaterials.PathFor(crate ? "WoodLight" : "Terracotta"));
+            go.AddComponent<PorterWalker>().Configure(route, speed);
+            return true;
+        }
+
         static Vector3 Ground(Vector3 p)
         {
+            if (p.y > 2f)   // галерея второго этажа: ищем пол вблизи заданной высоты, а не на нулевой отметке
+            {
+                if (Physics.Raycast(p + Vector3.up * 1.5f, Vector3.down, out var gh, 3.5f, 1 << ProjectLayers.Environment, QueryTriggerInteraction.Ignore))
+                    p.y = gh.point.y;
+                return p;
+            }
             if (Physics.Raycast(p + Vector3.up * 3f, Vector3.down, out var hit, 6f, 1 << ProjectLayers.Environment, QueryTriggerInteraction.Ignore)
                 && hit.point.y < 0.5f)
                 p.y = hit.point.y;

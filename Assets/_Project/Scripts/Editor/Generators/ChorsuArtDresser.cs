@@ -41,6 +41,7 @@ namespace Posht.EditorTools.Generators
         public static Report Dress(GameObject greyboxRoot)
         {
             var rep = new Report();
+            HallSpots.Clear();
             var art = new GameObject("Art_Chorsu").transform;
             art.SetParent(greyboxRoot.transform, false);
             var rng = new System.Random(7);
@@ -226,6 +227,10 @@ namespace Posht.EditorTools.Generators
         public const string ServiceGateModel = EnvFolder + "/SM_ChorsuServiceGate.fbx";
         public const string TurretModel = EnvFolder + "/SM_ChorsuTurret.fbx";
         public const string GalleryCounterModel = Stalls + "/SM_GalleryCounter_W22.fbx";
+        // 2026-12-21: 7 типов лавок галереи (раньше все одинаковые); порядок — перетасованный круг, без соседей-близнецов
+        static readonly string[] GalleryKinds = { "Spice", "Carpet", "Fabric", "DriedFruit", "Ceramics", "Tea", "Hats" };
+        /// <summary>Места и типы столов зала (мир): читают декораторы после арта — лужи у мясных рядов, мусор у столов.</summary>
+        public static readonly List<(Vector3 pos, float yaw, string kind)> HallSpots = new();
         public const string GalleryModel = EnvFolder + "/SM_ChorsuGallery.fbx";
         // размеры — как в generate_chorsu.py (GAL_*, STAIR_*)
         public const float GalleryY = 4.5f, GalleryR0 = 31.4f, GalleryR1 = 35.4f;
@@ -255,7 +260,7 @@ namespace Posht.EditorTools.Generators
             parent.SetParent(art, false);
             const float r = 34.0f, step = 2.75f;
             int n = Mathf.FloorToInt(2f * Mathf.PI * r / step);
-            int placed = 0;
+            int placed = 0, last = -1;
             for (int i = 0; i < n; i++)
             {
                 float a = (i + 0.5f) * 360f / n;
@@ -267,7 +272,11 @@ namespace Posht.EditorTools.Generators
                 }
                 if (stair || (i % 7 == 3)) continue;              // изредка — пустое место (проход к стене)
                 var pos = new Vector3(Mathf.Sin(a * Mathf.Deg2Rad), 0, Mathf.Cos(a * Mathf.Deg2Rad)) * r + Vector3.up * GalleryY;
-                var go = Place(GalleryCounterModel, parent, pos, a + 180f, rep);
+                int ki;
+                do ki = rng.Next(GalleryKinds.Length); while (ki == last);
+                last = ki;
+                var go = Place($"{Stalls}/SM_GalleryCounter_{GalleryKinds[ki]}_W22.fbx", parent, pos, a + 180f, rep);
+                if (go == null) go = Place(GalleryCounterModel, parent, pos, a + 180f, rep);
                 if (go == null) continue;
                 AddFrontCollider(go, 2.2f);
                 rep.Stalls++;
@@ -393,8 +402,12 @@ namespace Posht.EditorTools.Generators
                 var kinds = HallCounterTypes[ring];
                 string kind = kinds[rng.Next(kinds.Length)];
                 string model = $"{Stalls}/SM_HallCounter_{kind}_W30.fbx";
-                var go = Place(model, parent, front, t.eulerAngles.y + 180f, rep);
+                // неровный ряд: сдвиг по радиусу ±0.12 м и поворот ±3° (столы «стоят как поставили», не по линейке)
+                front += fwd * ((float)(rng.NextDouble() - 0.5) * 0.24f);
+                float yaw = t.eulerAngles.y + 180f + (float)(rng.NextDouble() - 0.5) * 6f;
+                var go = Place(model, parent, front, yaw, rep);
                 if (go == null) continue;
+                HallSpots.Add((front, yaw, kind));
                 AddFrontCollider(go, 3.0f);
                 HideOne(t);
                 HideOne(dome.Find(t.name.Replace("_Counter_", "_Shelf_")));

@@ -275,15 +275,16 @@ def chiller(c, x0, x1, y0, y1, zf, zb, levels, fill):
         y = y0 + 0.08 + i * (y1 - y0 - 0.12) / levels
         c.box((xc, y, (zf + zb) / 2), (w - 0.06, 0.02, zf - zb), "Silver")
         if c.f:
-            fill(c, x0 + 0.08, x1 - 0.08, y + 0.01, (zf + zb) / 2, i)
+            for zr in (zf - 0.2, zb + 0.22):                                              # два ряда в глубину: полка не выглядит пустой
+                fill(c, x0 + 0.08, x1 - 0.08, y + 0.01, zr, i)
 
 
 def milk_fill(c, xa, xb, y, z, lv):
-    n = int((xb - xa) / 0.1)
+    n = int((xb - xa) / 0.13)
     for i in range(n):
-        x = xa + 0.05 + i * 0.1
+        x = xa + 0.06 + i * 0.13
         if lv % 4 == 0:
-            bottle(c, x, y, z, "Cream", ("Turquoise", "ClothBlue", "ClothGreen")[i % 3])
+            bottle(c, x, y, z, ("Cream", "ClothBlue", "Cream", "ClothGreen")[i % 4], ("Turquoise", "ClothRed", "ClothYellow")[i % 3])
         elif lv % 4 == 1:
             cup(c, x, y, z, ("ClothBlue", "ClothRed", "ClothGreen", "ClothYellow")[i % 4])
         elif lv % 4 == 2:
@@ -299,7 +300,7 @@ def milk_fridge(c, w):
     cw = (w - 0.1) / 3
     for i in range(3):
         x0 = -w / 2 + 0.05 + cw * i + 0.03
-        chiller(c, x0, x0 + cw - 0.06, 0.93, 1.92, -0.2, -D + 0.1, 4, milk_fill)
+        chiller(c, x0, x0 + cw - 0.06, 0.93, 1.92, -0.2, -D + 0.1, 3, milk_fill)
 
 
 def dairy_chest(c, w):
@@ -508,10 +509,38 @@ TYPES = {"Meat": meat, "Butcher": butcher, "Sausage": sausage, "Poultry": poultr
          "Freezer": freezer, "Island": island, "Kebab": kebab, "Tubs": tubs}
 
 
+def clutter(c, w, kind):
+    """21.12: жизнь вокруг стола — ценники у кромки, ящики, мешки и вёдра по краям, задние ящики за спиной продавца.
+    Только LOD0 (~150 треугольников). Продавец стоит по центру за задней стенкой (|x| < 0.7): ящики по краям."""
+    if not c.f:
+        return
+    for i, x in enumerate((-w * 0.32, 0.0, w * 0.32)):                                  # ценники-«меловые» дощечки
+        c.box((x, TOP + 0.1, 0.08), (0.26, 0.15, 0.02), "BoardDark", yaw=0.0)
+        c.box((x, TOP + 0.1, 0.095), (0.2, 0.09, 0.005), "ChalkYellow")
+        c.box((x, TOP + 0.02, 0.07), (0.03, 0.03, 0.03), "Silver")
+    c.cyl((w * 0.45, TOP + 0.02, -0.15), 0.1, 0.03, 8, "Silver")                           # настольные весы: чаша и стойка
+    c.box((w * 0.45, TOP + 0.12, -0.3), (0.04, 0.2, 0.04), "Silver")
+    wet = kind in ("Meat", "Butcher", "Poultry", "Fish", "Sausage", "Kebab", "Freezer")
+    for sx in (-1, 1):
+        x = sx * (w / 2 - 0.12)
+        if wet:
+            c.cyl((x, 0.0, 0.3), 0.16, 0.34, 8, "Metal", top=0.19)                        # ведро для отходов у ноги стола
+            c.box((x - sx * 0.38, 0.0 + 0.11, 0.3), (0.3, 0.22, 0.4), "CrateGreen")
+        else:
+            c.box((x, 0.11, 0.3), (0.4, 0.22, 0.34), "WoodLight")                          # пустой ящик у ноги
+            c.box((x, 0.33, 0.3), (0.36, 0.22, 0.3), "WoodMid", yaw=0.15)
+        bx = sx * (w / 2 - 0.2)
+        for i in range(3):                                                                 # штабель ящиков за спиной
+            c.box((bx, 0.11 + 0.22 * i, -D - 0.45), (0.46, 0.2, 0.36), "CrateGreen" if wet else "WoodLight",
+                  yaw=0.1 * i * sx)
+        c.cyl((bx - sx * 0.5, 0.0, -D - 0.4), 0.2, 0.5, 8, "Burlap", top=0.12)            # мешок
+
+
 def build_counter(col, kind, lod=0, w=3.0):
     del _K[:]
     c = C(lod == 0)
     TYPES[kind](c, w)
+    clutter(c, w, kind)
     return AR.finish_textured(c.m, f"SM_HallCounter_{kind}_LOD{lod}", col, list(_K), H.HALL_RULES, tex=lod == 0)
 
 

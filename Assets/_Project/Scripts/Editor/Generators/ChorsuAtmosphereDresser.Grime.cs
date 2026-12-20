@@ -68,6 +68,8 @@ namespace Posht.EditorTools.Generators
                 float sizeZ = length > 0 ? length : size;
                 // подъём над землёй 1.5–2.4 см: выше асфальта/тротуара (0.6 см) и «зебры» (1.2 см), разный — без мерцания при наложении
                 var center = hit.point + hit.normal * (0.015f + 0.009f * R());
+                // 21.12: плитка зала лежит на 3–5 см над землёй (у неё нет коллайдера) — декаль под ней была бы невидима
+                if (new Vector2(hit.point.x, hit.point.z).magnitude < 35.2f && hit.point.y < 0.2f) center += hit.normal * 0.045f;
                 int i0 = c.v.Count;
                 var uvr = GrimeUv[kind];
                 for (int j = 0; j < 4; j++)
@@ -114,6 +116,27 @@ namespace Posht.EditorTools.Generators
                 Add(hit, kind, size);
                 placed++;
             }
+
+            // ---- зал (21.12): лужи и мусор у столов. Мясо/рыба/птица — мокрые пятна и шелуха перед столом, у остальных — мусор
+            int hallDecals = 0;
+            foreach (var (spos, syaw, skind) in ChorsuArtDresser.HallSpots)
+            {
+                bool wet = skind == "Meat" || skind == "Butcher" || skind == "Fish" || skind == "Poultry" || skind == "Sausage";
+                var fwdDir = Quaternion.Euler(0, syaw, 0) * Vector3.forward;
+                var rightDir = Quaternion.Euler(0, syaw, 0) * Vector3.right;
+                int n = wet ? 4 : 2;
+                for (int j = 0; j < n; j++)
+                {
+                    var q = spos + fwdDir * Mathf.Lerp(0.5f, 1.7f, R()) + rightDir * Mathf.Lerp(-1.5f, 1.5f, R());
+                    if (!Physics.Raycast(q + Vector3.up * 3f, Vector3.down, out var hh, 4f, envMask, QueryTriggerInteraction.Ignore)
+                        || hh.point.y > 0.25f || hh.normal.y < 0.9f) continue;
+                    int dk = wet ? (j % 2 == 0 ? 1 : 2) : (R() < 0.6f ? 2 : 3);       // 1 пятно, 2 мусор, 3 шелуха
+                    Add(hh, dk, wet && dk == 1 ? Mathf.Lerp(0.9f, 1.7f, R()) : Mathf.Lerp(0.5f, 0.9f, R()));
+                    hallDecals++;
+                }
+            }
+            placed += hallDecals;
+            Debug.Log($"[Grime] зал: столов {ChorsuArtDresser.HallSpots.Count}, декалей {hallDecals}");
 
             // ---- проезжая часть (улицы по краю карты, см. Streets): трещины по всей ширине, масло по колее, мусор у бордюра.
             // Углы квада проверяются: декаль не свисает с бордюра тротуара и не ложится на «зебру» крупным пятном.
