@@ -295,6 +295,11 @@ namespace Posht.EditorTools.Generators
             DressBasement(art, rep);
             var cols = new GameObject("Hall_PavilionColliders").transform;
             cols.SetParent(art, false);
+            var core = new GameObject("CentralColumn");   // 22.12: центральная колонна (по фото Чорсу), модель в generate_hall.build_central_column
+            core.transform.SetParent(cols, false);
+            core.transform.localPosition = new Vector3(0, 3f, 0);
+            core.layer = ProjectLayers.Environment;
+            var cc = core.AddComponent<CapsuleCollider>(); cc.radius = 1.0f; cc.height = 6.5f;
             for (int i = 0; i < 8; i++)
             {
                 float a = (22.5f + 45f * i) * Mathf.Deg2Rad;

@@ -119,6 +119,22 @@ def build_pavilion(m, lod=0):
         G.sector(m, 5.3, 5.5, 0, 360, top - 0.25, top, TUR, TUR, 5.0, ends=False, bottom=False)
 
 
+def build_central_column(m, lod=0):
+    """Центральная колонна Чорсу (по фото интерьера): белая бетонная опора в круглой чаше с бирюзовой плиткой,
+    голубые пояса на стволе и расширяющееся «капительное» навершие у основания купола."""
+    sg = 24 if lod == 0 else 10
+    y0 = PLAT_H + 0.03
+    m.cyl((0, y0, 0), 1.95, 0.42, sg, TUR)                                  # чаша-бассейн в майолике
+    m.cyl((0, y0 + 0.42, 0), 1.7, 0.04, sg, SIL)                            # «зеркало» воды (стальной блик)
+    m.cyl((0, y0, 0), 1.25, 0.9, sg, CRM)                                   # постамент
+    m.cyl((0, y0 + 0.9, 0), 0.9, 6.3, sg, CRM, top_radius=0.82)             # ствол, чуть сужается вверх
+    for yy in (1.6, 2.0):                                                    # голубые пояса
+        m.cyl((0, y0 + yy, 0), 0.93, 0.22, sg, TUR)
+    m.cyl((0, y0 + 7.2, 0), 0.82, 0.25, sg, CON)                            # шейка
+    m.cyl((0, y0 + 7.45, 0), 0.82, 1.6, sg, CRM, top_radius=1.95)            # раструб-капитель
+    m.cyl((0, y0 + 9.05, 0), 1.95, 0.22, sg, CON)                           # верхняя плита
+
+
 def _hooks(m, w, y, z, n_step=0.5):
     """S-образные крюки из тёмной стали: штанга 3 см, нижний изгиб и острие. Редко и крупно — читаются на белой плитке."""
     x = -w / 2 + 0.35
@@ -211,6 +227,7 @@ def build_gallery_counter(col, w=2.2, lod=0, name=None):
 def build_hall(col, lod=0):
     m = build_floor(col, lod)
     build_pavilion(m, lod)
+    build_central_column(m, lod)
     stair_heads(m, lod)
     return AR.finish_textured(m, f"SM_ChorsuHall_LOD{lod}", col, K_HALL, HALL_RULES)
 
