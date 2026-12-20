@@ -194,7 +194,7 @@ namespace Posht.EditorTools.Generators
             return prefab;
         }
 
-        static readonly string[] BuyerModels = { "BuyerM", "BuyerF", "Student", "Tourist", "Opa", "Restaurateur", "Porter", "Elder", "Kelin", "Aka" };
+        static readonly string[] BuyerModels = { "BuyerM", "BuyerF", "Student", "Tourist", "Opa", "Restaurateur", "Porter", "Elder", "Kelin", "Aka", "Boy", "Girl", "Granny", "Granny2", "Businessman", "Youth", "YoungWoman", "ElderWhite", "Uncle", "Worker", "Hipster", "Vendor2" };
         static readonly string[] SellerModels = { "FruitSeller", "SpiceSeller" };
         const int MaxPois = 120, MaxSellers = 12;
 

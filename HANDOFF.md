@@ -146,3 +146,4 @@
 - 22.12: крестовые проходы зала — травертин 60 см (слои Arch Travertine/TravertineWorn, bake_arch), кайма из тёмного камня и майолики, протоптанная середина; пятна грязи теперь бурые (Grime.cs).
 - 22.12: DayGrade (Graphics/Atmosphere) — цветокоррекция по времени суток через глобальный Volume (баланс белого, насыщенность, тени/света, виньетка, bloom); вызывается из Atmosphere.Update; NightCapture тоже его вызывает.
 - 22.12: рёбра окна-фонаря (generate_hall.build_oculus_ribs), борт чаши колонны + вода Posht/Water (M_WaterBasin, ChorsuAtmosphereDresser.BuildWater), кадры 50_basin.
+- 22.12: ростер людей 14→26 (Boy, Girl, Granny, Granny2, Businessman, Youth, YoungWoman, ElderWhite, Uncle, Worker, Hipster, Vendor2) — generate_characters.ROSTER; списки Buyers (AmbientLife) и BuyerModels (GameplayRig) обновлены.
