@@ -177,6 +177,8 @@ namespace Posht.EditorTools.Tools
                 ("hall_centre", new Vector3(0f, 1.7f, -13f), new Vector3(0f, 6f, 0f)),
                 ("hall_meat", new Vector3(-3f, 1.7f, 9f), new Vector3(-3f, 1.4f, 21f)),
                 ("pavilion", new Vector3(0f, 1.7f, -12f), new Vector3(0f, 3.6f, -3f)),
+                ("sky", new Vector3(0f, 1.7f, 48f), new Vector3(0f, 22f, 90f)),
+                ("street", new Vector3(0f, 1.7f, 46f), new Vector3(0f, 2.0f, 80f)),
                 ("gallery", new Vector3(-4f, 1.7f, 22f), new Vector3(0f, 3.8f, 33f)),
                 ("stairs", new Vector3(3.5f, 1.7f, -4f), new Vector3(0f, 0.8f, -12f)),
             };

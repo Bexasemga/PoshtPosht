@@ -26,6 +26,8 @@ namespace Posht.EditorTools.Generators
         static readonly List<Light> Night = new();
         static readonly List<float> NightBase = new();
 
+        public static Light[] Basement;
+
         public static Light[] Build(Transform parent, out float[] baseIntensity)
         {
             _placed = _skipped = 0;
@@ -81,11 +83,11 @@ namespace Posht.EditorTools.Generators
                     if (u > 0)
                     {
                         var l = MakeLight(go.transform, new Vector3(0, -0.2f, 0.35f), 6f, 1.4f);
-                        l.enabled = true;
-                        always.Add(l);
+                        always.Add(l);                    // включает HallLighting, когда камера в подвале
                     }
                 }
             Debug.Log($"[Lanterns] размещено {_placed}, пропущено из-за занятого места {_skipped}, ламп для ночи {Night.Count}, постоянных в подвале {always.Count}");
+            Basement = always.ToArray();
             baseIntensity = NightBase.ToArray();
             return Night.ToArray();
         }

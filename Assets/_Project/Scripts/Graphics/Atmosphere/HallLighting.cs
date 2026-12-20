@@ -27,6 +27,8 @@ namespace Posht.Graphics
         public float tableLightMax = 2.2f;
         [Tooltip("Восточные фонари: ночью включаются с базовой яркостью lanternBase[i]")]
         public Light[] lanternLights;
+        [Tooltip("Бра подвала: горят, только когда камера под полом зала")]
+        public Light[] basementLights;
         public float[] lanternBase;
 
         static readonly int SunDirId = Shader.PropertyToID("_PoshtSunDir");
@@ -108,6 +110,12 @@ namespace Posht.Graphics
             float lf0 = LightFactor(hz, sc, 0f);
             if (lampGlow) Set(lampGlow, 0f, Mathf.Min((0.2f + 0.85f * lamp) / lf0, 10f), LampTint);
             if (pools) Set(pools, 0f, Mathf.Min(0.42f * lamp / lf0, 10f), LampTint);
+            if (basementLights != null)
+            {
+                var cam = Camera.main;
+                bool below = cam && cam.transform.position.y < -0.3f;
+                foreach (var l in basementLights) if (l) l.enabled = below;
+            }
             if (lanternLights != null)
             {
                 bool on = lamp > 0.01f;
