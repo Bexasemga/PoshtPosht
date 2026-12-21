@@ -38,6 +38,7 @@ namespace Posht.Graphics
 
         readonly List<(AtmosEmitter at, ParticleSystem ps)> _live = new();
         ParticleSystem _dust, _rain;
+        GlowMotes _motes;
         Camera _cam;
         float[] _cullD; int[] _cullI;
         System.Func<float> _minutes;
@@ -69,6 +70,7 @@ namespace Posht.Graphics
             foreach (var e in emitters)
                 if (e) _live.Add((e, BuildEmitter(e)));
             _dust = BuildDust();
+            _motes = GlowMotes.Create(transform, cam, () => Weather.Rain);
             if (night) night.Init(cam, day);
             GraphicsProfileService.Changed -= Apply;
             GraphicsProfileService.Changed += Apply;
@@ -104,6 +106,7 @@ namespace Posht.Graphics
                 em.rateOverTime = new[] { 0f, 14f, 30f, 40f }[t];
                 _dust.gameObject.SetActive(t >= 1);
             }
+            if (_motes) _motes.SetTier(t);
             _rainRate = new[] { 500f, 1200f, 2500f, 3500f }[t];
             if (_rain) { var m = _rain.main; m.maxParticles = (int)(_rainRate * 1.1f); }
             // лучи: на телефоне в MEDIUM выключены (не мерили), объёмный свет — только ULTRA
