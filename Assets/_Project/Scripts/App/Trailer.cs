@@ -271,9 +271,9 @@ namespace Posht.App
                 // логика всех NPC — «ближняя», 30 Гц (иначе дальние на галерее двигаются рывками по 4–8 Гц)
                 if (_nd)
                 {
-                    _nd.ApplyBudget(_nd.poolSize, 0, 40f, 80f, 30f, 999f);
-                    _nd.GrowPool(72);
-                    _nd.ApplyBudget(72, 72, 40f, 80f, 30f, 999f);
+                    _nd.ApplyBudget(_nd.poolSize, 0, 70f, 90f, 30f, 999f);
+                    _nd.GrowPool(40);
+                    _nd.ApplyBudget(40, 40, 70f, 90f, 30f, 999f);
                     _log.AppendLine($"толпа зала: {_nd.FillNow(2f)} NPC");
                 }
                 _coverSets = FindObjectsByType<StallCovers>(FindObjectsSortMode.None).ToList();
@@ -919,10 +919,18 @@ namespace Posht.App
             // прилавки — по брезентам (меши прилавков слиты по чанкам): «Cover_SM_HallCounter_<тип>_W30», «Cover_SM_GalleryCounter_<тип>_W22»;
             // брезент стоит в центре прилавка на уровне пола
             var counters = _coverSets.Where(c => c && c.covers != null).SelectMany(c => c.covers).Where(t => t).ToList();
-            Transform Counter(string kind, Vector3 near)
+            static string KindOf(Transform t) { var n = t.name; int a = n.IndexOf("Counter_"); if (a < 0) return ""; a += 8; int b = n.IndexOf('_', a); return b > a ? n.Substring(a, b - a) : n.Substring(a); }
+            _log.AppendLine("прилавки: " + string.Join(", ", counters.GroupBy(KindOf).OrderBy(g => g.Key).Select(g => $"{g.Key}×{g.Count()}")));
+            // первый найденный вид из списка «Honey|Sausage|…» — ближайший к точке
+            Transform Counter(string kinds, Vector3 near)
             {
-                var c = counters.Where(t => t.name.Contains("Counter_" + kind + "_")).OrderBy(t => (t.position - near).sqrMagnitude).FirstOrDefault();
-                _log.AppendLine($"прилавок {kind}: {(c ? c.name + " " + P(c.position) : "НЕ НАЙДЕН")}");
+                Transform c = null;
+                foreach (var kind in kinds.Split('|'))
+                {
+                    c = counters.Where(t => KindOf(t) == kind).OrderBy(t => (t.position - near).sqrMagnitude).FirstOrDefault();
+                    if (c) break;
+                }
+                _log.AppendLine($"прилавок {kinds}: {(c ? c.name + " " + P(c.position) : "НЕ НАЙДЕН")}");
                 return c;
             }
             // крупный план прилавка со стороны покупателя (к центру зала): медленный полукруг с наездом
@@ -941,7 +949,7 @@ namespace Posht.App
             void Crowd(int max, bool fill)
             {
                 if (!_nd) return;
-                _nd.ApplyBudget(72, max, 40f, 80f, 30f, 999f);
+                _nd.ApplyBudget(40, max, 70f, 90f, 30f, 999f);
                 if (fill) _nd.FillNow(2f);
                 RefreshPeople();
             }
@@ -963,19 +971,19 @@ namespace Posht.App
             // --- 2. 6:30 — ряды открываются: брезент волной уходит с прилавков вдоль кольцевого прохода
             {
                 var sh = Add(new Shot { Name = "opening", Seconds = 6f, Minutes = 6 * H + 28, MinutesEnd = 6 * H + 40, Fov = 46f, In = "dissolve", InFrames = 18, Music = 1,
-                    Path = t => Dolly(t, V(-3.8f, 1.55f, -10.3f), V(-1.4f, 1.5f, -10.95f), V(6.6f, 0.9f, -11.2f), V(8.4f, 0.95f, -9.9f)) });
+                    Path = t => Dolly(t, V(-2.5f, 3.4f, -12.6f), V(1.2f, 3.2f, -12.9f), V(6.5f, 0.7f, -12.4f), V(9f, 0.7f, -10.4f)) });
                 sh.Tick = (sec, i) =>
                 {
-                    if (i == -_pre) { Sellers(true); Crowd(72, true); }
+                    if (i == -_pre) { Sellers(true); Crowd(40, true); }
                     if (i == 6) Covers(false, false);
                 };
                 for (int k = 0; k < 9; k++) { int kk = k; sh.Cue(0.35f + k * 0.45f + (k % 3) * 0.07f, (au, at, g) => au.Rustle(at, g, 0.6f - kk * 0.13f), 0.55f - k * 0.03f); }
             }
 
             // --- 3. утро: веера лучей из окон купола, пыль в лучах
-            Add(new Shot { Name = "beams", Caption = "СВЕТ ПОД КУПОЛОМ", Seconds = 5.5f, Minutes = 8 * H + 50, MinutesEnd = 8 * H + 58, Fov = 66f, FovEnd = 60f,
+            Add(new Shot { Name = "beams", Caption = "СВЕТ ПОД КУПОЛОМ", Seconds = 5.5f, Minutes = 8 * H + 50, MinutesEnd = 8 * H + 58, Fov = 68f, FovEnd = 62f,
                 In = "dissolve", InFrames = 18, Music = 1,
-                Path = t => Dolly(t, V(7f, 0.7f, -11f), V(5.2f, 1.3f, -8.6f), V(-1f, 15f, 6f), V(-1.5f, 10.5f, 4f)) });
+                Path = t => Dolly(t, V(7f, 2.4f, -11f), V(5.4f, 2.6f, -8.8f), V(-1f, 17f, 6f), V(-1.5f, 13f, 4f)) });
 
             // --- 4. пол у самой земли: травертин крестового прохода, бирюзовая кайма, протоптанная середина
             Add(new Shot { Name = "floor", Seconds = 4.8f, Minutes = 9 * H + 10, Fov = 40f, In = "dissolve", InFrames = 14, Music = 1, Dof = 2.8f, Shake = 0.6f,
@@ -986,11 +994,11 @@ namespace Posht.App
             {
                 var spot = V(0.8f, 0f, -17.6f);
                 PigeonFlock hall = null;
-                var sh = Add(new Shot { Name = "pigeons", Seconds = 5.5f, Minutes = 9 * H + 40, Fov = 40f, FovEnd = 46f, In = "dissolve", InFrames = 14, Music = 1, Dof = 4f,
+                var sh = Add(new Shot { Name = "pigeons", Seconds = 5.5f, Minutes = 9 * H + 40, Fov = 36f, FovEnd = 44f, In = "dissolve", InFrames = 14, Music = 1, Dof = 4f,
                     Focus = () => spot });
                 sh.Path = t =>
                 {
-                    var (p, _) = Dolly(t, V(-0.9f, 0.38f, -22.6f), V(-0.6f, 0.55f, -21.6f), spot, spot);
+                    var (p, _) = Dolly(t, V(-0.2f, 0.32f, -20.5f), V(0f, 0.45f, -19.9f), spot, spot);
                     float u = Mathf.Clamp01((t - 0.42f) / 0.58f);
                     return (p, Vector3.Lerp(spot + V(0f, 0.15f, 0f), spot + V(0.4f, 2.2f, 1.6f), Ease(u)));
                 };
@@ -1004,18 +1012,18 @@ namespace Posht.App
                     hall.EyeOverride = _cam.transform;
                     _flocks.Add(hall);
                 };
-                sh.Tick = (sec, i) => { if (i == 72 && hall) hall.Scare(spot + V(-1.2f, 0f, -1.6f)); };
+                sh.Tick = (sec, i) => { if (i == 80 && hall) hall.Scare(spot + V(-1.2f, 0f, -1.6f)); };
                 sh.Cleanup = () => _flocks.Remove(hall);
             }
 
             // --- 6. мрамор центральной колонны и чаша с майоликой: снизу вверх
-            Add(new Shot { Name = "column", Caption = "МРАМОР И МАЙОЛИКА", Seconds = 5.5f, Minutes = 10 * H + 5, Fov = 38f, FovEnd = 34f,
+            Add(new Shot { Name = "column", Caption = "МРАМОР И МАЙОЛИКА", Seconds = 5.5f, Minutes = 10 * H + 5, Fov = 40f, FovEnd = 36f,
                 In = "dissolve", InFrames = 16, Music = 1, Dof = 5.6f,
-                Path = t => Dolly(t, V(4.5f, 0.8f, -6f), V(4.0f, 1.3f, -5.4f), V(0f, 2.5f, 0f), V(0f, 6.5f, 0f)) });
+                Path = t => Dolly(t, V(0.45f, 1.0f, -7.6f), V(0.3f, 1.25f, -5.2f), V(0f, 2.6f, 0f), V(0f, 7f, 0f)) });
 
             // --- 7. товар крупно — со стороны покупателя
             Add(new Shot { Name = "goods_honey", Caption = "ТОВАР ЛЮБИТ ПОРЯДОК", Seconds = 4.2f, Minutes = 10 * H + 40, Fov = 32f, In = "dissolve", InFrames = 14, Music = 2,
-                Dof = 2f, Shake = 0.6f, Path = CloseUp(Counter("Honey", V(0f, 0.5f, -5.5f)), V(1.5f, 0.52f, -5.3f), 1.45f, 1.25f, 0.95f, 40f) });
+                Dof = 2f, Shake = 0.6f, Path = CloseUp(Counter("Honey|Sausage|Kebab", V(0f, 0.5f, -5.5f)), V(1.5f, 0.52f, -5.3f), 1.45f, 1.25f, 0.95f, 40f) });
             Add(new Shot { Name = "goods_cheese", Seconds = 3.6f, Minutes = 10 * H + 55, Fov = 32f, In = "whip", InFrames = 10, Music = 2,
                 Dof = 2f, Shake = 0.6f, Path = CloseUp(Counter("Cheese", V(-10f, 0f, -10f)), V(-9.9f, 0.02f, -9.9f), 1.6f, 1.3f, 0.95f, -40f) });
             Add(new Shot { Name = "goods_spice", Caption = "СПЕЦИИ  ·  ГАЛЕРЕЯ", Seconds = 4f, Minutes = 11 * H + 10, Fov = 32f, In = "whip", InFrames = 10, Music = 2,
@@ -1053,8 +1061,10 @@ namespace Posht.App
                 var sh = Add(new Shot { Name = "seller", Seconds = 4.5f, Minutes = 12 * H + 40, Fov = 30f, In = "dissolve", InFrames = 12, Music = 2, Dof = 2.2f, Shake = 0.7f });
                 sh.Setup = () =>
                 {
-                    seller = FindObjectsByType<StallSeller>(FindObjectsSortMode.None).Where(x => InHall(x.transform.position))
-                        .OrderBy(x => (x.transform.position - V(-9.5f, 0f, -10.5f)).sqrMagnitude).Select(x => x.transform).FirstOrDefault();
+                    var low = new HashSet<string> { "Honey", "Cheese", "Eggs", "NonRack", "Butcher", "Meat", "Sausage", "Kebab", "Poultry", "Tubs" };
+                    seller = FindObjectsByType<StallSeller>(FindObjectsSortMode.None).Select(x => x.transform).Where(x => InHall(x.position))
+                        .Where(x => { var c = counters.OrderBy(t => (t.position - x.position).sqrMagnitude).FirstOrDefault(); return c && low.Contains(KindOf(c)); })
+                        .OrderBy(x => (x.position - V(-4f, 0f, -6f)).sqrMagnitude).FirstOrDefault();
                     _log.AppendLine($"продавец: {(seller ? seller.name + " " + P(seller.position) : "нет")}");
                 };
                 sh.Path = t =>
@@ -1082,22 +1092,22 @@ namespace Posht.App
 
             // --- 11. кошки у прилавков: лежат перед витриной, камера низко, со стороны прохода
             var cats = FindObjectsByType<CatAnimator>(FindObjectsSortMode.None).Select(x => x.transform)
-                .Where(x => InHall(x.position)).OrderBy(x => (x.position - V(0f, 0f, -20f)).sqrMagnitude).Take(2).ToList();
+                .Where(x => InHall(x.position)).OrderBy(x => (x.position - V(0f, 0f, -20f)).sqrMagnitude).Take(1).ToList();
             for (int k = 0; k < cats.Count; k++)
             {
                 var c = cats[k]; int kk = k;
                 float a0 = Yaw(Flat(-c.position));
                 _log.AppendLine($"кошка {k}: {P(c.position)}");
-                var sh = Add(new Shot { Name = $"cat{k}", Caption = k == 0 ? "БАЗАРНЫЕ КОШКИ" : null, Seconds = 4f, Minutes = 13 * H + 30 + k * 20, Fov = 30f,
+                var sh = Add(new Shot { Name = $"cat{k}", Caption = k == 0 ? "БАЗАРНЫЕ КОШКИ" : null, Seconds = 4f, Minutes = 13 * H + 30 + k * 20, Fov = 34f,
                     In = k == 0 ? "dissolve" : "whip", InFrames = k == 0 ? 14 : 10, Music = 1, Dof = 1.8f, Shake = 0.5f,
-                    Path = t => Orbit(t, c.position, 1.3f, 1.05f, 0.42f, 0.34f, a0 - 24f + kk * 40f, a0 + 6f + kk * 40f, 0.16f) });
+                    Path = t => Orbit(t, c.position, 1.9f, 1.55f, 0.7f, 0.5f, a0 - 30f + kk * 40f, a0 + 2f + kk * 40f, 0.18f) });
                 sh.Cue(1.2f + k * 0.5f, (au, at, g) => au.Meow(at, g, 0f), 0.55f);
             }
 
             // --- 12. ливень: капли через окно купола, лучи гаснут, гром
             {
                 var sh = Add(new Shot { Name = "rain", Caption = "ДОЖДЬ ПОД КУПОЛОМ", Seconds = 5.5f, Minutes = 14 * H + 55, Fov = 55f, Rain = true, In = "flash", InFrames = 14, Music = 1,
-                    Path = t => Dolly(t, V(-6f, 2.4f, -14f), V(-3.5f, 2.1f, -10.5f), V(6f, 1.0f, 4f), V(1f, 7f, 1f)) });
+                    Path = t => Dolly(t, V(1.2f, 6.2f, -23f), V(0.6f, 6.6f, -18.5f), V(0f, 15f, 0f), V(0f, 12.5f, 0f)) });
                 sh.Cue(-0.1f, (au, at, g) => au.Thunder(at, g), 0.85f);
                 sh.Cue(3.4f, (au, at, g) => au.Thunder(at, g), 0.45f);
             }
@@ -1116,7 +1126,7 @@ namespace Posht.App
 
             // --- 16. золотой час → сумерки: весь зал, лучи ползут по рядам
             Add(new Shot { Name = "golden", Caption = "ЗОЛОТОЙ ЧАС", Seconds = 7f, Minutes = 17 * H + 35, MinutesEnd = 19 * H + 15, Fov = 52f, In = "leak", InFrames = 20, Music = 2,
-                Path = t => Dolly(t, V(0f, 1.1f, -23f), V(0f, 1.8f, -16.5f), V(0f, 5.5f, 0f), V(0f, 6.5f, 0f)) });
+                Path = t => Dolly(t, V(0f, 2.6f, -24f), V(0f, 3.0f, -17.2f), V(0f, 5.2f, 0f), V(0f, 6.4f, 0f)) });
 
             // --- 17. 19:30 — ряды закрываются: брезент ложится волной (часы базара держим «открытыми», закрываем сами — продавцы не пропадают в кадре)
             {
@@ -1128,7 +1138,7 @@ namespace Posht.App
             }
 
             // --- 18. ночь: лампы павильона, тёплые пятна на полу; ряды закрыты, в зале — поздние прохожие
-            Add(new Shot { Setup = () => Crowd(26, false), Name = "lamps", Caption = "КОГДА ЗАЖИГАЮТСЯ ЛАМПЫ", Seconds = 5.5f, Minutes = 21 * H, Fov = 42f, FovEnd = 36f, In = "dissolve", InFrames = 18, Music = 2,
+            Add(new Shot { Setup = () => Crowd(16, false), Name = "lamps", Caption = "КОГДА ЗАЖИГАЮТСЯ ЛАМПЫ", Seconds = 5.5f, Minutes = 21 * H, Fov = 42f, FovEnd = 36f, In = "dissolve", InFrames = 18, Music = 2,
                 Path = t => Dolly(t, V(0f, 1.2f, -13.5f), V(0f, 2.2f, -9.8f), V(0f, 3.9f, -2f), V(0f, 4.3f, 1.5f)) });
 
             // --- 19. ночной дождь: лужа у прохода, в ней лампы и свод (SSR)
@@ -1138,9 +1148,9 @@ namespace Posht.App
             _log.AppendLine($"лужа: {(pud ? P(pud.position) : "нет")}");
             if (pud)
             {
-                var o = pud.position; var inw = Flat(-o);
+                var o = pud.position; var tg = Vector3.Cross(Vector3.up, Flat(-o));
                 Add(new Shot { Name = "puddle", Seconds = 4.5f, Minutes = 21 * H + 15, Rain = true, Fov = 44f, In = "dissolve", InFrames = 14, Music = 2, Dof = 2.8f, Shake = 0.5f,
-                    Path = t => Dolly(t, o - inw * 1.9f + V(0f, 0.22f, 0f), o - inw * 1.3f + V(0f, 0.3f, 0f), o + inw * 3f + V(0f, 0.5f, 0f), o + inw * 3f + V(0f, 0.9f, 0f)),
+                    Path = t => Dolly(t, o + tg * 1.9f + V(0f, 0.22f, 0f), o + tg * 1.3f + V(0f, 0.3f, 0f), o - tg * 3f + V(0f, 0.5f, 0f), o - tg * 3f + V(0f, 0.9f, 0f)),
                     Focus = () => o });
             }
 
@@ -1152,8 +1162,8 @@ namespace Posht.App
             if (lantern)
             {
                 var o = lantern.transform.position; float a0 = Yaw(Flat(V(0f, 0f, -14f) - o));
-                Add(new Shot { Name = "lantern", Seconds = 4.5f, Minutes = 21 * H + 35, Fov = 30f, In = "dissolve", InFrames = 14, Music = 2, Dof = 1.8f, Shake = 0.45f,
-                    Path = t => Orbit(t, o, 1.1f, 0.9f, -0.2f, -0.28f, a0 - 18f, a0 + 14f, 0f) });
+                Add(new Shot { Name = "lantern", Seconds = 4.5f, Minutes = 21 * H + 35, Fov = 34f, In = "dissolve", InFrames = 14, Music = 2, Dof = 2.2f, Shake = 0.45f,
+                    Path = t => Orbit(t, o, 1.7f, 1.4f, -0.15f, -0.25f, a0 - 16f, a0 + 12f, 0f) });
             }
 
             // --- 21. ночная галерея: зал внизу в пятнах ламп
