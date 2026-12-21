@@ -21,6 +21,8 @@ namespace Posht.Gameplay.NPC
         public Transform[] walkPoints;
         public int poolSize = 20;
         public int maxActive = 16;
+        /// <summary>Потолок толпы по графическому профилю; время суток (BazaarLife) умножает именно его.</summary>
+        public int BudgetMax { get; private set; } = 16;
         public float activeRadius = 45f;
         public float despawnRadius = 65f;
         public float nearLogicRadius = 25f;
@@ -53,6 +55,7 @@ namespace Posht.Gameplay.NPC
         {
             if (_rng == null) poolSize = pool;
             maxActive = Mathf.Min(max, _rng == null ? pool : _active.Count + _pool.Count);
+            BudgetMax = maxActive;
             activeRadius = radius;
             despawnRadius = radius + 20f; // запас, чтобы NPC на границе не мигали
             nearLogicRadius = nearRadius;

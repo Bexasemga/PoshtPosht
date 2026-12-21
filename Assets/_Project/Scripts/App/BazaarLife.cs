@@ -64,7 +64,7 @@ namespace Posht.App
         AudioSource _murmur;
         readonly List<IDisposable> _subs = new();
         readonly System.Random _rng = new(15);
-        float _nextChatter, _nextPoshtLine, _nextErrand, _nextClockNote, _baseMax = -1;
+        float _nextChatter, _nextPoshtLine, _nextErrand, _nextClockNote;
         bool _rowsOpen = true;
         BazaarClock.Part _lastPart = (BazaarClock.Part)(-1);
         Material _dropMat;
@@ -265,8 +265,7 @@ namespace Posht.App
             float minutes = _hud.GameMinutes;
             if (_crowd)
             {
-                if (_baseMax < 0) _baseMax = _crowd.maxActive;
-                _crowd.maxActive = Mathf.Max(4, Mathf.RoundToInt(_baseMax * BazaarClock.CrowdFactor(minutes)));
+                _crowd.maxActive = Mathf.Min(_crowd.BudgetMax, Mathf.Max(4, Mathf.RoundToInt(_crowd.BudgetMax * BazaarClock.CrowdFactor(minutes))));
             }
             bool open = BazaarClock.RowsOpen(minutes);
             if (open != _rowsOpen)

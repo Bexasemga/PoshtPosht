@@ -93,6 +93,12 @@ namespace Posht.EditorTools.Generators
             void Lamp(string model, Vector3 pos, float yaw, float poleR)
             {
                 var c = pos + Vector3.up * 1.4f;
+                var sp = ChorsuGreyboxBuilder.SpawnPosition;
+                if ((new Vector2(pos.x - sp.x, pos.z - sp.z)).sqrMagnitude < 6.5f * 6.5f)      // у выхода из метро камера за спиной не должна упираться в столб
+                {
+                    skipped.Add($"{model}@spawn");
+                    return;
+                }
                 if (Physics.CheckBox(c, new Vector3(poleR + 0.15f, 1.1f, poleR + 0.15f), Quaternion.identity, ~0, QueryTriggerInteraction.Ignore))
                 {
                     skipped.Add($"{model}@({pos.x:0},{pos.z:0})");
