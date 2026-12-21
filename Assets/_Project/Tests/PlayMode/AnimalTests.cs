@@ -75,7 +75,7 @@ namespace Posht.Tests
             yield return new WaitForSeconds(0.5f);
             var head = Part(cat, "head");
             var tail = Part(cat, "tail");
-            var body = Part(cat, "SM_Cat_Sleeping");
+            var body = Part(cat, cat.name.Replace("(Clone)", "").Trim());   // тело зовётся как корень: SM_Cat_Sleeping[_Grey|_Tuxedo]
             Quaternion h0 = head.localRotation, t0 = tail.localRotation;
             float minY = 9f, maxY = 0f, moveH = 0f, moveT = 0f;
             for (float tt = 0f; tt < 4f; tt += Time.deltaTime)
