@@ -202,6 +202,66 @@ namespace Posht.EditorTools.Tools
             Object.DestroyImmediate(go); Object.DestroyImmediate(rt); Object.DestroyImmediate(tex);
         }
 
+        /// <summary>
+        /// Кинематографичные кадры (2.39:1, 2560×1072, MSAA ×4): низкие ракурсы, разное время суток и погода, у каждого своё поле зрения.
+        /// Файлы — Screenshots/cinema/cine_NN_имя.png. Сцену не сохраняет (как NightCapture): запускать отдельно от генерации.
+        /// </summary>
+        public static void CinematicCapture()
+        {
+            EditorSceneManager.OpenScene(ChorsuSceneGenerator.ChorsuScenePath, OpenSceneMode.Single);
+            string dir = Path.Combine(OutDir, "cinema");
+            Directory.CreateDirectory(dir);
+            Posht.App.LodFadeFix.Apply();
+            var go = new GameObject("CineCam");
+            var cam = go.AddComponent<Camera>();
+            cam.farClipPlane = 900; cam.nearClipPlane = 0.08f;
+            var day = Object.FindAnyObjectByType<Posht.Graphics.DayCycle>();
+            var grade = new Posht.Graphics.DayGrade(); grade.Init();
+            const int W = 2560, H = 1072;
+            var rt = new RenderTexture(W, H, 24) { antiAliasing = 4 };
+            var tex = new Texture2D(W, H, TextureFormat.RGB24, false);
+            cam.targetTexture = rt;
+            var nl = Object.FindAnyObjectByType<Posht.Graphics.NightLights>();
+            // имя, позиция, цель, поле зрения, минуты суток, дождь
+            var shots = new (string, Vector3, Vector3, float, float, float)[]
+            {
+                ("hall_golden", new Vector3(0f, 1.1f, -23f), new Vector3(0f, 5.5f, 0f), 52f, 1050f, 0f),
+                ("dome_beams", new Vector3(7f, 0.7f, -11f), new Vector3(-1f, 15f, 6f), 68f, 540f, 0f),
+                ("pavilion_night", new Vector3(0f, 1.2f, -13.5f), new Vector3(0f, 3.9f, -2f), 44f, 1320f, 0f),
+                ("chandelier_night", new Vector3(0f, 1.3f, -0.5f), new Vector3(0f, 4.0f, 6.5f), 36f, 1320f, 0f),
+                ("portal_dusk", new Vector3(0f, 1.4f, 9f), new Vector3(0f, 2.4f, 44f), 46f, 1090f, 0f),
+                ("gallery_dusk", new Vector3(-12f, 5.7f, 27f), new Vector3(2f, 3.2f, -2f), 58f, 1110f, 0f),
+                ("hall_rain", new Vector3(-6f, 2.4f, -14f), new Vector3(6f, 1.0f, 4f), 55f, 780f, 0.9f),
+                ("basement", new Vector3(15.7f, -2.3f, -2.7f), new Vector3(16.2f, -2.5f, 6.5f), 50f, 780f, 0f),
+                ("dome_outside_night", new Vector3(0f, 1.6f, 62f), new Vector3(0f, 9f, 0f), 40f, 1230f, 0f),
+                ("hall_noon_wide", new Vector3(12f, 2.0f, -20f), new Vector3(-4f, 3.0f, 8f), 62f, 780f, 0f),
+                ("aisle_morning", new Vector3(6.8f, 1.5f, 16.4f), new Vector3(16f, 1.6f, 12f), 50f, 520f, 0f),
+                ("column_golden", new Vector3(4.5f, 0.8f, -6f), new Vector3(0f, 5.5f, 0f), 48f, 1060f, 0f),
+            };
+            int n = 0;
+            foreach (var (name, pos, tgt, fov, minutes, rain) in shots)
+            {
+                n++;
+                float mm = minutes;
+                if (day) { day.Minutes = () => mm; day.Apply(); }
+                Shader.SetGlobalFloat("_PoshtRain", rain);
+                if (day && grade.Ready) grade.Update(day.Elevation, day.Night, Mathf.Clamp01(day.Overcast + rain));
+                go.transform.position = pos; go.transform.LookAt(tgt);
+                cam.fieldOfView = Mathf.Rad2Deg * 2f * Mathf.Atan(Mathf.Tan(fov * Mathf.Deg2Rad / 2f) * (16f / 9f) / ((float)W / H)) * 1f;   // fov задан для 16:9 по вертикали
+                if (day) day.Apply();
+                if (nl) { nl.Init(cam, day); Call(nl, "LateUpdate"); }
+                foreach (var d in Object.FindObjectsByType<Posht.Graphics.DomeDaylight>(FindObjectsInactive.Include)) Call(d, "Update");
+                foreach (var h in Object.FindObjectsByType<Posht.Graphics.HallLighting>(FindObjectsInactive.Include)) Call(h, "Update");
+                foreach (var ps in Object.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Include)) if (ps.name == "FX_OculusRain") ps.Simulate(2.4f, true, true);
+                cam.Render(); cam.Render();
+                RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, W, H), 0, 0); tex.Apply();
+                File.WriteAllBytes(Path.Combine(dir, $"cine_{n:00}_{name}.png"), tex.EncodeToPNG());
+            }
+            RenderTexture.active = null; cam.targetTexture = null;
+            Object.DestroyImmediate(go); Object.DestroyImmediate(rt); Object.DestroyImmediate(tex);
+        }
+
         [MenuItem("Tools/Posht/Capture Chorsu Screenshots")]
         public static void Capture()
         {
