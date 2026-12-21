@@ -296,6 +296,10 @@ namespace Posht.EditorTools.Generators
                     l.color = BakeSunColor; l.intensity = BakeSunIntensity;
                     l.enabled = true; l.lightmapBakeType = LightmapBakeType.Mixed; touched++;
                 }
+                else if (scenario == ScenarioDay && l.type != LightType.Directional && l.enabled && l.transform.parent && l.transform.parent.name == "Basement_Lights")
+                {   // подвал без окон: днём его тёплый отскок дают только его же лампы (они горят всегда)
+                    l.lightmapBakeType = LightmapBakeType.Mixed; touched++;
+                }
                 else if (scenario == ScenarioNight && l.type != LightType.Directional)
                 {
                     var d = l.transform.position - VolumeCenter;

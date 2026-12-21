@@ -186,6 +186,7 @@ namespace Posht.EditorTools.Tools
                 ("stairs", new Vector3(3.5f, 1.7f, -4f), new Vector3(0f, 0.8f, -12f)),
                 ("basement", new Vector3(15.7f, -2.3f, -2.7f), new Vector3(16.2f, -2.5f, 6.5f)),
                 ("counters", new Vector3(12f, 2.0f, -20f), new Vector3(-4f, 1.5f, 8f)),
+                ("portal", new Vector3(0f, 1.7f, 44f), new Vector3(0f, 2.5f, 20f)),
             };
             foreach (var (name, pos, tgt) in look)
             {
