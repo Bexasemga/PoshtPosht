@@ -182,6 +182,7 @@ namespace Posht.Graphics
         {
             // янтарные лампы — фиксированная насыщенная база (белое свечение после тонмаппинга выгорало бы в белый)
             string n = m.name;
+            if (TryVariantBase(n, out var vb)) return vb;
             if (n.Contains("BulbGlow")) return new Color(2.6f, 0.95f, 0.22f, 2.6f);
             if (n.Contains("BulbAmber")) return new Color(2.6f, 0.8f, 0.15f, 2.6f);
             var c = m.GetColor(EmissionId);
@@ -189,6 +190,31 @@ namespace Posht.Graphics
             if (n.Contains("LedGlow")) return new Color(2.2f, 2.3f, 2.5f, 2.5f);
             if (n.Contains("LedBlue")) return new Color(0.5f, 1.0f, 2.2f, 2.2f);
             return c;
+        }
+
+        // Вариантные плафоны (2026-12-22): материалы M_PAL_<Bulb>_L<оттенок><яркость> раздаёт генератор сцены (ChorsuLampVariants).
+        // Причина прежних неудач: SafeBase возвращал для любого имени с "BulbGlow"/"BulbAmber" одну и ту же базу, затирая вариант.
+        // Итоговый пик канала 0.36–1.5: выше (линейно >1) всё клипуется в одинаковый лимонный, и разница оттенков не видна.
+        public const int VariantHues = 5, VariantLevels = 4;
+        static readonly Color[] VariantHue =
+        {   // янтарь, мёд, мягкий белый, медь, редкий прохладный
+            new Color(2.6f, 0.80f, 0.15f), new Color(2.6f, 1.45f, 0.45f), new Color(2.4f, 1.95f, 1.35f),
+            new Color(2.6f, 0.52f, 0.10f), new Color(1.75f, 2.1f, 2.6f),
+        };
+        static readonly float[] VariantLevel = { 0.14f, 0.26f, 0.40f, 0.58f };
+
+        public static string VariantSuffix(int hue, int level) => $"_L{hue}{level}";
+
+        public static bool TryVariantBase(string matName, out Color c)
+        {
+            c = default;
+            int i = matName.LastIndexOf("_L", System.StringComparison.Ordinal);
+            if (i < 0 || matName.Length != i + 4) return false;
+            int h = matName[i + 2] - '0', l = matName[i + 3] - '0';
+            if (h < 0 || h >= VariantHues || l < 0 || l >= VariantLevels) return false;
+            c = VariantHue[h] * VariantLevel[l];
+            c.a = c.maxColorComponent;
+            return true;
         }
 
         static float Threshold(int k) => 0.15f + 0.35f * Mathf.Repeat(k * 0.61803f, 1f);
