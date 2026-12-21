@@ -990,17 +990,16 @@ namespace Posht.App
                 Path = t => Dolly(t, V(0.9f, 0.2f, -31.5f), V(0.75f, 0.3f, -26.5f), V(0.1f, 0.35f, -20f), V(0f, 0.6f, -14f)),
                 Focus = () => Ahead(2.4f) });
 
-            // --- 5. голуби залетели под купол: клюют в южном проходе, вспархивают к свету
+            // --- 5. голуби залетели под купол: клюют в южном проходе, вспархивают поперёк кадра; взгляд следует за стаей
             {
                 var spot = V(0.8f, 0f, -17.6f);
                 PigeonFlock hall = null;
-                var sh = Add(new Shot { Name = "pigeons", Seconds = 5.5f, Minutes = 9 * H + 40, Fov = 36f, FovEnd = 44f, In = "dissolve", InFrames = 14, Music = 1, Dof = 4f,
-                    Focus = () => spot });
+                var sh = Add(new Shot { Name = "pigeons", Seconds = 5.5f, Minutes = 9 * H + 40, Fov = 34f, FovEnd = 40f, In = "dissolve", InFrames = 14, Music = 1, Dof = 4f,
+                    Smooth = 2f, Focus = () => hall ? hall.Center : spot });
                 sh.Path = t =>
                 {
-                    var (p, _) = Dolly(t, V(-0.2f, 0.32f, -20.5f), V(0f, 0.45f, -19.9f), spot, spot);
-                    float u = Mathf.Clamp01((t - 0.42f) / 0.58f);
-                    return (p, Vector3.Lerp(spot + V(0f, 0.15f, 0f), spot + V(0.4f, 2.2f, 1.6f), Ease(u)));
+                    var (p, _) = Dolly(t, V(0.5f, 0.3f, -22.5f), V(0.65f, 0.42f, -21.7f), spot, spot);
+                    return (p, (hall ? hall.Center : spot) + V(0f, 0.12f, 0f));
                 };
                 sh.Setup = () =>
                 {
@@ -1012,7 +1011,7 @@ namespace Posht.App
                     hall.EyeOverride = _cam.transform;
                     _flocks.Add(hall);
                 };
-                sh.Tick = (sec, i) => { if (i == 80 && hall) hall.Scare(spot + V(-1.2f, 0f, -1.6f)); };
+                sh.Tick = (sec, i) => { if (i == 80 && hall) hall.Scare(spot + V(2.4f, 0f, 0.3f)); };
                 sh.Cleanup = () => _flocks.Remove(hall);
             }
 
@@ -1023,7 +1022,7 @@ namespace Posht.App
 
             // --- 7. товар крупно — со стороны покупателя
             Add(new Shot { Name = "goods_honey", Caption = "ТОВАР ЛЮБИТ ПОРЯДОК", Seconds = 4.2f, Minutes = 10 * H + 40, Fov = 32f, In = "dissolve", InFrames = 14, Music = 2,
-                Dof = 2f, Shake = 0.6f, Path = CloseUp(Counter("Honey|Sausage|Kebab", V(0f, 0.5f, -5.5f)), V(1.5f, 0.52f, -5.3f), 1.45f, 1.25f, 0.95f, 40f) });
+                Dof = 2f, Shake = 0.6f, Path = CloseUp(Counter("Ceramics|DriedFruit|Tea", V(11.6f, 4.5f, -31.9f)), V(11.6f, 4.52f, -31.9f), 1.6f, 1.35f, 1.0f, 40f) });
             Add(new Shot { Name = "goods_cheese", Seconds = 3.6f, Minutes = 10 * H + 55, Fov = 32f, In = "whip", InFrames = 10, Music = 2,
                 Dof = 2f, Shake = 0.6f, Path = CloseUp(Counter("Cheese", V(-10f, 0f, -10f)), V(-9.9f, 0.02f, -9.9f), 1.6f, 1.3f, 0.95f, -40f) });
             Add(new Shot { Name = "goods_spice", Caption = "СПЕЦИИ  ·  ГАЛЕРЕЯ", Seconds = 4f, Minutes = 11 * H + 10, Fov = 32f, In = "whip", InFrames = 10, Music = 2,
@@ -1055,25 +1054,28 @@ namespace Posht.App
                 };
             }
 
-            // --- 9. продавец за прилавком: камера со стороны покупателя, лицо в фокусе
+            // --- 9. продавец за прилавком — из-за плеча, из прохода за его спиной: впереди товар, покупатели и зал.
+            //     Спереди продавца закрывает витрина с плиточной стенкой, поэтому снимаем сзади-сбоку (кольца 14 и 21.5, на полу зала)
             {
                 Transform seller = null;
-                var sh = Add(new Shot { Name = "seller", Seconds = 4.5f, Minutes = 12 * H + 40, Fov = 30f, In = "dissolve", InFrames = 12, Music = 2, Dof = 2.2f, Shake = 0.7f });
+                var sh = Add(new Shot { Name = "seller", Seconds = 4.5f, Minutes = 12 * H + 40, Fov = 38f, FovEnd = 34f, In = "dissolve", InFrames = 12, Music = 2, Dof = 2.4f, Shake = 0.7f });
                 sh.Setup = () =>
                 {
-                    var low = new HashSet<string> { "Honey", "Cheese", "Eggs", "NonRack", "Butcher", "Meat", "Sausage", "Kebab", "Poultry", "Tubs" };
-                    seller = FindObjectsByType<StallSeller>(FindObjectsSortMode.None).Select(x => x.transform).Where(x => InHall(x.position))
+                    var low = new HashSet<string> { "Cheese", "Eggs", "Churns", "DairyChest", "Butcher", "Meat", "Sausage", "Kebab", "Poultry", "Tubs" };
+                    seller = FindObjectsByType<StallSeller>(FindObjectsSortMode.None).Select(x => x.transform)
+                        .Where(x => { float r = Flat0(x.position).magnitude; return r > 14.6f && r < 24.6f && x.position.y < 0.3f; })
                         .Where(x => { var c = counters.OrderBy(t => (t.position - x.position).sqrMagnitude).FirstOrDefault(); return c && low.Contains(KindOf(c)); })
-                        .OrderBy(x => (x.position - V(-4f, 0f, -6f)).sqrMagnitude).FirstOrDefault();
+                        .OrderBy(x => (x.position - V(-9.5f, 0f, -12.5f)).sqrMagnitude).FirstOrDefault();
                     _log.AppendLine($"продавец: {(seller ? seller.name + " " + P(seller.position) : "нет")}");
                 };
                 sh.Path = t =>
                 {
                     if (!seller) return Dolly(t, V(-8f, 1.6f, -8.6f), V(-7.6f, 1.55f, -9.2f), V(-10.2f, 1.2f, -11f), V(-10.2f, 1.2f, -11f));
-                    var p = seller.position; float a0 = Yaw(Flat(-p));
-                    return Orbit(t, p, 2.6f, 2.25f, 1.55f, 1.5f, a0 - 14f, a0 + 12f, 1.5f);
+                    var p = seller.position; var fw = Flat(seller.forward); var side = Vector3.Cross(Vector3.up, fw);
+                    return Dolly(t, p - fw * 1.9f + side * 1.25f + Vector3.up * 1.62f, p - fw * 1.35f + side * 0.85f + Vector3.up * 1.58f,
+                                    p + fw * 2.2f + Vector3.up * 1.2f, p + fw * 2.0f + Vector3.up * 1.25f);
                 };
-                sh.Focus = () => seller ? seller.position + Vector3.up * 1.5f : Ahead(2.5f);
+                sh.Focus = () => seller ? seller.position + Vector3.up * 1.45f : Ahead(2.5f);
                 sh.Cue(2.1f, (au, at, g) => au.Coins(at, g, 0.15f), 0.6f);
             }
 
@@ -1106,10 +1108,28 @@ namespace Posht.App
 
             // --- 12. ливень: капли через окно купола, лучи гаснут, гром
             {
-                var sh = Add(new Shot { Name = "rain", Caption = "ДОЖДЬ ПОД КУПОЛОМ", Seconds = 5.5f, Minutes = 14 * H + 55, Fov = 55f, Rain = true, In = "flash", InFrames = 14, Music = 1,
-                    Path = t => Dolly(t, V(1.2f, 6.2f, -23f), V(0.6f, 6.6f, -18.5f), V(0f, 15f, 0f), V(0f, 12.5f, 0f)) });
+                GameObject extra = null;
+                var sh = Add(new Shot { Name = "rain", Caption = "ДОЖДЬ ПОД КУПОЛОМ", Seconds = 5.5f, Minutes = 14 * H + 55, Fov = 50f, FovEnd = 46f, Rain = true, In = "flash", InFrames = 14, Music = 1,
+                    Path = t => Dolly(t, V(1.4f, 7.6f, -10.5f), V(0.9f, 8.4f, -7.8f), V(0f, 16f, 0f), V(0f, 14f, 0f)) });
+                sh.Tick = (sec, i) =>
+                {
+                    if (extra) return;
+                    var src = GameObject.Find("FX_OculusRain");
+                    if (!src) { if (i == 0) _log.AppendLine("дождь из окна купола: нет FX_OculusRain"); return; }
+                    extra = Instantiate(src, src.transform.position, src.transform.rotation);
+                    _spawned.Add(extra);
+                    var ps = extra.GetComponent<ParticleSystem>();
+                    var main = ps.main;
+                    main.startSizeX = new ParticleSystem.MinMaxCurve(0.03f, 0.05f);
+                    main.startColor = new Color(0.86f, 0.9f, 0.96f, 0.7f);
+                    main.maxParticles = 3000;
+                    var em = ps.emission; em.rateOverTime = 900f;
+                    ps.Play();
+                    _log.AppendLine("дождь из окна купола: +900 капель/с для кадра");
+                };
                 sh.Cue(-0.1f, (au, at, g) => au.Thunder(at, g), 0.85f);
                 sh.Cue(3.4f, (au, at, g) => au.Thunder(at, g), 0.45f);
+                sh.Cleanup = () => { if (extra) Destroy(extra); };
             }
 
             // --- 13. ткани галереи: икат, сюзане
