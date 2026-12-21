@@ -163,3 +163,6 @@
 - 22.12: ростер людей 14→26 (Boy, Girl, Granny, Granny2, Businessman, Youth, YoungWoman, ElderWhite, Uncle, Worker, Hipster, Vendor2) — generate_characters.ROSTER; списки Buyers (AmbientLife) и BuyerModels (GameplayRig) обновлены.
 - 22.12: HallLighting читает _PoshtRain: в ливень лучи/пятна гаснут (×0.12), днём включаются фонари (lamp≥0.55·rain). NightCapture: env POSHT_RAIN.
 - 22.12: SceneCapture.CinematicCapture — 12 кадров 2560×1072 (2.39:1) в Screenshots/cinema/, разные время суток и погода. Запуск: -executeMethod Posht.EditorTools.Tools.SceneCapture.CinematicCapture (после запуска — git checkout M_PAL_WindowFar/Lit.mat).
+
+### 22.12.2026 (ночью) — проверка в собранной игре
+Mac-сборка с APV (сценарии Default/Day/Night) и SSAO 1.1/0.55 собралась и прошла `-scenic` (57 кадров, без падений). День и ночь в зале выглядят верно: тёплый отскок днём, холодный купол и тёплые лампы ночью. Кадры — `Docs/baked_light/build/`. Частоту кадров и смену дня на ходу по-прежнему не мерил.
