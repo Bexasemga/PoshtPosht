@@ -22,6 +22,9 @@ namespace Posht.App
         readonly List<Transform> _grills = new();             // мангалы с дымом
         Transform _honey;                                     // медовый прилавок (вместо единственного «хлебного»)
         Transform _portrait, _portraitSeller;                 // прилавок и продавец для портрета (перед ним покупателей не ставим)
+        AmbientLife _ambient;                                 // «жизнь» вне толпы: выключает людей дальше radius от камеры
+        StallSeller[] _sellersAll = System.Array.Empty<StallSeller>();
+        readonly List<GameObject> _hallSellers = new();       // продавцы зала и галереи (Seller_Hall_*, Seller_Gal_*)
 
         static string HallKind(string name)
         {
@@ -37,6 +40,18 @@ namespace Posht.App
 
         void PrepareHall()
         {
+            // люди зала — группы AmbientLife: дальше 60 м от камеры они выключены (а камера сейчас у входа) — включаем зал
+            // и расширяем радиус, чтобы из любой точки зала были видны все; ищем с выключенными
+            _ambient = FindAnyObjectByType<AmbientLife>();
+            if (_ambient)
+            {
+                _ambient.radius = Mathf.Max(_ambient.radius, 85f);
+                foreach (Transform g in _ambient.transform)
+                    if (new Vector2(g.position.x, g.position.z).magnitude < 40f && !g.gameObject.activeSelf) g.gameObject.SetActive(true);
+            }
+            _sellersAll = FindObjectsByType<StallSeller>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            foreach (var x in _sellersAll)
+                if (x.name.StartsWith("Seller_Hall") || x.name.StartsWith("Seller_Gal")) _hallSellers.Add(x.gameObject);
             foreach (var g in FindObjectsByType<LODGroup>(FindObjectsSortMode.None))
             {
                 if (!g.gameObject.activeInHierarchy) continue;
@@ -44,14 +59,14 @@ namespace Posht.App
                 else if (g.name.StartsWith("SM_GalleryCounter_")) _galleryCounters.Add(g.transform);
             }
             _hallCounters.Sort((a, b) => a.position.sqrMagnitude.CompareTo(b.position.sqrMagnitude));
-            foreach (var m in FindObjectsByType<MarketScene>(FindObjectsSortMode.None))
+            foreach (var m in FindObjectsByType<MarketScene>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 if (m.name.StartsWith("Bargain_Hall") || m.name.StartsWith("Bargain_Gal")) _bargains.Add(m.gameObject);
 
             HallHoney();
             PriceTags();
             HallGrills();
             PickPortrait();
-            _log.AppendLine($"зал: прилавков {_hallCounters.Count}, на галерее {_galleryCounters.Count}, сценок торга {_bargains.Count}, мангалов {_grills.Count}");
+            _log.AppendLine($"зал: прилавков {_hallCounters.Count}, на галерее {_galleryCounters.Count}, продавцов {_hallSellers.Count}, сценок торга {_bargains.Count}, мангалов {_grills.Count}");
         }
 
         // ------------------------------------------------------------------ мёд
@@ -169,18 +184,18 @@ namespace Posht.App
                 var main = ps.main;
                 main.playOnAwake = false;
                 main.simulationSpace = ParticleSystemSimulationSpace.World;
-                main.maxParticles = 180;
+                main.maxParticles = 260;
                 main.prewarm = true;
                 main.startLifetime = new ParticleSystem.MinMaxCurve(2.6f, 4.2f);
                 main.startSpeed = new ParticleSystem.MinMaxCurve(0.04f, 0.12f);
-                main.startSize = new ParticleSystem.MinMaxCurve(0.2f, 0.4f);
+                main.startSize = new ParticleSystem.MinMaxCurve(0.24f, 0.46f);
                 main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
-                main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.8f, 0.77f, 0.73f, 0.26f), new Color(0.93f, 0.9f, 0.86f, 0.36f));
+                main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.8f, 0.77f, 0.73f, 0.32f), new Color(0.93f, 0.9f, 0.86f, 0.44f));
                 var shape = ps.shape;
                 shape.shapeType = ParticleSystemShapeType.Box;
                 shape.scale = new Vector3(2.2f, 0.02f, 0.42f);
                 var em = ps.emission;
-                em.rateOverTime = 28f;
+                em.rateOverTime = 40f;
                 var vel = ps.velocityOverLifetime;
                 vel.enabled = true;
                 vel.space = ParticleSystemSimulationSpace.Local;
@@ -217,7 +232,7 @@ namespace Posht.App
             }
             if (!mat) _log.AppendLine("мангалы: нет материала дыма (Atmosphere.smokeMat)");
             // первым снимаем мангал, у которого стоит продавец (за дымом — в размытии)
-            var sellers = FindObjectsByType<StallSeller>(FindObjectsSortMode.None);
+            var sellers = _sellersAll;
             _grills.Sort((a, b) => (NearSeller(sellers, b.TransformPoint(0f, 0f, -1.55f), 0.9f) ? 1 : 0)
                                   .CompareTo(NearSeller(sellers, a.TransformPoint(0f, 0f, -1.55f), 0.9f) ? 1 : 0));
         }
@@ -229,17 +244,21 @@ namespace Posht.App
         /// </summary>
         void PickPortrait()
         {
-            var sellers = FindObjectsByType<StallSeller>(FindObjectsSortMode.None).Where(s => s.gameObject.activeInHierarchy).ToList();
-            foreach (var kind in new[] { "Eggs", "Kebab", "DairyChest", "Fish" })
+            var sellers = _sellersAll;
+            // лицо продавца видно со стороны покупателя только у низких прилавков: мангал (сначала второй — первый снимается в плане дыма),
+            // рыба, кадки, сундук-морозильник. У яиц ступенчатая витрина лотков закрывает продавца целиком (снято 22.12) — в последнюю очередь
+            var grills = _grills.Count > 1 ? new[] { _grills[1], _grills[0] } : _grills.ToArray();
+            var cands = grills.Concat(new[] { "Fish", "Tubs", "DairyChest", "Eggs" }.SelectMany(k => _hallCounters.Where(t => HallKind(t.name) == k)));
+            foreach (var c in cands)
             {
-                foreach (var c in _hallCounters.Where(t => HallKind(t.name) == kind && (_grills.Count == 0 || t != _grills[0])))
-                {
-                    var s = NearSeller(sellers, c.TransformPoint(0f, 0f, -1.55f), 0.9f);
-                    if (!s) continue;
-                    _portrait = c; _portraitSeller = s.transform;
-                    _log.AppendLine($"портрет: {s.name} у {c.name} ({c.position.x:0.0}, {c.position.z:0.0})");
-                    return;
-                }
+                var s = NearSeller(sellers, c.TransformPoint(0f, 0f, -1.55f), 0.9f);
+                if (!s) continue;
+                _portrait = c; _portraitSeller = s.transform;
+                // дым второго мангала тоньше — чтобы не закрывал лицо
+                if (_grills.Count > 1 && c == _grills[1])
+                    foreach (var ps in c.GetComponentsInChildren<ParticleSystem>()) { var em = ps.emission; em.rateOverTimeMultiplier *= 0.45f; }
+                _log.AppendLine($"портрет: {s.name} у {c.name} ({c.position.x:0.0}, {c.position.z:0.0})");
+                return;
             }
             _log.AppendLine("портрет: продавца у низкого прилавка нет");
         }
@@ -253,7 +272,7 @@ namespace Posht.App
         void HallCrowd()
         {
             if (!_nd) return;
-            var sellers = FindObjectsByType<StallSeller>(FindObjectsSortMode.None).Where(s => s.gameObject.activeInHierarchy).ToList();
+            var sellers = _sellersAll;
             var bargain = _bargains.Select(b => b.transform.position).ToList();
             bool Busy(Vector3 p) => bargain.Any(b => (b - p).sqrMagnitude < 1.2f * 1.2f);
             var root = new GameObject("TrailerHallPoints").transform;
@@ -307,10 +326,11 @@ namespace Posht.App
         /// <summary>Продавцы и сценки торга зала: на рассвете их нет, ряды под брезентом.</summary>
         void HallSellers(bool on)
         {
+            if (_ambient) _ambient.enabled = on;   // иначе через полсекунды включит их обратно по расстоянию
+            foreach (var x in _hallSellers) if (x && x.activeSelf != on) x.SetActive(on);
+            foreach (var b in _bargains) if (b && b.activeSelf != on) b.SetActive(on);
             if (_nd && _nd.poiSellers != null)
                 foreach (var x in _nd.poiSellers) if (x && x.gameObject.activeSelf != on) x.gameObject.SetActive(on);
-            foreach (var b in _bargains) if (b && b.activeSelf != on) b.SetActive(on);
-            if (_portraitSeller && _portraitSeller.gameObject.activeSelf != on) _portraitSeller.gameObject.SetActive(on);
         }
     }
 }

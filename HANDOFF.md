@@ -1,8 +1,8 @@
-# HANDOFF — POSHT-POSHT (обновлено 21.12.2026)
+# HANDOFF — POSHT-POSHT (обновлено 22.12.2026)
 
 ## 21.12.2026 — трейлер под куполом (`-trailer dome`) — ГОТОВО (55d2fd5 + docs)
 Задание — `PROMPT_21dec_trailer.txt`: пересъёмка трейлера целиком в зале Чорсу, сутки от рассвета до ночи, макс. графика, звук сведён.
-- **Результат**: `Docs/trailer/PoshtPosht_trailer_dome.mp4` (2:07, 1920×1080 с полосами 2.39:1, H.264 14 Мбит/с, 226 МБ), сжатая `PoshtPosht_trailer_dome_small.mp4` (HEVC, 27 МБ), кадры — `Docs/trailer/dome_stills/`. Звук: пик −3.1 dBFS, RMS −22 dBFS.
+- **Результат**: `Docs/trailer/PoshtPosht_trailer_dome.mp4` (с 22.12 — 2:13, 1920×1080 с полосами 2.39:1, H.264 14 Мбит/с, 237 МБ), сжатая `PoshtPosht_trailer_dome_small.mp4` (HEVC, 28 МБ); доработка 22.12 — в конце файла, кадры — `Docs/trailer/dome_stills/`. Звук: пик −3.1 dBFS, RMS −22 dBFS.
 - **24 плана**: рассвет под брезентом → ряды открываются → лучи → пол → голуби → колонна → товар крупно (керамика галереи / сыр / специи) → прохожий → продавец → кошка → ливень из окна купола → ткани → галерея → портал → золотой час → ряды закрываются → лампы → лужа → фонарь → ночная галерея → подвал → титр. План «дым» пропускается — эмиттеров Smoke/Tandoor/Steam в зале нет.
 - **Код**: `App/Trailer.cs` — `BuildDomeShots()`. Поля плана: `Dof` (диафрагма, 0 — выкл), `Focus`, `Shake`, `Hud` (часы базара на весь план), `Smooth` (сглаживание пути — им же камера «ведёт» стаю). Игрок прячется на платформе (`ParkPlayer`), люди в зале — жители `ChorsuAmbientLifeBuilder`; у `NpcDirector` точек в зале нет (POI — уличные палатки), `GrowPool(40)` + `FillNow` с радиусом 70 м дают людей только за порталами. Брезенты/продавцы на рассвете и в 19:30 — вручную (`StallCovers.SetClosed`); часы HUD держатся в 6:31–22:00, чтобы BazaarLife не переключал ряды сам.
 - `Graphics/TrailerLook.cs` — renderScale (полная съёмка 2.0 = суперсэмплинг, превью 1.0), lodBias 3, Bokeh DOF глобальным Volume (приоритет 500). `App/TrailerAudio.cs` — музыка отдельной шиной, хвост зала (wet 0.42), синтезы шагов, зазывал, кошки, брезента, мангала.
@@ -188,30 +188,22 @@ Mac-сборка с APV (сценарии Default/Day/Night) и SSAO 1.1/0.55 с
 - **Пылинки** (`Graphics/Atmosphere/GlowMotes`, шейдер `Posht/GlowMote`, материалы `Resources/Atmos`): облако вокруг камеры, 2 системы частиц (резкие искры + мягкое боке), шум-турбулентность + медленный ветер. Яркость в шейдере: тень главного света в точке частицы (горят в лучах, в тени гаснут) + до 8 ближайших ламп (глобалы `_PoshtMoteLP/LC` раздаёт компонент). Дождь гасит. Бюджет по тиру: ×0/0.5/0.8/1. Кадры — `MotesShotsTests` (Explicit): `-testFilter MotesShots`.
 - **Закрытие рядов** (`ChorsuStallCovers`, `Graphics/Atmosphere/StallCovers`): 756 брезентов на прилавках/столах зала и галереи, выключены; `BazaarLife.UpdateClock` включает их вместе с уходом продавцов (19:30), «волной» с разбросом 6 с; утром снимаются. Строится в `GenerateChorsu` до `StallChunkCombiner`. После GenerateAll пробы перепечены.
 
-## 2026-12-21 (вечер) — доработка трейлера под куполом: НЕ ЗАКОНЧЕНО (кончился лимит)
-Запрос: 1) полное видео (на телефон файлы >30 МБ не уходят — слать частями <29 МБ); 2) исправить провалы: нет дыма в зале,
-нет мёда, продавец только со спины, голуби мелкие и улетают из кадра, пустые жёлтые ценники у сыра, толпа только за порталами;
-3) отдельная короткая версия «только лучшие моменты, упор на графику».
-Код написан, но **НЕ скомпилирован**, сборки и съёмки не было:
-- `PigeonFlock.Soar(dir, speed, climb, spread, stagger)` — взлёт по прямой вверх-вперёд без посадки (учитывается во `Flying`).
-- `NpcDirector.Rebind(pois, sellers, walk)` — заменить точки интереса; вызывать, когда активных NPC 0.
-- `App/TrailerProps.cs` (ScriptableObject `Resources/Trailer/TrailerProps`, поле honeyCounter) + `Editor/Tools/TrailerBuild.cs`
-  (BuildMacBatch: создаёт Resources/Trailer, собирает Mac, удаляет папку). Трейлерную игру собирать ТОЛЬКО так:
-  `-executeMethod Posht.EditorTools.Tools.TrailerBuild.BuildMacBatch` (без -quit), в логе «[TrailerBuild] … мёд есть».
-- `App/Trailer.Hall.cs` (partial): PrepareHall — мёд вместо NonRack, цены на ценниках (world Canvas «TrailerTags», HideUi их
-  не гасит), дым и жар мангалов (Kebab), выбор продавца для портрета; HallCrowd — точки у прилавков зала/галереи + прогулка
-  по кольцам → `_nd.Rebind`; HallSellers.
-- `Trailer.cs`: partial; планы pigeons (2 стайки, замедление 1→0.4 на взлёте, Soar), goods_honey (мёд, запасной — керамика),
-  goods_cheese (перевод фокуса ценник → сыр), seller (портрет лицом, со стороны покупателя), smoke (мангал зала).
-Дальше по порядку:
-1. Компиляция: csc по rsp из `/private/tmp/claude-502/s/142941545600/scratchpad/cc` (mk.py; пересобрать NPC и World dll,
-   затем App с подменой ссылок). Если scratchpad очищен — сразу одна сборка TrailerBuild и ошибки из лога.
-2. `pgrep -fl Unity.app` → одна сборка под `lockf -k /tmp/posht_unity.lock`; Success, нет «Shader error».
-3. Превью `-trailer dome preview` → проверить pigeons, goods_honey, goods_cheese, seller, smoke, толпу в зале
-   (лог: «зал:», «толпа зала:», «портрет:», «дым в зале:»); кадровку править через trailer_dome_overrides.json.
-4. Полный прогон → trailer_edit → заменить Docs/trailer/PoshtPosht_trailer_dome.mp4 и _small.
-5. Короткая версия без пересъёмки: новый Tools/trailer_cut.swift вырезает чистые диапазоны планов из мастера по edl.json
-   → PoshtPosht_trailer_dome_highlights.mp4 (~60 с: dawn_vault, beams, pigeons, column, goods_honey, goods_spice, smoke, rain,
-   gallery, golden, lamps, puddle, lantern, night_gallery, title) + копия <29 МБ.
-6. video_compress.swift: аргументы t0 t1 → полное видео частями по ~32 с (<29 МБ) на телефон.
-7. DEVLOG, CLAUDE.md (TrailerBuild, trailer_cut), коммит только своих файлов, пуш, короткий отчёт.
+## 2026-12-22 — трейлер под куполом доработан, есть короткие версии
+Сделано поверх 21.12 (всё проверено на кадрах):
+- Мёд: прилавок `SM_HallCounter_Honey_W30` вместо NonRack — только в трейлерной сборке (`TrailerBuild.BuildMacBatch` кладёт
+  `Resources/Trailer/TrailerProps` на время сборки; собирать только так, в логе «[TrailerBuild] … мёд есть»).
+- `App/Trailer.Hall.cs`: цены на ценниках (world Canvas «TrailerTags»), дым и жар двух мангалов, толпа в зале
+  (`NpcDirector.Rebind` → точки у прилавков, кольца проходов r 10.8/18/25.5 и галерея), портрет продавца у второго мангала.
+- Почему продавцов не находило: группы `AmbientLife` дальше radius от камеры выключены, а `FindObjectsByType` без
+  `FindObjectsInactive.Include` их не видит. Трейлер включает группы зала и ставит radius 85; на рассвете выключает сам
+  `AmbientLife`, иначе тот через 0.5 с включит продавцов обратно.
+- Толпа ходила через кадр: `NpcDirector.DespawnNear(center, r)` + `maxActive = Active.Count` на время плана (голуби, колонна);
+  людей сценок торга вплотную к камере голубей прячем рендерами.
+- Портрет: у яиц ступенчатая витрина закрывает продавца — берём низкие прилавки, сначала второй мангал (первый — в плане дыма).
+- Голуби: стайки кучнее, камера ближе, взлёт сквозь лучи с замедлением (`PigeonFlock.Soar`). План переснят отдельно
+  (остальные планы — `skip` в trailer_dome_overrides.json, файл потом удалён) и вставлен в полный прогон: кадров столько же.
+Файлы `Docs/trailer`: `PoshtPosht_trailer_dome.mp4` (мастер 2:13, H.264 14 Мбит/с, 237 МБ), `_small` (одним файлом, 27 МБ),
+`_highlights` (~1 мин, только графика, без подписей), `_teaser` (30 с). Монтажные листы коротких версий — DEVLOG 22.12.
+Части полного видео под мессенджер: `swift Tools/video_compress.swift мастер partN.mp4 27 от до` (по ~25 с).
+Слабые места: звук коротких версий склеен из кусков мастера — музыка на стыках перескакивает (сглажено кроссфейдами);
+дождь из окна серый и плоский; кошка и подвал простые. На телефоне не мерили.

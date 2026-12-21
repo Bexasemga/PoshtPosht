@@ -1,18 +1,22 @@
 // Сжатие готового трейлера под лимит размера (для мессенджеров): HEVC + AAC штатным AVFoundation, без ffmpeg.
-// swift Tools/video_compress.swift <вход.mp4> <выход.mp4> [МБ, по умолчанию 28]
+// swift Tools/video_compress.swift <вход.mp4> <выход.mp4> [МБ, по умолчанию 28] [от с] [до с]
+// от/до — вырезать кусок (для отправки длинного видео частями под лимит мессенджера).
 // Битрейт видео считается из длительности: (МБ × 8 × 0.97) / длительность − звук 128 кбит/с; 3% — запас на контейнер.
 // Поля 2.39:1 почти ничего не стоят кодеру, так что весь битрейт уходит на картинку.
 import AVFoundation
 import Foundation
 
 let args = CommandLine.arguments
-guard args.count >= 3 else { print("usage: video_compress <in.mp4> <out.mp4> [MB]"); exit(1) }
+guard args.count >= 3 else { print("usage: video_compress <in.mp4> <out.mp4> [MB] [from s] [to s]"); exit(1) }
 let src = URL(fileURLWithPath: args[1]), dst = URL(fileURLWithPath: args[2])
 let targetMB = args.count > 3 ? (Double(args[3]) ?? 28) : 28
 try? FileManager.default.removeItem(at: dst)
 
 let asset = AVURLAsset(url: src)
-let duration = CMTimeGetSeconds(asset.duration)
+let full = CMTimeGetSeconds(asset.duration)
+let cutFrom = args.count > 4 ? max(0, Double(args[4]) ?? 0) : 0
+let cutTo = args.count > 5 ? min(full, Double(args[5]) ?? full) : full
+let duration = cutTo - cutFrom
 guard duration > 0, let vTrack = asset.tracks(withMediaType: .video).first else { print("нет видео в \(src.path)"); exit(1) }
 let aTrack = asset.tracks(withMediaType: .audio).first
 let size = vTrack.naturalSize
@@ -21,6 +25,8 @@ let videoBps = max(500_000.0, targetMB * 8_000_000 * 0.97 / duration - audioBps)
 print(String(format: "%.1f с, %dx%d, видео %.2f Мбит/с", duration, Int(size.width), Int(size.height), videoBps / 1e6))
 
 let reader = try AVAssetReader(asset: asset)
+let range = CMTimeRange(start: CMTime(seconds: cutFrom, preferredTimescale: 600), end: CMTime(seconds: cutTo, preferredTimescale: 600))
+if cutFrom > 0 || cutTo < full { reader.timeRange = range }
 let vOut = AVAssetReaderTrackOutput(track: vTrack, outputSettings: [
     kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange])
 vOut.alwaysCopiesSampleData = false
@@ -57,7 +63,7 @@ if aOut != nil {
 guard reader.startReading(), writer.startWriting() else {
     print("не стартовало: \(reader.error?.localizedDescription ?? writer.error?.localizedDescription ?? "?")"); exit(1)
 }
-writer.startSession(atSourceTime: .zero)
+writer.startSession(atSourceTime: cutFrom > 0 ? range.start : .zero)
 
 let group = DispatchGroup()
 func pump(_ input: AVAssetWriterInput, _ output: AVAssetReaderTrackOutput, _ label: String) {
@@ -75,6 +81,7 @@ func pump(_ input: AVAssetWriterInput, _ output: AVAssetReaderTrackOutput, _ lab
 pump(vIn, vOut, "video")
 if let i = aIn, let o = aOut { pump(i, o, "audio") }
 group.wait()
+if cutTo < full { writer.endSession(atSourceTime: range.end) }
 
 let done = DispatchSemaphore(value: 0)
 writer.finishWriting { done.signal() }

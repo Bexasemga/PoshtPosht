@@ -149,6 +149,15 @@ namespace Posht.Gameplay.NPC
             }
         }
 
+        /// <summary>Убрать (в пул) всех активных ближе r к точке — например, чтобы никто не прошёл перед камерой. Сколько убрано.</summary>
+        public int DespawnNear(Vector3 center, float r)
+        {
+            int n = 0;
+            for (int i = _active.Count - 1; i >= 0; i--)
+                if (Flat(_active[i].transform.position - center) < r) { Despawn(i); n++; }
+            return n;
+        }
+
         public int FillNow(float minDist)
         {
             if (_player == null || _rng == null) return 0;

@@ -996,18 +996,22 @@ namespace Posht.App
             //     (1 → 0.4), стая уходит вправо-вверх, к залитому светом своду, не садясь; камера у пола поднимается за ней
             {
                 var spot = V(0.8f, 0f, -17.6f);
-                var camA = spot + V(-0.55f, 0.2f, -2.5f);
+                var camA = spot + V(-0.3f, 0.15f, -1.7f);
                 var dir = Quaternion.Euler(0f, 52f, 0f) * Flat(spot - camA);
                 var flocks = new List<PigeonFlock>();
                 PigeonFlock orig = null;
                 float fixed0 = Time.fixedDeltaTime;
-                Vector3 Mid() { var c = Vector3.zero; int n = 0; foreach (var f in flocks) if (f) { c += f.Center; n++; } return n > 0 ? c / n : spot; }
-                var sh = Add(new Shot { Name = "pigeons", Seconds = 6.5f, Minutes = 9 * H + 40, Fov = 36f, FovEnd = 30f, In = "dissolve", InFrames = 14, Music = 1,
+                int max0 = 0;
+                var hidden = new List<Renderer>();
+                bool up = false;
+                // на земле — ближняя стайка, в полёте — обе
+                Vector3 Mid() { var c = Vector3.zero; int n = 0; foreach (var f in flocks) if (f) { c += f.Center; n++; if (!up) break; } return n > 0 ? c / n : spot; }
+                var sh = Add(new Shot { Name = "pigeons", Seconds = 6.5f, Minutes = 9 * H + 40, Fov = 40f, FovEnd = 32f, In = "dissolve", InFrames = 14, Music = 1,
                     Dof = 4f, Smooth = 2.2f, Shake = 0.5f, Focus = () => Mid() });
                 sh.Path = t =>
                 {
-                    float up = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.36f, 1f, t));
-                    return (camA + V(0.25f, 0.75f, 0.35f) * up + V(0f, 0f, 0.25f) * t, Mid() + V(0f, 0.1f, 0f));
+                    float rise = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.36f, 1f, t));
+                    return (camA + V(0.2f, 0.85f, -0.35f) * rise + V(0f, 0f, 0.2f) * t, Mid() + V(0f, 0.08f, 0f));
                 };
                 sh.Setup = () =>
                 {
@@ -1015,20 +1019,30 @@ namespace Posht.App
                     if (!src) { _log.AppendLine("голуби: стай нет"); return; }
                     for (int k = 0; k < 2; k++)
                     {
-                        var go = Instantiate(src.gameObject, spot + (k == 0 ? Vector3.zero : V(0.85f, 0f, 0.55f)), Quaternion.Euler(0f, src.transform.eulerAngles.y + k * 140f, 0f));
+                        var go = Instantiate(src.gameObject, spot + (k == 0 ? Vector3.zero : V(0.9f, 0f, 1.5f)), Quaternion.Euler(0f, src.transform.eulerAngles.y + k * 140f, 0f));
                         _spawned.Add(go);
+                        // стайка кучнее — птицы крупно в кадре, а не по краям
+                        foreach (Transform b in go.transform) { var lp = b.localPosition; b.localPosition = new Vector3(lp.x * (k == 0 ? 0.4f : 0.6f), lp.y, lp.z * (k == 0 ? 0.4f : 0.6f)); }
                         var f = go.GetComponent<PigeonFlock>();
                         f.EyeOverride = _cam.transform;
                         flocks.Add(f);
                         _flocks.Add(f);
                     }
                     if ((src.transform.position - spot).sqrMagnitude < 15f * 15f) { orig = src; src.gameObject.SetActive(false); }
+                    // толпа зала ходит кольцом r 18 — прямо через стайку: убираем прохожих ближе 15 м и не добираем новых до конца плана
+                    if (_nd) { max0 = _nd.maxActive; _log.AppendLine($"голуби: убрал прохожих рядом — {_nd.DespawnNear(spot, 15f)}"); _nd.maxActive = _nd.Active.Count; }
+                    // сценка торга у соседнего прилавка: покупательница стоит вплотную к подъёму камеры (снято 22.12) —
+                    // прячем людей ближе 2.4 м (рендеры, а не объекты: группы включает AmbientLife), после плана вернём
+                    foreach (var an in FindObjectsByType<Animator>(FindObjectsSortMode.None))
+                        if (an.isHuman && Flat0(an.transform.position - camA).magnitude < 2.4f)
+                            foreach (var r in an.GetComponentsInChildren<Renderer>()) if (r.enabled) { r.enabled = false; hidden.Add(r); }
+                    _log.AppendLine($"голуби: спрятал людей у камеры — рендеров {hidden.Count}");
                     _log.AppendLine($"голуби: {flocks.Sum(f => f.Count)} птиц (две копии стайки {src.name} {P(src.transform.position)})");
                 };
                 sh.Tick = (sec, i) =>
                 {
                     if (i >= 62 && i <= 74) { Time.timeScale = Mathf.Lerp(1f, 0.4f, (i - 62) / 12f); Time.fixedDeltaTime = fixed0 * Time.timeScale; }
-                    if (i == 66) foreach (var f in flocks) if (f) f.Soar(dir, 2.7f, 1.25f, 20f, 0.3f);
+                    if (i == 66) { up = true; foreach (var f in flocks) if (f) f.Soar(dir, 2.7f, 1.25f, 20f, 0.3f); }
                 };
                 sh.Cleanup = () =>
                 {
@@ -1036,19 +1050,24 @@ namespace Posht.App
                     foreach (var f in flocks) _flocks.Remove(f);
                     flocks.Clear();
                     if (orig) orig.gameObject.SetActive(true);
+                    if (_nd && max0 > 0) _nd.maxActive = max0;
+                    foreach (var r in hidden) if (r) r.enabled = true;
+                    hidden.Clear();
                 };
             }
 
             // --- 6. мрамор центральной колонны и чаша с майоликой: снизу вверх
             Add(new Shot { Name = "column", Caption = "МРАМОР И МАЙОЛИКА", Seconds = 5.5f, Minutes = 10 * H + 5, Fov = 40f, FovEnd = 36f,
                 In = "dissolve", InFrames = 16, Music = 1, Dof = 5.6f,
+                // прохожие с кольца r 10.8 заходили в передний план — убираем ближних (новые приходят издалека, за план не дойдут)
+                Setup = () => { if (_nd) _log.AppendLine($"колонна: убрал прохожих рядом — {_nd.DespawnNear(V(0.4f, 0f, -6.2f), 7f)}"); },
                 Path = t => Dolly(t, V(0.45f, 1.0f, -7.6f), V(0.3f, 1.25f, -5.2f), V(0f, 2.6f, 0f), V(0f, 7f, 0f)) });
 
             // --- 7. товар крупно — со стороны покупателя
             //     мёд: стена банок на четырёх полках за столом (generate_hall_variants.honey: полки z −1.15, y 1.15–2.2), бочонок на столе
             if (_honey)
-                Add(new Shot { Name = "goods_honey", Caption = "ТОВАР ЛЮБИТ ПОРЯДОК", Seconds = 4.4f, Minutes = 10 * H + 40, Fov = 30f, FovEnd = 27f, In = "dissolve", InFrames = 14, Music = 2,
-                    Dof = 2.2f, Shake = 0.5f, Path = Local(_honey, V(-1.05f, 1.42f, 1.15f), V(-0.35f, 1.47f, 0.85f), V(-0.55f, 1.5f, -1.15f), V(0.15f, 1.55f, -1.15f)) });
+                Add(new Shot { Name = "goods_honey", Caption = "ТОВАР ЛЮБИТ ПОРЯДОК", Seconds = 4.4f, Minutes = 10 * H + 40, Fov = 36f, FovEnd = 31f, In = "dissolve", InFrames = 14, Music = 2,
+                    Dof = 2.2f, Shake = 0.5f, Path = Local(_honey, V(-1.25f, 1.3f, 1.75f), V(-0.55f, 1.36f, 1.35f), V(-0.45f, 1.32f, -0.9f), V(0.2f, 1.4f, -0.95f)) });
             else
                 Add(new Shot { Name = "goods_honey", Caption = "ТОВАР ЛЮБИТ ПОРЯДОК", Seconds = 4.2f, Minutes = 10 * H + 40, Fov = 32f, In = "dissolve", InFrames = 14, Music = 2,
                     Dof = 2f, Shake = 0.6f, Path = CloseUp(Counter("Ceramics|DriedFruit|Tea", V(11.6f, 4.5f, -31.9f)), V(11.6f, 4.52f, -31.9f), 1.6f, 1.35f, 1.0f, 40f) });
