@@ -372,7 +372,12 @@ namespace Posht.EditorTools.Generators
                         2 => new Vector3(h - 6, bh / 2, mid),
                         _ => new Vector3(-h + 6, bh / 2, mid),
                     };
-                    Vector3 size = side < 2 ? new Vector3(w - 1, bh, 10) : new Vector3(10, bh, w - 1);
+                    // восточные дома (2026-12-21): 1–3 этажа по 3.5 м + цоколь 0.5; ширина — по ближайшей модели SM_East (шаг 3 м)
+                    int eastFloors = bh < 8 ? 1 : bh < 11 ? 2 : 3;
+                    bh = 0.5f + eastFloors * 3.5f;
+                    pos.y = bh / 2;
+                    float eastW = Mathf.Clamp(11 + 3 * Mathf.Floor((w - 1 - 11) / 3f), 11f, 23f);
+                    Vector3 size = side < 2 ? new Vector3(eastW, bh, 10) : new Vector3(10, bh, eastW);
                     Box(g, $"Building_{side}_{t:0}", pos, size, _p.Wall);
                     t += w + 3; // проулки
                 }

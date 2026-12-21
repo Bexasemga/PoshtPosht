@@ -153,44 +153,22 @@ namespace Posht.EditorTools.Generators
         // ================================================================= дома
         static void DressBuilding(Transform b, Transform parent, System.Random rng, Report rep)
         {
+            // Восточные дома (2026-12-21): вместо модульных фасадов — целая модель SM_East_<ширина>_<этажи> (штукатурка, стрельчатые окна
+            // с решётками, изразцовый портал, зелёный свес, лоджия). Коробка greybox остаётся коллайдером, рендер выключаем.
             var r = b.GetComponent<MeshRenderer>();
-            if (r == null) return;
-            r.sharedMaterial = PaletteMat(WallColors[rng.Next(WallColors.Length)]);
-
+            if (r != null) r.enabled = false;
             Vector3 c = b.position, size = b.localScale;
-            float h = size.y;
-            // фасад смотрит внутрь квартала: по оси, где дом «тонкий» (глубина 10 м)
             bool alongX = Mathf.Abs(size.z - BuildingDepth) < 0.01f;
             Vector3 inward = alongX ? new Vector3(0, 0, -Mathf.Sign(c.z)) : new Vector3(-Mathf.Sign(c.x), 0, 0);
             float width = alongX ? size.x : size.z;
-            float yaw = Mathf.Atan2(-inward.x, -inward.z) * Mathf.Rad2Deg;  // модуль смотрит на свой -Z
-            var rot = Quaternion.Euler(0, yaw, 0);
-            Vector3 right = rot * Vector3.right;
-            Vector3 front = new Vector3(c.x, 0, c.z) + inward * (BuildingDepth / 2);
-
-            int cols = Mathf.FloorToInt((width - 1f) / Bay);
-            int floors = Mathf.FloorToInt(h / Floor);
-            float u0 = -(cols - 1) * Bay / 2;
+            int floors = Mathf.Clamp(Mathf.RoundToInt((size.y - 0.5f) / 3.5f), 1, 3);
+            float yaw = Mathf.Atan2(-inward.x, -inward.z) * Mathf.Rad2Deg + 180f;     // модель смотрит фасадом в +Z
             var house = new GameObject($"House_{b.name}").transform;
             house.SetParent(parent, false);
-            for (int f = 0; f < floors; f++)
-            for (int k = 0; k < cols; k++)
-            {
-                string kind = f == 0
-                    ? (rng.NextDouble() < 0.5 ? "shop_a" : "shop_b")
-                    : rng.Next(5) switch { 0 => "window_b", 1 => "balcony", _ => "window_a" };
-                var pos = front + right * (u0 + k * Bay) + Vector3.up * (f * Floor);
-                if (PlaceQuiet($"{Facades}/SM_Facade_{kind}.fbx", house, pos, yaw, rep)) rep.Facades++;
-            }
-            for (int k = 0; k < cols; k++)
-                if (PlaceQuiet($"{Facades}/SM_Facade_roof.fbx", house, front + right * (u0 + k * Bay) + Vector3.up * (h - 0.2f), yaw, rep))
-                    rep.Facades++;
-            if (rng.NextDouble() < 0.7)
-            {
-                var roofPos = new Vector3(c.x, h, c.z) + right * (float)(rng.NextDouble() * 4 - 2) - inward * 1.5f;
-                PlaceQuiet($"{Facades}/SM_Roof_Props.fbx", house, roofPos, yaw + rng.Next(4) * 90, rep);
-            }
-            FacadeCombiner.Combine(house); // модули дома → один меш на LOD (draw calls, Фаза 1)
+            PlaceQuiet($"Assets/_Project/Art/Models/Environment/East/SM_East_{Mathf.RoundToInt(width)}_{floors}.fbx", house,
+                new Vector3(c.x, 0, c.z), yaw, rep);
+            rep.Facades++;
+            FacadeCombiner.Combine(house);
         }
 
         // ================================================================= рынок

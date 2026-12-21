@@ -21,10 +21,9 @@ namespace Posht.EditorTools.Generators
         const string Folder = ChorsuArtDresser.EnvFolder + "/Backdrop";
         const float Half = ChorsuGreyboxBuilder.AreaSize / 2f;
 
-        static readonly (string name, float width)[] Row1 =
-        {
-            ("Backdrop_Panel9", 36f), ("Backdrop_Panel5", 40f), ("Backdrop_Panel9B", 36f), ("Backdrop_Panel5B", 30f),
-        };
+        const string East = "Assets/_Project/Art/Models/Environment/East";
+        static readonly int[] EastWidths = { 11, 14, 17, 20, 23 };
+        static readonly (int w, int fl)[] Tall = { (14, 4), (14, 5), (20, 4), (20, 5), (17, 4) };
 
         public static void Dress(GameObject greyboxRoot, Transform art, ChorsuArtDresser.Report rep)
         {
@@ -67,7 +66,7 @@ namespace Posht.EditorTools.Generators
                 rep.Backdrop += n;
             }
 
-            // --- первый ряд: сплошное кольцо панелек за границей (фасады внутрь)
+            // --- первый ряд: низкие восточные дома за границей (1–3 этажа), фасады внутрь
             var row1 = new GameObject("Backdrop_Row1").transform;
             row1.SetParent(root, false);
             for (int side = 0; side < 4; side++)
@@ -75,28 +74,28 @@ namespace Posht.EditorTools.Generators
                 float t = -Half - 16f, end = Half + 16f;
                 while (t < end)
                 {
-                    var (name, w) = Row1[rng.Next(Row1.Length)];
-                    var (pos, yaw) = OnSide(side, t + w / 2, Half + 8.5f + (float)rng.NextDouble() * 1.5f);
-                    if (ChorsuArtDresser.Place($"{Folder}/SM_{name}.fbx", row1, pos, yaw, rep)) rep.Backdrop++;
-                    t += w + 1.5f;
+                    int w = EastWidths[rng.Next(EastWidths.Length)];
+                    int fl = 1 + rng.Next(3);
+                    var (pos, yaw) = OnSide(side, t + w / 2f, Half + 8.5f + (float)rng.NextDouble() * 1.5f);
+                    if (ChorsuArtDresser.Place($"{East}/SM_East_{w}_{fl}.fbx", row1, pos, yaw, rep) != null) rep.Backdrop++;
+                    t += w + 2f + (float)rng.NextDouble() * 2f;
                 }
             }
 
-            // --- второй ряд: башни и девятиэтажки вразбивку — силуэт над крышами
+            // --- второй ряд: дома повыше (3–5 этажей) вразбивку — силуэт над крышами первого ряда
             var row2 = new GameObject("Backdrop_Row2").transform;
             row2.SetParent(root, false);
             for (int side = 0; side < 4; side++)
             {
-                float t = -Half - 30f + (float)rng.NextDouble() * 20f;
+                float t = -Half - 30f + (float)rng.NextDouble() * 10f;
                 while (t < Half + 30f)
                 {
-                    bool tower = rng.NextDouble() < 0.55;
-                    var name = tower ? "Backdrop_Tower" : "Backdrop_Panel9";
-                    // юг — за куполом со стороны спауна: купол должен стоять на фоне неба, там только пятиэтажки
-                    if (side == 1) name = "Backdrop_Panel5";
-                    var (pos, yaw) = OnSide(side, t, Half + 34f + (float)rng.NextDouble() * 14f);
-                    if (ChorsuArtDresser.Place($"{Folder}/SM_{name}.fbx", row2, pos, yaw + (float)(rng.NextDouble() * 10 - 5), rep)) rep.Backdrop++;
-                    t += (tower ? 30f : 44f) + (float)rng.NextDouble() * 22f;
+                    var (w, fl) = Tall[rng.Next(Tall.Length)];
+                    // юг — за куполом со стороны спауна: купол должен стоять на фоне неба, там только невысокие
+                    if (side == 1) { w = 17; fl = 3; }
+                    var (pos, yaw) = OnSide(side, t + w / 2f, Half + 30f + (float)rng.NextDouble() * 12f);
+                    if (ChorsuArtDresser.Place($"{East}/SM_East_{w}_{fl}.fbx", row2, pos, yaw + (float)(rng.NextDouble() * 6 - 3), rep) != null) rep.Backdrop++;
+                    t += w + 8f + (float)rng.NextDouble() * 10f;
                 }
             }
 

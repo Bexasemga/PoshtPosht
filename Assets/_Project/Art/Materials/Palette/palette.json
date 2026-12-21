@@ -1007,6 +1007,13 @@
    "roughness": 0.3,
    "metallic": 0.0,
    "emission": 3.0
+  },
+  {
+   "key": "TileGreen",
+   "hex": "#2F6B4F",
+   "roughness": 0.6,
+   "metallic": 0.0,
+   "emission": 0.0
   }
  ]
 }
