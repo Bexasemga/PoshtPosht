@@ -569,7 +569,7 @@ namespace Posht.EditorTools.Generators
         static float EarthHeight(float u, float v)
         {
             float n = Fbm(u, v, 8, 4, 51);
-            float pebbles = Pebble(u, v, out _, out _) * 0.7f;
+            float pebbles = Pebble(u, v, out _, out _) * 0.4f;   // «горошек» щебня приглушён: площадь не должна читаться как россыпь точек
             // 1 — верх: ровная утоптанная земля ~0.55, камешки торчат, трещины уходят вглубь
             return 0.55f + (n - 0.5f) * 0.35f + pebbles * 0.65f - Crack(u, v) * 0.5f;
         }
@@ -585,7 +585,7 @@ namespace Posht.EditorTools.Generators
             {
                 // камень: серый/бурый/охристый, тёмный край (земля у основания), светлее макушка
                 var stone = tone < 0.4f ? new Color(0.5f, 0.49f, 0.47f) : tone < 0.75f ? new Color(0.46f, 0.38f, 0.3f) : new Color(0.6f, 0.52f, 0.4f);
-                stone *= Mathf.Lerp(0.75f, 1.1f, peb);
+                stone = Color.Lerp(stone, baseC, 0.55f) * Mathf.Lerp(0.85f, 1.05f, peb);   // камни теплее и ближе к цвету земли: без контрастного «горошка»
                 c = Color.Lerp(stone, baseC * 0.7f, Mathf.Clamp01((rim - 0.8f) * 5f));
             }
             c = Color.Lerp(c, baseC * 0.78f, Crack(u, v) * 0.5f);
@@ -596,9 +596,11 @@ namespace Posht.EditorTools.Generators
         // крупные пятна для detail ×2: 0.5 — без изменений
         static Color Macro(float u, float v)
         {
-            float n = Fbm(u, v, 3, 4, 91);
-            float g = Mathf.Lerp(0.43f, 0.56f, n);
-            return new Color(g, g * 0.99f, g * 0.97f, 1);
+            // крупные пятна тона + тёмные масляные следы: земля и асфальт перестают быть однотонными
+            float n = Fbm(u, v, 3, 4, 91), big = Fbm(u, v, 2, 3, 97), oil = Fbm(u, v, 7, 3, 103);
+            float g = Mathf.Lerp(0.36f, 0.62f, n * 0.6f + big * 0.4f);
+            g *= Mathf.Lerp(1f, 0.55f, Mathf.Clamp01((oil - 0.6f) * 6f));
+            return new Color(g, g * 0.99f, g * 0.96f, 1);
         }
 
         // ------------------------------------------------------------------ вода в арыках и фонтанчиках

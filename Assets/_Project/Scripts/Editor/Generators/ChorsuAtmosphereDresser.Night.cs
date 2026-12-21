@@ -133,7 +133,7 @@ namespace Posht.EditorTools.Generators
             night.shadowable = shadowable.ToArray();
             // светящиеся плафоны всех цветов: днём приглушены, ночью полные
             var glows = new List<Material>();
-            foreach (var key in new[] { "BulbGlow", "BulbAmber", "LedGlow", "LedBlue" })
+            foreach (var key in new[] { "BulbGlow", "BulbAmber", "LedGlow", "LedBlue", "LedRose" })
             {
                 var m = AssetDatabase.LoadAssetAtPath<Material>(Posht.EditorTools.Art.PaletteMaterials.PathFor(key));
                 if (m) glows.Add(m); else Debug.LogWarning($"[Night] нет материала палитры {key} — Build Palette Materials");
@@ -152,7 +152,11 @@ namespace Posht.EditorTools.Generators
                 EditorUtility.SetDirty(m);
                 mats.Add(m); cols.Add(glow);
             }
-            Window("WindowLit", new Color(1f, 0.7f, 0.38f) * 1.7f);
+            // окна домов: разные по вечерам — тёплое яркое, тусклое, белое «дневное», синеватый отсвет телевизора
+            Window("WindowLit", new Color(1f, 0.64f, 0.3f) * 1.35f);
+            Window("WindowLitDim", new Color(1f, 0.58f, 0.26f) * 0.6f);
+            Window("WindowLitWhite", new Color(1f, 0.92f, 0.78f) * 1.2f);
+            Window("WindowLitTV", new Color(0.5f, 0.68f, 1f) * 1.1f);
             Window("WindowFar", new Color(1f, 0.74f, 0.44f) * 0.42f);
             night.nightMats = mats.ToArray();
             night.nightColors = cols.ToArray();

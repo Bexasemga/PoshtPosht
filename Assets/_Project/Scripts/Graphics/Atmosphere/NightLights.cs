@@ -189,6 +189,7 @@ namespace Posht.Graphics
             if (Mathf.Max(c.r, c.g, c.b) >= 0.2f) return c;
             if (n.Contains("LedGlow")) return new Color(2.2f, 2.3f, 2.5f, 2.5f);
             if (n.Contains("LedBlue")) return new Color(0.5f, 1.0f, 2.2f, 2.2f);
+            if (n.Contains("LedRose")) return new Color(1.8f, 0.5f, 0.8f, 1.8f);
             return c;
         }
 

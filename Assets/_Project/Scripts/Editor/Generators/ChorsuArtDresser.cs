@@ -26,7 +26,7 @@ namespace Posht.EditorTools.Generators
         const float Bay = 3f;     // ширина модуля
         const float BuildingDepth = 10f;
 
-        static readonly string[] WallColors = { "Terracotta", "Sand", "Cream", "Orange", "Terracotta" };
+        static readonly string[] WallColors = { "SunBrick", "ClayWall", "MilkWall", "OchreWall", "SunBrick" };
 
         public sealed class Report
         {

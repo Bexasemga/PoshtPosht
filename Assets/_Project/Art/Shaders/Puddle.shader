@@ -29,7 +29,7 @@ Shader "Posht/Puddle"
             TEXTURE2D(_Noise); SAMPLER(sampler_Noise);
             CBUFFER_START(UnityPerMaterial) float4 _Noise_ST; half4 _Wet, _Water; CBUFFER_END
             float4 _PoshtSunDir, _PoshtSunColor;
-            float _PoshtPuddleQuality, _PoshtWet, _PoshtRain, _PoshtWaterDepth;
+            float _PoshtPuddleQuality, _PoshtWet, _PoshtRain, _PoshtWaterDepth, _PoshtNight;
             struct A { float4 pos : POSITION; float2 uv : TEXCOORD0; };
             struct V { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float3 w : TEXCOORD1; float fog : TEXCOORD2; };
             V vert(A i)
@@ -98,7 +98,8 @@ Shader "Posht/Puddle"
                 float3 N = normalize(float3(n.x * 0.12, 1, n.y * 0.12));
                 float3 Vd = normalize(_WorldSpaceCameraPos - i.w);
                 float3 R = reflect(-Vd, N);
-                half3 env = GlossyEnvironmentReflection(R, i.w, 0.02h, 1.0h);
+                // пробы отражений запечены днём: ночью небо в луже не должно светиться белым пятном
+                half3 env = GlossyEnvironmentReflection(R, i.w, 0.02h, 1.0h) * lerp(1.0, 0.16, saturate(_PoshtNight));
                 if (_PoshtWaterDepth > 0.5 && water > 0.01)
                 {
                     half4 ssr = Ssr(i.w + float3(0, 0.01, 0), R);

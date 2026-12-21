@@ -90,27 +90,28 @@ namespace Posht.EditorTools.Generators
             var skipped = new List<string>();
             const float walkN = 130.4f, walkE = 130.4f;
 
-            void Lamp(string model, Vector3 pos, float yaw, float poleR)
+            bool Lamp(string model, Vector3 pos, float yaw, float poleR)
             {
                 var c = pos + Vector3.up * 1.4f;
                 var sp = ChorsuGreyboxBuilder.SpawnPosition;
                 if ((new Vector2(pos.x - sp.x, pos.z - sp.z)).sqrMagnitude < 6.5f * 6.5f)      // у выхода из метро камера за спиной не должна упираться в столб
                 {
                     skipped.Add($"{model}@spawn");
-                    return;
+                    return false;
                 }
                 if (Physics.CheckBox(c, new Vector3(poleR + 0.15f, 1.1f, poleR + 0.15f), Quaternion.identity, ~0, QueryTriggerInteraction.Ignore))
                 {
                     skipped.Add($"{model}@({pos.x:0},{pos.z:0})");
-                    return;
+                    return false;
                 }
                 var go = Place(model, pos, yaw);
-                if (!go) return;
+                if (!go) return false;
                 var cap = go.AddComponent<CapsuleCollider>();
                 cap.radius = poleR; cap.height = 4f; cap.center = new Vector3(0, 2f, 0);
                 go.layer = ProjectLayers.Environment;
                 Physics.SyncTransforms();
                 placed++;
+                return true;
             }
 
             // тротуар у базара, между опорами с «коброй» (опоры через 30 м от −138): через один hi-tech и
@@ -130,6 +131,13 @@ namespace Posht.EditorTools.Generators
             // площади: «ромашки» (у метро, перед аркой, у фонтана с юга)
             var m = ChorsuArtDresser.MetroCenter;
             foreach (var p in new[] { m + new Vector3(0, 0, -13f), new Vector3(0, 0, -62f), f + new Vector3(0, 0, -14f), new Vector3(-62f, 0, -62f) })
+                Lamp("Lamp_Daisy", p, 18f, 0.2f);
+
+            // площадь перед входом (2026-12-21): аллея классических фонарей к метро и «ромашки» (у самих порталов точечный свет пересвечивает стены — там свет даёт зал)
+            for (float z = 52f; z <= 100f; z += 16f)
+                foreach (float x in new[] { -9f, 9f })
+                    Lamp("Lamp_Classic2", new Vector3(x, 0, z), x < 0 ? 90f : 270f, 0.16f);
+            foreach (var p in new[] { new Vector3(-26f, 0, 60f), new Vector3(24f, 0, 62f), new Vector3(-30f, 0, 92f) })
                 Lamp("Lamp_Daisy", p, 18f, 0.2f);
 
             Debug.Log($"[Lamps] уличных фонарей {placed}, пропущено {skipped.Count}: {string.Join(", ", skipped)}");

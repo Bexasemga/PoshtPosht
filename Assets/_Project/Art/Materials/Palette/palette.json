@@ -909,6 +909,104 @@
    "roughness": 0.15,
    "metallic": 0.0,
    "emission": 0.01
+  },
+  {
+   "key": "ClayWall",
+   "hex": "#CDA77E",
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "OchreWall",
+   "hex": "#D8B466",
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "SunBrick",
+   "hex": "#BE805C",
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "MilkWall",
+   "hex": "#F0E6CF",
+   "roughness": 0.88,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "TealDeep",
+   "hex": "#1F6B78",
+   "roughness": 0.7,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "CobaltMaj",
+   "hex": "#2B4C9B",
+   "roughness": 0.6,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "StainDark",
+   "hex": "#7A6A58",
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "SootDark",
+   "hex": "#5F5649",
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "RustStreak",
+   "hex": "#8B5A3C",
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "SaltPale",
+   "hex": "#E4DCC8",
+   "roughness": 0.95,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "WindowLitDim",
+   "hex": "#3B5866",
+   "roughness": 0.15,
+   "metallic": 0.0,
+   "emission": 0.01
+  },
+  {
+   "key": "WindowLitWhite",
+   "hex": "#3B5866",
+   "roughness": 0.15,
+   "metallic": 0.0,
+   "emission": 0.01
+  },
+  {
+   "key": "WindowLitTV",
+   "hex": "#3B5866",
+   "roughness": 0.15,
+   "metallic": 0.0,
+   "emission": 0.01
+  },
+  {
+   "key": "LedRose",
+   "hex": "#FF5A7A",
+   "roughness": 0.3,
+   "metallic": 0.0,
+   "emission": 3.0
   }
  ]
 }

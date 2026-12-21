@@ -30,14 +30,25 @@ def _block(d, W, H, Dp, floors, bay, wall, accent, seed, loggia_rate=0.35, mosai
     lod = d.lod
     rng = random.Random(seed)
     lit = random.Random(seed * 7 + 1)   # какие окна горят ночью — свой генератор, раскладка дома не меняется
+    tone = random.Random(seed * 13 + 5)  # оттенок горящего окна — тоже отдельно
+    look = random.Random(seed * 17 + 3)  # износ, техника на фасаде, вывески — отдельно: раскладка окон не сдвигается
+    wear = 0.25 + look.random() * 0.75    # у каждого дома своя степень «заживости»
+    ac_rate = 0.10 + look.random() * 0.22
+
+    def lit_key():
+        t = tone.random()
+        return "WindowLit" if t < 0.5 else "WindowLitDim" if t < 0.72 else "WindowLitWhite" if t < 0.88 else "WindowLitTV"
 
     def win(p=0.38):
-        return "WindowLit" if lit.random() < p else "GlassDark"
+        return lit_key() if lit.random() < p else "GlassDark"
     hz = Dp / 2
     fh = (H - 0.8) / floors
     d.bx((0, 0.4, 0), (W + 0.1, 0.8, Dp + 0.1), "ConcreteDark")            # цоколь
     d.bx((0, 0.8 + (H - 0.8) / 2, 0), (W, H - 0.8, Dp), wall)              # коробка
     d.bx((0, H + 0.35, 0), (W + 0.2, 0.7, Dp + 0.2), "Concrete")           # парапет
+    if lod < 2:
+        d.bx((0, H + 0.68, 0), (W + 0.26, 0.1, Dp + 0.26), accent)           # цветная кромка парапета
+        d.bx((0, 0.95, 0), (W + 0.02, 0.5, Dp + 0.02), "SaltPale" if look.random() < 0.5 else "StainDark")  # забрызганный низ
     cols = int(W / bay)
     x0 = -(cols - 1) * bay / 2
     core = cols // 2                                                         # лестничная клетка по центру
@@ -49,8 +60,8 @@ def _block(d, W, H, Dp, floors, bay, wall, accent, seed, loggia_rate=0.35, mosai
             for k in range(0, cols, 2):
                 n = min(2, cols - k)
                 x = x0 + (k + (n - 1) / 2) * bay
-                d.bx((x, y, hz + 0.02), (n * bay - 0.7, fh * 0.42, 0.04), "WindowLit" if lit.random() < 0.3 else "WindowFar")
-                d.bx((x, y, -hz - 0.02), (n * bay - 0.9, fh * 0.4, 0.04), "WindowLit" if lit.random() < 0.3 else "WindowFar")
+                d.bx((x, y, hz + 0.02), (n * bay - 0.7, fh * 0.42, 0.04), lit_key() if lit.random() < 0.3 else "WindowFar")
+                d.bx((x, y, -hz - 0.02), (n * bay - 0.9, fh * 0.4, 0.04), lit_key() if lit.random() < 0.3 else "WindowFar")
         return
     for f in range(floors):
         y = 0.8 + f * fh
@@ -66,6 +77,8 @@ def _block(d, W, H, Dp, floors, bay, wall, accent, seed, loggia_rate=0.35, mosai
                 d.bx((x, y + 1.3, hz + 0.03), (bay - 0.6, 2.2, 0.06), win(0.75))   # витрина магазина
                 if lod == 0:
                     d.bx((x, y + 2.7, hz + 0.2), (bay - 0.3, 0.12, 0.45), rng.choice(("MarketBlue", "ClothRed", "ClothGreen", "Orange")))
+                    # вывеска: светящаяся полоса над витриной (неон розовый/синий или тёплая лампа)
+                    d.bx((x, y + 2.95, hz + 0.42), (bay - 0.9, 0.08, 0.05), look.choice(("LedRose", "LedBlue", "BulbAmber", "LedGlow")))
                 continue
             loggia = f > 0 and rng.random() < loggia_rate
             if loggia:
@@ -84,7 +97,10 @@ def _block(d, W, H, Dp, floors, bay, wall, accent, seed, loggia_rate=0.35, mosai
                 d.bx((x, y + fh * 0.55, hz + 0.02), (ww, fh * 0.5, 0.04), win())
                 if lod == 0:
                     d.bx((x, y + fh * 0.28, hz + 0.08), (ww + 0.2, 0.08, 0.16), "Concrete")  # подоконник
-                    if f > 0 and rng.random() < 0.18:                                       # кондиционер
+                    if look.random() < wear * 0.7:                                          # потёк под окном
+                        sh = look.uniform(0.6, 1.6)
+                        d.bx((x + look.uniform(-0.3, 0.3), y + fh * 0.28 - sh / 2, hz + 0.045), (look.uniform(0.18, 0.4), sh, 0.01), look.choice(("StainDark", "StainDark", "RustStreak")))
+                    if f > 0 and rng.random() < ac_rate:                                       # кондиционер
                         d.bx((x + ww / 2 + 0.35, y + fh * 0.45, hz + 0.22), (0.7, 0.45, 0.4), "ClothWhite")
     # задний фасад (кухни): простая сетка окон, часть горит вечером — с базара многие дома видны со спины
     for f in range(1, floors):
@@ -110,40 +126,57 @@ def _block(d, W, H, Dp, floors, bay, wall, accent, seed, loggia_rate=0.35, mosai
                 yy = H * 0.3 + (j + 0.5) * (H * 0.6 / (n * 2))
                 d.bx((side, yy, zz), (0.04, H * 0.6 / (n * 2) - 0.05, span - 0.05), key)
     if lod == 0:
+        # потёки копоти под парапетом
+        for i in range(int(4 + wear * 8)):
+            xs = look.uniform(-W / 2 + 1, W / 2 - 1)
+            sh = look.uniform(1.0, 4.0)
+            d.bx((xs, H - sh / 2, hz + 0.045), (look.uniform(0.3, 0.9), sh, 0.01), "SootDark")
+        # дверь подъезда: лампа над ней горит вечером
+        d.bx((xc, 2.55 + (0 if not shops else 1.0), hz + 0.56), (0.22, 0.14, 0.12), "BulbGlow")
         # крыша: будки выхода, антенны, бак
         d.bx((W * 0.25, H + 1.4, -1.0), (2.4, 2.0, 2.4), "Concrete")
         d.bx((-W * 0.3, H + 1.2, 0.5), (1.6, 1.4, 1.6), "Concrete")
         for i in range(3):
             xa = rng.uniform(-W / 2 + 2, W / 2 - 2)
             d.beam((xa, H + 0.7, rng.uniform(-2, 2)), (xa, H + 2.8, 0), 0.05, 0.05, "CastIron")
-        for i in range(2):                                                   # спутниковые тарелки
-            xa = rng.uniform(-W / 2 + 3, W / 2 - 3)
-            d.bx((xa, H + 1.0, hz - 0.6), (0.7, 0.7, 0.08), "ClothWhite")
+        for i in range(look.randint(2, 6)):                                  # спутниковые тарелки: на крыше и торце, разные
+            xa = look.uniform(-W / 2 + 3, W / 2 - 3)
+            r = look.uniform(0.3, 0.55)
+            d.cyl_y((xa, H + 1.0 + look.uniform(0, 0.4), hz - look.uniform(0.4, 1.2)), r, 0.07, 10, look.choice(("ClothWhite", "Concrete", "ClothWhite")), r1=r * 0.7)
+            d.beam((xa, H + 0.7, hz - 0.8), (xa, H + 1.05, hz - 0.8), 0.03, 0.03, "CastIron")
+        if look.random() < 0.7:                                              # водонапорный бак на ножках
+            xt = look.uniform(-W / 2 + 4, W / 2 - 4)
+            d.cyl_y((xt, H + 1.6, -hz + 2.2), 0.9, 1.1, 10, look.choice(("RustStreak", "CastIron", "Concrete")), r1=0.9)
+            for sx in (-0.6, 0.6):
+                d.beam((xt + sx, H + 0.7, -hz + 2.2), (xt + sx, H + 1.6, -hz + 2.2), 0.05, 0.05, "CastIron")
+        if look.random() < 0.5:                                              # ряд солнечных панелей/ящиков вентиляции
+            xv = look.uniform(-W / 2 + 4, W / 2 - 6)
+            d.bx((xv, H + 1.0, hz - 2.0), (look.uniform(2.0, 4.0), 0.6, 0.9), "ConcreteDark")
 
 
 def b_panel9(d):
-    """Девятиэтажка 36 м: кремовая, бирюзовые лоджии, мозаика на торце."""
-    _block(d, 36.0, 28.0, 12.0, 9, 3.0, "Cream", "Turquoise", 11, mosaic=True)
+    """Девятиэтажка 36 м: молочная, глубокие бирюзовые лоджии, мозаика на торце."""
+    _block(d, 36.0, 28.0, 12.0, 9, 3.0, "MilkWall", "TealDeep", 11, mosaic=True)
 
 
 def b_panel9b(d):
-    """Девятиэтажка 36 м: песочная, терракотовые экраны лоджий, магазины на первом этаже."""
-    _block(d, 36.0, 28.0, 12.0, 9, 3.0, "Sand", "Terracotta", 23, loggia_rate=0.5, shops=True)
+    """Девятиэтажка 36 м: глиняная, выгоревший терракот лоджий, магазины на первом этаже."""
+    _block(d, 36.0, 28.0, 12.0, 9, 3.0, "ClayWall", "SunBrick", 23, loggia_rate=0.5, shops=True)
 
 
 def b_panel5(d):
-    """Пятиэтажка 40 м: терракотовая с кремовыми лоджиями."""
-    _block(d, 40.0, 15.5, 12.0, 5, 3.2, "Terracotta", "Cream", 37, loggia_rate=0.45)
+    """Пятиэтажка 40 м: выгоревший терракот с молочными лоджиями."""
+    _block(d, 40.0, 15.5, 12.0, 5, 3.2, "SunBrick", "MilkWall", 37, loggia_rate=0.45)
 
 
 def b_panel5b(d):
-    """Пятиэтажка 30 м: оранжевая, магазины внизу, мозаика."""
-    _block(d, 30.0, 15.5, 12.0, 5, 3.0, "Orange", "Cream", 41, shops=True, mosaic=True)
+    """Пятиэтажка 30 м: охристая, кобальтовая кромка, магазины внизу, мозаика."""
+    _block(d, 30.0, 15.5, 12.0, 5, 3.0, "OchreWall", "CobaltMaj", 41, shops=True, mosaic=True)
 
 
 def b_tower(d):
     """Башня 16 этажей 18 м: для силуэта горизонта, ставится во второй ряд."""
-    _block(d, 18.0, 46.0, 16.0, 16, 3.0, "Cream", "MarketBlue", 53, loggia_rate=0.25)
+    _block(d, 18.0, 46.0, 16.0, 16, 3.0, "ClayWall", "TealDeep", 53, loggia_rate=0.25)
     if d.lod < 2:
         d.bx((0, 47.6, 0), (6.0, 2.5, 6.0), "Concrete")                    # машинное отделение лифта
 
