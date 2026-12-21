@@ -45,7 +45,7 @@ namespace Posht.Graphics
             float golden = Mathf.Clamp01(1f - Mathf.Abs(elevation - 6f) / 16f) * (1f - night);
             float noon = Mathf.Clamp01((elevation - 25f) / 25f) * (1f - night);
             float dusk = Mathf.Clamp01((8f - elevation) / 12f);                 // сумерки: солнце у горизонта и ниже
-            _wb.temperature.value = _wb0 + 9f * golden - 14f * night * dusk + 3f * (1f - noon) * (1f - golden) * (1f - night);
+            _wb.temperature.value = _wb0 + 9f * golden - 6f * night * dusk + 3f * (1f - noon) * (1f - golden) * (1f - night);
             _wb.tint.value = _tint0 + 4f * golden * 0.5f - 5f * night;
             _ca.postExposure.value = _exp0 + 0.08f * golden - 0.1f * night + 0.04f * noon;
             _ca.contrast.value = _con0 + 6f * noon - 4f * night + 5f * golden;
@@ -53,10 +53,10 @@ namespace Posht.Graphics
             // тени холоднее ночью и розовее на закате, света теплее на закате и бледнее ночью
             _smh.shadows.value = Vector4.Lerp(_sh0, new Vector4(0.82f, 0.9f, 1.18f, -0.04f), night)
                                  + new Vector4(0.1f, -0.03f, 0.06f, 0f) * golden;
-            _smh.highlights.value = Vector4.Lerp(_hi0, new Vector4(0.96f, 1.0f, 1.12f, 0f), night)
+            _smh.highlights.value = Vector4.Lerp(_hi0, new Vector4(1.0f, 1.0f, 1.05f, 0f), night)
                                     + new Vector4(0.08f, 0.01f, -0.1f, 0f) * golden;
             if (_vg) _vg.intensity.value = _vg0 + 0.12f * night + 0.04f * golden;
-            if (_bl) _bl.intensity.value = _bl0 * (1f + 0.5f * night + 0.25f * golden);
+            if (_bl) _bl.intensity.value = _bl0 * (1f + 0.9f * night + 0.35f * golden);
         }
     }
 }

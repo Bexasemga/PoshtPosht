@@ -118,6 +118,13 @@ namespace Posht.EditorTools.Generators
         }
 
         // ------------------------------------------------------------------ постобработка
+        /// <summary>Только профиль постобработки (batch): открывает сцену без сохранения, профиль пишется в ассет.</summary>
+        public static void ApplyPost()
+        {
+            UnityEditor.SceneManagement.EditorSceneManager.OpenScene(ChorsuSceneGenerator.ChorsuScenePath, UnityEditor.SceneManagement.OpenSceneMode.Single);
+            PostVolume(); AssetDatabase.SaveAssets();
+        }
+
         static void PostVolume()
         {
             var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(ProfilePath);
@@ -153,11 +160,11 @@ namespace Posht.EditorTools.Generators
 
             var bloom = Add<Bloom>(profile);
             bloom.threshold.Override(1.0f);
-            bloom.intensity.Override(0.35f);
-            bloom.scatter.Override(0.6f);
+            bloom.intensity.Override(0.5f);
+            bloom.scatter.Override(0.7f);
             bloom.highQualityFiltering.Override(false);
-            bloom.downscale.Override(BloomDownscaleMode.Quarter);
-            bloom.maxIterations.Override(4);
+            bloom.downscale.Override(BloomDownscaleMode.Half);
+            bloom.maxIterations.Override(5);
 
             var vignette = Add<Vignette>(profile);
             vignette.intensity.Override(0.2f);
