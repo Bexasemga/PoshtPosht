@@ -85,6 +85,7 @@ namespace Posht.EditorTools.Generators
             Debug.Log("[ChorsuSceneGenerator] " + ChorsuAtmosphereDresser.Dress(result.Root));
             Debug.Log("[ChorsuSceneGenerator] " + ChorsuSurfaceDresser.Apply(result.Root)); // рельеф и майолика на архитектуре
             Debug.Log("[ChorsuSceneGenerator] " + ChorsuGarlands.Build(result.Root)); // гирлянды лампочек над рядами
+            Debug.Log("[ChorsuSceneGenerator] ContactAO: " + ChorsuContactAO.Build()); // контактные тени под предметами — до слияния прилавков в куски
             var market = result.Root.transform.Find("Art_Chorsu/Art_Market");
             Debug.Log("[ChorsuSceneGenerator] StallChunkCombiner: " + StallChunkCombiner.Combine(market));
             ChorsuProbeVolumes.Prepare(); // APV: объём проб вокруг купола, окклюзия неба (данные запекаются отдельно — BakeInScene)
