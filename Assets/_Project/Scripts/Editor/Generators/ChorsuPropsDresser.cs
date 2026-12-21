@@ -333,33 +333,57 @@ namespace Posht.EditorTools.Generators
                 Free("Planter_Long", c + new Vector3(-sx / 4 - 3f, 0, hz + 0.6f), 0, new Vector3(0.82f, 0.25f, 0.27f));
                 Free("Planter_Long", c + new Vector3(sx / 4 + 3f, 0, hz + 0.6f), 0, new Vector3(0.82f, 0.25f, 0.27f));
             }
-            // дворики перед восточными домами (2026-12-21): деревья, цветники, кусты, кадки, питьевые фонтанчики
+            // восточная флора вдоль улиц (2026-12-21): за проезжей частью (z/x = ±125…130), случайные промежутки, группы цветов
             {
                 var r = new System.Random(2112);
-                int n = 0, hi = 0;
-                var trees = new[] { "Tree_Mulberry", "Tree_Mulberry", "Tree_Mulberry", "Tree_Thuja" };
-                var low = new[] { "Flowerbed_Roses", "Bush_Lilac", "Tub_Oleander", "Pot_Geranium_A", "Pot_Marigold", "Bush_Boxwood", "Pot_Geranium_B" };
-                foreach (var b in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                int nt = 0, nf = 0, nd = 0;
+                var treeKinds = new[] { "Flora_Mulberry", "Flora_Mulberry", "Flora_Chinar", "Flora_Apricot", "Flora_Apricot", "Flora_Judas",
+                                        "Flora_Pomegranate", "Flora_Cypress", "Flora_Cypress", "Flora_Willow" };
+                var flowerKinds = new[] { "Flora_Tulips", "Flora_Iris", "Flora_Poppies", "Flora_Hollyhock", "Flora_Chrysanthemum", "Flora_RoseBush", "Flora_Lavender" };
+                bool Spot(string name, Vector3 pos, float yaw, float scale, Vector3 half, bool tree)
                 {
-                    if (!b.name.StartsWith("Building_")) continue;
-                    var sz = b.localScale;
-                    bool alongX = Mathf.Abs(sz.z - 10f) < 0.01f;
-                    Vector3 inward = alongX ? new Vector3(0, 0, -Mathf.Sign(b.position.z)) : new Vector3(-Mathf.Sign(b.position.x), 0, 0);
-                    Vector3 right = alongX ? Vector3.right : Vector3.forward;
-                    float width = alongX ? sz.x : sz.z;
-                    Vector3 front = new Vector3(b.position.x, 0, b.position.z) + inward * 5f;
-                    float yaw = Mathf.Atan2(-inward.x, -inward.z) * Mathf.Rad2Deg;
-                    int before = skipped.Count;
-                    for (float u = -width / 2 + 2f; u <= width / 2 - 1.5f; u += 3.2f + (float)r.NextDouble() * 2f)
+                    var c = pos + Vector3.up * (0.25f + half.y);
+                    if (Physics.CheckBox(c, half * scale, Quaternion.Euler(0, yaw, 0), ~0, QueryTriggerInteraction.Ignore))
+                    { skipped.Add($"{name}@({pos.x:0},{pos.z:0})"); return false; }
+                    var go = Place(name, pos, yaw);
+                    if (go == null) return false;
+                    go.transform.localScale = Vector3.one * scale;
+                    if (tree)
                     {
-                        float k = (float)r.NextDouble();
-                        if (k < 0.3) Free(trees[r.Next(trees.Length)], front + inward * (1.8f + (float)r.NextDouble()) + right * u, (float)r.NextDouble() * 360f, new Vector3(0.45f, 0.5f, 0.45f), tree: true);
-                        else Free(low[r.Next(low.Length)], front + inward * (0.9f + (float)r.NextDouble() * 1.2f) + right * u, yaw + 180f, new Vector3(0.6f, 0.3f, 0.5f));
-                        n++;
+                        var col = go.AddComponent<CapsuleCollider>();
+                        col.radius = 0.3f; col.height = 2.6f; col.center = new Vector3(0, 1.3f, 0);
+                        go.layer = ProjectLayers.Environment;
                     }
-                    if (r.NextDouble() < 0.35 && width >= 14) { Free("DrinkFountain", front + inward * 2.4f + right * (width * 0.25f), yaw, new Vector3(0.4f, 0.5f, 0.4f)); hi++; }
+                    Physics.SyncTransforms();
+                    return true;
                 }
-                Debug.Log($"[ChorsuPropsDresser] дворики восточных домов: мест {n}, фонтанчиков {hi}");
+                for (int side = 0; side < 4; side++)
+                {
+                    float t = -120f + (float)r.NextDouble() * 8f;
+                    while (t < 120f)
+                    {
+                        float dist = 125f + (float)r.NextDouble() * 5f;                      // за дорогой (проезжая часть 131.5…138.5)
+                        Vector3 p = side switch { 0 => new Vector3(t, 0, dist), 1 => new Vector3(t, 0, -dist), 2 => new Vector3(dist, 0, t), _ => new Vector3(-dist, 0, t) };
+                        double k = r.NextDouble();
+                        if (k < 0.5)
+                        {
+                            if (Spot(treeKinds[r.Next(treeKinds.Length)], p, (float)r.NextDouble() * 360f, 0.85f + (float)r.NextDouble() * 0.4f, new Vector3(0.5f, 0.5f, 0.5f), true)) nt++;
+                        }
+                        else if (k < 0.93)
+                        {
+                            int groups = 1 + r.Next(3);
+                            for (int g = 0; g < groups; g++)
+                            {
+                                var o = new Vector3((float)(r.NextDouble() * 3 - 1.5), 0, (float)(r.NextDouble() * 2 - 1));
+                                if (Spot(flowerKinds[r.Next(flowerKinds.Length)], p + o, (float)r.NextDouble() * 360f, 0.9f + (float)r.NextDouble() * 0.4f, new Vector3(0.5f, 0.2f, 0.5f), false)) nf++;
+                            }
+                        }
+                        else if (Spot("DrinkFountain", p, side * 90f, 1f, new Vector3(0.4f, 0.5f, 0.4f), false)) nd++;
+                        float q = (float)r.NextDouble();
+                        t += 3.5f + q * q * 30f;                                             // неравномерно: то густо, то пусто
+                    }
+                }
+                Debug.Log($"[ChorsuPropsDresser] флора востока: деревьев {nt}, цветочных пятен {nf}, фонтанчиков {nd}");
             }
             Debug.Log($"[ChorsuPropsDresser] зелень v2: пропущено занятых мест {skipped.Count}: {string.Join(", ", skipped)}");
         }
@@ -410,7 +434,8 @@ namespace Posht.EditorTools.Generators
         /// <summary>Модель без коллайдера (подвижные объекты получают его в рантайме).</summary>
         static GameObject Place(string name, Vector3 pos, float yaw)
         {
-            var go = ChorsuArtDresser.Place($"{Props}/SM_{name}.fbx", _parent, pos, yaw, _rep);
+            var folder = name.StartsWith("Flora_") ? "Assets/_Project/Art/Models/Environment/Flora" : Props;
+            var go = ChorsuArtDresser.Place($"{folder}/SM_{name}.fbx", _parent, pos, yaw, _rep);
             if (go != null) _rep.Props++;
             return go;
         }

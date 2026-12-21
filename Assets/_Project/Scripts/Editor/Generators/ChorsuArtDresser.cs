@@ -165,7 +165,7 @@ namespace Posht.EditorTools.Generators
             float yaw = Mathf.Atan2(-inward.x, -inward.z) * Mathf.Rad2Deg + 180f;     // модель смотрит фасадом в +Z
             var house = new GameObject($"House_{b.name}").transform;
             house.SetParent(parent, false);
-            PlaceQuiet($"Assets/_Project/Art/Models/Environment/East/SM_East_{Mathf.RoundToInt(width)}_{floors}.fbx", house,
+            PlaceQuiet($"Assets/_Project/Art/Models/Environment/East/SM_East_{Mathf.RoundToInt(width)}_{floors}_{rng.Next(4)}.fbx", house,
                 new Vector3(c.x, 0, c.z), yaw, rep);
             rep.Facades++;
             FacadeCombiner.Combine(house);

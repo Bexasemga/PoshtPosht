@@ -1014,6 +1014,48 @@
    "roughness": 0.6,
    "metallic": 0.0,
    "emission": 0.0
+  },
+  {
+   "key": "LeafOlive",
+   "hex": "#7C8F3A",
+   "roughness": 0.7,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "LeafSilver",
+   "hex": "#A3B07E",
+   "roughness": 0.7,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "BarkGrey",
+   "hex": "#8A8173",
+   "roughness": 0.85,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "FlowerYellow",
+   "hex": "#F2C230",
+   "roughness": 0.6,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "PoppyRed",
+   "hex": "#E0342A",
+   "roughness": 0.6,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "Lavender",
+   "hex": "#9C84C8",
+   "roughness": 0.65,
+   "metallic": 0.0,
+   "emission": 0.0
   }
  ]
 }

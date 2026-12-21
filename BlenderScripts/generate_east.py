@@ -22,8 +22,10 @@ OUT_DIR = os.path.join(L.UNITY_MODELS, "Environment", "East")
 DEPTH = 10.0
 FH = 3.5                                   # высота этажа
 WIDTHS = (11, 14, 17, 20, 23)
+STYLES = 4                                 # 0 — иван-портал, 1 — аркада-галерея, 2 — пештак с минаретами и куполом, 3 — бадгиры и решётчатый парапет
 # (ширина, этажи) для периметра 1–3 этажа; для заднего плана ещё 4–5
-SETS = [(w, f) for w in WIDTHS for f in (1, 2, 3)] + [(14, 4), (14, 5), (20, 4), (20, 5), (17, 4)]
+SETS = [(w, f, v) for w in WIDTHS for f in (1, 2, 3) for v in range(STYLES)] + \
+       [(w, f, v) for (w, f) in ((14, 4), (14, 5), (20, 4), (20, 5), (17, 4)) for v in range(STYLES)]
 WALLS = ("ClayWall", "MilkWall", "OchreWall", "ClayWall", "MilkWall", "OchreWall")
 TILES = ("TealDeep", "TileGreen", "CobaltMaj", "Turquoise")
 BAND = ("Turquoise", "Cobalt", "Gold", "Cream", "RishtanTurq")
@@ -49,13 +51,13 @@ def lantern(d, x, y, z):
     d.bx((x, y - 0.02, z), (0.18, 0.05, 0.18), "Gold")
 
 
-def house(d, W, F, seed):
+def house(d, W, F, seed, style=0):
     lod = d.lod
     rng = random.Random(seed)
     lit = random.Random(seed * 7 + 1)
     tone = random.Random(seed * 13 + 5)
     look = random.Random(seed * 17 + 3)
-    wall = WALLS[seed % len(WALLS)]
+    wall = WALLS[(seed + style * 2) % len(WALLS)]
     tile = TILES[(seed // 3) % len(TILES)]
     loggia = F >= 2 and look.random() < 0.55          # верхняя лоджия с арками
     belv = F >= 2 and look.random() < 0.5             # беседка на крыше
@@ -120,6 +122,10 @@ def house(d, W, F, seed):
             x = x0 + k * bay
             if f == 0 and k == core:
                 continue
+            if style == 1 and f == 0:
+                continue                                                                # аркада — ниже
+            if style == 2 and abs(k - core) <= 1:
+                continue                                                                # здесь пештак
             ww = min(1.7, bay * 0.58)
             wh = FH * 0.7
             wy = y + FH * 0.12
@@ -291,8 +297,8 @@ def house(d, W, F, seed):
                 d.cyl_y((x, 2.1, hz + 0.3), 0.1, 0.5, 8, key, r1=0.14)
                 d.cyl_y((x, 2.6, hz + 0.3), 0.15, 0.08, 8, "CastIron", r1=0.04)
     # портал: высокая рамка из изразца, стрельчатая ниша, зелёная дверь, фонари
-    ph = min(FH * 0.78, 3.3)
-    d.bx((0, 0.5 + (ph + 1.2) / 2, hz + 0.05), (bay * 0.9 + 1.0, ph + 1.2, 0.1), tile)
+    ph = min(FH * 0.78, 3.3) if style != 2 else min(H * 0.82, FH * 2.5)
+    d.bx((0, 0.5 + (ph + 1.2) / 2, hz + 0.05), (bay * (0.9 if style != 2 else 1.7) + 1.0, ph + 1.2, 0.1), tile)
     d.bx((0, 0.5 + (ph + 0.5) / 2, hz + 0.1), (bay * 0.9 + 0.35, ph + 0.5, 0.06), "Cream")
     arch_win(d, 0, 0.5, bay * 0.9, ph, "BoardDark", hz + 0.16, lod, lattice=False)
     if lod == 0:
@@ -323,6 +329,43 @@ def house(d, W, F, seed):
             arch_win(d, (i - 1) * bw * 0.3, H + 1.2, bw * 0.22, 2.4, "BoardDark", -DEPTH * 0.12 + bd / 2 + 0.02, lod, lattice=False)
         d.bx((0, H + 0.7 + bh + 0.2, -DEPTH * 0.12), (bw + 1.2, 0.3, bd + 1.2), "WoodDark")
         d.bx((0, H + 0.7 + bh + 0.45, -DEPTH * 0.12), (bw + 0.6, 0.14, bd + 0.6), "TileGreen")
+    if style == 1 and lod <= 1:                                                         # аркада: резные деревянные колонны, балка, тёмная ниша
+        d.bx((0, 1.9, hz - 0.35), (W - 1.2, 2.8, 0.5), "BoardDark")
+        for k in range(cols + 1):
+            xx = x0 + (k - 0.5) * bay
+            d.cyl_y((xx, 0.5, hz + 0.95), 0.14, 2.6, 8, "WoodMid", r1=0.12)
+            d.bx((xx, 3.15, hz + 0.95), (0.42, 0.22, 0.42), "WoodLight")                 # капитель-«чаша»
+            d.bx((xx, 0.55, hz + 0.95), (0.3, 0.12, 0.3), "Concrete")
+        d.bx((0, 3.4, hz + 0.95), (W - 0.8, 0.26, 0.6), "WoodDark")                      # балка
+        for k in range(cols):
+            if lod == 0:
+                d.bx((x0 + k * bay, 3.05, hz + 0.95), (bay - 0.4, 0.16, 0.08), "WoodLight")   # резной фриз между колоннами
+        d.bx((0, 0.62, hz + 0.6), (W - 1.0, 0.1, 1.2), "Concrete")                        # пол галереи
+        d.bx((0, 3.62, hz + 0.9), (W - 0.6, 0.1, 1.5), "TileGreen")                       # козырёк над галереей
+        for k in range(1, cols, 2):
+            d.bx((x0 + k * bay, 1.5, hz - 0.1), (bay * 0.6, 2.1, 0.05), "WoodMid")        # двери в нише
+    if style == 2:                                                                       # пештак: минареты по краям портала и купол
+        for sx in (-1, 1):
+            mx = sx * (bay * 1.35 + 1.0)
+            d.cyl_y((mx, H - 0.3, hz - 0.5), 0.55, 4.6, 12 if lod == 0 else 8, "Cream", r1=0.45)
+            for yy in (H + 1.0, H + 2.4, H + 3.8):
+                d.cyl_y((mx, yy, hz - 0.5), 0.6, 0.18, 12 if lod == 0 else 8, tile, r1=0.6)
+            d.cyl_y((mx, H + 4.3, hz - 0.5), 0.7, 0.25, 12 if lod == 0 else 8, "Cream", r1=0.7)
+            d.cyl_y((mx, H + 4.55, hz - 0.5), 0.55, 1.0, 12 if lod == 0 else 8, "TealDeep", r1=0.05)
+            d.sp((mx, H + 5.7, hz - 0.5), 0.12, "Gold", 6, 4)
+        d.cyl_y((0, H + 0.7, -DEPTH * 0.1), 2.3, 1.3, 16 if lod == 0 else 10, wall, r1=2.3)
+        d.sp((0, H + 2.0, -DEPTH * 0.1), 2.5, "TealDeep" if tile != "TealDeep" else "Turquoise", 16 if lod == 0 else 10, 8 if lod == 0 else 5, sc=(1, 0.85, 1), ceil=None)
+        d.cyl_y((0, H + 4.1, -DEPTH * 0.1), 0.06, 0.8, 6, "Gold", r1=0.03)
+    if style == 3:                                                                       # бадгиры (башни-ловцы ветра) и решётчатый парапет
+        for sx in (-0.28, 0.3):
+            d.bx((W * sx, H + 2.0, -1.0), (1.3, 3.2, 1.3), wall)
+            d.bx((W * sx, H + 3.7, -1.0), (1.6, 0.25, 1.6), "TileGreen")
+            if lod == 0:
+                for i in range(4):
+                    d.bx((W * sx - 0.45 + i * 0.3, H + 2.6, -0.34), (0.13, 1.1, 0.04), "GlassDark")   # щели-вентиляция
+        for i in range(int((W - 1.0) / (0.28 if lod == 0 else 0.7))):
+            d.bx((-(W - 1) / 2 + i * (0.28 if lod == 0 else 0.7), H + 0.85, hz + 0.3), (0.06, 0.5, 0.06), "CastIron")   # решётка парапета
+        d.bx((0, H + 1.12, hz + 0.3), (W - 0.9, 0.06, 0.08), "CastIron")
     # торцы и тыл: арочные окна без решёток — дома видны и сбоку, и со спины
     for f in range(F):
         y = 0.5 + f * FH + FH * 0.2
@@ -334,10 +377,11 @@ def house(d, W, F, seed):
 
 
 def build(col, name, lod):
-    w, f = name
-    d = D(lod=lod, seed=zlib.crc32(f"East_{w}_{f}".encode()))
-    house(d, w, f, zlib.crc32(f"East_{w}_{f}".encode()) % 10007)
-    return d.finish_obj(f"SM_East_{w}_{f}_LOD{lod}", col)
+    w, f, v = name
+    key = zlib.crc32(f"East_{w}_{f}_{v}".encode())
+    d = D(lod=lod, seed=key)
+    house(d, w, f, key % 10007, v)
+    return d.finish_obj(f"SM_East_{w}_{f}_{v}_LOD{lod}", col)
 
 
 def export_all(items=None):
@@ -345,7 +389,7 @@ def export_all(items=None):
     for it in items or SETS:
         col = fresh_col("East")
         objs = [build(col, it, lod) for lod in range(3)]
-        path = os.path.join(OUT_DIR, f"SM_East_{it[0]}_{it[1]}.fbx")
+        path = os.path.join(OUT_DIR, f"SM_East_{it[0]}_{it[1]}_{it[2]}.fbx")
         L.export_fbx(objs, path)
         written.append((os.path.relpath(path, L.ROOT), [tris(o) for o in objs]))
     print("EXPORTED", len(written))

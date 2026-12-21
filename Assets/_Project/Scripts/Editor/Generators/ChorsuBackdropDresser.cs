@@ -77,7 +77,7 @@ namespace Posht.EditorTools.Generators
                     int w = EastWidths[rng.Next(EastWidths.Length)];
                     int fl = 1 + rng.Next(3);
                     var (pos, yaw) = OnSide(side, t + w / 2f, Half + 8.5f + (float)rng.NextDouble() * 1.5f);
-                    if (ChorsuArtDresser.Place($"{East}/SM_East_{w}_{fl}.fbx", row1, pos, yaw, rep) != null) rep.Backdrop++;
+                    if (ChorsuArtDresser.Place($"{East}/SM_East_{w}_{fl}_{rng.Next(4)}.fbx", row1, pos, yaw, rep) != null) rep.Backdrop++;
                     t += w + 2f + (float)rng.NextDouble() * 2f;
                 }
             }
@@ -94,7 +94,7 @@ namespace Posht.EditorTools.Generators
                     // юг — за куполом со стороны спауна: купол должен стоять на фоне неба, там только невысокие
                     if (side == 1) { w = 17; fl = 3; }
                     var (pos, yaw) = OnSide(side, t + w / 2f, Half + 30f + (float)rng.NextDouble() * 12f);
-                    if (ChorsuArtDresser.Place($"{East}/SM_East_{w}_{fl}.fbx", row2, pos, yaw + (float)(rng.NextDouble() * 6 - 3), rep) != null) rep.Backdrop++;
+                    if (ChorsuArtDresser.Place($"{East}/SM_East_{w}_{fl}_{rng.Next(4)}.fbx", row2, pos, yaw + (float)(rng.NextDouble() * 6 - 3), rep) != null) rep.Backdrop++;
                     t += w + 8f + (float)rng.NextDouble() * 10f;
                 }
             }
