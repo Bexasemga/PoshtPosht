@@ -263,6 +263,75 @@ namespace Posht.App
             _log.AppendLine("портрет: продавца у низкого прилавка нет");
         }
 
+        readonly List<System.Action> _portraitUndo = new();
+
+        /// <summary>
+        /// Мангал портрета на время плана. Полный дым вставал между камерой и лицом (снято 22.12) — гасим его и пускаем тонкую струйку
+        /// сбоку, справа в кадре: она уходит от лица, а не через него. Угли светят снизу красным — жар убавлен; с камеры — мягкий тёплый
+        /// свет на лицо. Камера стоит со стороны +Z прилавка и смотрит на −Z, поэтому право кадра — это −X прилавка.
+        /// </summary>
+        void PortraitLight(Vector3 face)
+        {
+            if (!_portrait) return;
+            float hx = _portrait.InverseTransformPoint(face).x;
+            foreach (var l in _portrait.GetComponentsInChildren<Light>())
+            {
+                if (l.name != "TrailerGrillGlow") continue;
+                float was = l.intensity;
+                l.intensity = was * T("seller.glow", 0.4f);
+                _portraitUndo.Add(() => { if (l) l.intensity = was; });
+            }
+            foreach (var ps in _portrait.GetComponentsInChildren<ParticleSystem>())
+            {
+                if (ps.name != "TrailerGrillSmoke") continue;
+                var go = Instantiate(ps.gameObject, ps.transform.parent);
+                go.name = "TrailerPortraitSmoke";
+                _spawned.Add(go);
+                ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                _portraitUndo.Add(() => { if (ps) ps.Play(); });
+                var s = go.GetComponent<ParticleSystem>();
+                s.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                float a = T("seller.smoke", 0.42f);
+                if (a <= 0f) continue;
+                var main = s.main;
+                main.startLifetime = new ParticleSystem.MinMaxCurve(1.7f, 2.7f);
+                main.startSize = new ParticleSystem.MinMaxCurve(0.1f, 0.18f);
+                main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.85f, 0.82f, 0.78f, a * 0.7f), new Color(0.95f, 0.93f, 0.9f, a));
+                var shape = s.shape;
+                shape.position = new Vector3(hx - T("seller.smokeX", 0.42f), 0f, 0f);
+                shape.scale = new Vector3(0.26f, 0.02f, 0.3f);
+                var em = s.emission;
+                em.rateOverTime = T("seller.smokeRate", 12f);
+                var vel = s.velocityOverLifetime;
+                vel.x = new ParticleSystem.MinMaxCurve(-0.14f, -0.03f);
+                vel.y = new ParticleSystem.MinMaxCurve(0.26f, 0.42f);
+                vel.z = new ParticleSystem.MinMaxCurve(0f, 0.1f);
+                var noise = s.noise; noise.strength = 0.1f;
+                var size = s.sizeOverLifetime;
+                size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.5f, 1f, 2.4f));
+                s.Play();
+            }
+            float fill = T("seller.fill", 1.5f);
+            if (fill > 0f)
+            {
+                var f = _portrait.forward; f.y = 0f; f.Normalize();
+                var l = new GameObject("TrailerPortraitFill").AddComponent<Light>();
+                _spawned.Add(l.gameObject);
+                l.transform.position = face + f * 1.5f + Vector3.Cross(Vector3.up, f) * 0.95f + Vector3.up * 0.45f;
+                l.type = LightType.Point;
+                l.color = new Color(1f, 0.93f, 0.83f);
+                l.intensity = fill;
+                l.range = 3.2f;
+                l.shadows = LightShadows.None;
+            }
+        }
+
+        void PortraitLightOff()
+        {
+            foreach (var u in _portraitUndo) u();
+            _portraitUndo.Clear();
+        }
+
         // ------------------------------------------------------------------ покупатели
         /// <summary>
         /// Толпа зала: точки интереса — перед прилавками зала и галереи (кроме тех, где уже идёт торг, и прилавка портрета),

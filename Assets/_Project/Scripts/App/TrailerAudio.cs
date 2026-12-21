@@ -44,15 +44,18 @@ namespace Posht.App
         float R() => (float)_rng.NextDouble();
         float N() => R() * 2f - 1f;
 
-        // музыка — своей шиной (-trailer dome): под купольное эхо идут фоны и звуки, музыке — небольшая комната
-        float[] _ml, _mr;
-        bool _music;
-        public bool MusicBus
+        // шины (-trailer dome): фоны и звуки — под купольное эхо, музыка — в небольшой комнате, удары и «вжухи» переходов — отдельно.
+        // Каждая пишется и своим файлом: короткие версии (Tools/trailer_cut.swift) ведут музыку непрерывно, а звуки режут по планам
+        public enum Bus { Fx, Music, Sting }
+        float[] _ml, _mr, _sl, _sr;
+        Bus _out;
+        public Bus Out
         {
             set
             {
-                _music = value;
-                if (value && _ml == null) { _ml = new float[_l.Length]; _mr = new float[_r.Length]; }
+                _out = value;
+                if (value == Bus.Music && _ml == null) { _ml = new float[_l.Length]; _mr = new float[_r.Length]; }
+                if (value == Bus.Sting && _sl == null) { _sl = new float[_l.Length]; _sr = new float[_r.Length]; }
             }
         }
 
@@ -60,7 +63,8 @@ namespace Posht.App
         {
             if (i < 0 || i >= _l.Length) return;
             float a = (pan + 1f) * 0.25f * MathF.PI;
-            var bl = _music ? _ml : _l; var br = _music ? _mr : _r;
+            var bl = _out == Bus.Music ? _ml : _out == Bus.Sting ? _sl : _l;
+            var br = _out == Bus.Music ? _mr : _out == Bus.Sting ? _sr : _r;
             bl[i] += v * MathF.Cos(a) * 1.41f;
             br[i] += v * MathF.Sin(a) * 1.41f;
         }
@@ -624,31 +628,56 @@ namespace Posht.App
             }
         }
 
-        public void Write(string path, float fadeIn = 0.5f, float fadeOut = 2f, float wet = 0.22f)
+        /// <summary>
+        /// Сводка в path; stems — ещё и шины рядом: *_fx, *_music, *_sting.wav, линейно, с запасом 6 дБ (сумма × 2 → tanh = сводка).
+        /// </summary>
+        public void Write(string path, float fadeIn = 0.5f, float fadeOut = 2f, float wet = 0.22f, bool stems = false)
         {
-            _music = false;
+            _out = Bus.Fx;
             RenderBeds();
-            Reverb(_l, _r, wet, wet > 0.3f);
-            if (_ml != null)
-            {
-                Reverb(_ml, _mr, 0.2f, false);
-                for (int i = 0; i < _l.Length; i++) { _l[i] += _ml[i]; _r[i] += _mr[i]; }
-            }
+            bool hall = wet > 0.3f;
+            Reverb(_l, _r, wet, hall);
+            if (_ml != null) Reverb(_ml, _mr, 0.2f, false);
+            if (_sl != null) Reverb(_sl, _sr, wet, hall);
             int n = (int)((long)_frames * Rate / _fps);
+            var left = Sum(_l, _ml, _sl); var right = Sum(_r, _mr, _sr);
             // нормализация с мягким ограничителем
             float peak = 1e-4f;
-            for (int i = 0; i < n; i++) peak = MathF.Max(peak, MathF.Max(MathF.Abs(_l[i]), MathF.Abs(_r[i])));
+            for (int i = 0; i < n; i++) peak = MathF.Max(peak, MathF.Max(MathF.Abs(left[i]), MathF.Abs(right[i])));
             float k = 0.9f / MathF.Min(peak, 3f);
-            using var w = new BinaryWriter(File.Create(path));
+            for (int i = 0; i < n; i++)
+            {
+                float env = MathF.Min(1, i / (float)Rate / fadeIn) * MathF.Min(1, (n - i) / (float)Rate / fadeOut);
+                left[i] = MathF.Tanh(left[i] * k) * env;
+                right[i] = MathF.Tanh(right[i] * k) * env;
+            }
+            WriteWav(path, left, right, n, 1f);
+            if (!stems) return;
+            string stem = Path.Combine(Path.GetDirectoryName(path) ?? "", Path.GetFileNameWithoutExtension(path));
+            WriteWav(stem + "_fx.wav", _l, _r, n, k * 0.5f);
+            if (_ml != null) WriteWav(stem + "_music.wav", _ml, _mr, n, k * 0.5f);
+            if (_sl != null) WriteWav(stem + "_sting.wav", _sl, _sr, n, k * 0.5f);
+        }
+
+        static float[] Sum(float[] a, float[] b, float[] c)
+        {
+            var s = (float[])a.Clone();
+            if (b != null) for (int i = 0; i < s.Length; i++) s[i] += b[i];
+            if (c != null) for (int i = 0; i < s.Length; i++) s[i] += c[i];
+            return s;
+        }
+
+        static void WriteWav(string path, float[] left, float[] right, int n, float gain)
+        {
+            using var w = new BinaryWriter(new BufferedStream(File.Create(path), 1 << 16));
             int bytes = n * 4;
             w.Write(Encoding.ASCII.GetBytes("RIFF")); w.Write(36 + bytes); w.Write(Encoding.ASCII.GetBytes("WAVE"));
             w.Write(Encoding.ASCII.GetBytes("fmt ")); w.Write(16); w.Write((short)1); w.Write((short)2); w.Write(Rate); w.Write(Rate * 4); w.Write((short)4); w.Write((short)16);
             w.Write(Encoding.ASCII.GetBytes("data")); w.Write(bytes);
             for (int i = 0; i < n; i++)
             {
-                float tt = i / (float)Rate, env = MathF.Min(1, tt / fadeIn) * MathF.Min(1, (n - i) / (float)Rate / fadeOut);
-                w.Write((short)(MathF.Tanh(_l[i] * k) * env * 32000));
-                w.Write((short)(MathF.Tanh(_r[i] * k) * env * 32000));
+                w.Write((short)(Math.Clamp(left[i] * gain, -1f, 1f) * 32000));
+                w.Write((short)(Math.Clamp(right[i] * gain, -1f, 1f) * 32000));
             }
         }
     }

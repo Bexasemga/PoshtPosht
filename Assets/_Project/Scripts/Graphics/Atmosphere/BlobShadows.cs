@@ -16,6 +16,8 @@ namespace Posht.Graphics
         [SerializeField] Material material;
         [SerializeField] LayerMask groundMask = ~0;
         public float MaxDistance = 40f;
+        /// <summary>Не рисовать пятно под этой целью (кат-сцены прячут людей рендерами, объект остаётся включённым).</summary>
+        public System.Predicate<Transform> Skip;
 
         struct Target { public Transform t; public float radius; public float lift; }
         readonly List<Target> _targets = new();
@@ -72,6 +74,7 @@ namespace Posht.Graphics
                 var tg = _targets[i];
                 if (!tg.t) { _targets.RemoveAt(i); continue; }
                 if (!tg.t.gameObject.activeInHierarchy) continue;
+                if (Skip != null && Skip(tg.t)) continue;
                 var p = tg.t.position;
                 if ((p - cp).sqrMagnitude > max2) continue;
                 var origin = p + Vector3.up * (0.35f + tg.lift);
