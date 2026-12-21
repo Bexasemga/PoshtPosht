@@ -51,7 +51,7 @@ namespace Posht.Graphics
             glowMats ??= new Material[0];
             _glow = new Color[glowMats.Length];
             for (int k = 0; k < glowMats.Length; k++)
-                if (glowMats[k] && glowMats[k].HasProperty(EmissionId)) _glow[k] = glowMats[k].GetColor(EmissionId);
+                if (glowMats[k] && glowMats[k].HasProperty(EmissionId)) _glow[k] = SafeBase(glowMats[k]);
             GraphicsProfileService.Changed -= OnProfile;
             GraphicsProfileService.Changed += OnProfile;
             OnProfile(GraphicsProfileService.Current);
@@ -140,6 +140,21 @@ namespace Posht.Graphics
             // пятна света дальних ламп проявляются там, где кончаются настоящие источники
             Shader.SetGlobalFloat(PoolNearId, Lit < m ? far : radius);
             Fade(n);
+        }
+
+        /// <summary>База свечения лампы. В редакторе прошлый прогон мог оставить в ассете затемнённое значение
+        /// (днём k≈0), и лампы ночью не светили бы вовсе — тогда берём эталон по имени материала.</summary>
+        static Color SafeBase(Material m)
+        {
+            // янтарные лампы — фиксированная насыщенная база (белое свечение после тонмаппинга выгорало бы в белый)
+            string n = m.name;
+            if (n.Contains("BulbGlow")) return new Color(2.6f, 0.95f, 0.22f, 2.6f);
+            if (n.Contains("BulbAmber")) return new Color(2.6f, 0.8f, 0.15f, 2.6f);
+            var c = m.GetColor(EmissionId);
+            if (Mathf.Max(c.r, c.g, c.b) >= 0.2f) return c;
+            if (n.Contains("LedGlow")) return new Color(2.2f, 2.3f, 2.5f, 2.5f);
+            if (n.Contains("LedBlue")) return new Color(0.5f, 1.0f, 2.2f, 2.2f);
+            return c;
         }
 
         static float Threshold(int k) => 0.15f + 0.35f * Mathf.Repeat(k * 0.61803f, 1f);

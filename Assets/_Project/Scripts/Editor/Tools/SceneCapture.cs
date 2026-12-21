@@ -218,6 +218,10 @@ namespace Posht.EditorTools.Tools
             Posht.App.LodFadeFix.Apply();
             var go = new GameObject("CineCam");
             var cam = go.AddComponent<Camera>();
+            {   // постобработка (тонмаппинг, bloom, виньетка) — как у игровой камеры
+                var cd = cam.GetUniversalAdditionalCameraData();
+                cd.renderPostProcessing = true; cd.renderShadows = true; cd.antialiasing = AntialiasingMode.None;
+            }
             cam.farClipPlane = 900; cam.nearClipPlane = 0.08f;
             var day = Object.FindAnyObjectByType<Posht.Graphics.DayCycle>();
             var grade = new Posht.Graphics.DayGrade(); grade.Init();
