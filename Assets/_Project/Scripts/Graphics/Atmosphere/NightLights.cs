@@ -47,7 +47,13 @@ namespace Posht.Graphics
             _d = new float[lights.Length];
             _i = new int[lights.Length];
             for (int k = 0; k < lights.Length; k++)
-                if (lights[k]) { _base[k] = lights[k].intensity; lights[k].enabled = false; }
+                if (lights[k])
+                {
+                    var l = lights[k];
+                    _base[k] = l.intensity;
+                    Vary(l, ref _base[k]);
+                    l.enabled = false;
+                }
             glowMats ??= new Material[0];
             _glow = new Color[glowMats.Length];
             for (int k = 0; k < glowMats.Length; k++)
@@ -140,6 +146,34 @@ namespace Posht.Graphics
             // пятна света дальних ламп проявляются там, где кончаются настоящие источники
             Shader.SetGlobalFloat(PoolNearId, Lit < m ? far : radius);
             Fade(n);
+        }
+
+        static readonly Color[] Tints =
+        {   // тёплый янтарь, мёд, мягкий белый, лёгкая медь, редкий прохладный
+            new Color(1.00f, 0.74f, 0.45f), new Color(1.00f, 0.84f, 0.58f), new Color(1.00f, 0.93f, 0.80f),
+            new Color(1.00f, 0.66f, 0.38f), new Color(0.86f, 0.93f, 1.00f),
+        };
+
+        /// <summary>
+        /// Живое разнообразие ламп (2026-12-22): у каждой — свой оттенок, яркость (тусклые и яркие) и радиус. Детерминированно
+        /// по позиции лампы: при каждом запуске та же картина. Не трогает ламп, которых мало (меньше 3 шт. в округе — как есть).
+        /// </summary>
+        static void Vary(Light l, ref float baseIntensity)
+        {
+            var p = l.transform.position;
+            int h = unchecked((int)(Mathf.Round(p.x * 10f) * 73856093f + Mathf.Round(p.y * 10f) * 19349663f + Mathf.Round(p.z * 10f) * 83492791f));
+            var r = new System.Random(h);
+            double u = r.NextDouble();
+            // яркость: около четверти ламп тусклые, четверть яркие, остальные около нормы
+            float gain = u < 0.25 ? Mathf.Lerp(0.45f, 0.75f, (float)r.NextDouble())
+                       : u > 0.75 ? Mathf.Lerp(1.25f, 1.6f, (float)r.NextDouble())
+                       : Mathf.Lerp(0.85f, 1.15f, (float)r.NextDouble());
+            double tu = r.NextDouble();
+            var tint = tu < 0.34 ? Tints[0] : tu < 0.6 ? Tints[1] : tu < 0.8 ? Tints[2] : tu < 0.93 ? Tints[3] : Tints[4];
+            // оттенок задаёт характер лампы, но исходный цвет не теряем (генератор уже подобрал его по типу светильника)
+            l.color = Color.Lerp(l.color, tint, 0.65f);
+            l.range *= Mathf.Lerp(0.88f, 1.15f, (float)r.NextDouble());
+            baseIntensity *= gain;
         }
 
         /// <summary>База свечения лампы. В редакторе прошлый прогон мог оставить в ассете затемнённое значение
