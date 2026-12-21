@@ -55,7 +55,7 @@ namespace Posht.Tests
             Assert.IsTrue(RenderSettings.fog, "дымка (воздушная перспектива)");
             Assert.Greater(RenderSettings.fogEndDistance, 300f, "дымка лёгкая");
 
-            var vol = Object.FindObjectsByType<Volume>().FirstOrDefault(v => v.isGlobal);
+            var vol = Object.FindObjectsByType<Volume>().FirstOrDefault(v => v.isGlobal && v.sharedProfile && v.sharedProfile.Has<Tonemapping>());   // есть и второй глобальный Volume — параметры APV
             Assert.NotNull(vol, "глобальный Volume");
             Assert.IsTrue(vol.sharedProfile.Has<Tonemapping>(), "тонмаппинг");
             var cam = Camera.main;

@@ -54,6 +54,7 @@ Shader "Posht/Ground"
             #define _PARALLAXMAP 1
             #define _DETAIL_MULX2 1
             #define REQUIRES_WORLD_SPACE_POS_INTERPOLATOR
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/ProbeVolumeVariants.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl"
 

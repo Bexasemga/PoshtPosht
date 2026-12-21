@@ -87,6 +87,7 @@ namespace Posht.EditorTools.Generators
             Debug.Log("[ChorsuSceneGenerator] " + ChorsuGarlands.Build(result.Root)); // гирлянды лампочек над рядами
             var market = result.Root.transform.Find("Art_Chorsu/Art_Market");
             Debug.Log("[ChorsuSceneGenerator] StallChunkCombiner: " + StallChunkCombiner.Combine(market));
+            ChorsuProbeVolumes.Prepare(); // APV: объём проб вокруг купола, окклюзия неба (данные запекаются отдельно — BakeInScene)
             ChorsuLightingSetup.BakeReflections(); // сцена собрана целиком — запекаем отражения рынка
 
             EditorSceneManager.SaveScene(scene, ChorsuScenePath);

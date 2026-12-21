@@ -184,6 +184,8 @@ namespace Posht.EditorTools.Tools
                 ("street", new Vector3(0f, 1.7f, 46f), new Vector3(0f, 2.0f, 80f)),
                 ("gallery", new Vector3(-4f, 1.7f, 22f), new Vector3(0f, 3.8f, 33f)),
                 ("stairs", new Vector3(3.5f, 1.7f, -4f), new Vector3(0f, 0.8f, -12f)),
+                ("basement", new Vector3(15.7f, -2.3f, -2.7f), new Vector3(16.2f, -2.5f, 6.5f)),
+                ("counters", new Vector3(12f, 2.0f, -20f), new Vector3(-4f, 1.5f, 8f)),
             };
             foreach (var (name, pos, tgt) in look)
             {
@@ -192,8 +194,9 @@ namespace Posht.EditorTools.Tools
                 if (nl) { nl.Init(cam, day); Call(nl, "LateUpdate"); }
                 foreach (var d in Object.FindObjectsByType<Posht.Graphics.DomeDaylight>(FindObjectsInactive.Include)) Call(d, "Update");
                 foreach (var h in Object.FindObjectsByType<Posht.Graphics.HallLighting>(FindObjectsInactive.Include)) Call(h, "Update");
+                foreach (var pb in Object.FindObjectsByType<Posht.Graphics.ProbeScenarioBlend>(FindObjectsInactive.Include)) pb.Apply(Shader.GetGlobalVector("_PoshtSunColor"), Shader.GetGlobalFloat("_PoshtNight"));
                 foreach (var ps in Object.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Include)) if (ps.name == "FX_OculusRain") { ps.Simulate(2.4f, true, true); }
-                cam.Render(); cam.Render();
+                for (int rr = 0; rr < 5; rr++) cam.Render();   // смесь сценариев проб подтягивается за несколько кадров
                 RenderTexture.active = rt;
                 tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); tex.Apply();
                 File.WriteAllBytes(Path.Combine(OutDir, $"night_{tag}_{name}.png"), tex.EncodeToPNG());
@@ -252,8 +255,9 @@ namespace Posht.EditorTools.Tools
                 if (nl) { nl.Init(cam, day); Call(nl, "LateUpdate"); }
                 foreach (var d in Object.FindObjectsByType<Posht.Graphics.DomeDaylight>(FindObjectsInactive.Include)) Call(d, "Update");
                 foreach (var h in Object.FindObjectsByType<Posht.Graphics.HallLighting>(FindObjectsInactive.Include)) Call(h, "Update");
+                foreach (var pb in Object.FindObjectsByType<Posht.Graphics.ProbeScenarioBlend>(FindObjectsInactive.Include)) pb.Apply(Shader.GetGlobalVector("_PoshtSunColor"), Shader.GetGlobalFloat("_PoshtNight"));
                 foreach (var ps in Object.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Include)) if (ps.name == "FX_OculusRain") ps.Simulate(2.4f, true, true);
-                cam.Render(); cam.Render();
+                for (int rr = 0; rr < 5; rr++) cam.Render();   // смесь сценариев проб подтягивается за несколько кадров
                 RenderTexture.active = rt;
                 tex.ReadPixels(new Rect(0, 0, W, H), 0, 0); tex.Apply();
                 File.WriteAllBytes(Path.Combine(dir, $"cine_{n:00}_{name}.png"), tex.EncodeToPNG());

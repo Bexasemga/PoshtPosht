@@ -52,6 +52,7 @@ Shader "Posht/Textured"
             #pragma multi_compile_instancing
             #define _NORMALMAP 1
             #define REQUIRES_WORLD_SPACE_POS_INTERPOLATOR
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/ProbeVolumeVariants.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl"
 

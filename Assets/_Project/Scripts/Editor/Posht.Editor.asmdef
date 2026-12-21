@@ -18,6 +18,7 @@
         "Posht.Graphics",
         "Unity.RenderPipelines.Universal.Runtime",
         "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Core.Editor",
         "Posht.Riding"
     ],
     "includePlatforms": [

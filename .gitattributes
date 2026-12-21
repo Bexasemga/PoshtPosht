@@ -37,3 +37,5 @@
 
 # Сгенерированные меши (склейка фасадов) — большие YAML
 Assets/_Project/Art/Generated/**/*.asset filter=lfs diff=lfs merge=lfs -text
+# Запечённые пробы света зала (APV)
+Assets/_Project/Scenes/Chorsu/*.bytes filter=lfs diff=lfs merge=lfs -text
