@@ -83,27 +83,61 @@ namespace Posht.Gameplay.NPC
                 if (poiSellers != null && i < poiSellers.Length && poiSellers[i]) _sellerPois.Add(i);
             }
 
-            // пул создаётся под выключенным контейнером: иначе NavMeshAgent каждого NPC сразу пытается встать
-            // на NavMesh в точке директора (её там нет) — в логе сборки «Failed to create agent…» на каждого
-            var holder = new GameObject("[NpcPoolSpawn]");
-            holder.SetActive(false);
-            for (int i = 0; i < poolSize && prefabs.Length > 0; i++)
-            {
-                var npc = Instantiate(prefabs[i % prefabs.Length], transform.position, Quaternion.identity, holder.transform);
-                npc.name = $"NPC_{i:00}_{prefabs[i % prefabs.Length].name}";
-                npc.gameObject.SetActive(false);
-                npc.transform.SetParent(transform, true);
-                npc.Init(events, seed * 100 + i);
-                npc.Attach(this);
-                _pool.Push(npc);
-            }
-            Destroy(holder);
+            _events = events;
+            CreateNpcs(0, poolSize);
             // стартовое заполнение — в первом Update: Init зовётся из Awake установщика, а NavMeshSurface
             // регистрирует сетку в своём OnEnable позже — агенты, включённые раньше, не вставали на NavMesh и стояли
             _initialFill = true;
         }
 
         bool _initialFill;
+        EventBus _events;
+
+        // пул создаётся под выключенным контейнером: иначе NavMeshAgent каждого NPC сразу пытается встать
+        // на NavMesh в точке директора (её там нет) — в логе сборки «Failed to create agent…» на каждого
+        void CreateNpcs(int from, int to)
+        {
+            if (prefabs == null || prefabs.Length == 0 || to <= from) return;
+            var holder = new GameObject("[NpcPoolSpawn]");
+            holder.SetActive(false);
+            for (int i = from; i < to; i++)
+            {
+                var npc = Instantiate(prefabs[i % prefabs.Length], transform.position, Quaternion.identity, holder.transform);
+                npc.name = $"NPC_{i:00}_{prefabs[i % prefabs.Length].name}";
+                npc.gameObject.SetActive(false);
+                npc.transform.SetParent(transform, true);
+                npc.Init(_events, seed * 100 + i);
+                npc.Attach(this);
+                _pool.Push(npc);
+            }
+            Destroy(holder);
+        }
+
+        /// <summary>
+        /// Нарастить пул после Init до <paramref name="total"/> NPC (трейлер под куполом: толпа гуще игровой).
+        /// Лимит активных не меняет — его задаёт ApplyBudget.
+        /// </summary>
+        public void GrowPool(int total)
+        {
+            if (_rng == null) return;
+            int have = _active.Count + _pool.Count;
+            if (total <= have) return;
+            CreateNpcs(have, total);
+            poolSize = total;
+        }
+
+        /// <summary>
+        /// Сразу выпустить NPC до maxActive у точек интереса от <paramref name="minDist"/> до activeRadius от игрока
+        /// (обычный добор идёт по одному и только издалека). Возвращает, сколько вышло.
+        /// </summary>
+        public int FillNow(float minDist)
+        {
+            if (_player == null || _rng == null) return 0;
+            _initialFill = false;
+            int n = 0;
+            while (_active.Count < maxActive && SpawnOne(minDist, activeRadius)) n++;
+            return n;
+        }
 
         void Update()
         {

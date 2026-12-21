@@ -39,10 +39,12 @@ namespace Posht.App
             Application.runInBackground = true;
             var go = new GameObject("[Trailer]");
             DontDestroyOnLoad(go);
-            go.AddComponent<Trailer>()._preview = i + 1 < args.Length && args[i + 1] == "preview";
+            var tr = go.AddComponent<Trailer>();
+            tr._preview = args.Skip(i + 1).Take(2).Contains("preview");
+            tr._dome = args.Skip(i + 1).Take(2).Contains("dome");
         }
 
-        bool _preview;
+        bool _preview, _dome;
 
         static void HideUi()
         {
@@ -65,6 +67,12 @@ namespace Posht.App
             public Action<float, int> Tick;             // (сек от начала тела плана, кадр) — каждый кадр, и в прогреве (сек < 0)
             public Func<float, (Vector3 pos, Vector3 look)> Path;
             public float Smooth;                        // >0 — камера догоняет цель (сопровождение транспорта)
+            // трейлер под куполом: глубина резкости (диафрагма f/…, 0 — выкл), точка фокуса (по умолчанию — куда смотрит камера),
+            // сила «ручной» тряски, часы базара (≥0 — держать эти минуты на всём плане, иначе — минуты плана)
+            public float Dof;
+            public Func<Vector3> Focus;
+            public float Shake = 1f;
+            public float Hud = -1f;
             public bool IsCard => Card != null;
             public int Body => Mathf.RoundToInt(Seconds * Fps);
             // звук: фоны по кадрам и разовые события (сек от начала тела)
@@ -212,6 +220,15 @@ namespace Posht.App
         StreetTraffic _traffic;
         readonly HashSet<TrafficCar> _nearCars = new();
         float _lastCarD;
+        // -trailer dome
+        int _pre = Preroll;
+        readonly StringBuilder _log = new();
+        Posht.UI.MobileHud _hud;
+        NpcDirector _nd;
+        List<StallCovers> _coverSets = new();
+        DomeOverrides _ov;
+        readonly Dictionary<Transform, (Vector3 p, float acc)> _steps = new();
+        readonly System.Random _vox = new(11);
 
         IEnumerator Start()
         {
@@ -243,12 +260,34 @@ namespace Posht.App
                 if (n.StartsWith("SM_Tree_") || n.StartsWith("SM_Aivan") || n.StartsWith("SM_Bush_Lilac")) _treeSpots.Add(r.bounds.center);
             }
             RefreshPeople();
+            if (_dome)
+            {
+                _ov = LoadOverrides();
+                ParkPlayer();
+                TrailerLook.Setup(_cam, _preview ? 1f : _ov.renderScale, _ov.lodBias);
+                _hud = _installer.Hud;
+                _nd = FindAnyObjectByType<NpcDirector>();
+                // толпа: всех — в пул (гуляли у стартовой точки игрока, снаружи), пул гуще игрового, и сразу — по всему залу;
+                // логика всех NPC — «ближняя», 30 Гц (иначе дальние на галерее двигаются рывками по 4–8 Гц)
+                if (_nd)
+                {
+                    _nd.ApplyBudget(_nd.poolSize, 0, 40f, 80f, 30f, 999f);
+                    _nd.GrowPool(72);
+                    _nd.ApplyBudget(72, 72, 40f, 80f, 30f, 999f);
+                    _log.AppendLine($"толпа зала: {_nd.FillNow(2f)} NPC");
+                }
+                _coverSets = FindObjectsByType<StallCovers>(FindObjectsSortMode.None).ToList();
+                foreach (var c in _coverSets) c.spread = 4f;
+                _pre = 75;
+                yield return new WaitForSeconds(10f);   // толпа набирается вокруг нового места игрока
+                RefreshPeople();
+            }
 
-            var shots = BuildShots();
-            string dir = Path.Combine(Application.persistentDataPath, _preview ? "trailer_preview" : "trailer");
+            var shots = _dome ? BuildDomeShots() : BuildShots();
+            string dir = Path.Combine(Application.persistentDataPath, (_dome ? "trailer_dome" : "trailer") + (_preview ? "_preview" : ""));
             if (Directory.Exists(dir)) Directory.Delete(dir, true);
             Directory.CreateDirectory(dir);
-            var log = new StringBuilder();
+            var log = _log;
             Time.captureFramerate = Fps;
 
             for (int si = 0; si < shots.Count; si++)
@@ -272,13 +311,17 @@ namespace Posht.App
                 bool first = true;
                 float noiseT = si * 13.7f;
                 int flyingPrev = 0;
+                _steps.Clear();
                 var (p1, l1) = s.Path(1f);
                 var (p0, l0) = s.Path(1f - 1f / Mathf.Max(2, s.Body));
-                for (int i = -Preroll; i < frames; i++)
+                for (int i = -_pre; i < frames; i++)
                 {
                     float sec = i / (float)Fps;
                     float t = i / (float)Mathf.Max(1, s.Body - 1);
-                    if (_day) { float m = Mathf.Lerp(m0, m1, Ease(Mathf.Clamp01(t))); _day.Minutes = () => m; }
+                    float m = Mathf.Lerp(m0, m1, Ease(Mathf.Clamp01(t)));
+                    if (_day) _day.Minutes = () => m;
+                    // часы базара (брезенты, продавцы — BazaarLife): в пределах игрового дня 6:30–22:30, без перехода через полночь
+                    if (_dome && _hud) _hud.SetGameMinutes(s.Hud >= 0f ? s.Hud : Mathf.Clamp(m, 6 * 60 + 31, 22 * 60));
                     float fovEnd = s.FovEnd < 0 ? s.Fov : s.FovEnd;
                     _cam.fieldOfView = Mathf.Lerp(s.Fov, fovEnd, Soft(Mathf.Clamp01(t)));
                     s.Tick?.Invoke(sec, i);
@@ -299,8 +342,10 @@ namespace Posht.App
                     var shake = new Vector3(Mathf.PerlinNoise(noiseT * 0.35f, 1.3f) - 0.5f, Mathf.PerlinNoise(2.1f, noiseT * 0.3f) - 0.5f, 0f);
                     var fwd = camL - camP;
                     if (fwd.sqrMagnitude < 1e-6f) fwd = Vector3.forward;
-                    var rot = Quaternion.LookRotation(fwd) * Quaternion.Euler(shake.y * 0.7f, shake.x * 0.7f, (Mathf.PerlinNoise(noiseT * 0.2f, 7.7f) - 0.5f) * 0.5f);
-                    _cam.transform.SetPositionAndRotation(camP + rot * new Vector3(shake.x, shake.y, 0) * 0.04f, rot);
+                    float shk = s.Shake * (_dome ? 0.55f : 1f);
+                    var rot = Quaternion.LookRotation(fwd) * Quaternion.Euler(shake.y * 0.7f * shk, shake.x * 0.7f * shk, (Mathf.PerlinNoise(noiseT * 0.2f, 7.7f) - 0.5f) * 0.5f * shk);
+                    _cam.transform.SetPositionAndRotation(camP + rot * new Vector3(shake.x, shake.y, 0) * 0.04f * shk, rot);
+                    if (_dome) TrailerLook.Dof(s.Dof, Vector3.Distance(camP, s.Focus != null ? s.Focus() : camL), _cam.fieldOfView);
 
                     if (i < 0) { yield return null; continue; }
                     if (i == 0) HideUi(); // интерфейс салона машины и т.п. появляется по ходу планов — гасим перед каждым планом
@@ -322,7 +367,12 @@ namespace Posht.App
             Time.captureFramerate = 0;
 
             WriteEdl(dir, shots);
-            if (!_preview) WriteAudio(dir, shots);
+            if (!_preview)
+            {
+                // звук пишется после всех кадров: ошибка в нём не должна оставить папку без edl и лога
+                try { WriteAudio(dir, shots, _dome ? 0.42f : 0.22f); }
+                catch (Exception e) { Debug.LogError("[Trailer] звук: " + e); log.AppendLine("ЗВУК НЕ ЗАПИСАН: " + e.Message); }
+            }
             File.WriteAllText(Path.Combine(dir, "log.txt"), log.ToString());
             Debug.Log($"[Trailer] готово → {dir}\n{log}");
             Application.Quit(0);
@@ -364,7 +414,7 @@ namespace Posht.App
             Bed(TrailerAudio.Bed.Water, water, Pan(wp));
             Bed(TrailerAudio.Bed.Rain, s.Rain ? 1f : 0f, 0f);
 
-            float leaves = 0.12f; Vector3 lp = cp + Vector3.up;
+            float leaves = _dome ? 0f : 0.12f; Vector3 lp = cp + Vector3.up;
             foreach (var tp in _treeSpots)
             {
                 float d = Vector3.Distance(tp, cp), g = 1f / (1f + d * d / 60f);
@@ -373,7 +423,7 @@ namespace Posht.App
             Bed(TrailerAudio.Bed.Leaves, leaves * 0.8f, Pan(lp));
 
             // улица: машины потока — гул, а проезд рядом — отдельный звук с Доплером
-            float street = 0.06f; Vector3 sp = cp;
+            float street = _dome ? 0.035f : 0.06f; Vector3 sp = cp;
             if (_traffic != null)
                 foreach (var c in _traffic.Cars)
                 {
@@ -392,7 +442,8 @@ namespace Posht.App
                     else if (!near && d > 16f) _nearCars.Remove(c);
                 }
             Bed(TrailerAudio.Bed.Street, street, Pan(sp));
-            Bed(TrailerAudio.Bed.Crickets, _day ? Mathf.Clamp01(_day.Night * 1.2f - 0.2f) : 0f, 0f);
+            Bed(TrailerAudio.Bed.Crickets, _day ? Mathf.Clamp01(_day.Night * 1.2f - 0.2f) * (_dome ? 0.45f : 1f) : 0f, 0f);
+            if (_dome) ListenHall(s, i, crowd, Pan);
 
             // голуби: рядом — воркуют; взлёт — хлопанье крыльев
             foreach (var f in _flocks)
@@ -845,6 +896,384 @@ namespace Posht.App
             return L;
         }
 
+        // ------------------------------------------------------------------ трейлер под куполом (-trailer dome, 21.12)
+        /// <summary>
+        /// Второй трейлер — целиком в зале Чорсу, сутки от рассвета до ночи: ряды под брезентом на рассвете и их открытие,
+        /// лучи из окон купола, травертин и майолика пола, голуби под куполом, мрамор центральной колонны, товар крупно
+        /// (со стороны покупателя), прохожий и продавец, дым мангала, кошки, ливень, ткани галереи, золотой час,
+        /// закрытие рядов, лампы, лужа с отражениями, фонарь, подвал и взлёт к своду.
+        /// Камеры — от точек SceneCapture.CinematicCapture: кресты проходов по осям (x≈0, z≈0) свободны, кольцевые проходы
+        /// r 8–13.5, 15.1–20.9, 22.6–28.5; галерея y 4.5, лавки на r 34 лицом к центру. Прилавки зала тоже смотрят к центру.
+        /// Кадровку можно поправить без пересборки — persistentDataPath/trailer_dome_overrides.json (см. DomeOverrides).
+        /// </summary>
+        List<Shot> BuildDomeShots()
+        {
+            var L = new List<Shot>();
+            static Vector3 V(float x, float y, float z) => new Vector3(x, y, z);
+            static Vector3 Flat(Vector3 v) { v.y = 0f; return v.sqrMagnitude > 1e-6f ? v.normalized : Vector3.forward; }
+            static Vector3 Flat0(Vector3 v) => new Vector3(v.x, 0f, v.z);
+            static bool InHall(Vector3 p) => new Vector2(p.x, p.z).magnitude < HallLife.HallRadius - 1f && p.y > -0.5f && p.y < 3f;
+            static string P(Vector3 v) => $"({v.x:0.0}, {v.y:0.0}, {v.z:0.0})";
+            const float H = 60f;
+
+            // прилавки — по брезентам (меши прилавков слиты по чанкам): «Cover_SM_HallCounter_<тип>_W30», «Cover_SM_GalleryCounter_<тип>_W22»;
+            // брезент стоит в центре прилавка на уровне пола
+            var counters = _coverSets.Where(c => c && c.covers != null).SelectMany(c => c.covers).Where(t => t).ToList();
+            Transform Counter(string kind, Vector3 near)
+            {
+                var c = counters.Where(t => t.name.Contains("Counter_" + kind + "_")).OrderBy(t => (t.position - near).sqrMagnitude).FirstOrDefault();
+                _log.AppendLine($"прилавок {kind}: {(c ? c.name + " " + P(c.position) : "НЕ НАЙДЕН")}");
+                return c;
+            }
+            // крупный план прилавка со стороны покупателя (к центру зала): медленный полукруг с наездом
+            Func<float, (Vector3, Vector3)> CloseUp(Transform c, Vector3 fallback, float dist, float h, float lookH, float sweep)
+            {
+                var o = c ? c.position : fallback;
+                float a0 = Yaw(Flat(-o));
+                return t => Orbit(t, o, dist, dist * 0.82f, h, h - 0.12f, a0 - sweep * 0.5f, a0 + sweep * 0.5f, lookH);
+            }
+            void Sellers(bool on)
+            {
+                if (_nd && _nd.poiSellers != null)
+                    foreach (var x in _nd.poiSellers) if (x && x.gameObject.activeSelf != on) x.gameObject.SetActive(on);
+            }
+            void Covers(bool closed, bool instant) { foreach (var c in _coverSets) if (c) c.SetClosed(closed, instant); }
+            void Crowd(int max, bool fill)
+            {
+                if (!_nd) return;
+                _nd.ApplyBudget(72, max, 40f, 80f, 30f, 999f);
+                if (fill) _nd.FillNow(2f);
+                RefreshPeople();
+            }
+            Shot Add(Shot s) { L.Add(s); return s; }
+            Vector3 Ahead(float d) => _cam.transform.position + _cam.transform.forward * d;
+
+            // --- карточка
+            Add(new Shot { Name = "card_open", Card = "ПОД КУПОЛОМ", CardSmall = "ТАШКЕНТ  ·  ЧОРСУ", Seconds = 2.6f, In = "cut", InFrames = 0, Music = 1 });
+
+            // --- 1. рассвет: ряды под брезентом, продавцов нет; из южного прохода — вверх, к своду и окну-фонарю
+            {
+                var sh = Add(new Shot { Name = "dawn_vault", Caption = "ЧОРСУ ПРОСЫПАЕТСЯ", Seconds = 6f, Minutes = 6 * H + 5, MinutesEnd = 6 * H + 22,
+                    Fov = 56f, FovEnd = 50f, In = "dip", InFrames = 24, Music = 1,
+                    Path = t => Dolly(t, V(0.3f, 1.0f, -30f), V(0.3f, 1.9f, -20.5f), V(0f, 12f, -2f), V(0f, 9.5f, 3f)) });
+                // на рассвете в зале почти никого: остаются десять ближних к центру
+                sh.Setup = () => { Covers(true, true); Sellers(false); Crowd(10, false); };
+            }
+
+            // --- 2. 6:30 — ряды открываются: брезент волной уходит с прилавков вдоль кольцевого прохода
+            {
+                var sh = Add(new Shot { Name = "opening", Seconds = 6f, Minutes = 6 * H + 28, MinutesEnd = 6 * H + 40, Fov = 46f, In = "dissolve", InFrames = 18, Music = 1,
+                    Path = t => Dolly(t, V(-3.8f, 1.55f, -10.3f), V(-1.4f, 1.5f, -10.95f), V(6.6f, 0.9f, -11.2f), V(8.4f, 0.95f, -9.9f)) });
+                sh.Tick = (sec, i) =>
+                {
+                    if (i == -_pre) { Sellers(true); Crowd(72, true); }
+                    if (i == 6) Covers(false, false);
+                };
+                for (int k = 0; k < 9; k++) { int kk = k; sh.Cue(0.35f + k * 0.45f + (k % 3) * 0.07f, (au, at, g) => au.Rustle(at, g, 0.6f - kk * 0.13f), 0.55f - k * 0.03f); }
+            }
+
+            // --- 3. утро: веера лучей из окон купола, пыль в лучах
+            Add(new Shot { Name = "beams", Caption = "СВЕТ ПОД КУПОЛОМ", Seconds = 5.5f, Minutes = 8 * H + 50, MinutesEnd = 8 * H + 58, Fov = 66f, FovEnd = 60f,
+                In = "dissolve", InFrames = 18, Music = 1,
+                Path = t => Dolly(t, V(7f, 0.7f, -11f), V(5.2f, 1.3f, -8.6f), V(-1f, 15f, 6f), V(-1.5f, 10.5f, 4f)) });
+
+            // --- 4. пол у самой земли: травертин крестового прохода, бирюзовая кайма, протоптанная середина
+            Add(new Shot { Name = "floor", Seconds = 4.8f, Minutes = 9 * H + 10, Fov = 40f, In = "dissolve", InFrames = 14, Music = 1, Dof = 2.8f, Shake = 0.6f,
+                Path = t => Dolly(t, V(0.9f, 0.2f, -31.5f), V(0.75f, 0.3f, -26.5f), V(0.1f, 0.35f, -20f), V(0f, 0.6f, -14f)),
+                Focus = () => Ahead(2.4f) });
+
+            // --- 5. голуби залетели под купол: клюют в южном проходе, вспархивают к свету
+            {
+                var spot = V(0.8f, 0f, -17.6f);
+                PigeonFlock hall = null;
+                var sh = Add(new Shot { Name = "pigeons", Seconds = 5.5f, Minutes = 9 * H + 40, Fov = 40f, FovEnd = 46f, In = "dissolve", InFrames = 14, Music = 1, Dof = 4f,
+                    Focus = () => spot });
+                sh.Path = t =>
+                {
+                    var (p, _) = Dolly(t, V(-0.9f, 0.38f, -22.6f), V(-0.6f, 0.55f, -21.6f), spot, spot);
+                    float u = Mathf.Clamp01((t - 0.42f) / 0.58f);
+                    return (p, Vector3.Lerp(spot + V(0f, 0.15f, 0f), spot + V(0.4f, 2.2f, 1.6f), Ease(u)));
+                };
+                sh.Setup = () =>
+                {
+                    var src = _flocks.Where(f => f).OrderBy(f => f.transform.position.sqrMagnitude).FirstOrDefault();
+                    if (!src) { _log.AppendLine("голуби: стай нет"); return; }
+                    var go = Instantiate(src.gameObject, spot, src.transform.rotation);
+                    _spawned.Add(go);
+                    hall = go.GetComponent<PigeonFlock>();
+                    hall.EyeOverride = _cam.transform;
+                    _flocks.Add(hall);
+                };
+                sh.Tick = (sec, i) => { if (i == 72 && hall) hall.Scare(spot + V(-1.2f, 0f, -1.6f)); };
+                sh.Cleanup = () => _flocks.Remove(hall);
+            }
+
+            // --- 6. мрамор центральной колонны и чаша с майоликой: снизу вверх
+            Add(new Shot { Name = "column", Caption = "МРАМОР И МАЙОЛИКА", Seconds = 5.5f, Minutes = 10 * H + 5, Fov = 38f, FovEnd = 34f,
+                In = "dissolve", InFrames = 16, Music = 1, Dof = 5.6f,
+                Path = t => Dolly(t, V(4.5f, 0.8f, -6f), V(4.0f, 1.3f, -5.4f), V(0f, 2.5f, 0f), V(0f, 6.5f, 0f)) });
+
+            // --- 7. товар крупно — со стороны покупателя
+            Add(new Shot { Name = "goods_honey", Caption = "ТОВАР ЛЮБИТ ПОРЯДОК", Seconds = 4.2f, Minutes = 10 * H + 40, Fov = 32f, In = "dissolve", InFrames = 14, Music = 2,
+                Dof = 2f, Shake = 0.6f, Path = CloseUp(Counter("Honey", V(0f, 0.5f, -5.5f)), V(1.5f, 0.52f, -5.3f), 1.45f, 1.25f, 0.95f, 40f) });
+            Add(new Shot { Name = "goods_cheese", Seconds = 3.6f, Minutes = 10 * H + 55, Fov = 32f, In = "whip", InFrames = 10, Music = 2,
+                Dof = 2f, Shake = 0.6f, Path = CloseUp(Counter("Cheese", V(-10f, 0f, -10f)), V(-9.9f, 0.02f, -9.9f), 1.6f, 1.3f, 0.95f, -40f) });
+            Add(new Shot { Name = "goods_spice", Caption = "СПЕЦИИ  ·  ГАЛЕРЕЯ", Seconds = 4f, Minutes = 11 * H + 10, Fov = 32f, In = "whip", InFrames = 10, Music = 2,
+                Dof = 2f, Shake = 0.6f, Path = CloseUp(Counter("Spice", V(-11.6f, 4.5f, -31.9f)), V(-11.6f, 4.52f, -31.9f), 1.6f, 1.35f, 1.0f, 40f) });
+
+            // --- 8. люди: камера пятится перед прохожим (видно лицо) — выбираем того, кто идёт, по смещению за 12 кадров прогрева
+            {
+                Transform who = null; Dictionary<Transform, Vector3> seen = null;
+                var near = V(-6f, 0f, -16f);
+                var sh = Add(new Shot { Name = "walker", Caption = "ТЫСЯЧА ЛИЦ", Seconds = 5f, Minutes = 12 * H + 10, Fov = 40f, In = "dissolve", InFrames = 12, Music = 2,
+                    Smooth = 2.5f, Dof = 2.8f, Focus = () => who ? who.position + Vector3.up * 1.5f : Ahead(3f) });
+                sh.Tick = (sec, i) =>
+                {
+                    if (i == -_pre) seen = _people.Where(a => a && InHall(a.transform.position)).Select(a => a.transform).Distinct().ToDictionary(x => x, x => x.position);
+                    else if (i == -_pre + 12 && seen != null)
+                    {
+                        who = seen.Keys.Where(x => x && !x.GetComponentInParent<StallSeller>())
+                            .Select(x => (x, v: Vector3.Distance(Flat0(x.position), Flat0(seen[x])) / (12f / Fps)))
+                            .Where(e => e.v > 0.6f && e.v < 2.4f)
+                            .OrderBy(e => (e.x.position - near).sqrMagnitude).Select(e => e.x).FirstOrDefault();
+                        _log.AppendLine($"прохожий: {(who ? who.name + " " + P(who.position) : "нет — запасной пролёт")}");
+                    }
+                };
+                sh.Path = t =>
+                {
+                    if (!who) return Dolly(t, V(-9.5f, 1.6f, -15.6f), V(-6.2f, 1.55f, -17.6f), V(-2f, 1.3f, -19.6f), V(1f, 1.25f, -20f));
+                    var p = who.position; var f = Flat(who.forward); var right = Vector3.Cross(Vector3.up, f);
+                    return (p + f * 2.5f + right * 0.45f + Vector3.up * 1.55f, p + f * 0.3f + Vector3.up * 1.45f);
+                };
+            }
+
+            // --- 9. продавец за прилавком: камера со стороны покупателя, лицо в фокусе
+            {
+                Transform seller = null;
+                var sh = Add(new Shot { Name = "seller", Seconds = 4.5f, Minutes = 12 * H + 40, Fov = 30f, In = "dissolve", InFrames = 12, Music = 2, Dof = 2.2f, Shake = 0.7f });
+                sh.Setup = () =>
+                {
+                    seller = FindObjectsByType<StallSeller>(FindObjectsSortMode.None).Where(x => InHall(x.transform.position))
+                        .OrderBy(x => (x.transform.position - V(-9.5f, 0f, -10.5f)).sqrMagnitude).Select(x => x.transform).FirstOrDefault();
+                    _log.AppendLine($"продавец: {(seller ? seller.name + " " + P(seller.position) : "нет")}");
+                };
+                sh.Path = t =>
+                {
+                    if (!seller) return Dolly(t, V(-8f, 1.6f, -8.6f), V(-7.6f, 1.55f, -9.2f), V(-10.2f, 1.2f, -11f), V(-10.2f, 1.2f, -11f));
+                    var p = seller.position; float a0 = Yaw(Flat(-p));
+                    return Orbit(t, p, 2.6f, 2.25f, 1.55f, 1.5f, a0 - 14f, a0 + 12f, 1.5f);
+                };
+                sh.Focus = () => seller ? seller.position + Vector3.up * 1.5f : Ahead(2.5f);
+                sh.Cue(2.1f, (au, at, g) => au.Coins(at, g, 0.15f), 0.6f);
+            }
+
+            // --- 10. дым мангала в луче
+            var smoke = FindObjectsByType<AtmosEmitter>(FindObjectsSortMode.None)
+                .Where(e => (e.kind == AtmosEmitter.Kind.Smoke || e.kind == AtmosEmitter.Kind.Tandoor || e.kind == AtmosEmitter.Kind.Steam) && InHall(e.transform.position))
+                .OrderBy(e => e.transform.position.sqrMagnitude).FirstOrDefault();
+            _log.AppendLine($"дым в зале: {(smoke ? smoke.kind + " " + P(smoke.transform.position) : "нет")}");
+            if (smoke)
+            {
+                var o = smoke.transform.position; float a0 = Yaw(Flat(-o));
+                var sh = Add(new Shot { Name = "smoke", Seconds = 4.2f, Minutes = 13 * H + 5, Fov = 36f, In = "dissolve", InFrames = 12, Music = 2, Dof = 2.8f, Shake = 0.7f,
+                    Path = t => Orbit(t, o, 2.1f, 1.8f, 0.55f, 0.75f, a0 - 25f, a0 + 15f, 0.35f) });
+                sh.Cue(0f, (au, at, g) => au.Sizzle(at, 4.6f, g, 0f), 0.7f);
+            }
+
+            // --- 11. кошки у прилавков: лежат перед витриной, камера низко, со стороны прохода
+            var cats = FindObjectsByType<CatAnimator>(FindObjectsSortMode.None).Select(x => x.transform)
+                .Where(x => InHall(x.position)).OrderBy(x => (x.position - V(0f, 0f, -20f)).sqrMagnitude).Take(2).ToList();
+            for (int k = 0; k < cats.Count; k++)
+            {
+                var c = cats[k]; int kk = k;
+                float a0 = Yaw(Flat(-c.position));
+                _log.AppendLine($"кошка {k}: {P(c.position)}");
+                var sh = Add(new Shot { Name = $"cat{k}", Caption = k == 0 ? "БАЗАРНЫЕ КОШКИ" : null, Seconds = 4f, Minutes = 13 * H + 30 + k * 20, Fov = 30f,
+                    In = k == 0 ? "dissolve" : "whip", InFrames = k == 0 ? 14 : 10, Music = 1, Dof = 1.8f, Shake = 0.5f,
+                    Path = t => Orbit(t, c.position, 1.3f, 1.05f, 0.42f, 0.34f, a0 - 24f + kk * 40f, a0 + 6f + kk * 40f, 0.16f) });
+                sh.Cue(1.2f + k * 0.5f, (au, at, g) => au.Meow(at, g, 0f), 0.55f);
+            }
+
+            // --- 12. ливень: капли через окно купола, лучи гаснут, гром
+            {
+                var sh = Add(new Shot { Name = "rain", Caption = "ДОЖДЬ ПОД КУПОЛОМ", Seconds = 5.5f, Minutes = 14 * H + 55, Fov = 55f, Rain = true, In = "flash", InFrames = 14, Music = 1,
+                    Path = t => Dolly(t, V(-6f, 2.4f, -14f), V(-3.5f, 2.1f, -10.5f), V(6f, 1.0f, 4f), V(1f, 7f, 1f)) });
+                sh.Cue(-0.1f, (au, at, g) => au.Thunder(at, g), 0.85f);
+                sh.Cue(3.4f, (au, at, g) => au.Thunder(at, g), 0.45f);
+            }
+
+            // --- 13. ткани галереи: икат, сюзане
+            Add(new Shot { Name = "fabric", Caption = "ШЁЛК, ИКАТ, СЮЗАНЕ", Seconds = 4.5f, Minutes = 15 * H + 50, Fov = 34f, In = "dissolve", InFrames = 14, Music = 2,
+                Dof = 2.4f, Shake = 0.6f, Path = CloseUp(Counter("Fabric", V(-11.6f, 4.5f, 31.9f)), V(-11.6f, 4.52f, 31.9f), 1.8f, 1.45f, 1.05f, 46f) });
+
+            // --- 14. галерея днём: зал внизу, лучи
+            Add(new Shot { Name = "gallery", Caption = "ГАЛЕРЕЯ", Seconds = 5.5f, Minutes = 16 * H + 40, Fov = 58f, In = "dissolve", InFrames = 16, Music = 2,
+                Path = t => Dolly(t, V(-12f, 5.7f, 27f), V(-6.5f, 5.7f, 29.3f), V(2f, 3.2f, -2f), V(8f, 3.6f, -4f)) });
+
+            // --- 15. северный портал: низкое солнце в проёме, силуэты
+            Add(new Shot { Name = "portal", Seconds = 5f, Minutes = 17 * H + 20, MinutesEnd = 17 * H + 30, Fov = 46f, In = "dissolve", InFrames = 14, Music = 2,
+                Path = t => Dolly(t, V(0f, 1.4f, 9f), V(0f, 1.5f, 15f), V(0f, 2.4f, 44f), V(0f, 2.3f, 44f)) });
+
+            // --- 16. золотой час → сумерки: весь зал, лучи ползут по рядам
+            Add(new Shot { Name = "golden", Caption = "ЗОЛОТОЙ ЧАС", Seconds = 7f, Minutes = 17 * H + 35, MinutesEnd = 19 * H + 15, Fov = 52f, In = "leak", InFrames = 20, Music = 2,
+                Path = t => Dolly(t, V(0f, 1.1f, -23f), V(0f, 1.8f, -16.5f), V(0f, 5.5f, 0f), V(0f, 6.5f, 0f)) });
+
+            // --- 17. 19:30 — ряды закрываются: брезент ложится волной (часы базара держим «открытыми», закрываем сами — продавцы не пропадают в кадре)
+            {
+                var sh = Add(new Shot { Name = "covers", Caption = "РЯДЫ ЗАКРЫВАЮТСЯ", Seconds = 6.5f, Minutes = 19 * H + 22, MinutesEnd = 19 * H + 40, Hud = 19 * H + 25,
+                    Fov = 50f, In = "dissolve", InFrames = 16, Music = 1,
+                    Path = t => Dolly(t, V(6.8f, 1.6f, 16.4f), V(8.6f, 1.55f, 15.5f), V(16f, 1.2f, 12f), V(17f, 1.1f, 10.5f)) });
+                sh.Tick = (sec, i) => { if (i == 4) Covers(true, false); };
+                for (int k = 0; k < 9; k++) { int kk = k; sh.Cue(0.3f + k * 0.45f + (k % 3) * 0.06f, (au, at, g) => au.Rustle(at, g, 0.7f - kk * 0.12f), 0.5f - k * 0.03f); }
+            }
+
+            // --- 18. ночь: лампы павильона, тёплые пятна на полу; ряды закрыты, в зале — поздние прохожие
+            Add(new Shot { Setup = () => Crowd(26, false), Name = "lamps", Caption = "КОГДА ЗАЖИГАЮТСЯ ЛАМПЫ", Seconds = 5.5f, Minutes = 21 * H, Fov = 42f, FovEnd = 36f, In = "dissolve", InFrames = 18, Music = 2,
+                Path = t => Dolly(t, V(0f, 1.2f, -13.5f), V(0f, 2.2f, -9.8f), V(0f, 3.9f, -2f), V(0f, 4.3f, 1.5f)) });
+
+            // --- 19. ночной дождь: лужа у прохода, в ней лампы и свод (SSR)
+            var puddles = GameObject.Find("Hall_Puddles");
+            var pud = puddles ? puddles.GetComponentsInChildren<Transform>().Where(x => x != puddles.transform && x.name.StartsWith("HallPuddle"))
+                .OrderBy(x => Mathf.Abs(new Vector2(x.position.x, x.position.z).magnitude - 11f)).FirstOrDefault() : null;
+            _log.AppendLine($"лужа: {(pud ? P(pud.position) : "нет")}");
+            if (pud)
+            {
+                var o = pud.position; var inw = Flat(-o);
+                Add(new Shot { Name = "puddle", Seconds = 4.5f, Minutes = 21 * H + 15, Rain = true, Fov = 44f, In = "dissolve", InFrames = 14, Music = 2, Dof = 2.8f, Shake = 0.5f,
+                    Path = t => Dolly(t, o - inw * 1.9f + V(0f, 0.22f, 0f), o - inw * 1.3f + V(0f, 0.3f, 0f), o + inw * 3f + V(0f, 0.5f, 0f), o + inw * 3f + V(0f, 0.9f, 0f)),
+                    Focus = () => o });
+            }
+
+            // --- 20. фонарь павильона крупно: латунь и стекло, за ним — зал в пятнах света
+            var hl = FindAnyObjectByType<HallLighting>();
+            var lantern = hl && hl.lanternLights != null
+                ? hl.lanternLights.Where(x => x).OrderBy(x => (x.transform.position - V(0f, 3.8f, -6.6f)).sqrMagnitude).FirstOrDefault() : null;
+            _log.AppendLine($"фонарь: {(lantern ? P(lantern.transform.position) : "нет")}");
+            if (lantern)
+            {
+                var o = lantern.transform.position; float a0 = Yaw(Flat(V(0f, 0f, -14f) - o));
+                Add(new Shot { Name = "lantern", Seconds = 4.5f, Minutes = 21 * H + 35, Fov = 30f, In = "dissolve", InFrames = 14, Music = 2, Dof = 1.8f, Shake = 0.45f,
+                    Path = t => Orbit(t, o, 1.1f, 0.9f, -0.2f, -0.28f, a0 - 18f, a0 + 14f, 0f) });
+            }
+
+            // --- 21. ночная галерея: зал внизу в пятнах ламп
+            Add(new Shot { Name = "night_gallery", Seconds = 5.5f, Minutes = 21 * H + 50, Fov = 56f, In = "dissolve", InFrames = 16, Music = 3,
+                Path = t => Dolly(t, V(-6.5f, 5.7f, 29.3f), V(-12f, 5.7f, 27f), V(8f, 3.2f, -4f), V(2f, 3.6f, -2f)) });
+
+            // --- 22. подвал: кладовые под залом
+            Add(new Shot { Name = "basement", Caption = "И ЕЩЁ — ПОДВАЛ", Seconds = 4f, Minutes = 22 * H, Fov = 50f, In = "whip", InFrames = 10, Music = 3,
+                Path = t => Dolly(t, V(15.7f, -2.3f, -2.7f), V(15.9f, -2.3f, 0.6f), V(16.2f, -2.5f, 6.5f), V(16.2f, -2.5f, 8f)) });
+
+            // --- 23. финал: ночью — взлёт от прохода к своду
+            {
+                var sh = Add(new Shot { Name = "title", Title = "POSHT-POSHT!", Subtitle = "ЧОРСУ  ·  СКОРО", Seconds = 8f, Minutes = 22 * H + 10, Fov = 52f, FovEnd = 60f,
+                    In = "zoom", InFrames = 12, Music = 3,
+                    Path = t => Dolly(t, V(0f, 1.3f, -26f), V(0f, 8.5f, -21f), V(0f, 6f, 0f), V(0f, 16f, 0f)) });
+                sh.Cue(0f, (au, at, g) => au.Impact(at, g), 1f);
+            }
+
+            ApplyOverrides(L, _ov);
+            return L;
+        }
+
+        // ------------------------------------------------------------------ купол: игрок, звук зала, правки кадровки
+        /// <summary>Игрок невидим и неподвижен в южном проходе зала: вокруг него NpcDirector набирает толпу, HallLife оживляет зал.</summary>
+        void ParkPlayer()
+        {
+            var cart = _installer.CartController;
+            if (cart && cart.IsHarnessed) cart.ToggleHarness();
+            var motor = FindAnyObjectByType<PlayerMotor>();
+            if (!motor) { _log.AppendLine("игрок не найден"); return; }
+            motor.enabled = false;
+            if (motor.TryGetComponent<Rigidbody>(out var rb)) { rb.linearVelocity = Vector3.zero; rb.isKinematic = true; rb.detectCollisions = false; }
+            foreach (var r in motor.GetComponentsInChildren<Renderer>(true)) r.enabled = false;
+            motor.transform.position = new Vector3(0f, 0.55f, -3f);   // на центральной платформе: до любого места зала ≤ 40 м
+            _log.AppendLine("игрок спрятан в зале: (0, 0.55, -3)");
+        }
+
+        /// <summary>Звуки зала у камеры: шаги ближних людей по камню, зазывалы днём (эхо купола добавит сведение).</summary>
+        void ListenHall(Shot s, int i, float crowd, Func<Vector3, float> pan)
+        {
+            float now = i / (float)Fps;
+            var cp = _cam.transform.position;
+            foreach (var a in _people)
+            {
+                if (!a) continue;
+                var tr = a.transform; var p = tr.position;
+                float d = Vector3.Distance(p, cp);
+                if (d > 9f) { _steps.Remove(tr); continue; }
+                if (_steps.TryGetValue(tr, out var st))
+                {
+                    float dd = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(st.p.x, st.p.z));
+                    float acc = st.acc + (dd > 0.5f ? 0f : dd);                       // скачок (NPC из пула) — не шаг
+                    if (acc > 0.72f)
+                    {
+                        acc = 0f;
+                        float g = Mathf.Clamp01(1.15f - d / 8f) * 0.6f, pn = pan(p);
+                        s.Cue(now, (au, at, gg) => au.Step(at, gg, pn), g);
+                    }
+                    _steps[tr] = (p, acc);
+                }
+                else _steps[tr] = (p, (float)_vox.NextDouble() * 0.7f);
+            }
+            if (crowd > 0.25f && s.Music <= 2 && (!_day || _day.Night < 0.5f) && i % 23 == 7 && _vox.NextDouble() < 0.16)
+            {
+                float pn = (float)_vox.NextDouble() * 1.6f - 0.8f; int seed = _vox.Next();
+                s.Cue(now, (au, at, g) => au.Shout(at, g, pn, seed), Mathf.Clamp(0.2f + crowd * 0.04f, 0.2f, 0.42f));
+            }
+        }
+
+        /// <summary>
+        /// Правки кадровки без пересборки: persistentDataPath/trailer_dome_overrides.json, например
+        /// {"renderScale":2,"lodBias":3,"shots":[{"name":"pigeons","a":[-0.9,0.4,-22.6],"b":[-0.6,0.5,-21.6],"la":[0.8,0.2,-17.6],"lb":[1,2,-16],"fov":[40,46],"dof":4}]}:
+        /// a/b — камера в начале/конце, la/lb — куда смотрит; fov, min — [начало, конец]; sec — длительность; dof — диафрагма (−1 — выкл);
+        /// shake — [тряска]; skip — выкинуть план.
+        /// </summary>
+        [Serializable] sealed class DomeShotOverride { public string name; public float[] a, b, la, lb, fov, min, shake; public float sec, dof; public bool skip; }
+        [Serializable] sealed class DomeOverrides { public float renderScale = 2f, lodBias = 3f; public DomeShotOverride[] shots; }
+
+        DomeOverrides LoadOverrides()
+        {
+            string path = Path.Combine(Application.persistentDataPath, "trailer_dome_overrides.json");
+            if (!File.Exists(path)) return new DomeOverrides();
+            try
+            {
+                var o = JsonUtility.FromJson<DomeOverrides>(File.ReadAllText(path)) ?? new DomeOverrides();
+                if (o.renderScale <= 0f) o.renderScale = 2f;
+                if (o.lodBias <= 0f) o.lodBias = 3f;
+                _log.AppendLine("правки: " + path);
+                return o;
+            }
+            catch (Exception e) { _log.AppendLine("правки не прочитаны: " + e.Message); return new DomeOverrides(); }
+        }
+
+        void ApplyOverrides(List<Shot> shots, DomeOverrides ov)
+        {
+            if (ov?.shots == null) return;
+            static Vector3 V3(float[] f) => new Vector3(f[0], f[1], f[2]);
+            static bool Ok(float[] f) => f != null && f.Length == 3;
+            foreach (var o in ov.shots)
+            {
+                int k = shots.FindIndex(x => x.Name == o.name);
+                if (k < 0) { _log.AppendLine($"правка: плана «{o.name}» нет"); continue; }
+                var s = shots[k];
+                if (o.skip) { shots.RemoveAt(k); _log.AppendLine($"правка: {o.name} выкинут"); continue; }
+                if (Ok(o.a) && Ok(o.b) && Ok(o.la) && Ok(o.lb))
+                {
+                    Vector3 a = V3(o.a), b = V3(o.b), la = V3(o.la), lb = V3(o.lb);
+                    s.Path = t => Dolly(t, a, b, la, lb);
+                    s.Smooth = 0f;
+                    s.Focus = null;
+                }
+                if (o.fov != null && o.fov.Length > 0) { s.Fov = o.fov[0]; s.FovEnd = o.fov.Length > 1 ? o.fov[1] : -1f; }
+                if (o.min != null && o.min.Length > 0) { s.Minutes = o.min[0]; s.MinutesEnd = o.min.Length > 1 ? o.min[1] : -1f; }
+                if (o.sec > 0f) s.Seconds = o.sec;
+                if (o.dof != 0f) s.Dof = o.dof;
+                if (o.shake != null && o.shake.Length > 0) s.Shake = o.shake[0];
+                _log.AppendLine($"правка: {o.name}");
+            }
+        }
+
         static float Yaw(Vector3 f) => Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
 
         /// <summary>Метла: ручка в правой руке, сноп — на земле перед дворником, ходит за плечами.</summary>
@@ -892,7 +1321,7 @@ namespace Posht.App
             File.WriteAllText(Path.Combine(dir, "edl.json"), sb.ToString());
         }
 
-        void WriteAudio(string dir, List<Shot> shots)
+        void WriteAudio(string dir, List<Shot> shots, float wet = 0.22f)
         {
             // время монтажа: план i начинается, когда кончается тело предыдущего; хвост накрывает вход следующего
             var start = new int[shots.Count];
@@ -927,6 +1356,7 @@ namespace Posht.App
                 return shots[k].Music;
             }
             float seconds = total / (float)Fps;
+            au.MusicBus = _dome;
             au.Drone(73.42f, sec => 0.55f + 0.15f * Act(sec));
             float[] scale = { 146.83f, 155.56f, 185.0f, 196.0f, 220.0f, 233.08f, 261.63f, 293.66f, 311.13f, 369.99f };
             var rng = new System.Random(7);
@@ -961,7 +1391,8 @@ namespace Posht.App
                 if (s.In == "flash") au.Whoosh(t0, 0.5f, 0.4f);
             }
             au.Riser(start[shots.Count - 1] / (float)Fps, 0.8f, 3.5f);
-            au.Write(Path.Combine(dir, "trailer.wav"));
+            au.MusicBus = false;
+            au.Write(Path.Combine(dir, "trailer.wav"), 0.5f, 2f, wet);
         }
     }
 }

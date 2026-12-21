@@ -44,12 +44,25 @@ namespace Posht.App
         float R() => (float)_rng.NextDouble();
         float N() => R() * 2f - 1f;
 
+        // музыка — своей шиной (-trailer dome): под купольное эхо идут фоны и звуки, музыке — небольшая комната
+        float[] _ml, _mr;
+        bool _music;
+        public bool MusicBus
+        {
+            set
+            {
+                _music = value;
+                if (value && _ml == null) { _ml = new float[_l.Length]; _mr = new float[_r.Length]; }
+            }
+        }
+
         void Put(int i, float v, float pan)
         {
             if (i < 0 || i >= _l.Length) return;
             float a = (pan + 1f) * 0.25f * MathF.PI;
-            _l[i] += v * MathF.Cos(a) * 1.41f;
-            _r[i] += v * MathF.Sin(a) * 1.41f;
+            var bl = _music ? _ml : _l; var br = _music ? _mr : _r;
+            bl[i] += v * MathF.Cos(a) * 1.41f;
+            br[i] += v * MathF.Sin(a) * 1.41f;
         }
 
         // ------------------------------------------------------------------ простые фильтры
@@ -478,17 +491,115 @@ namespace Posht.App
             }
         }
 
+        // ------------------------------------------------------------------ звуки зала (трейлер под куполом, 21.12)
+        /// <summary>Шаг по камню: глухой удар пятки + короткий шорох подошвы.</summary>
+        public void Step(float sec, float gain, float pan)
+        {
+            int s0 = At(sec), len = At(0.12f);
+            var low = Biquad.Band(120f + R() * 70f, 1.4f); var hi = Biquad.Band(1800f + R() * 1400f, 0.9f);
+            float g = gain * (0.75f + R() * 0.5f);
+            for (int j = 0; j < len; j++)
+            {
+                float k = j / (float)len;
+                float thump = low.Run(N()) * MathF.Exp(-k * 9f) * 1.6f;
+                float scuff = hi.Run(N()) * MathF.Exp(-k * 4f) * 0.35f;
+                Put(s0 + j, (thump + scuff) * g * 0.5f, pan);
+            }
+        }
+
+        /// <summary>Зазывала: громкий голос, 2–3 слога, последний тянется с подъёмом тона («ке-лииинг!»).</summary>
+        public void Shout(float sec, float gain, float pan, int seed)
+        {
+            var rng = new Random(seed);
+            float Rr() => (float)rng.NextDouble();
+            float[,] vow = { { 730, 1090 }, { 530, 1840 }, { 270, 2290 }, { 570, 840 }, { 640, 1190 } };
+            int syl = 2 + rng.Next(2), s0 = At(sec), pos = 0;
+            float f0 = 160f + Rr() * 80f, ph = 0f;
+            var f1 = Biquad.Band(500, 5); var f2 = Biquad.Band(1500, 7); var f3 = Biquad.Band(2700, 6);
+            for (int k = 0; k < syl; k++)
+            {
+                bool last = k == syl - 1;
+                int v = rng.Next(vow.GetLength(0)), len = At(last ? 0.42f + Rr() * 0.35f : 0.12f + Rr() * 0.08f);
+                float rise = last ? 1.22f + Rr() * 0.2f : 1f + Rr() * 0.12f;
+                f1.SetBand(vow[v, 0], 5); f2.SetBand(vow[v, 1], 7);
+                for (int j = 0; j < len; j++)
+                {
+                    float x = j / (float)len;
+                    float f = f0 * (last ? 1f + (rise - 1f) * MathF.Sin(MathF.Min(1f, x * 1.6f) * MathF.PI * 0.5f) - 0.15f * MathF.Max(0f, x - 0.7f) : rise);
+                    f *= 1f + 0.015f * MathF.Sin(j * 6.2832f * 5.5f / Rate);       // вибрато
+                    ph += f / Rate; if (ph >= 1f) ph -= 1f;
+                    float src = (ph < 0.1f ? 1f : -0.111f) + N() * 0.08f;
+                    float env = MathF.Min(1f, x * 12f) * MathF.Min(1f, (1f - x) * (last ? 4f : 10f));
+                    Put(s0 + pos + j, (f1.Run(src) + f2.Run(src) * 0.7f + f3.Run(src) * 0.35f) * env * gain * 0.32f, pan);
+                }
+                pos += len + At(0.02f + Rr() * 0.04f);
+            }
+        }
+
+        /// <summary>Кошка: «мя-у» — тон вверх и вниз, форманта от «и» к «а» и «у».</summary>
+        public void Meow(float sec, float gain, float pan)
+        {
+            int s0 = At(sec), len = At(0.75f);
+            float ph = 0f;
+            var f1 = Biquad.Band(400, 4); var f2 = Biquad.Band(2200, 6);
+            for (int j = 0; j < len; j++)
+            {
+                float x = j / (float)len;
+                float f = 560f + 320f * MathF.Sin(MathF.Min(1f, x * 1.4f) * MathF.PI) - 120f * x;
+                ph += f / Rate; if (ph >= 1f) ph -= 1f;
+                if ((j & 31) == 0)
+                {
+                    float a1 = x < 0.35f ? 350f + x / 0.35f * 400f : 750f - (x - 0.35f) / 0.65f * 420f;
+                    float a2 = x < 0.35f ? 2300f - x / 0.35f * 1100f : 1200f - (x - 0.35f) / 0.65f * 350f;
+                    f1.SetBand(a1, 4); f2.SetBand(a2, 6);
+                }
+                float src = (ph < 0.12f ? 1f : -0.136f) + N() * 0.03f;
+                float env = MathF.Min(1f, x * 10f) * MathF.Pow(1f - x, 0.6f);
+                Put(s0 + j, (f1.Run(src) + f2.Run(src) * 0.6f) * env * gain * 0.4f, pan);
+            }
+        }
+
+        /// <summary>Брезент: шуршание ткани рваной огибающей и мягкий хлопок, когда лёг.</summary>
+        public void Rustle(float sec, float gain, float pan, float dur = 0.7f)
+        {
+            int s0 = At(sec), len = At(dur);
+            var bp = Biquad.Band(1600f + R() * 1500f, 0.7f); var lp = Biquad.Low(5000f);
+            float crack = 0f;
+            for (int j = 0; j < len; j++)
+            {
+                float x = j / (float)len;
+                if ((j & 127) == 0) crack = 0.35f + R() * 0.65f;
+                Put(s0 + j, lp.Run(bp.Run(N())) * MathF.Sin(MathF.Min(1f, x * 1.15f) * MathF.PI) * crack * gain * 0.45f, pan);
+            }
+            Thud(sec + dur * 0.9f, gain * 0.35f, pan);
+        }
+
+        /// <summary>Шипение мангала: высокий шум с потрескиванием жира.</summary>
+        public void Sizzle(float sec, float dur, float gain, float pan)
+        {
+            int s0 = At(sec), len = At(dur);
+            var hp = Biquad.High(3500f); var lp = Biquad.Low(9000f);
+            for (int j = 0; j < len; j++)
+            {
+                float x = j / (float)len, env = MathF.Min(1f, x * 4f) * MathF.Min(1f, (1f - x) * 4f);
+                if (R() < 0.0009f) Blip(s0 + j, 2500f + R() * 3000f, 0.05f * gain, pan + N() * 0.2f);
+                Put(s0 + j, lp.Run(hp.Run(N())) * (0.55f + 0.45f * MathF.Sin(j * 0.00031f)) * env * gain * 0.18f, pan);
+            }
+        }
+
         // ------------------------------------------------------------------ сведение
         /// <summary>Небольшая реверберация (Шрёдер) на всё — «зал», чтобы синтез не звучал сухо.</summary>
-        void Reverb(float wet)
+        void Reverb(float[] left, float[] right, float wet, bool hall)
         {
             int[] combs = { 1557, 1617, 1491, 1422 }; int[] aps = { 225, 556 };
-            foreach (var ch in new[] { _l, _r })
+            // большой зал (купол Чорсу, -trailer dome): линии ×2.7 — хвост эха ~2.5–3 с на низах, ~1 с на верхах
+            if (hall) { for (int c = 0; c < combs.Length; c++) combs[c] = combs[c] * 27 / 10; aps = new[] { 341, 773, 1123 }; }
+            foreach (var ch in new[] { left, right })
             {
                 var outp = new float[ch.Length];
                 foreach (int cd in combs)
                 {
-                    var buf = new float[cd + (ch == _r ? 23 : 0)]; int p = 0; float lpS = 0;
+                    var buf = new float[cd + (ch == right ? 23 : 0)]; int p = 0; float lpS = 0;
                     for (int i = 0; i < ch.Length; i++)
                     {
                         float y = buf[p];
@@ -513,10 +624,16 @@ namespace Posht.App
             }
         }
 
-        public void Write(string path, float fadeIn = 0.5f, float fadeOut = 2f)
+        public void Write(string path, float fadeIn = 0.5f, float fadeOut = 2f, float wet = 0.22f)
         {
+            _music = false;
             RenderBeds();
-            Reverb(0.22f);
+            Reverb(_l, _r, wet, wet > 0.3f);
+            if (_ml != null)
+            {
+                Reverb(_ml, _mr, 0.2f, false);
+                for (int i = 0; i < _l.Length; i++) { _l[i] += _ml[i]; _r[i] += _mr[i]; }
+            }
             int n = (int)((long)_frames * Rate / _fps);
             // нормализация с мягким ограничителем
             float peak = 1e-4f;
