@@ -130,6 +130,25 @@ namespace Posht.Gameplay.NPC
         /// Сразу выпустить NPC до maxActive у точек интереса от <paramref name="minDist"/> до activeRadius от игрока
         /// (обычный добор идёт по одному и только издалека). Возвращает, сколько вышло.
         /// </summary>
+        /// <summary>
+        /// Кат-сцены (трейлер под куполом): заменить точки интереса, продавцов при них и точки прогулки — например, на прилавки зала.
+        /// Звать, когда активных NPC нет (ApplyBudget с max 0): занятость точек начинается с нуля.
+        /// </summary>
+        public void Rebind(Transform[] newPois, StallSeller[] newSellers, Transform[] newWalk)
+        {
+            pois = newPois ?? System.Array.Empty<Transform>();
+            poiSellers = newSellers;
+            if (newWalk != null) walkPoints = newWalk;
+            _poiIndex.Clear();
+            _sellerPois.Clear();
+            _occupancy = new int[pois.Length];
+            for (int i = 0; i < pois.Length; i++)
+            {
+                if (pois[i]) _poiIndex[pois[i]] = i;
+                if (poiSellers != null && i < poiSellers.Length && poiSellers[i]) _sellerPois.Add(i);
+            }
+        }
+
         public int FillNow(float minDist)
         {
             if (_player == null || _rng == null) return 0;

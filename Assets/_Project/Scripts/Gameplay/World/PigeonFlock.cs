@@ -27,6 +27,9 @@ namespace Posht.Gameplay.World
             public State S;
             public float Timer, Step, Yaw, LookYaw, LookTarget, Peck, FlyT, FlyDur, Flap;
             public Vector3 Target, From;
+            public bool Soar;                 // улетает насовсем (кат-сцены): FlyT — секунды от взлёта, <0 — ещё ждёт
+            public Vector3 Vel;
+            public float Climb, Pitch;
         }
 
         readonly List<Bird> _birds = new();
@@ -109,6 +112,28 @@ namespace Posht.Gameplay.World
                     b.LookTarget = 0f;
                     break;
                 }
+                case State.Fly when b.Soar:
+                {
+                    // взлёт без посадки: горизонталь разгоняется до Vel (1 − e^(−kt)), вертикаль — подскок на hop и ровный набор
+                    // высоты; нос вверх по вектору скорости; взмахи реже испуганных (6.5 → 4.5 Гц), чтобы читались на 30 к/с
+                    b.FlyT += dt;
+                    b.Yaw = Mathf.MoveTowardsAngle(b.Yaw, Mathf.Atan2(b.Vel.x, b.Vel.z) * Mathf.Rad2Deg, 540f * dt);
+                    b.LookTarget = 0f;
+                    float t = b.FlyT;
+                    if (t < 0f) { pecking = -0.3f; wing = 14f; break; }                // присел, голова вверх, крылья чуть разведены
+                    const float kH = 1.7f, kV = 3.5f, hop = 0.75f;
+                    float eH = Mathf.Exp(-kH * t), eV = Mathf.Exp(-kV * t);
+                    var p = b.From + b.Vel * (t - (1f - eH) / kH);
+                    p.y = b.From.y + hop * (1f - eV) + b.Climb * t;
+                    b.T.position = p;
+                    float vh = b.Vel.magnitude * (1f - eH), vv = hop * kV * eV + b.Climb;
+                    b.Pitch = Mathf.Clamp(Mathf.Atan2(vv, Mathf.Max(0.05f, vh)) * Mathf.Rad2Deg, 0f, 55f);
+                    float u = Mathf.Clamp01(t / 1.6f);
+                    b.Flap += dt * Mathf.Lerp(6.5f, 4.5f, u);
+                    wing = 18f + Mathf.Sin(b.Flap * Mathf.PI * 2f) * Mathf.Lerp(80f, 58f, u);
+                    legL = legR = -55f * Mathf.Clamp01(t * 5f);
+                    break;
+                }
                 case State.Fly:
                 {
                     b.FlyT += dt / b.FlyDur;
@@ -125,10 +150,11 @@ namespace Posht.Gameplay.World
                     break;
                 }
             }
-            b.T.rotation = Quaternion.Euler(0f, b.Yaw, 0f);
+            bool soaring = b.S == State.Fly && b.Soar;
+            b.T.rotation = Quaternion.Euler(soaring ? -b.Pitch : 0f, b.Yaw, 0f);
             b.LookYaw = Mathf.MoveTowards(b.LookYaw, b.LookTarget, 400f * dt);            // голубь вертит головой рывками
             b.P.Shift("head", headShift);
-            b.P.Rotate("head", pecking * 55f + (b.S == State.Fly ? -10f : 0f), b.LookYaw);
+            b.P.Rotate("head", pecking * 55f + (b.S == State.Fly ? -10f : 0f) + (soaring ? b.Pitch * 0.7f : 0f), b.LookYaw);
             b.P.Rotate("leg_L", legL, 0f);
             b.P.Rotate("leg_R", legR, 0f);
             b.P.Rotate("wing_L", 0f, 0f, -wing);
@@ -168,6 +194,27 @@ namespace Posht.Gameplay.World
                     bird.FlyDur *= 1.6f;
                     bird.FlyT = -R(0f, 0.25f) / bird.FlyDur;   // взлёт вразнобой
                 }
+        }
+
+        /// <summary>
+        /// Кат-сцены трейлера: вся стайка взлетает и уходит по направлению <paramref name="dir"/> (±<paramref name="spread"/>°)
+        /// с набором высоты, не садясь. Каждый голубь сначала разворачивается и приседает — взлёт вразнобой за <paramref name="stagger"/> с.
+        /// </summary>
+        public void Soar(Vector3 dir, float speed = 2.6f, float climb = 1.2f, float spread = 18f, float stagger = 0.35f)
+        {
+            dir.y = 0f;
+            dir = dir.sqrMagnitude > 1e-4f ? dir.normalized : Vector3.forward;
+            foreach (var b in _birds)
+            {
+                var d = Quaternion.Euler(0f, R(-spread, spread), 0f) * dir;
+                b.S = State.Fly; b.Soar = true;
+                b.From = b.T.position;
+                b.Vel = d * speed * R(0.85f, 1.15f);
+                b.Climb = climb * R(0.8f, 1.25f);
+                b.FlyT = -R(0.05f, stagger);
+                b.Flap = R(0f, 1f);
+                b.Pitch = 0f;
+            }
         }
 
         /// <summary>Положения птиц (звук крыльев/воркования в трейлере).</summary>
