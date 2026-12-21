@@ -184,6 +184,9 @@ namespace Posht.EditorTools.Generators
         }
 
         // ------------------------------------------------------------------ тени и SSAO в пайплайнах
+        /// <summary>Только URP-ассеты и SSAO (без пересборки сцены): batch -executeMethod ...ChorsuLightingSetup.ApplyPipelines.</summary>
+        public static void ApplyPipelines() { Pipelines(); AssetDatabase.SaveAssets(); }
+
         static void Pipelines()
         {
             // профиль качества Mobile — целевой для Android; PC — редактор/ПК. Профили LOW/MEDIUM/HIGH — этап 10.
@@ -191,7 +194,7 @@ namespace Posht.EditorTools.Generators
             Pipeline("Assets/Settings/PC_RPAsset.asset", shadowDistance: 80, cascades: 4, shadowRes: 2048);
             var pc = AssetDatabase.LoadAssetAtPath<UniversalRendererData>("Assets/Settings/PC_Renderer.asset");
             var mobile = AssetDatabase.LoadAssetAtPath<UniversalRendererData>("Assets/Settings/Mobile_Renderer.asset");
-            Ssao(pc, pc, intensity: 0.7f, radius: 0.3f, downsample: false, depthNormals: true, samples: 1);
+            Ssao(pc, pc, intensity: 1.1f, radius: 0.55f, downsample: false, depthNormals: true, samples: 1);
             Ssao(mobile, pc, intensity: 0.6f, radius: 0.3f, downsample: true, depthNormals: false, samples: 2);
         }
 
