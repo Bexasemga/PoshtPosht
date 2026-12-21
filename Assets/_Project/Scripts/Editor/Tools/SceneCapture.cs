@@ -179,6 +179,7 @@ namespace Posht.EditorTools.Tools
                 ("hall_centre", new Vector3(0f, 1.7f, -13f), new Vector3(0f, 6f, 0f)),
                 ("hall_meat", new Vector3(-3f, 1.7f, 9f), new Vector3(-3f, 1.4f, 21f)),
                 ("pavilion", new Vector3(0f, 1.7f, -12f), new Vector3(0f, 3.6f, -3f)),
+                ("oculus", new Vector3(0f, 1.7f, -9f), new Vector3(0f, 20f, 0f)),
                 ("sky", new Vector3(0f, 1.7f, 48f), new Vector3(0f, 22f, 90f)),
                 ("street", new Vector3(0f, 1.7f, 46f), new Vector3(0f, 2.0f, 80f)),
                 ("gallery", new Vector3(-4f, 1.7f, 22f), new Vector3(0f, 3.8f, 33f)),
@@ -191,6 +192,7 @@ namespace Posht.EditorTools.Tools
                 if (nl) { nl.Init(cam, day); Call(nl, "LateUpdate"); }
                 foreach (var d in Object.FindObjectsByType<Posht.Graphics.DomeDaylight>(FindObjectsInactive.Include)) Call(d, "Update");
                 foreach (var h in Object.FindObjectsByType<Posht.Graphics.HallLighting>(FindObjectsInactive.Include)) Call(h, "Update");
+                foreach (var ps in Object.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Include)) if (ps.name == "FX_OculusRain") { ps.Simulate(2.4f, true, true); }
                 cam.Render(); cam.Render();
                 RenderTexture.active = rt;
                 tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); tex.Apply();

@@ -75,6 +75,7 @@ namespace Posht.EditorTools.Generators
             hl.lanternLights = ChorsuHallLanterns.Build(parent, out var lb);
             hl.lanternBase = lb;
             hl.basementLights = ChorsuHallLanterns.Basement;
+            hl.rainMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/Atmos/M_Rain.mat");
             Debug.Log("[HallBeams] окна 16: веера лучей, пятна на полу, ореолы — свет по солнцу и луне (HallLighting)");
         }
 

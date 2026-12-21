@@ -27,6 +27,9 @@ namespace Posht.Graphics
         public float tableLightMax = 2.2f;
         [Tooltip("Восточные фонари: ночью включаются с базовой яркостью lanternBase[i]")]
         public Light[] lanternLights;
+        [Tooltip("Материал дождя (M_Rain): капли падают через круглое окно купола на платформу")]
+        public Material rainMat;
+        ParticleSystem _oculusRain;
         [Tooltip("Бра подвала: горят, только когда камера под полом зала")]
         public Light[] basementLights;
         public float[] lanternBase;
@@ -47,6 +50,51 @@ namespace Posht.Graphics
 
         void OnEnable() => _next = 0f;
 
+        /// <summary>Капли через окно в вершине: столб дождя r≈3.5 м, падает ~2 с и гаснет у платформы (потолок над ней — купол, пола в подвал не пробивает).</summary>
+        void UpdateOculusRain(float rain)
+        {
+            if (!rainMat) return;
+            if (!_oculusRain)
+            {
+                var go = new GameObject("FX_OculusRain");
+                go.transform.SetParent(transform, false);
+                go.transform.position = new Vector3(0, 27.3f, 0);
+                _oculusRain = go.AddComponent<ParticleSystem>();
+                _oculusRain.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                var main = _oculusRain.main;
+                main.simulationSpace = ParticleSystemSimulationSpace.World;
+                main.startLifetime = 2.15f;
+                main.startSpeed = 0f;
+                main.startSize3D = true;
+                main.startSizeX = new ParticleSystem.MinMaxCurve(0.012f, 0.02f);
+                main.startSizeY = new ParticleSystem.MinMaxCurve(0.4f, 0.6f);
+                main.startSizeZ = 1f;
+                main.startColor = new Color(0.8f, 0.86f, 0.92f, 0.45f);
+                main.maxParticles = 600;
+                var shape = _oculusRain.shape;
+                shape.shapeType = ParticleSystemShapeType.Circle;
+                shape.radius = 3.4f;
+                shape.rotation = new Vector3(90f, 0, 0);
+                var vel = _oculusRain.velocityOverLifetime;
+                vel.enabled = true;
+                vel.space = ParticleSystemSimulationSpace.World;
+                vel.x = new ParticleSystem.MinMaxCurve(-0.2f, 0.2f);
+                vel.y = new ParticleSystem.MinMaxCurve(-12.5f, -11f);
+                vel.z = new ParticleSystem.MinMaxCurve(-0.2f, 0.2f);
+                var em = _oculusRain.emission;
+                em.rateOverTime = 0f;
+                var r = go.GetComponent<ParticleSystemRenderer>();
+                r.sharedMaterial = rainMat;
+                r.renderMode = ParticleSystemRenderMode.Stretch;
+                r.velocityScale = 0.035f;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = false;
+                _oculusRain.Play();
+            }
+            var emission = _oculusRain.emission;
+            emission.rateOverTime = rain > 0.08f ? 220f * rain : 0f;
+        }
+
         void Update()
         {
             if (Time.unscaledTime < _next) return;
@@ -62,6 +110,7 @@ namespace Posht.Graphics
             float sunUp = Mathf.Clamp01(Mathf.InverseLerp(-0.03f, 0.10f, sd.y));
             float lumSun = (sc.x + sc.y + sc.z) / 3f;
             float rain = Mathf.Clamp01(Shader.GetGlobalFloat("_PoshtRain"));
+            UpdateOculusRain(rain);
             float brightDay = Mathf.Clamp01(lumSun / 1.4f) * (1f - 0.88f * rain);        // дождь и тучи: лучи и солнечные пятна гаснут
             var toSrc = Vector3.Lerp(new Vector3(md.x, md.y, md.z), new Vector3(sd.x, sd.y, sd.z), sunUp).normalized;
             var hDir = new Vector3(toSrc.x, 0, toSrc.z);
