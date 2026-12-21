@@ -66,6 +66,8 @@ namespace Posht.App
         readonly System.Random _rng = new(15);
         float _nextChatter, _nextPoshtLine, _nextErrand, _nextClockNote;
         bool _rowsOpen = true;
+        Posht.Graphics.StallCovers _covers;
+        bool _coversSearched;
         BazaarClock.Part _lastPart = (BazaarClock.Part)(-1);
         Material _dropMat;
 
@@ -268,9 +270,16 @@ namespace Posht.App
                 _crowd.maxActive = Mathf.Min(_crowd.BudgetMax, Mathf.Max(4, Mathf.RoundToInt(_crowd.BudgetMax * BazaarClock.CrowdFactor(minutes))));
             }
             bool open = BazaarClock.RowsOpen(minutes);
+            if (!_coversSearched)
+            {   // вечернее закрытие рядов: брезент на прилавках (ищем один раз, как инсталлер)
+                _coversSearched = true;
+                _covers = FindAnyObjectByType<Posht.Graphics.StallCovers>();
+                if (_covers) _covers.SetClosed(!open, instant: true);
+            }
             if (open != _rowsOpen)
             {
                 _rowsOpen = open;
+                if (_covers) _covers.SetClosed(!open);
                 if (_crowd && _crowd.poiSellers != null)
                     foreach (var s in _crowd.poiSellers)
                         if (s)

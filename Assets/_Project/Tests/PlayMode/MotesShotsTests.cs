@@ -41,7 +41,8 @@ namespace Posht.Tests
                 ("hall_noon", 720, new Vector3(0f, 1.6f, -22f), new Vector3(0f, 4f, 0f), 55f),
                 ("lantern_night", 1320, new Vector3(0f, 1.4f, -6f), new Vector3(0f, 3.8f, 4f), 40f),
                 ("stalls_night", 1320, new Vector3(-6f, 1.6f, -14f), new Vector3(6f, 1.4f, 2f), 55f),
-                ("stalls_evening", 1170, new Vector3(-6f, 1.6f, -14f), new Vector3(6f, 1.4f, 2f), 55f),
+                ("stalls_evening", 1100, new Vector3(-6f, 1.6f, -14f), new Vector3(6f, 1.4f, 2f), 55f),
+                ("stalls_closed_day", 1230, new Vector3(-6f, 1.6f, -14f), new Vector3(6f, 1.4f, 2f), 55f),
             };
             foreach (var v in views)
             {
@@ -56,7 +57,7 @@ namespace Posht.Tests
                 // облако пылинок ходит за Camera.main — ставим туда же главную камеру, чтобы пылинки были вокруг кадра
                 var main = Camera.main ? Camera.main.transform : null;
                 Vector3 savedPos = default; if (main) { savedPos = main.position; main.position = v.pos; }
-                yield return new WaitForSeconds(6f);
+                yield return new WaitForSeconds(9f);
                 var gm = Object.FindAnyObjectByType<Posht.Graphics.GlowMotes>();
                 if (gm && gm.Sparks)
                 {
