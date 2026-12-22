@@ -898,6 +898,10 @@ namespace Posht.App
                 yield return null;
                 float driven = Flat(van.transform.position - c0).magnitude;
                 float kmh = car.Speed * 3.6f;
+                var touch = new List<string>();                              // во что упёрся — иначе «0 км/ч» не объяснить
+                foreach (var h in Physics.OverlapBox(van.transform.position + Vector3.up * 0.9f, new Vector3(1.2f, 0.7f, 2.8f), van.transform.rotation, ~0, QueryTriggerInteraction.Ignore))
+                    if (!h.transform.IsChildOf(van.transform)) touch.Add($"{h.transform.parent?.name}/{h.name} {h.bounds.center:0.0}");
+                Debug.Log($"[SMOKE] ride вэн {c0:0.0} → {van.transform.position:0.0}, нос {van.transform.forward:0.00}, рядом: {string.Join("; ", touch)}");
                 Check(driven >= 25f && kmh > 15f && car.Resets == resets0 && Vector3.Angle(van.transform.up, Vector3.up) < 20f,
                     $"проехал по улице {driven:0} м, на колёсах, скорость {kmh:0} км/ч, сбросов «застряла» {car.Resets - resets0}");
                 // тормоз и стоп, дальше салон
