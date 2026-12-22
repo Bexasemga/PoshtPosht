@@ -48,6 +48,7 @@ namespace Posht.EditorTools.Art
                 m.SetTextureOffset("_BaseMap", Vector2.zero);
                 m.SetFloat("_BumpScale", g == "Cloth" ? 0.8f : 1f);
                 m.SetFloat("_Smoothness", 1f);
+                m.SetFloat("_Parallax", g == "Cloth" ? 0.7f : 0f);   // навесы просвечивают
                 m.SetFloat("_OcclusionStrength", 1f);
                 m.enableInstancing = true;
                 if (created) AssetDatabase.CreateAsset(m, path);

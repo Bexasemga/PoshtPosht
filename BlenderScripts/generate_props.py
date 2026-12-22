@@ -874,7 +874,8 @@ def b_navruz_arch(d):
     d.bx((0, 2.62, 0), (2 * X - 0.48, 0.05, 0.05), "Gold")
     d.bx((0, 2.95, 0), (1.7, 0.32, 0.05), "Cream")
     if lod == 0:
-        d.bx((0, 2.95, 0), (1.5, 0.2, 0.056), "ClothYellow")     # «надпись» — простая полоса-плашка
+        for sd in (1, -1):
+            TX.put(d.face, "BAYRAM", (0, 2.95, sd * 0.027), 0.2, 1.5, d.k("ClothRed"), side=sd)     # «праздник»: и Навруз, и свадьба
         cols = ["ClothYellow", "ClothGreen", "Turquoise", "ClothOrange"]
         for i in range(12):  # фестоны под баннером
             x0 = -(X - 0.25) + i * (2 * X - 0.5) / 12

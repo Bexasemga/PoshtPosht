@@ -70,6 +70,7 @@ def frame(c, w, hgt, accent, bunting=True, lamps=2):
     if c.f:
         dark = accent in ("Honey", "ClothYellow", "NonCrust", "Orange", "Kazy")
         TX.put(c.m.face, TX.STALLS.get(c.label, ""), (0, hgt - 0.2, -D + 0.066), 0.15, w * 0.55, key("DoppiBlack" if dark else "ClothWhite"))
+        TX.put(c.m.face, TX.STALLS.get(c.label, ""), (0, hgt - 0.2, -D + 0.013), 0.15, w * 0.55, key("DoppiBlack" if dark else "ClothWhite"), side=-1)   # и с прохода за прилавком
     c.box((0, hgt - 0.34, -D + 0.065), (w * 0.62 + 0.06, 0.03, 0.01), "Gold")
     if not c.f:
         return

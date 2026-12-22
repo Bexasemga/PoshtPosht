@@ -75,9 +75,11 @@ namespace Posht.App
             var open = _o.Ui.MakeButton(_o.Ui.Root, "МОЯ ЛАВКА", UiSkin.Teal, Toggle, 26);
             OrderUi.Place((RectTransform)open.transform, Vector2.one, new Vector2(-298f, -160f), new Vector2(250f, 62f), Vector2.one);
             var root = Ui.Canvas("MyStallCanvas", 40, transform);
-            var dim = Ui.Fill(root, "Dim", new Color(0, 0, 0, 0.45f), true);
+            var dim = Ui.Fill(root, "Dim", new Color(0, 0, 0, 0.7f), true);
             _panel = dim;
             Vector2 C = new(0.5f, 0.5f), TL = new(0, 1), TR = Vector2.one, TC = new(0.5f, 1), BC = new(0.5f, 0);
+            var back = Ui.Rect(dim, "Back", C, C, Vector2.zero, new Vector2(1336, 916));       // глухая подложка: карточка заказа не просвечивает
+            var backImg = back.gameObject.AddComponent<Image>(); backImg.color = new Color(0.08f, 0.09f, 0.125f, 1f); backImg.raycastTarget = false;
             var card = Ui.Panel(dim, "Card", C, C, Vector2.zero, new Vector2(1360, 940));
             Ui.Label(card, "МОЯ ЛАВКА", 42, TextAnchor.MiddleCenter, UiSkin.Gold, TC, TC, new Vector2(0, -38), new Vector2(700, 56), true);
             _head = Ui.Label(card, "", 25, TextAnchor.MiddleCenter, UiSkin.Cream, TC, TC, new Vector2(0, -96), new Vector2(1200, 40));

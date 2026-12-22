@@ -67,7 +67,7 @@ namespace Posht.App
             _pattern.uvRect = new Rect(0, 0, 4, 5.6f);
             var edge = Ui.Fill(side, "Edge", UiSkin.Gold, false); edge.anchorMin = new Vector2(1, 0); edge.offsetMin = new Vector2(-4, 0);
             var L = new Vector2(0, 0.5f);
-            Ui.Label(side, "POSHT-POSHT!", 92, TextAnchor.MiddleLeft, UiSkin.Gold, L, L, new Vector2(70, 300), new Vector2(680, 110), true);
+            Ui.Label(side, "POSHT-POSHT!", 80, TextAnchor.MiddleLeft, UiSkin.Gold, L, L, new Vector2(70, 300), new Vector2(680, 110), true);
             Ui.Label(side, "CHORSU", 54, TextAnchor.MiddleLeft, UiSkin.Cream, L, L, new Vector2(74, 214), new Vector2(660, 70), true);
             Ui.Label(side, "Базар просыпается. Тачка ждёт.", 28, TextAnchor.MiddleLeft, new Color(1, 1, 1, 0.75f), L, L, new Vector2(76, 156), new Vector2(620, 44));
             var size = new Vector2(440, 88);
@@ -188,6 +188,7 @@ namespace Posht.App
         void LateUpdate()
         {
             if (!TitleVisible) return;
+            if (_brain && _brain.enabled) TakeCamera(true);        // транспорт при старте сцены включает камеру игрока обратно
             _t += Time.unscaledDeltaTime;
             _pattern.uvRect = new Rect(_t * 0.006f, _t * 0.004f, 4, 5.6f);
             // облёт северной площади: купол в правой половине кадра, снизу — базар

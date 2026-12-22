@@ -93,8 +93,8 @@ namespace Posht.EditorTools.UI
             Set(hud, "actionButton", BuildButtons(controls));
 
             // Тост (центр, под верхними блоками)
-            var toastRt = Rt("Toast", safe, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -235), new Vector2(900, 70));
-            var toast = Label(toastRt, 38, Color.white, FontStyle.Bold);
+            var toastRt = Rt("Toast", safe, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-95, -235), new Vector2(620, 100));   // левее карточки заказа, правее задания
+            var toast = Label(toastRt, 34, Color.white, FontStyle.Bold);
             toast.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(2, -2);
 
             // Подсказка клавиш (только без тача; гаснет через 15 с, H — вернуть)

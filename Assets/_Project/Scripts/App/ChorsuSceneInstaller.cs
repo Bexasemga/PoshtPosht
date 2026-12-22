@@ -176,6 +176,7 @@ namespace Posht.App
             Menu = GameMenu.Install(this, playerInput, mainCamera);
             Festival = Festival.Install(hud, events, playerMotor.transform);
             LiveReflections.Install(mainCamera);
+            HeatHaze.Install(mainCamera);
 
             // Графика: время суток по часам HUD, пятна-тени под людьми, тачкой, товаром и ишаком
             if (atmosphere)

@@ -171,6 +171,7 @@ namespace Posht.EditorTools.Generators
             int n = 0;
             void Put(Vector3 p, float r, float stretch, float yaw)
             {
+                if (ChorsuGroundPlan.Lawn(p.x, p.z) > 0.2f) return;      // на газоне вода уходит в землю
                 if (Physics.Raycast(p + Vector3.up * 0.6f, Vector3.down, out var hit, 2f, 1 << 12, QueryTriggerInteraction.Ignore)) p.y = hit.point.y;
                 var go = new GameObject($"Puddle_{n++}", typeof(MeshFilter), typeof(MeshRenderer));
                 go.transform.SetParent(holder, false);

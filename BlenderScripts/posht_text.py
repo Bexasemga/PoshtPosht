@@ -25,7 +25,7 @@ def polys(text):
     if text in _CACHE:
         return _CACHE[text]
     cu = bpy.data.curves.new("posht_text", "FONT")
-    cu.body = text
+    cu.body = text.replace("Q", "O")           # хвост Q рисуем сами: у шрифта он пересекает кольцо и пропадает в заливке
     try:
         cu.font = _font()
     except (ReferenceError, RuntimeError):
@@ -41,6 +41,12 @@ def polys(text):
     me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
     vs = [(v.co.x, v.co.y) for v in me.vertices]
     fs = [[vs[i] for i in p.vertices] for p in me.polygons]
+    for i, ch in enumerate(text):
+        if ch == "Q":
+            cu.body = text[:i + 1].replace("Q", "O")
+            bpy.context.view_layer.update()
+            xr = max(c[0] for c in ob.bound_box)
+            fs.append([(xr - 0.33, 0.24), (xr - 0.23, 0.31), (xr + 0.05, 0.0), (xr - 0.05, -0.07)])
     bpy.data.objects.remove(ob)
     bpy.data.curves.remove(cu)
     bpy.data.meshes.remove(me)

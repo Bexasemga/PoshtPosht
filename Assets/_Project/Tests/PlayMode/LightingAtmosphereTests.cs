@@ -61,7 +61,7 @@ namespace Posht.Tests
             var cam = Camera.main;
             Assert.IsTrue(cam.GetUniversalAdditionalCameraData().renderPostProcessing, "постобработка на игровой камере");
 
-            var probe = Object.FindAnyObjectByType<ReflectionProbe>();
+            var probe = Object.FindObjectsByType<ReflectionProbe>().FirstOrDefault(p => p.name == "[ReflectionProbe_Market]");   // есть и живая проба LiveReflections — у неё запечённой карты нет
             Assert.NotNull(probe, "reflection probe рынка");
             Assert.NotNull(probe.customBakedTexture, "отражения запечены");
 

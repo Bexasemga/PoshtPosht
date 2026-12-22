@@ -55,12 +55,13 @@ namespace Posht.App
             for (int i = 0; i < PiecesPerMelon; i++)
             {
                 var t = Take();
-                float s = 0.07f + (float)rng.NextDouble() * 0.06f;
-                var scale = new Vector3(s * 1.4f, s, s);
+                float s = 0.19f + (float)rng.NextDouble() * 0.08f;
+                var scale = Vector3.one * s;
                 t.localScale = scale;
                 var dir = new Vector3((float)rng.NextDouble() * 2f - 1f, 0.6f + (float)rng.NextDouble(), (float)rng.NextDouble() * 2f - 1f).normalized;
                 t.SetPositionAndRotation(e.Position + Vector3.up * 0.15f + dir * 0.08f, UnityEngine.Random.rotation);
-                t.GetComponent<Renderer>().sharedMaterial = i % 3 == 0 ? _rind : _flesh;
+                t.GetComponent<MeshFilter>().sharedMesh = MelonShards.Shard(i + Smashed);
+                t.GetComponent<Renderer>().sharedMaterials = new[] { _rind, _flesh };
                 var rb = t.GetComponent<Rigidbody>();
                 rb.linearVelocity = dir * (1.5f + (float)rng.NextDouble() * 2f);
                 rb.angularVelocity = UnityEngine.Random.insideUnitSphere * 8f;
@@ -69,15 +70,20 @@ namespace Posht.App
             // лужица мякоти на земле
             if (Physics.Raycast(e.Position + Vector3.up * 0.5f, Vector3.down, out var hit, 2f, 1 << ProjectLayers.Environment, QueryTriggerInteraction.Ignore))
             {
-                var splat = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                Destroy(splat.GetComponent<Collider>());
-                splat.name = "MelonSplat";
+                var splat = new GameObject("MelonSplat", typeof(MeshFilter), typeof(MeshRenderer));
+                splat.GetComponent<MeshFilter>().sharedMesh = MelonShards.Splat();
                 splat.transform.SetParent(transform, false);
                 splat.transform.SetPositionAndRotation(hit.point + hit.normal * 0.006f, Quaternion.FromToRotation(Vector3.up, hit.normal));
-                splat.transform.localScale = new Vector3(0.55f, 0.003f, 0.45f);
+                splat.transform.Rotate(0f, Smashed * 77f, 0f, Space.Self);
+                splat.transform.localScale = new Vector3(0.95f, 0.5f, 0.8f);
                 var r = splat.GetComponent<Renderer>();
                 r.sharedMaterial = _flesh;
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                var seeds = new GameObject("Seeds", typeof(MeshFilter), typeof(MeshRenderer));
+                seeds.transform.SetParent(splat.transform, false);
+                seeds.GetComponent<MeshFilter>().sharedMesh = MelonShards.Seeds();
+                seeds.GetComponent<Renderer>().sharedMaterial = _rind;
+                seeds.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 _splats.Add((splat.transform, Time.time));
                 if (_splats.Count > 6) { Destroy(_splats[0].t.gameObject); _splats.RemoveAt(0); }
             }
@@ -88,6 +94,7 @@ namespace Posht.App
             if (_pool.Count > 0) { var p = _pool.Dequeue(); p.gameObject.SetActive(true); return p; }
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.name = "MelonPiece";
+            var bc = go.GetComponent<BoxCollider>(); bc.size = new Vector3(0.45f, 0.22f, 0.8f);
             go.layer = 2; // Ignore Raycast: не мешает машинам, NavMesh и выбору предметов
             go.transform.SetParent(transform, false);
             go.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;

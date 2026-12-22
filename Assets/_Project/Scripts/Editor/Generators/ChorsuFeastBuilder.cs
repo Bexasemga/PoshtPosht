@@ -93,12 +93,12 @@ namespace Posht.EditorTools.Generators
             Prop("StreetLamp", nav, new Vector3(-4.1f, 0, 3.2f), 180); Prop("StreetLamp", nav, new Vector3(4.1f, 0, 3.2f), 0);
             MarketGroup(nav, "Cooks", MarketScene.Kind.Chat, ("Granny", new Vector3(-1.4f, 0, 1.25f), 180), ("BuyerF", new Vector3(1.6f, 0, 1.5f), 180), ("Kelin", new Vector3(0.2f, 0, 1.6f), 190));
             MarketGroup(nav, "Dance", MarketScene.Kind.Dance, ("YoungWoman", new Vector3(-3.4f, 0, -2.2f), 20), ("Girl", new Vector3(-2.2f, 0, -2.6f), -10));
-            Musician(nav, "Uncle", Performer.Play.Drum, "Doira", new Vector3(-4.2f, 0, -0.6f), 90);
+            Musician(nav, "Vendor2", Performer.Play.Drum, "Doira", new Vector3(-4.2f, 0, -0.6f), 90);
 
             var mus = Child(root, "Music");
             Prop("Dastarkhan", mus, Vector3.zero, 0, false);
             Musician(mus, "ElderWhite", Performer.Play.Lute, "Rubab", new Vector3(-0.9f, 0, 2.1f), 180);
-            Musician(mus, "Uncle", Performer.Play.Drum, "Doira", new Vector3(0.5f, 0, 2.2f), 185);
+            Musician(mus, "SpiceSeller", Performer.Play.Drum, "Doira", new Vector3(0.5f, 0, 2.2f), 185);
             SitGroup(mus, "Listeners", Vector3.zero, ("Elder", new Vector3(-0.8f, 0, 0.92f), 180), ("Aka", new Vector3(0.8f, 0, 0.92f), 180), ("Opa", new Vector3(-0.8f, 0, -0.92f), 0), ("Student", new Vector3(0.8f, 0, -0.92f), 0));
             MarketGroup(mus, "Crowd", MarketScene.Kind.Chat, ("Tourist", new Vector3(2.9f, 0, -2.1f), -40), ("YoungWoman", new Vector3(-2.9f, 0, -2.0f), 40), ("Boy", new Vector3(3.3f, 0, -0.6f), -80));
 
@@ -118,10 +118,10 @@ namespace Posht.EditorTools.Generators
             foreach (float x in new[] { -5f, 5f }) { Prop("StreetLamp", wed, new Vector3(x * 0.82f, 0, 3.3f), x < 0 ? 180 : 0); Prop("Tub_Oleander", wed, new Vector3(x * 0.6f, 0, 3.4f), 0); }
             Prop("Garland_Bulbs_8m", wed, new Vector3(-4f, 3.9f, 3.3f), 0, false);
             MarketGroup(wed, "Couple", MarketScene.Kind.Chat, ("Businessman", new Vector3(-0.45f, 0, 3.45f), 180), ("Kelin", new Vector3(0.45f, 0, 3.45f), 180));
-            Musician(wed, "Worker", Performer.Play.Horn, "Karnay", new Vector3(-4.6f, 0, 0.6f), 75);
-            Musician(wed, "BuyerM", Performer.Play.Horn, "Karnay", new Vector3(-4.6f, 0, -0.7f), 65);
-            Musician(wed, "Uncle", Performer.Play.Horn, "Surnay", new Vector3(-4.2f, 0, -1.9f), 55);
-            Musician(wed, "Aka", Performer.Play.Drum, "Doira", new Vector3(-3.4f, 0, -2.8f), 35);
+            Musician(wed, "Vendor2", Performer.Play.Horn, "Karnay", new Vector3(-4.6f, 0, 0.6f), 75);
+            Musician(wed, "Restaurateur", Performer.Play.Horn, "Karnay", new Vector3(-4.6f, 0, -0.7f), 65);
+            Musician(wed, "SpiceSeller", Performer.Play.Horn, "Surnay", new Vector3(-4.2f, 0, -1.9f), 55);
+            Musician(wed, "Porter", Performer.Play.Drum, "Doira", new Vector3(-3.4f, 0, -2.8f), 35);
             MarketGroup(wed, "Dance", MarketScene.Kind.Dance, ("YoungWoman", new Vector3(-0.9f, 0, -0.2f), 160), ("Youth", new Vector3(0.6f, 0, -0.4f), 200), ("BuyerF", new Vector3(1.7f, 0, 0.5f), 230),
                 ("Uncle", new Vector3(-0.1f, 0, -1.7f), 10), ("Girl", new Vector3(1.6f, 0, -1.5f), -40));
             MarketGroup(wed, "Guests", MarketScene.Kind.Chat, ("Granny", new Vector3(3.6f, 0, 0.8f), -100), ("Opa", new Vector3(3.8f, 0, -0.3f), -90), ("Elder", new Vector3(3.4f, 0, -1.6f), -60), ("Boy", new Vector3(2.9f, 0, -2.4f), -40));

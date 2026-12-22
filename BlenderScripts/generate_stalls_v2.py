@@ -85,7 +85,8 @@ def table(st, x0, x1, lod, y=TABLE_H, zf=0.0, d=DEPTH, drape=None):
         st.obox((xc, 0.04, zf - d / 2), (w - 0.1, 0.04, d - 0.1), "WoodDark")
 
 
-def sign(st, W, lod, key, y=2.98, z=BZ):
+def sign(st, W, lod, key, y=2.98, z=BZ, legs=False):
+    # текст только на лице: у прилавков спина к спине щиты совпадают, и надпись с изнанки ложится на чужую вывеску
     if lod == 2:
         return
     sw = min(W - 0.2, 1.6)
@@ -96,6 +97,8 @@ def sign(st, W, lod, key, y=2.98, z=BZ):
         TX.put(st.m.face, st.label, (0, y, z + 0.031), 0.17, sw - 0.2, st.k("ClothWhite"))
     for x in (-0.5, 0.5):
         st.obox((x * sw, y - 0.12, z), (0.03, 0.2, 0.03), "WoodDark")
+        if legs:                     # навеса нет — вывеска стоит на своих стойках
+            st.obox((x * sw, (y - 0.1) / 2, z), (0.05, y - 0.1, 0.05), "WoodDark")
 
 
 def bulb(st, x, y, z, lod):
@@ -803,6 +806,7 @@ def b_hats(st, col, W, lod, rnd):
 
 # ===================================================================== 9 Jewelry
 def b_jewelry(st, col, W, lod, rnd):
+    sign(st, W, lod, "AdrasPurple")
     # киоск: боковые стенки, крыша-козырёк, задняя стенка в бархате, витрина «под стеклом»
     zf, zb = 0.15, -1.2
     side = [(zf, 0), (zb, 0), (zb, 2.5), (zf + 0.15, 2.3)]
@@ -918,6 +922,7 @@ def b_jewelry(st, col, W, lod, rnd):
 
 # ===================================================================== 10 Knives (Чуст)
 def b_knives(st, col, W, lod, rnd):
+    sign(st, W, lod, "WoodDark", legs=True)
     # зонт на консоли: стойка сзади, кронштейн, восьмигранный купол
     pz, cz, cy = -1.1, -0.4, 2.35
     rod(st, V(0, 0, pz), V(0, 2.6, pz), 0.03, 6, "Metal")
@@ -997,6 +1002,7 @@ def b_knives(st, col, W, lod, rnd):
 
 # ===================================================================== 11 Dairy
 def b_dairy(st, col, W, lod, rnd):
+    sign(st, W, lod, "ClothBlue")
     # крытый прилавок: стойки, сплошная скатная крыша, кремовая задняя стенка, крюки с казы
     posts(st, W, lod, beam=False)
     R = rx(math.degrees(math.atan2(0.4, 1.95)))
@@ -1252,6 +1258,7 @@ def b_copper(st, col, W, lod, rnd):
 
 # ===================================================================== 14 MelonPile (без стола)
 def b_melonpile(st, col, W, lod, rnd):
+    sign(st, W, lod, "ClothGreen", legs=True)
     objs = []
     # мешковина на земле
     n = 14

@@ -54,7 +54,7 @@ namespace Posht.UI
         static Sprite MakePanel() => Bake(192, 72, (x, y) =>
         {
             float d = RoundBox(x, y, 94, 94, 26);
-            var ink = Color.Lerp(Ink, new Color(0.10f, 0.12f, 0.17f, 0.93f), Mathf.InverseLerp(-96, 96, y));
+            var ink = Color.Lerp(Ink, new Color(0.10f, 0.12f, 0.17f, 0.97f), Mathf.InverseLerp(-96, 96, y));
             var c = new Color(ink.r, ink.g, ink.b, ink.a * AA(d));
             c = Over(c, Gold, AA(Mathf.Abs(d + 6f) - 1.6f));
             c = Over(c, new Color(Gold.r, Gold.g, Gold.b, 0.45f), AA(Mathf.Abs(d + 12f) - 0.7f));

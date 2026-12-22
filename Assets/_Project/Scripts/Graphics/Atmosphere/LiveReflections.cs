@@ -57,8 +57,8 @@ namespace Posht.Graphics
             if (!_on || !_cam || Time.unscaledTime < _next) return;
             var c = _cam.transform.position;
             bool hall = new Vector2(c.x, c.z).magnitude < HallRadius && c.y < 22f;
-            if (hall) { if (_probe.enabled) _probe.enabled = false; _at = Vector3.one * 1e6f; return; }
-            if (_render >= 0 && !_probe.IsFinishedRendering(_render)) return;
+            if (hall) { if (_probe.enabled) _probe.enabled = false; _render = -1; _at = Vector3.one * 1e6f; return; }
+            if (_render >= 0 && Time.unscaledTime - _next < 3f && !_probe.IsFinishedRendering(_render)) return;
             float e = _day ? _day.Elevation : 0f;
             if ((c - _at).sqrMagnitude < Move * Move && Mathf.Abs(e - _elev) < SunStep) return;
             _at = c; _elev = e; _next = Time.unscaledTime + 2.5f;

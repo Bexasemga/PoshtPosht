@@ -18,6 +18,7 @@ Shader "Posht/Textured"
         _Smoothness("Множитель гладкости", Range(0,2)) = 1
         _OcclusionStrength("Сила AO", Range(0,1)) = 1
         [HideInInspector][MainTexture] _BaseMap("", 2D) = "white" {}
+        _Parallax("Просвет солнца сквозь навес (низ ткани)", Range(0,1)) = 0
         [HideInInspector] _Metallic("", Range(0,1)) = 0
         [HideInInspector] _Cutoff("", Range(0,1)) = 0.5
         [HideInInspector] _SmoothnessTextureChannel("", Float) = 0
@@ -105,6 +106,13 @@ Shader "Posht/Textured"
                 InitializeInputData(input, s.normalTS, d);
                 InitializeBakedGIData(input, d);
                 half4 color = UniversalFragmentPBR(d, s);
+                // навес на солнце: изнанка ткани светится своим цветом (только улица — под куполом солнца на ткани нет)
+                half under = saturate(-input.normalWS.y * 1.6h - 0.5h) * (half)_Parallax * step(36.5, length(input.positionWS.xz));
+                if (under > 0.001h)
+                {
+                    Light sun = GetMainLight();
+                    color.rgb += s.albedo * sun.color * (saturate(sun.direction.y * 1.4h) * under * 0.4h);
+                }
                 color.rgb = MixFog(color.rgb, d.fogCoord);
                 outColor = half4(color.rgb, 1);
             }

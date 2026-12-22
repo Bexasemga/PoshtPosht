@@ -502,8 +502,7 @@ def build_stall(col, t: StallType, width=2.2, lod=0):
         sw = min(W - 0.2, 1.6)
         board = t.cloth[0] if t.cloth[0] != "ClothYellow" else "ClothGreen"
         st.obox((0, 2.98, back_z + 0.022), (sw - 0.06, 0.28, 0.01), board)
-        if lod == 0:
-            TX.put(st.m.face, TX.STALLS[t.name], (0, 2.98, back_z + 0.031), 0.17, sw - 0.2, st.k("ClothWhite"))
+        TX.put(st.m.face, TX.STALLS[t.name], (0, 2.98, back_z + 0.031), 0.17, sw - 0.2, st.k("ClothWhite"))
         for x in (-0.5, 0.5):
             st.obox((x * min(W - 0.2, 1.6), 2.86, back_z), (0.03, 0.2, 0.03), "WoodDark")
     if lod == 0:

@@ -352,14 +352,14 @@
   },
   {
    "key": "Skin",
-   "hex": "#C98D64",
+   "hex": "#DDA880",
    "roughness": 0.7,
    "metallic": 0.0,
    "emission": 0.0
   },
   {
    "key": "SkinShadow",
-   "hex": "#A9704C",
+   "hex": "#C48C67",
    "roughness": 0.7,
    "metallic": 0.0,
    "emission": 0.0
@@ -429,14 +429,14 @@
   },
   {
    "key": "SkinLight",
-   "hex": "#E0AC85",
+   "hex": "#EDC3A2",
    "roughness": 0.7,
    "metallic": 0.0,
    "emission": 0.0
   },
   {
    "key": "SkinDark",
-   "hex": "#9A6644",
+   "hex": "#B9845F",
    "roughness": 0.7,
    "metallic": 0.0,
    "emission": 0.0
