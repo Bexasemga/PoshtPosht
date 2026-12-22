@@ -173,8 +173,7 @@ namespace Posht.EditorTools.Generators
             house.SetParent(parent, false);
             PlaceQuiet($"Assets/_Project/Art/Models/Environment/East/SM_East_{Mathf.RoundToInt(width)}_{floors}_{rng.Next(4)}.fbx", house,
                 new Vector3(c.x, 0, c.z), yaw, rep);
-            rep.Facades++;
-            FacadeCombiner.Combine(house);
+            rep.Facades++;      // модель целиком: склейка модулей (FacadeCombiner) не нужна — она делала копию меша на каждый дом (79 МБ)
         }
 
         // ================================================================= рынок

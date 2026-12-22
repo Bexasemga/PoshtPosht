@@ -50,6 +50,7 @@ namespace Posht.EditorTools.Tools
             if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
                 EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
 
+            Generators.CharacterAnimatorBuilder.EnsureFresh();
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
             Directory.CreateDirectory(OutDir);
             string apk = Path.Combine(OutDir, ApkName);

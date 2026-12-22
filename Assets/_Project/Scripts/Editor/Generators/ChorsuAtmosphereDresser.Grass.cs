@@ -76,7 +76,8 @@ namespace Posht.EditorTools.Generators
                 float best = -9f;
                 foreach (var (ox, oz) in new[] { (0f, 0f), (-1.6f, -1.6f), (1.6f, -1.6f), (-1.6f, 1.6f), (1.6f, 1.6f) })
                     best = Mathf.Max(best, ChorsuGroundPlan.Lawn(x + ox, z + oz));
-                if (best < 0.2f || (z > 114f && ((x > -66f && x < 6f) || (x > 39f && x < 75f)))) continue;
+                // z 114–122.5 на аллее засажена отдельно (Alley); раньше пропускалась вся полоса до тротуара — оставалась голая зелёная земля
+                if (best < 0.2f || (z > 114f && z < 122.5f && ((x > -66f && x < 6f) || (x > 39f && x < 75f)))) continue;
                 bool blocked = false;
                 foreach (var c in Physics.OverlapBox(new Vector3(x, 0.9f, z), new Vector3(1.2f, 0.4f, 1.2f), Quaternion.identity, ~0, QueryTriggerInteraction.Ignore))
                     if (c is BoxCollider or MeshCollider && c.bounds.size.x * c.bounds.size.z > 14f) { blocked = true; break; }
@@ -97,7 +98,7 @@ namespace Posht.EditorTools.Generators
                 Soil(strip, new Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2), Vector3.one, 90f, alley);
                 for (float x = x0 + Chunk / 2; x < x1; x += Chunk)
                 for (float z = z0 + Chunk / 2; z < z1; z += Chunk)
-                    Patch(square, new Vector3(x, 0, z), 0, alley);
+                    Patch(meadow, new Vector3(x, 0, z), Mathf.FloorToInt(Hash(Mathf.RoundToInt(x), Mathf.RoundToInt(z), 71) * 4f) * 90f, alley);
             }
 
             // круглые газоны под елями и сиренью за кольцом чинар (их ставит ChorsuPropsDresser.Greenery)

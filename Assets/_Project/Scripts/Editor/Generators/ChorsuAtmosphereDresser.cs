@@ -130,11 +130,15 @@ namespace Posht.EditorTools.Generators
                 list.Add(e);
             }
 
-            foreach (var t in root.GetComponentsInChildren<Transform>(true).OrderBy(x => x.position.x).ThenBy(x => x.position.z))
+            var places = GameObject.Find("[Places]");       // новые места (22.12) стоят отдельным корнем
+            var all = root.GetComponentsInChildren<Transform>(true).Concat(places ? places.GetComponentsInChildren<Transform>(true) : new Transform[0]);
+            foreach (var t in all.OrderBy(x => x.position.x).ThenBy(x => x.position.z))
             {
                 string n = t.name;
                 if (!t.gameObject.activeInHierarchy) continue;
-                if (n.StartsWith("SM_Stall_Plov_"))
+                if (n == "SM_Craft_Smith") Put(t, new Vector3(1.75f, 4.2f, -1.07f), AtmosEmitter.Kind.Smoke, 0.25f);
+                else if (n == "SM_Yard_Tandir") Put(t, new Vector3(0f, 1.2f, 0f), AtmosEmitter.Kind.Tandoor, 0.35f);
+                else if (n.StartsWith("SM_Stall_Plov_"))
                 {
                     float w = n.EndsWith("W30") ? 3f : 2.2f;
                     Put(t, new Vector3(-w / 2 + 0.58f, 0.62f, -0.5f), AtmosEmitter.Kind.Steam, 0.8f);

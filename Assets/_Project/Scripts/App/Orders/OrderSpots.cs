@@ -33,6 +33,8 @@ namespace Posht.App
             [OrderTable.Spots.Wholesale] = new Vector3(-58f, 0f, 66f),
             [OrderTable.Spots.Kukeldash] = new Vector3(0f, 0f, -93f),
             [OrderTable.Spots.VanStreet] = ChorsuRiding.VanPos,
+            [OrderTable.Spots.Crafts] = new Vector3(90.5f, 0f, -4.5f),      // перед навесами мастеров (ChorsuPlacesBuilder)
+            [OrderTable.Spots.Mahalla] = new Vector3(-41f, 0f, 97.5f),      // перед мостиком к воротам двора
         };
 
         static readonly Dictionary<string, Vector3> Cache = new();

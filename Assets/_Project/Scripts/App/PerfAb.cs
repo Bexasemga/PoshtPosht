@@ -49,6 +49,8 @@ namespace Posht.App
             _r.AppendLine("| Профиль | Вариант | медиана, мс | p95 | худший | GPU, мс | треуг. | перерисовок отражений |\n|---|---|---|---|---|---|---|---|");
             var config = GraphicsConfig.Load();
             using var stats = new PerfStats();
+            if (System.Environment.GetCommandLineArgs().Any(a => a.Trim() == "places")) yield return Places(g, cam, live, config, stats);
+            else
             foreach (var tier in new[] { GraphicsTier.Medium, GraphicsTier.High })
             {
                 GraphicsProfileService.Apply(config.Get(tier));
@@ -71,6 +73,41 @@ namespace Posht.App
             }
             File.WriteAllText(Path.Combine(Application.persistentDataPath, "perfab.md"), _r.ToString());
             Application.Quit();
+        }
+
+        /// <summary>Цена новых мест на улице (<c>-perfab places</c>): у каждого места камера стоит на одной точке, место гасится целиком.</summary>
+        IEnumerator Places(ChorsuSceneInstaller g, Camera cam, LiveReflections live, GraphicsConfig config, PerfStats stats)
+        {
+            var root = GameObject.Find("[Places]");
+            if (!root) { _r.AppendLine("нет корня [Places]"); yield break; }
+            var body = g.CartController.GetComponent<Rigidbody>();
+            cam.GetComponent<Unity.Cinemachine.CinemachineBrain>().enabled = false;
+            var views = new (string name, Vector3 pos, Vector3 look)[]
+            {
+                ("Dorvoz", new Vector3(-64f, 2.2f, 40f), new Vector3(-64f, 4f, 54.5f)), ("Crafts", new Vector3(86f, 2.2f, -4.5f), new Vector3(97f, 1.7f, -4.5f)),
+                ("Flea", new Vector3(-66f, 2f, -110.3f), new Vector3(-80f, 0.6f, -111.5f)), ("Yard", new Vector3(-41f, 2.6f, 95f), new Vector3(-41f, 1.3f, 106f)),
+            };
+            foreach (var tier in new[] { GraphicsTier.Medium, GraphicsTier.High })
+            {
+                GraphicsProfileService.Apply(config.Get(tier));
+                QualitySettings.vSyncCount = 0; Application.targetFrameRate = 1000;
+                foreach (var (name, pos, look) in views)
+                {
+                    var place = root.transform.Find(name).gameObject;
+                    var back = pos - Vector3.ProjectOnPlane(look - pos, Vector3.up).normalized * 3f;
+                    body.position = body.transform.position = new Vector3(back.x, 0.2f, back.z); body.linearVelocity = Vector3.zero;
+                    cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(look - pos));
+                    yield return new WaitForSecondsRealtime(5f);
+                    for (int k = 0; k < 2; k++)
+                    {
+                        yield return Measure(tier, $"{name}: как есть", stats, live, false);
+                        place.SetActive(false);
+                        yield return Measure(tier, $"{name}: без места", stats, live, false);
+                        place.SetActive(true);
+                    }
+                    yield return Measure(tier, $"{name}: как есть", stats, live, false);
+                }
+            }
         }
 
         IEnumerator Measure(GraphicsTier tier, string name, PerfStats stats, LiveReflections live, bool move)

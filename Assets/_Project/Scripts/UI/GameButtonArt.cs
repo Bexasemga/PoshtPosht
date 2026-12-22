@@ -6,7 +6,9 @@ namespace Posht.UI
     /// <summary>Иконки экранных кнопок. Рисуются кодом (без ассетов), белые — цвет даёт кнопка.</summary>
     public enum GameIcon
     {
-        None, Take, Place, Release, Mount, Cart, Shout, Urge, Gas, Brake, Drift, View, Exit, ArrowLeft, ArrowRight, Action
+        None, Take, Place, Release, Mount, Cart, Shout, Urge, Gas, Brake, Drift, View, Exit, ArrowLeft, ArrowRight, Action,
+        /// <summary>Значки мест на мини-карте: мелкие, поэтому сплошные, а не линейные.</summary>
+        MapRope, MapAnvil, MapSamovar, MapHouse
     }
 
     /// <summary>
@@ -216,6 +218,29 @@ namespace Posht.UI
                         Poly(p, L, V(0.05f, 0.42f), V(0.05f, 0.62f), V(-0.62f, 0.62f), V(-0.62f, -0.62f), V(0.05f, -0.62f), V(0.05f, -0.42f)),
                         Seg(p, V(-0.25f, 0), V(0.78f, 0), L),
                         Poly(p, L, V(0.5f, 0.28f), V(0.78f, 0f), V(0.5f, -0.28f)));
+                case GameIcon.MapRope: // канатоходец с шестом
+                    return p => Union(
+                        Poly(p, 0.05f, V(-0.92f, -0.5f), V(-0.45f, -0.6f), V(0f, -0.63f), V(0.45f, -0.6f), V(0.92f, -0.5f)),
+                        Circle(p, V(0f, 0.62f), 0.2f),
+                        Seg(p, V(0f, 0.3f), V(0f, -0.04f), 0.14f),
+                        Seg(p, V(0f, -0.06f), V(-0.2f, -0.52f), 0.1f), Seg(p, V(0f, -0.06f), V(0.22f, -0.52f), 0.1f),
+                        Poly(p, 0.06f, V(-0.9f, 0.04f), V(0f, 0.2f), V(0.9f, 0.04f)));
+                case GameIcon.MapAnvil: // наковальня с рогом
+                    return p => Union(
+                        Convex(p, V(-0.35f, 0.5f), V(0.8f, 0.5f), V(0.8f, 0.16f), V(-0.35f, 0.16f)),
+                        Convex(p, V(-0.95f, 0.46f), V(-0.3f, 0.5f), V(-0.3f, 0.1f)),
+                        Convex(p, V(-0.12f, 0.2f), V(0.46f, 0.2f), V(0.3f, -0.4f), V(0.04f, -0.4f)),
+                        Convex(p, V(-0.02f, -0.3f), V(0.36f, -0.3f), V(0.66f, -0.66f), V(-0.32f, -0.66f)));
+                case GameIcon.MapSamovar: // самовар: труба, пузатое тело, ручки, носик
+                    return p => Union(
+                        Convex(p, V(-0.42f, 0.42f), V(0.42f, 0.42f), V(0.24f, -0.42f), V(-0.24f, -0.42f)),
+                        Box(p, V(0f, 0.66f), V(0.16f, 0.2f), 0.05f), Box(p, V(0f, -0.66f), V(0.38f, 0.1f), 0.05f), Box(p, V(0f, -0.5f), V(0.12f, 0.14f), 0.02f),
+                        RingD(p, V(-0.56f, 0.24f), 0.17f, 0.055f), RingD(p, V(0.56f, 0.24f), 0.17f, 0.055f),
+                        Poly(p, 0.075f, V(0.2f, -0.2f), V(0.58f, -0.2f), V(0.58f, -0.36f)));
+                case GameIcon.MapHouse: // дом с аркой ворот
+                    return p => Mathf.Max(
+                        Union(Convex(p, V(-0.9f, 0.08f), V(0f, 0.82f), V(0.9f, 0.08f)), Box(p, V(0f, -0.32f), V(0.62f, 0.44f), 0.03f)),
+                        -Union(Box(p, V(0f, -0.56f), V(0.2f, 0.32f), 0f), Circle(p, V(0f, -0.24f), 0.2f)));
                 case GameIcon.ArrowLeft:
                     return p => Poly(p, L * 1.3f, V(0.25f, 0.55f), V(-0.3f, 0f), V(0.25f, -0.55f));
                 case GameIcon.ArrowRight:

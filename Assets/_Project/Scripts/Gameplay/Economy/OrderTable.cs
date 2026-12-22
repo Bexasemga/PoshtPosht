@@ -62,6 +62,8 @@ namespace Posht.Gameplay.Economy
             public const string Wholesale = "wholesale";    // оптовка (северо-запад)
             public const string VanStreet = "vanstreet";    // улица у оптовки, где стоит микровэн
             public const string Kukeldash = "kukeldash";    // площадь у медресе (юг)
+            public const string Crafts = "crafts";          // ряд ремесленников (восток)
+            public const string Mahalla = "mahalla";        // ворота двора махалли (север)
         }
 
         public static OrderDef Get(int index, bool ownsDonkey = false, bool ownsArava = false, bool ownsVan = false)
@@ -109,6 +111,10 @@ namespace Posht.Gameplay.Economy
         {
             ("Горячие лепёшки", "Шерзод-тандирчи", "Ҳасан-бобо", Spots.Kukeldash, "лепёшка", "лепёшки", "лепёшек", 40, 4_000, OrderKind.Urgent, false,
              "Лепёшки только из тандыра! Вези к чайхане, пока горячие.", "Ещё горячие! Рахмат, ука!"),
+            ("Уголь для кузницы", "Карим-ака", "Уста Темир", Spots.Crafts, "мешок угля", "мешка угля", "мешков угля", 6, 5_000, OrderKind.Normal, false,
+             "У кузнеца горн остывает! Шесть мешков угля — в ряд мастеров, за хлебными рядами.", "Слышишь звон? Это твой уголь работает. Рахмат!"),
+            ("Бешик для внука", "Карим-ака", "Мавлюда-хола", Spots.Mahalla, "бешик", "бешика", "бешиков", 2, 90_000, OrderKind.Fragile, false,
+             "У Мавлюды-холы внук родился! Два расписных бешика — во двор махалли. Не тряси, лак свежий.", "Ой, какая красота! Пусть малыш спит сладко. Рахмат, болам!"),
             ("Риштанские блюда", "Гончар Риштана", "Анвар-ака", Spots.Textiles, "блюдо", "блюда", "блюд", 12, 25_000, OrderKind.Fragile, false,
              "Двенадцать ляганов, кобальт по белому. Галопом нельзя — одни черепки привезёшь!", "Ни одной трещинки! Мастер ты, ука."),
             ("Ковры для свадьбы", "Анвар-ака", "Бахтиёр-ака", Spots.Kukeldash, "ковёр", "ковра", "ковров", 6, 60_000, OrderKind.Normal, false,
@@ -119,7 +125,7 @@ namespace Posht.Gameplay.Economy
 
         static readonly (string spot, string customer)[] DonkeyTargets =
         {
-            (Spots.Textiles, "Анвар-ака"), (Spots.Dishes, "Гончар Риштана"), (Spots.Kukeldash, "Ҳасан-бобо"), (Spots.Bread, "Шерзод-тандирчи"),
+            (Spots.Textiles, "Анвар-ака"), (Spots.Dishes, "Гончар Риштана"), (Spots.Kukeldash, "Ҳасан-бобо"), (Spots.Bread, "Шерзод-тандирчи"), (Spots.Crafts, "Уста Темир"),
         };
 
         /// <summary>

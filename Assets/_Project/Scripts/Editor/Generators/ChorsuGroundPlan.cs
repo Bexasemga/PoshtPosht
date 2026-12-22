@@ -68,6 +68,8 @@ namespace Posht.EditorTools.Generators
             a = Mathf.Max(a, ring);
             // северная площадь: сплошное мощение от купола до метро, в нём — острова газонов
             a = Max(a, Rect(x, z, -13, 43, 44, 113, 3f), Rect(x, z, -24, 24, -130, -110));                              // и двор медресе
+            // новые места (22.12): мощёный пятачок у мастеров, дорожки к канату, блошиному рынку и воротам двора
+            a = Max(a, Rect(x, z, 84, 99, -20, 11, 1.5f), Way(x, z, -30, 68, -48, 58, 2f), Way(x, z, -70, -80, -70, -103, 2f), Way(x, z, -41, 90, -41, 103.6f, 1.7f));
             foreach (var i in Islands) a = Mathf.Min(a, -Rect(x, z, i.x0, i.x1, i.z0, i.z1, 2f) );
             foreach (var b in Blocks) a = Mathf.Max(a, Rect(x, z, b.xMin - 3f, b.xMax + 3f, b.yMin - 3f, b.yMax + 3f, 1f));
             return Mathf.Min(a, 3f);
@@ -118,6 +120,11 @@ namespace Posht.EditorTools.Generators
             float opt = Mathf.Clamp01(Rect(x, z, -132, -46, 50, 112, 4f) / 6f) * 0.75f;
             float melon = Mathf.Clamp01(Rect(x, z, -104, -52, 28, 46, 3f) / 4f) * 0.7f;
             float cafe = Mathf.Clamp01(Rect(x, z, -44, -30, 60, 102, 3f) / 4f) * 0.4f;
+            // натоптано вокруг каната, между подстилками блошиного рынка и во дворе
+            float ring = 1f - Mathf.Clamp01(Mathf.Abs(new Vector2((x + 64f) / 1.35f, z - 54.5f).magnitude - 6.5f) / 3f);
+            float flea = Mathf.Clamp01(Rect(x, z, -106, -58, -118, -103, 4f) / 3f) * 0.7f;
+            float yard = Mathf.Clamp01(Rect(x, z, -50, -32, 104, 111.5f, 1f) / 1.5f) * 0.55f;
+            a = Mathf.Max(a, Mathf.Max(ring * 0.8f, Mathf.Max(flea, yard)));
             return Mathf.Max(a, Mathf.Max(opt, Mathf.Max(melon, cafe)));
         }
     }

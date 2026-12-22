@@ -1098,6 +1098,13 @@
    "roughness": 0.05,
    "metallic": 0.0,
    "emission": 0.01
+  },
+  {
+   "key": "Ember",
+   "hex": "#FF5A1C",
+   "roughness": 0.7,
+   "metallic": 0.0,
+   "emission": 4.0
   }
  ]
 }

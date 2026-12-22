@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Posht.Core;
 using Posht.Gameplay.World;
+using Unity.AI.Navigation;
 using UnityEngine;
 
 namespace Posht.EditorTools.Generators
@@ -19,7 +20,7 @@ namespace Posht.EditorTools.Generators
 
         static readonly HashSet<string> NoCollider = new()
         {
-            "Garland_Flags_8m", "Garland_Bulbs_8m", "Pigeon", "Cat_Sleeping", "Cat_Sleeping_Grey", "Cat_Sleeping_Tuxedo", "Aivan_Grape", "Aryq_Bridge",
+            "Garland_Flags_8m", "Garland_Bulbs_8m", "Pigeon", "Cat_Sleeping", "Cat_Sleeping_Grey", "Cat_Sleeping_Tuxedo", "Aivan_Grape", "Yard_Bridge",
         };
 
         static Transform _parent;
@@ -178,9 +179,9 @@ namespace Posht.EditorTools.Generators
         static void Aryq()
         {
             const float x = -45.6f;
-            foreach (float z in new[] { -26f, -22f, -14f, -10f, 0f, 4f, 8f, 12f, 16f })
+            foreach (float z in new[] { -26f, -22f, -18f, -14f, -10f, 0f, 4f, 8f, 12f, 16f })
                 Put("Aryq_4m", new Vector3(x, 0, z), 0);
-            Put("Aryq_Bridge", new Vector3(x, 0, -18f), 0);
+            Bridge(new Vector3(x, 0, -16f), 0);                                  // напротив прохода между рядами
             foreach (float z in new[] { -24f, -11f, 2f, 14f })
                 Put("Flowerbed_Roses", new Vector3(x + 2.3f, 0, z), 90);
             foreach (float z in new[] { -20f, 7f, 18f })
@@ -288,9 +289,13 @@ namespace Posht.EditorTools.Generators
             // арык вдоль тополей (z = 118), разрыв у метро; модуль 4 м вдоль X
             const float az = 115.8f;
             for (float x = -62f; x <= 2.1f; x += 4f)
-                if (!Mathf.Approximately(x, -30f)) Free("Aryq_4m", new Vector3(x, 0, az), 90, new Vector3(1.95f, 0.1f, 0.45f));
+                Free("Aryq_4m", new Vector3(x, 0, az), 90, new Vector3(1.95f, 0.1f, 0.45f));
             for (float x = 43f; x <= 71.1f; x += 4f) Free("Aryq_4m", new Vector3(x, 0, az), 90, new Vector3(1.95f, 0.1f, 0.45f));
-            Put("Aryq_Bridge", new Vector3(-30f, 0, az), 90); // мостик на месте пропущенного модуля
+            Bridge(new Vector3(-27f, 0, az), 90);                                // между туей и тополем: с дорожки на аллею
+            // арык вдоль улицы двора махалли и мостик к его воротам (сам двор — ChorsuPlacesBuilder.BuildYard): до NavMesh, чтобы толпа шла по настилу
+            var yard = ChorsuAmbientLifeBuilder.YardPos;
+            for (int i = -2; i <= 2; i++) Put("Aryq_4m", new Vector3(yard.x + i * 4f, 0, yard.z - 6.4f), 90);
+            Bridge(new Vector3(yard.x, 0, yard.z - 6.4f), 90);
             // туи — между тополями аллеи
             foreach (float x in new[] { -54f, -42f, -30f, -18f, -6f, 51f, 63f })
                 Free("Tree_Thuja", new Vector3(x, 0, 118f), 0, new Vector3(0.35f, 0.5f, 0.35f), tree: true);
@@ -411,6 +416,47 @@ namespace Posht.EditorTools.Generators
             if (go == null) return null;
             if (!Mathf.Approximately(sx, 1f)) go.transform.localScale = new Vector3(sx, 1f, 1f);
             if (!NoCollider.Contains(name)) AddBoundsCollider(go);
+            if (name == "Aryq_4m") DryFeet(go.transform);
+            return go;
+        }
+
+        /// <summary>Толпа не ходит по воде: шаг агента выше бортика (0.75 м), и без запрета путь ложился поперёк арыка. Настил мостика (0.46 м) выше объёма.</summary>
+        static void DryFeet(Transform aryq)
+        {
+            var g = new GameObject("NoWalk") { layer = ProjectLayers.Environment };
+            g.transform.SetParent(aryq, false);
+            var v = g.AddComponent<NavMeshModifierVolume>();
+            v.center = new Vector3(0, 0.17f, 0); v.size = new Vector3(1.0f, 0.36f, 4f); v.area = 1;       // Not Walkable
+        }
+
+        /// <summary>
+        /// Мостик через арык, ход вдоль локальной X. Размеры — из модели (generate_places.BR_*), менять вместе: настил, пологие сходни 19°, перила.
+        /// Коллайдеры есть до запекания NavMesh: толпа идёт по настилу, тачка и ишак въезжают.
+        /// </summary>
+        static GameObject Bridge(Vector3 pos, float yaw)
+        {
+            const float w = 2.1f, x0 = 0.66f, x1 = 1.9f, top = 0.46f, low = 0.03f, thick = 0.12f;
+            Physics.SyncTransforms();
+            var busy = Physics.OverlapBox(pos + Vector3.up * 1.2f, new Vector3(x1, 0.7f, w / 2f), Quaternion.Euler(0, yaw, 0), 1 << ProjectLayers.Environment, QueryTriggerInteraction.Ignore);
+            foreach (var c in busy) Debug.LogWarning($"[Bridge] {pos}: на мостике стоит {c.name}");
+            var go = Place("Yard_Bridge", pos, yaw);
+            if (!go) return null;
+            float tilt = Mathf.Atan2(top - low, x1 - x0) * Mathf.Rad2Deg, len = new Vector2(x1 - x0, top - low).magnitude;
+            void Part(string name, Vector3 center, Vector3 size, float roll)
+            {
+                var g = new GameObject("Col_" + name) { layer = ProjectLayers.Environment };
+                g.transform.SetParent(go.transform, false);
+                g.transform.localPosition = center;
+                g.transform.localRotation = Quaternion.Euler(0, 0, roll);
+                g.AddComponent<BoxCollider>().size = size;
+            }
+            Part("Deck", new Vector3(0, top - thick / 2f, 0), new Vector3(2 * x0 + 0.02f, thick, w), 0);
+            foreach (float s in new[] { -1f, 1f })
+            {
+                var down = Quaternion.Euler(0, 0, -s * tilt) * Vector3.up * (thick / 2f);
+                Part("Ramp", new Vector3(s * (x0 + x1) / 2f, (top + low) / 2f, 0) - down, new Vector3(len + 0.03f, thick, w), -s * tilt);
+                Part("Rail", new Vector3(0, top + 0.45f, s * (w / 2f - 0.05f)), new Vector3(1.66f, 0.9f, 0.1f), 0);
+            }
             return go;
         }
 

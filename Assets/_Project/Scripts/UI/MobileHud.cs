@@ -96,6 +96,9 @@ namespace Posht.UI
 
         /// <summary>Метка цели заказа на мини-карте (null — убрать).</summary>
         public void SetMapTarget(Vector3? world) { if (miniMap) miniMap.SetTarget(world); }
+        /// <summary>Значок места на мини-карте (виден, пока место рядом).</summary>
+        public void AddMapPlace(Vector3 world, GameIcon icon, Color color) { if (miniMap) miniMap.AddPlace(world, icon, color); }
+        public int MapPlacesShown => miniMap ? miniMap.PlacesShown : 0;
 
         public string ActionLabel => actionButton ? actionButton.Caption : null;
 

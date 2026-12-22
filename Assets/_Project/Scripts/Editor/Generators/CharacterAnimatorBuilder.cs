@@ -32,6 +32,18 @@ namespace Posht.EditorTools.Generators
             AssetDatabase.LoadAllAssetsAtPath($"{AnimsFolder}/A_{name}.fbx")
                 .OfType<AnimationClip>().FirstOrDefault(c => !c.name.StartsWith("__preview__"));
 
+        /// <summary>В git лежит старая копия контроллера (файл не коммитим): в сборке из чистого клона люди не садятся и не
+        /// танцуют. Перед сборкой игры проверяем параметры и при нужде собираем контроллер заново.</summary>
+        public static void EnsureFresh()
+        {
+            var ac = AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
+            var have = ac ? ac.parameters.Select(p => p.name).ToArray() : System.Array.Empty<string>();
+            if (new[] { "Sitting", "SitBench", "Dancing", "Haggling", "Tea", "Phoning", "Greet", "Refuse", "Style" }.All(have.Contains)) return;
+            Debug.LogWarning("[Animator] контроллер в проекте старый — собираю заново");
+            Build();
+            AssetDatabase.SaveAssets();
+        }
+
         [MenuItem("Tools/Posht/Art/Build Character Animator")]
         public static AnimatorController Build()
         {

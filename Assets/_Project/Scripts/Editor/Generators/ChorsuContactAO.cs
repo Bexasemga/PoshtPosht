@@ -9,7 +9,7 @@ namespace Posht.EditorTools.Generators
 {
     /// <summary>
     /// Контактные тени (2026-12-22): под каждым предметом, стоящим на поверхности, кладём мягкое тёмное пятно по его
-    /// габариту. Все пятна — один меш без коллайдера (<c>[ContactAO]</c>), шейдер <c>Posht/ContactAO</c>. Дополняет пробы
+    /// следу (<see cref="FootprintTracer"/>): тумба — целиком, беседка или зонт — только у столбов. Все пятна — один меш без коллайдера (<c>[ContactAO]</c>), шейдер <c>Posht/ContactAO</c>. Дополняет пробы
     /// света и SSAO: контакт колонны/прилавка/ящика с полом читается всегда, днём и ночью.
     /// Запускать ДО <c>StallChunkCombiner</c> (иначе прилавки слиты в куски по 10 м и габариты теряются).
     /// Стоящим считается предмет, под низом которого в пределах 0.2 м есть горизонтальная поверхность Environment.
@@ -68,6 +68,23 @@ namespace Posht.EditorTools.Generators
             return new Bounds(new Vector3(c.x, world.center.y, c.z), new Vector3(x1 - x0, world.size.y, z1 - z0));
         }
 
+        /// <summary>Номер LOD по имени части модели; без LOD — 0.</summary>
+        static int Lod(string n) => n.Length > 5 && n[^5..^1] == "_LOD" && char.IsDigit(n[^1]) ? n[^1] - '0' : 0;
+
+        static Matrix4x4 NoShift(Transform t) { var m = t.localToWorldMatrix; m.SetColumn(3, new Vector4(0, 0, 0, 1)); return m; }
+
+        /// <summary>Опора: горизонтальная поверхность сразу под низом, не он сам.</summary>
+        static bool Support(MeshRenderer mr, Vector3 origin, int mask, out float y)
+        {
+            y = float.MinValue;
+            foreach (var h in Physics.RaycastAll(origin, Vector3.down, 0.3f, mask, QueryTriggerInteraction.Ignore))
+            {
+                if (h.collider.transform.IsChildOf(mr.transform) || mr.transform.IsChildOf(h.collider.transform)) continue;
+                if (h.normal.y >= 0.9f) y = Mathf.Max(y, h.point.y);
+            }
+            return y > float.MinValue;
+        }
+
         public static string Build()
         {
             var old = GameObject.Find(RootName);
@@ -76,8 +93,12 @@ namespace Posht.EditorTools.Generators
 
             int mask = 1 << ProjectLayers.Environment;
             var quads = new List<Quad>();
-            int seen = 0, noSupport = 0, tooBig = 0, tooSmall = 0;
-            foreach (var mr in Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude))
+            int seen = 0, noSupport = 0, tooBig = 0, tooSmall = 0, open = 0;
+            FootprintTracer.ClearCache();
+            var byDetail = new List<MeshRenderer>(Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude));
+            byDetail.Sort((a, b) => Lod(a.name) != Lod(b.name) ? Lod(a.name).CompareTo(Lod(b.name)) : 0);
+            var done = new HashSet<Transform>();                          // модели, у которых след уже снят с LOD0
+            foreach (var mr in byDetail)
             {
                 if (!mr.enabled || !mr.gameObject.activeInHierarchy) continue;
                 if (mr.gameObject.layer != ProjectLayers.Environment) continue;
@@ -85,6 +106,8 @@ namespace Posht.EditorTools.Generators
                 if (!m || !m.shader || m.renderQueue >= 2450) continue;      // прозрачное, стёкла, пятна света
                 var n = mr.name;
                 if (n.StartsWith("Ground") || n.Contains("Floor") || n.Contains("Road") || n.Contains("Street")) continue;
+                if (n.StartsWith("SM_Ball")) continue;                       // мяч катается
+                if (Lod(n) > 0 && done.Contains(mr.transform.parent)) continue;
                 var b = mr.bounds;
                 Vector3 ax = Vector3.right, az = Vector3.forward;             // оси пятна: у повёрнутых предметов — свои
                 bool post = false;
@@ -108,28 +131,34 @@ namespace Posht.EditorTools.Generators
                 if (b.size.y < 0.15f) { tooSmall++; continue; }              // плоские накладки (разметка, лужи)
                 if (b.size.x > 9f || b.size.z > 9f) { tooBig++; continue; }  // пол, стены, купол
                 if (b.size.x * b.size.z < 0.04f) { tooSmall++; continue; }
+                if (Lod(n) == 0) done.Add(mr.transform.parent);
 
-                // опора: горизонтальная поверхность сразу под низом, не он сам
-                var origin = new Vector3(b.center.x, b.min.y + 0.05f, b.center.z);
-                var hits = Physics.RaycastAll(origin, Vector3.down, 0.3f, mask, QueryTriggerInteraction.Ignore);
-                RaycastHit? best = null;
-                foreach (var h in hits)
-                {
-                    if (h.collider.transform.IsChildOf(mr.transform) || mr.transform.IsChildOf(h.collider.transform)) continue;
-                    if (h.normal.y < 0.9f) continue;
-                    if (best == null || h.distance < best.Value.distance) best = h;
-                }
-                if (best == null) { noSupport++; continue; }
-
+                float tall = Mathf.Clamp01(b.size.y / 1.2f), full = Mathf.Lerp(0.5f, 0.75f, tall);
                 float pad = Mathf.Clamp(0.25f + 0.1f * b.size.y, 0.3f, 0.6f);
-                float tall = Mathf.Clamp01(b.size.y / 1.2f);
-                quads.Add(new Quad
+                bool any = false;
+                void Put(Vector3 at, Vector2 half, float soft, float a)
                 {
-                    c = new Vector3(b.center.x, best.Value.point.y + 0.02f, b.center.z),
-                    half = new Vector2(b.extents.x + pad, b.extents.z + pad),
-                    inner = new Vector2(b.extents.x / (b.extents.x + pad), b.extents.z / (b.extents.z + pad)),
-                    a = Mathf.Lerp(0.5f, 0.75f, tall), ax = ax, az = az,
-                });
+                    if (!Support(mr, new Vector3(at.x, b.min.y + 0.05f, at.z), mask, out float y)) return;
+                    any = true;
+                    quads.Add(new Quad { c = new Vector3(at.x, y + 0.02f, at.z), half = half + Vector2.one * soft, inner = new Vector2(half.x / (half.x + soft), half.y / (half.y + soft)), a = a, ax = ax, az = az });
+                }
+
+                var shape = post ? null : mr.TryGetComponent<MeshFilter>(out var mf) ? mf.sharedMesh : null;
+                var print = shape ? FootprintTracer.Trace(shape, Matrix4x4.Rotate(Quaternion.Inverse(Quaternion.LookRotation(az, Vector3.up))) * NoShift(mr.transform)) : null;
+                if (print == null || print.Parts.Count is 0 or > 18)
+                    Put(b.center, new Vector2(b.extents.x, b.extents.z), pad, full * (print == null ? 1f : print.Dense));
+                else
+                {
+                    bool one = print.Parts.Count == 1;
+                    if (!one) open++;
+                    foreach (var part in print.Parts)
+                    {
+                        // у тонкой опоры и пятно узкое; соседние куски одного предмета не должны перекрываться широкими краями
+                        float soft = one && part.Half.x > 0.3f && part.Half.y > 0.3f ? pad : Mathf.Min(pad, 0.16f + 1.2f * Mathf.Min(part.Half.x, part.Half.y));
+                        Put(mr.transform.position + ax * part.Center.x + az * part.Center.y, part.Half, soft, full * Mathf.Lerp(0.55f, 1f, part.Weight));
+                    }
+                }
+                if (!any) noSupport++;
             }
 
             // дубли: части одного предмета дают почти совпадающие пятна
@@ -188,7 +217,7 @@ namespace Posht.EditorTools.Generators
             r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off;
             r.allowOcclusionWhenDynamic = false;
             GameObjectUtility.SetStaticEditorFlags(go, 0);
-            return $"пятен {kept.Count} (рассмотрено {seen}, без опоры {noSupport}, крупных {tooBig}, мелких {tooSmall}, дублей {quads.Count - kept.Count})";
+            return $"пятен {kept.Count} (рассмотрено {seen}, без опоры {noSupport}, открытых на опорах {open}, крупных {tooBig}, мелких {tooSmall}, дублей {quads.Count - kept.Count})";
         }
     }
 }

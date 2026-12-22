@@ -25,6 +25,7 @@ namespace Posht.App
             public bool Rain, Player;      // Player: Pos — где стоит игрок, Look.y — курс в градусах, снимает камера игры
             public Vector3 Pos, Look;
             public Vector3? From;          // отсюда игрок доходит до Pos — видно, как заполняется место за порогом
+            public string Track;           // имя объекта: Pos и Look — смещения от него (канатоходец ходит)
         }
 
         const int W = 1600, H = 900;
@@ -71,6 +72,8 @@ namespace Posht.App
             foreach (var c in FindObjectsByType<Canvas>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
                 if (c.isRootCanvas && c.renderMode != RenderMode.WorldSpace) c.enabled = false;
 
+            if (GameObject.Find("[TalkFocus]") is { } focus) focus.SetActive(false);     // открытая карточка заказа размывала бы дальний план
+
             bool batch = Application.isBatchMode;
             void Draw() { if (batch) cam.Render(); }
             void Save(string name)
@@ -92,19 +95,22 @@ namespace Posht.App
                 inst.Atmosphere.Weather.Snap(v.Rain);
                 brain.enabled = v.Player;
                 // игрока ставим к месту съёмки и в свободных видах: от него зависят толпа, фонари и звуки
+                var hero = v.Track != null ? GameObject.Find(v.Track)?.transform : null;
+                void Aim() => cam.transform.SetPositionAndRotation((hero ? hero.position : Vector3.zero) + v.Pos, Quaternion.LookRotation(v.Look - v.Pos));
+                bool put = v.Player || v.Track == null && v.Pos.y < 3f;
                 var ahead = Vector3.ProjectOnPlane(v.Look - v.Pos, Vector3.up).normalized;
                 var at = v.Player ? v.Pos : new Vector3(v.Pos.x - ahead.x * 3f, 0.1f, v.Pos.z - ahead.z * 3f);   // за спиной камеры
                 var turn = v.Player ? Quaternion.Euler(0f, v.Look.y, 0f) : Quaternion.LookRotation(ahead + Vector3.forward * 1e-4f);
                 var goal = at;
                 if (v.From is { } from) at = from;
-                if (v.Player || v.Pos.y < 3f)
+                if (put)
                 {
                     body.position = at; body.transform.SetPositionAndRotation(at, turn); body.rotation = turn;
                     body.linearVelocity = Vector3.zero;
                     Physics.SyncTransforms();
                 }
                 var crowd = FindAnyObjectByType<Posht.Gameplay.NPC.NpcDirector>();
-                if (v.Player || v.Pos.y < 3f) { FindAnyObjectByType<HallDressing>()?.Share(); crowd.Restock(3f); }   // толпу — сразу сюда
+                if (put) { FindAnyObjectByType<HallDressing>()?.Share(); crowd.Restock(3f); }   // толпу — сразу сюда
                 float ms = 0f; int n = 0;
                 float wait = jump ? 7f : v.Player ? 6f : 3f;                     // люди успевают разойтись по прилавкам
                 float walk = v.From != null ? Vector3.Distance(at, goal) / 4.5f : 0f;
@@ -113,13 +119,13 @@ namespace Posht.App
                 {
                     inst.Hud.SetGameMinutes(v.Minutes);
                     if (v.Player) { if (orbit) { orbit.HorizontalAxis.Value = v.Look.y; orbit.VerticalAxis.Value = v.Look.x; } }
-                    else cam.transform.SetPositionAndRotation(v.Pos, Quaternion.LookRotation(v.Look - v.Pos));
+                    else Aim();
                     if (walk > 0f) body.transform.position = body.position = Vector3.Lerp(at, goal, (t - wait + walk) / walk) + Vector3.up * (body.position.y - at.y);
                     Draw();
                     yield return null;
                     if (t > wait - 1f) { ms += Time.unscaledDeltaTime * 1000f; n++; }
                 }
-                if (!v.Player) cam.transform.SetPositionAndRotation(v.Pos, Quaternion.LookRotation(v.Look - v.Pos));
+                if (!v.Player) Aim();
                 Draw();
                 yield return null;
                 int people = 0, seen = 0;
@@ -137,7 +143,7 @@ namespace Posht.App
                     for (float t = 0; t < 0.8f; t += Mathf.Min(Time.unscaledDeltaTime, 0.1f))
                     {
                         inst.Hud.SetGameMinutes(v.Minutes);
-                        if (!v.Player) cam.transform.SetPositionAndRotation(v.Pos, Quaternion.LookRotation(v.Look - v.Pos));
+                        if (!v.Player) Aim();
                         Draw();
                         yield return null;
                     }
@@ -216,6 +222,7 @@ namespace Posht.App
             static Vector3 Ring(float r, float deg, float y) => new(Mathf.Sin(deg * Mathf.Deg2Rad) * r, y, Mathf.Cos(deg * Mathf.Deg2Rad) * r);
             static View P(string name, float m, Vector3 pos, float yaw, bool wet = false, float pitch = 14f, Vector3? from = null) => new() { From = from, Name = name, Minutes = m, Pos = pos, Look = new Vector3(pitch, yaw, 0f), Player = true, Rain = wet };
             static View F(string name, float m, Vector3 pos, Vector3 look, bool wet = false) => new() { Name = name, Minutes = m, Pos = pos, Look = look, Rain = wet };
+            static View T(string name, float m, string who, Vector3 pos, Vector3 look) => new() { Name = name, Minutes = m, Pos = pos, Look = look, Track = who };
             View? Counter(string name, string kind, float m, Vector3 pos, Vector3 look)
             {
                 var g = FindObjectsByType<LODGroup>(FindObjectsSortMode.None).Where(x => x.name.StartsWith("SM_HallCounter_" + kind)).OrderBy(x => x.transform.position.sqrMagnitude).FirstOrDefault();
@@ -240,6 +247,38 @@ namespace Posht.App
 
             yield return P("walk_out", noon, new Vector3(0f, 0.1f, 43f), 0f, from: new Vector3(0f, 0.1f, 24f));
             yield return P("walk_in", noon, new Vector3(0f, 0.1f, 30f), 180f, from: new Vector3(0f, 0.1f, 58f));
+
+            // новые места на улице (StreetPlaces): -hallshots places place
+            yield return F("place_dorvoz", noon, new Vector3(-64f, 2.2f, 40f), new Vector3(-64f, 4f, 54.5f));
+            yield return T("place_artist", noon, "Dorvoz_Artist", new Vector3(-1.7f, 1.2f, -4.4f), new Vector3(0f, 0.85f, 0f));
+            yield return F("place_band", noon, new Vector3(-66.5f, 1.8f, 50.5f), new Vector3(-70.3f, 1.1f, 54.5f));
+            yield return F("place_crafts", noon, new Vector3(86f, 2.2f, -4.5f), new Vector3(97f, 1.7f, -4.5f));
+            yield return F("place_smith", noon, new Vector3(94.3f, 1.9f, -9.4f), new Vector3(96.4f, 1.1f, -7.75f));
+            yield return F("place_smith_front", noon, new Vector3(93.9f, 1.7f, -6.5f), new Vector3(96.3f, 1.1f, -7.8f));
+            yield return F("place_potter", noon, new Vector3(94f, 1.8f, -12.6f), new Vector3(96.4f, 0.9f, -14.25f));
+            yield return F("place_carver", noon, new Vector3(94.2f, 1.8f, -2.9f), new Vector3(96.6f, 1.1f, -1.25f));
+            yield return F("place_beshik", noon, new Vector3(93.8f, 1.8f, 3.6f), new Vector3(96.4f, 0.8f, 5.25f));
+            yield return F("place_flea", noon, new Vector3(-66f, 2f, -110.3f), new Vector3(-80f, 0.6f, -111.5f));
+            yield return F("place_flea_seller", noon, new Vector3(-82.4f, 1.6f, -110f), new Vector3(-84.5f, 0.6f, -115.5f));
+            yield return F("place_yard", noon, new Vector3(-41f, 2.6f, 95f), new Vector3(-41f, 1.3f, 106f));
+            yield return F("place_kids", noon, new Vector3(-49f, 2.3f, 104.6f), new Vector3(-43f, 0.6f, 107.5f));
+            yield return F("place_nardy", noon, new Vector3(-37.8f, 1.7f, 107.4f), new Vector3(-34.6f, 0.8f, 105.4f));
+            yield return F("place_vine", noon, new Vector3(98.5f, 1.9f, -20.5f), new Vector3(106.5f, 1.6f, -14f));
+            yield return F("place_bridge", noon, new Vector3(-36.4f, 1.9f, 97.6f), new Vector3(-41f, 0.6f, 101.4f));
+            yield return F("place_bridge_rows", noon, new Vector3(-40.8f, 1.9f, -12.2f), new Vector3(-45.6f, 0.5f, -16f));
+            yield return F("place_bridge_north", noon, new Vector3(-22.6f, 1.9f, 111.6f), new Vector3(-27f, 0.5f, 115.8f));
+            yield return F("place_house", noon, new Vector3(-8f, 2f, 131f), new Vector3(-22f, 7f, 147f));
+            yield return F("place_strip", noon, new Vector3(-20f, 3f, 132f), new Vector3(-40f, 0.5f, 125f));
+            yield return F("place_stage", noon, new Vector3(-61.2f, 1.9f, 46.2f), new Vector3(-64.4f, 2.7f, 63f));
+            yield return F("place_stage_night", night, new Vector3(-61.2f, 1.9f, 46.2f), new Vector3(-64.4f, 2.7f, 63f));
+            yield return F("place_dorvoz_eve", evening, new Vector3(-58f, 2f, 38.5f), new Vector3(-64f, 4.2f, 54.5f));
+            yield return F("place_dorvoz_night", night, new Vector3(-58f, 2f, 38.5f), new Vector3(-64f, 4.2f, 54.5f));
+            yield return T("place_artist_night", night, "Dorvoz_Artist", new Vector3(-2.2f, 0.6f, -5.4f), new Vector3(0f, 0.85f, 0f));
+            yield return F("place_sign_night", night, new Vector3(92.4f, 1.7f, -4.6f), new Vector3(95f, 3f, -7.8f));
+            yield return F("place_crafts_night", night, new Vector3(86f, 2.2f, -4.5f), new Vector3(97f, 1.7f, -4.5f));
+            yield return F("place_smith_night", night, new Vector3(94.3f, 1.9f, -9.4f), new Vector3(96.4f, 1.1f, -7.75f));
+            yield return F("place_flea_night", night, new Vector3(-66f, 2f, -110.3f), new Vector3(-80f, 0.6f, -111.5f));
+            yield return F("place_yard_night", night, new Vector3(-41f, 2.6f, 95f), new Vector3(-41f, 1.3f, 106f));
 
             yield return P("evening_enter", evening, new Vector3(0f, 0.1f, 28f), 180f);
             yield return P("evening_row", evening, Ring(18f, 40f, 0.1f), 130f);

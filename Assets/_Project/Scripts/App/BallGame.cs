@@ -1,0 +1,97 @@
+using UnityEngine;
+
+namespace Posht.App
+{
+    /// <summary>Дети гоняют мяч по кругу: мяч летит дугой, катится, следующий бьёт. Случайность — от имени (повторяема).</summary>
+    public sealed class BallGame : MonoBehaviour
+    {
+        public Transform ball;
+        public Craftsman[] kids;
+        const float R = 0.13f;
+
+        System.Random _rng;
+        int _from, _to = 1;
+        float _t = 1f, _time = 1f, _apex = 0.5f;
+        Vector3 _a, _b;
+
+        AudioSource _src;
+        float _free;
+
+        public int Kicks { get; private set; }
+        /// <summary>Игрок: оказался у мяча — отбивает его тому, кто перед ним.</summary>
+        public Transform Player { get; set; }
+        public int PlayerKicks { get; private set; }
+
+        void Awake()
+        {
+            _rng = new System.Random(name.GetHashCode());
+            if (!ball) return;
+            _src = ball.gameObject.AddComponent<AudioSource>();
+            _src.playOnAwake = false; _src.spatialBlend = 1f; _src.dopplerLevel = 0f;
+            _src.rolloffMode = AudioRolloffMode.Linear; _src.minDistance = 2f; _src.maxDistance = 26f;
+        }
+
+        Vector3 Spot(int i) { var k = kids[i].transform; return k.position + k.forward * 0.5f; }
+
+        bool AtFeet(Vector3 p)
+        {
+            var d = p - Player.position;
+            return d.y is > -0.3f and < 1.1f && d.x * d.x + d.z * d.z < 0.55f * 0.55f;
+        }
+
+        /// <summary>Кто из детей ближе всего к направлению взгляда игрока.</summary>
+        int Ahead()
+        {
+            int best = 0; float top = -2f;
+            for (int i = 0; i < kids.Length; i++)
+            {
+                float k = Vector3.Dot(Player.forward, (kids[i].transform.position - Player.position).normalized);
+                if (k > top) { top = k; best = i; }
+            }
+            return best;
+        }
+
+        void Fly(Vector3 from, bool high)
+        {
+            _a = from; _b = Spot(_to); _t = 0f;
+            _apex = high ? 1.1f : 0.12f;
+            _time = high ? 1.15f : 0.95f + (float)_rng.NextDouble() * 0.4f;
+            if (!_src) return;
+            _src.pitch = 0.9f + (float)_rng.NextDouble() * 0.2f;
+            _src.PlayOneShot(CraftSynth.Ball, high ? 0.7f : 0.4f);
+        }
+
+        void Update()
+        {
+            if (!ball || kids == null || kids.Length < 2) return;
+            float dt = Time.deltaTime;
+            _t += dt / _time;
+            if (_t >= 1f)
+            {
+                _from = _to;
+                _to = (_from + 1 + _rng.Next(kids.Length - 1)) % kids.Length;
+                Kicks++;
+                kids[_from].Swing = 1f;
+                Fly(Spot(_from), _rng.NextDouble() < 0.4);
+            }
+            else if (Player && Time.time > _free && AtFeet(ball.position))
+            {
+                PlayerKicks++;
+                _free = Time.time + 1.2f;
+                _to = Ahead();
+                Fly(new Vector3(ball.position.x, kids[_to].transform.position.y, ball.position.z), true);
+            }
+            var p = Vector3.Lerp(_a, _b, _t);
+            p.y += R + _apex * 4f * _t * (1f - _t);
+            var d = p - ball.position;
+            ball.position = p;
+            if (d.sqrMagnitude > 1e-6f) ball.rotation = Quaternion.AngleAxis(d.magnitude / R * Mathf.Rad2Deg, Vector3.Cross(Vector3.up, d.normalized)) * ball.rotation;
+            foreach (var k in kids)
+            {
+                var body = k.transform.parent ? k.transform.parent : k.transform;
+                var to = p - body.position; to.y = 0f;
+                if (to.sqrMagnitude > 0.5f) body.rotation = Quaternion.RotateTowards(body.rotation, Quaternion.LookRotation(to), 200f * dt);
+            }
+        }
+    }
+}

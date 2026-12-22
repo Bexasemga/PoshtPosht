@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -55,6 +56,30 @@ namespace Posht.UI
             _targetWorld = world.Value;
         }
 
+        readonly List<(RectTransform rt, CanvasGroup fade, Vector3 world)> _places = new();
+        public int PlacesShown { get; private set; }
+
+        /// <summary>Место на карте. В отличие от ориентиров, к краю круга не прижимается: видно, только когда оно рядом.</summary>
+        public void AddPlace(Vector3 world, GameIcon icon, Color color)
+        {
+            if (!map) return;
+            var rt = Dot("Place_" + icon, map.transform, GameButtonArt.Flat, color, 34f);
+            Dot("Ring", rt, GameButtonArt.Ring, new Color(1f, 0.93f, 0.76f, 0.9f), 34f);
+            Dot("Icon", rt, GameButtonArt.Icon(icon), Color.white, 24f);
+            _places.Add((rt, rt.gameObject.AddComponent<CanvasGroup>(), world));
+        }
+
+        static RectTransform Dot(string name, Transform parent, Sprite sprite, Color color, float size)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(parent, false);
+            rt.sizeDelta = new Vector2(size, size);
+            var img = go.GetComponent<Image>();
+            img.sprite = sprite; img.color = color; img.raycastTarget = false;
+            return rt;
+        }
+
         void LateUpdate()
         {
             if (!_player || !map) return;
@@ -77,6 +102,17 @@ namespace Posht.UI
                 if (clamped) off = off.normalized * max;
                 m.icon.anchoredPosition = off;
                 m.icon.localScale = Vector3.one * (clamped ? 0.8f : 1f);
+            }
+            PlacesShown = 0;
+            foreach (var (icon, fade, world) in _places)
+            {
+                var off = (new Vector2(world.x, world.z) - p) * pxPerMeter;
+                float left = radius - 14f - off.magnitude;          // сколько осталось до края круга
+                if (icon.gameObject.activeSelf != left > 0f) icon.gameObject.SetActive(left > 0f);
+                if (left <= 0f) continue;
+                PlacesShown++;
+                icon.anchoredPosition = off;
+                fade.alpha = Mathf.Clamp01(left / 16f);
             }
             if (_target && _target.gameObject.activeSelf)
             {

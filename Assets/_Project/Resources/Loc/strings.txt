@@ -116,6 +116,24 @@
 Ойбек везёт туда же! Приедешь первым — премия 15% | Oybek ham o'sha yoqqa eltyapti! Birinchi yetsangiz — 15% mukofot | Oybek is heading there too! Arrive first for a 15% bonus
 Ойбек приехал первым | Oybek birinchi keldi | Oybek arrived first
 Обогнал Ойбека! Премия +{0} | Oybekdan o'zdingiz! Mukofot +{0} | You beat Oybek! Bonus +{0}
+# --- новые места на улице
+Канатоходцы! Посмотри наверх | Dorbozlar! Tepaga qara | Tightrope walkers! Look up
+Ряд мастеров: кузнец, гончар, резчик и бешикчи | Ustalar qatori: temirchi, kulol, o'ymakor va beshikchi | Craftsmen's row: blacksmith, potter, carver and cradle maker
+Блошиный рынок. Постой у подстилки — вдруг найдёшь редкость | Eski-tuski bozori. To'shama yonida tur — balki nodir narsa topasan | Flea market. Stand by a cloth — you may find a rarity
+Двор махалли: чай, нарды и горячие лепёшки | Mahalla hovlisi: choy, nard va issiq non | Mahalla yard: tea, backgammon and hot bread
+Вся коллекция собрана! +{0} | Butun kolleksiya yig'ildi! +{0} | The whole collection is complete! +{0}
+Канатоходец на канате | Arqon ustidagi dorboz | Tightrope walker on the rope
+Кузнец за работой | Temirchi ish ustida | Blacksmith at work
+Находка {#0}/{#1}: пиала с золотой рыбкой · +{2} | Topilma {0}/{1}: oltin baliqli piyola · +{2} | Find {0}/{1}: a bowl with a golden fish · +{2}
+Находка {#0}/{#1}: медный кумган с чеканкой · +{2} | Topilma {0}/{1}: naqshli mis qumg'on · +{2} | Find {0}/{1}: an engraved copper ewer · +{2}
+Находка {#0}/{#1}: радиола, которая ещё поёт · +{2} | Topilma {0}/{1}: hali ham kuylaydigan radiola · +{2} | Find {0}/{1}: a radiogram that still sings · +{2}
+Находка {#0}/{#1}: пластинка с дойрой · +{2} | Topilma {0}/{1}: doira plastinkasi · +{2} | Find {0}/{1}: a doira record · +{2}
+Находка {#0}/{#1}: книга про Насреддина · +{2} | Topilma {0}/{1}: Nasriddin haqida kitob · +{2} | Find {0}/{1}: a book about Nasreddin · +{2}
+Находка {#0}/{#1}: значок с ласточкой · +{2} | Topilma {0}/{1}: qaldirg'ochli nishon · +{2} | Find {0}/{1}: a swallow badge · +{2}
+Находка {#0}/{#1}: ключ от старых ворот · +{2} | Topilma {0}/{1}: eski darvoza kaliti · +{2} | Find {0}/{1}: the key to an old gate · +{2}
+Находка {#0}/{#1}: керосиновая лампа, почти волшебная · +{2} | Topilma {0}/{1}: sehrligina kerosin chiroq · +{2} | Find {0}/{1}: an almost magic oil lamp · +{2}
+Находка {#0}/{#1}: лоскут старинного сюзане · +{2} | Topilma {0}/{1}: qadimiy so'zana parchasi · +{2} | Find {0}/{1}: a piece of antique suzani · +{2}
+Находка {#0}/{#1}: коврик-малютка · +{2} | Topilma {0}/{1}: mitti gilamcha · +{2} | Find {0}/{1}: a tiny rug · +{2}
 # --- заказы
 ЗАКАЗ | BUYURTMA | ORDER
 ЗАКАЗ  ▲ | BUYURTMA  ▲ | ORDER  ▲
@@ -182,6 +200,10 @@
 {#0} блюд | {0} ta lagan | {0} dishes
 {#0} ковров | {0} ta gilam | {0} carpets
 {#0} кусков льда | {0} bo'lak muz | {0} blocks of ice
+{#0} мешков угля | {0} qop ko'mir | {0} sacks of coal
+{#0} бешика | {0} ta beshik | {0} cradles
+Уста Темир | Usta Temir | Usta Temir
+Мавлюда-хола | Mavluda xola | Mavluda-hola
 {#0} м | {0} m | {0} m
 {0} → {1} | {0} → {1} | {0} → {1}
 Карим-ака | Karim aka | Karim-aka
@@ -204,10 +226,16 @@
 Риштанские блюда | Rishton laganlari | Rishtan dishes
 Ковры для свадьбы | To'y gilamlari | Carpets for the wedding
 Лёд тает! | Muz eriyapti! | The ice is melting!
+Уголь для кузницы | Temirchiga ko'mir | Coal for the smithy
+Бешик для внука | Nabiraga beshik | A cradle for the grandson
 {0}: «Ассалому алейкум, ука! Отвези эти 9 дынь Саид-аке — он торгует в куполе, в рядах. Шагом — дыни нежные, а внутри тесно!» | {0}: «Assalomu alaykum, uka! Bu 9 qovunni Said akaga eltib ber — u gumbaz ichida savdo qiladi. Sekin yur — qovunlar nozik, ichkari tor!» | {0}: "Assalomu alaykum, uka! Take these 9 melons to Said-aka — he trades under the dome. Walk slowly — melons are tender and it's crowded inside!"
 {0}: «Нигора-хола ждёт спелые дыни во фруктовых рядах. Там толпа — кричи «Пошт!», не толкай людей.» | {0}: «Nigora xola meva rastalarida pishgan qovun kutyapti. U yerda olomon — «Po'sht!» deb qichqir, odamlarni turtma.» | {0}: "Nigora-hola is waiting for ripe melons in the fruit rows. It's crowded — shout 'Posht!' and don't push people."
 {0}: «Анвар-ака в рядах тканей остался без зиры! Бери моего ишака, хурджун уже на нём. Быстро, но не гони по толпе.» | {0}: «Anvar aka gazlama rastasida zirasiz qoldi! Eshagimni ol, xurjun ustida. Tez, lekin olomonda chopma.» | {0}: "Anvar-aka in the fabric rows is out of cumin! Take my donkey, the bags are on. Be quick, but don't race through people."
 {0}: «Молодец, ука! Вот твои деньги. Завтра приходи ещё.» | {0}: «Barakalla, uka! Mana puling. Ertaga yana kel.» | {0}: "Well done, uka! Here's your money. Come again tomorrow."
+{0}: «У кузнеца горн остывает! Шесть мешков угля — в ряд мастеров, за хлебными рядами.» | {0}: «Temirchining o'chog'i sovib qolyapti! Olti qop ko'mirni ustalar qatoriga, non rastalari ortiga eltib ber.» | {0}: "The smith's forge is going cold! Six sacks of coal to the craftsmen's row, past the bread stalls."
+{0}: «Слышишь звон? Это твой уголь работает. Рахмат!» | {0}: «Jarangni eshityapsanmi? Bu sening ko'miring ishlayapti. Rahmat!» | {0}: "Hear that ringing? That's your coal at work. Rahmat!"
+{0}: «У Мавлюды-холы внук родился! Два расписных бешика — во двор махалли. Не тряси, лак свежий.» | {0}: «Mavluda xolaning nabirasi tug'ildi! Ikkita naqshli beshikni mahalla hovlisiga eltib ber. Silkitma, loki yangi.» | {0}: "Mavluda-hola has a new grandson! Two painted cradles to the mahalla yard. Don't shake them, the varnish is fresh."
+{0}: «Ой, какая красота! Пусть малыш спит сладко. Рахмат, болам!» | {0}: «Voy, qanday chiroyli! Chaqaloq shirin uxlasin. Rahmat, bolam!» | {0}: "Oh, how beautiful! Sweet dreams for the little one. Rahmat, bolam!"
 {0}: «Рахмат, ука!» | {0}: «Rahmat, uka!» | {0}: "Rahmat, uka!"
 {0}: «Рахмат!» | {0}: «Rahmat!» | {0}: "Rahmat!"
 {0}: «{1}» | {0}: «{1}» | {0}: "{1}"

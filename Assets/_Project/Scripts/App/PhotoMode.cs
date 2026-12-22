@@ -60,14 +60,16 @@ namespace Posht.App
             Add("tea", "Чаепитие на тапчане", 8000, () => Nearest("Tapchan_"), 12f);
             Add("bench", "Отдых на скамейке", 6000, () => Nearest("Bench_"), 10f);
             Add("festival", "Праздник на площади", 12000, () => Festival.Current && Festival.Current.IsPlaying ? Festival.Current.transform.position + Vector3.up : null, 30f);
+            Add("dorvoz", "Канатоходец на канате", 12000, () => At("Dorvoz_Artist") is { } d ? d + Vector3.up : null, 40f);
+            Add("smith", "Кузнец за работой", 8000, () => At("Smith_Actor") is { } s ? s + Vector3.up * 1.2f : null, 12f);
 
             _root = Ui.Canvas("PhotoCanvas", 450, transform);
             var drag = Ui.Fill(_root, "Look", new Color(0, 0, 0, 0), true).gameObject.AddComponent<PhotoDrag>();
             drag.Moved = d => { _yaw += d.x * 0.12f * (_fov / 60f); _pitch = Mathf.Clamp(_pitch - d.y * 0.12f * (_fov / 60f), -75f, 75f); };
             Vector2 BL = Vector2.zero, BR = new(1, 0), TL = new(0, 1), TR = Vector2.one, BC = new(0.5f, 0);
-            var card = Ui.Panel(_root, "Tasks", TL, TL, new Vector2(30, -30), new Vector2(520, 330));
+            var card = Ui.Panel(_root, "Tasks", TL, TL, new Vector2(30, -30), new Vector2(520, 400));
             Ui.Label(card, "ФОТОЗАДАНИЯ", 28, TextAnchor.UpperLeft, UiSkin.Gold, TL, TL, new Vector2(44, -38), new Vector2(430, 40), true);
-            _taskText = Ui.Label(card, "", 24, TextAnchor.UpperLeft, UiSkin.Cream, TL, TL, new Vector2(44, -84), new Vector2(440, 230));
+            _taskText = Ui.Label(card, "", 24, TextAnchor.UpperLeft, UiSkin.Cream, TL, TL, new Vector2(44, -84), new Vector2(440, 300));
             Ui.Button(_root, "СНЯТЬ", UiSkin.Gold, Shoot, BC, BC, new Vector2(0, 36), new Vector2(260, 104), 38);
             Ui.Button(_root, "ГОТОВО", UiSkin.Brick, Close, TR, TR, new Vector2(-30, -30), new Vector2(220, 70), 28);
             Ui.Label(_root, "Приближение", 24, TextAnchor.MiddleRight, Color.white, BR, BR, new Vector2(-400, 120), new Vector2(260, 40));

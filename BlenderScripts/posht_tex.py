@@ -35,7 +35,8 @@ PREVIEW = False  # рендер в Blender: без кода ветра (его �
 GROUPS = {
     "Wood": ["PineRaw", "DarkOld", "PaintGreen", "PaintBlue", "Burlap",  # Burlap (слой 4) — мешки и тележки, 19.12
              "DonkeyFur", "HorseFur", "Leather", "Blanket", "Kurpacha",  # 5..9 — ишак, лошадь, упряжь (posht_tex_hide.py)
-             "CarCarpet", "SeatCloth", "Velour"],  # 10..12 — салоны машин
+             "CarCarpet", "SeatCloth", "Velour",  # 10..12 — салоны машин
+             "Walnut", "Planks"],  # 13, 14 — орех мастерских и дощатый настил (22.12)
     "Cloth": ["IkatA", "IkatB", "IkatC", "SuzaniA", "SuzaniB", "SuzaniC", "Carpet", "Canvas",
               # одежда (этап 6, люди, 19.12): адрас ×5, тюбетейка, деним, белый хлопок — posht_tex_wear.py
               "AdrasPink", "AdrasPurple", "AdrasRed", "AdrasBlue", "AdrasGreen", "Doppi", "Denim", "CottonWhite"],
@@ -49,7 +50,9 @@ GROUPS = {
               "SpiceRed", "SpiceYellow", "Zira", "PileGrapesDark"],
     # здания и интерьер (этап 6, 18.12): плитка зала, мрамор, майолика, ганч, резное дерево, мешковина (слой 1024, ≤16 слоёв)
     "Arch": ["WallTile", "FloorTile", "FloorTileDark", "Marble", "Majolica", "Ganch", "CarvedWood", "Burlap",
-             "Travertine", "TravertineWorn"],   # 22.12: плиты крестовых проходов зала (слои 8, 9)
+             "Travertine", "TravertineWorn",   # 22.12: плиты крестовых проходов зала (слои 8, 9)
+             "Adobe", "AdobeWhite", "BrickPave",   # 22.12: махалля и мастерские — глина с соломой, побелка, жжёный кирпич (10..12)
+             "Rishtan"],   # 13 — четыре расписных лягана 2×2
 }
 # Размер слоя по группе. Строка PNG = слоёв × размер; импорт Unity ограничен 16384 px -> у Goods слой 512 (до 32 слоёв).
 GROUP_SLICE = {"Goods": 512}
@@ -216,6 +219,49 @@ def wood_dark(n, seed=2):
     col = mix(col, col * 1.35 + 0.03, worn * 0.6)
     sm = 0.22 + 0.25 * worn
     return Tex(col, h * 0.8, sm, bump=5.0)
+
+
+def _mean_to(col, target):
+    """Средний цвет слоя = цвет палитры дальнего LOD: при подходе тон не прыгает."""
+    return np.clip(col * (hexc(target) / col.reshape(-1, 3).mean(0))[None, None, :], 0, 1)
+
+
+def wood_walnut(n, seed=51):
+    """Орех мастерских: тёплый средний тон, шёлковый блеск там, где трогают руками, — верстаки, двери, колонны."""
+    col, h, crack = _wood_base(n, seed, "#9A6C43", "#573721", rings=20)
+    worn = sstep(0.5, 0.75, fbm(n, 2, 5, seed + 30))
+    col = mix(col, col * 1.16, worn * 0.5)
+    return Tex(_mean_to(col, "#7A5434"), h * 0.8, 0.24 + 0.16 * worn, bump=5.0)
+
+
+def wood_planks(n, seed=61, boards=3):
+    """Настил: доски поперёк тайла, у каждой свой тон, сдвиг волокон и стык; щели, шляпки гвоздей. Тайл 1.0 × 0.5 м."""
+    col, h, crack = _wood_base(n, seed, "#BE9262", "#7C5836", rings=16)
+    x, y = _grid(n)
+    r = np.random.default_rng(seed + 7)
+    b = np.floor(y * boards).astype(int)
+    out, hh, gap, nail = col.copy(), h.copy(), np.zeros((n, n)), np.zeros((n, n))
+    for i in range(boards):
+        m = b == i
+        sh = int(r.random() * n)
+        tone = r.uniform(0.84, 1.14) * np.array([1.0, r.uniform(0.97, 1.02), r.uniform(0.92, 1.03)])
+        out[m] = (np.roll(col, sh, 1) * tone[None, None, :])[m]
+        hh[m] = np.roll(h, sh, 1)[m]
+        jx = r.random()                                          # стык досок по длине
+        dx = np.abs((x - jx + 0.5) % 1 - 0.5)
+        gap = np.maximum(gap, m * (1 - sstep(0.0015, 0.0035, dx)))
+        fy = y * boards - i
+        for sx in (-0.03, 0.03):
+            for ny in (0.22, 0.78):
+                ddx = (x - jx - sx + 0.5) % 1 - 0.5
+                d = np.hypot(ddx / 0.0042, (fy - ny) / boards / 0.0084)
+                nail = np.maximum(nail, m * (1 - sstep(0.8, 1.1, d)))
+    fy = (y * boards) % 1
+    edge = np.minimum(fy, 1 - fy) / boards
+    gap = np.maximum(gap, 1 - sstep(0.004, 0.011, edge))
+    out = out * (1 - 0.72 * gap)[..., None]
+    out = mix(out, np.array([0.2, 0.17, 0.15]), nail * 0.75)
+    return Tex(_mean_to(out, "#A87B4F"), hh * 0.5 - 1.1 * gap + 0.25 * nail, 0.2, bump=6.0, hp=1 / 24)
 
 
 def wood_paint(n, seed, paint_hex):
@@ -745,7 +791,7 @@ def build_slices(group, n=SLICE):
     if group == "Wood":
         from posht_tex_arch import burlap
         from posht_tex_hide import hide_slices
-        return [wood_pine(n, 1), wood_dark(n, 2), wood_paint(n, 3, "#4E7A45"), wood_paint(n, 4, "#3E7FA6"), burlap(n)] + hide_slices(n)
+        return [wood_pine(n, 1), wood_dark(n, 2), wood_paint(n, 3, "#4E7A45"), wood_paint(n, 4, "#3E7FA6"), burlap(n)] + hide_slices(n) + [wood_walnut(n), wood_planks(n)]
     if group == "Cloth":
         return [ikat(n, 21, ("#17808A", "#D8336F", "#F0B52A", "#F3E7CF", "#4A1F63")),
                 ikat(n, 22, ("#B8282E", "#F3E7CF", "#24479A", "#E8BE45", "#1D1A33")),

@@ -50,6 +50,7 @@ class CharacterSpec:
     scarf: str = None            # платок-румол (цвет)
     chapan: str = None           # халат-чапан (цвет) + пояс-белбог
     sash: str = "Gold"
+    belt: str = None             # пояс-белбог поверх рубахи (без чапана)
     apron: str = None            # фартук продавца (цвет)
     backpack: str = None         # рюкзак (цвет)
     camera: bool = False         # фотоаппарат на шее (турист)
@@ -218,6 +219,13 @@ ROSTER = {
                              beard="HairBrown", glasses=True, pants="Denim", skin="SkinLight", rolled_sleeves=True, backpack="ClothGreen"),
     "Vendor2": CharacterSpec(name="Vendor2", height=1.66, female=True, dress="ClothRed", dress_trim="Gold", scarf="ClothYellow",
                              apron="Cream", vest=None, hat="none", pants="Bordo", belly=0.7, skin="Skin", rolled_sleeves=False),
+    # новые места на улице: канатоходец (дорвоз), кузнец в кожаном фартуке, второй мальчик
+    "Dorvoz": CharacterSpec(name="Dorvoz", height=1.74, shirt="ClothWhite", vest="ClothRed", belt="Gold", hat="doppi", hat_color="DoppiBlack",
+                            pants="Cobalt", shoes="Bordo", hair="Hair", skin="Skin", rolled_sleeves=False),
+    "Smith": CharacterSpec(name="Smith", height=1.79, shirt="Bordo", vest=None, apron="Leather", hat="doppi", hat_color="DoppiBlack",
+                           beard="Hair", belly=0.35, build=1.14, pants="WoodDark", skin="SkinDark", rolled_sleeves=True),
+    "Boy2": CharacterSpec(name="Boy2", height=1.36, shirt="ClothBlue", vest=None, hat="doppi", hat_color="DoppiBlack", pants="Olive",
+                          hair="Hair", skin="SkinShadow", rolled_sleeves=True, shoes="ShoeDark"),
 }
 
 

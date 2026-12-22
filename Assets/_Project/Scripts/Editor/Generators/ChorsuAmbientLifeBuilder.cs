@@ -264,6 +264,7 @@ namespace Posht.EditorTools.Generators
 
             Debug.Log($"[AmbientLife] торг {bargains}, продавцов {sellers}, компаний {chats}, грузчиков {porters}, сидят {sitters}, людей {_root.GetComponentsInChildren<Animator>(true).Length}");
             BuildFeast();   // праздники на площади и своя лавка
+            BuildPlaces();  // канатоходцы, мастера, блошиный рынок, двор махалли
             return life;
         }
 

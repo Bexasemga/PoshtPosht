@@ -47,6 +47,13 @@ namespace Posht.EditorTools.Generators
             // старые: чугунный фонарь базара (тёплая лампа под плафоном) и «кобра» на бетонной опоре (натрий)
             Spec("StreetLamp", LightType.Spot, 2700f, 18f, 13f, new Vector3(1.05f, 3.15f, 0), new Vector3(0.12f, -1f, 0), 150f, 55f, pool: 0.8f),
             Spec("UtilityPole", LightType.Spot, 2000f, 60f, 22f, new Vector3(1.97f, 7.2f, 0), new Vector3(0.33f, -1f, 0), 128f, 70f, true, 1.1f),
+            // новые места (generate_places.py): прожекторы канатоходцев, «гуси» над вывесками мастеров, фонари у ворот двора
+            Spec("Show_Flood", LightType.Spot, 3400f, 95f, 24f, new Vector3(0, -0.36f, 0.2f), new Vector3(0, -0.6f, 0.8f), 100f, 55f, true, 0.9f),
+            Spec("Sign_Lamp", LightType.Spot, 3000f, 1.1f, 3.2f, new Vector3(0, 0.15f, 0.27f), new Vector3(0, -0.88f, -0.47f), 128f, 60f, pool: 0f),
+            Spec("Foot_Light", LightType.Spot, 3000f, 5.5f, 6.5f, new Vector3(0, 0.24f, 0.08f), new Vector3(0, 0.72f, 0.69f), 112f, 60f, pool: 0f),   // рампа у задника арены
+            Spec("Kerosene_Lamp", LightType.Point, 1900f, 1.3f, 4.2f, new Vector3(0, 0.6f, 0), pool: 0.3f),     // выше стекла: иначе под фонарём белое пятно
+            Spec("Yard_Tandir", LightType.Point, 1900f, 1.7f, 4.5f, new Vector3(0, 1.3f, 0), pool: 0.3f),      // отсвет углей
+            Spec("Gate_Lamp", LightType.Point, 2300f, 2.6f, 5.5f, new Vector3(0, -0.24f, 0.34f), pool: 0.5f),
         };
 
         static int DressNight(Transform parent, Atmosphere atm)
@@ -90,6 +97,7 @@ namespace Posht.EditorTools.Generators
                 count[s.Name] = count.TryGetValue(s.Name, out var c0) ? c0 + 1 : 1;
 
                 // пятно света: куда светит лампа (вниз или вдоль луча прожектора)
+                if (s.Pool <= 0f) continue;                                      // лампа над вывеской до земли не достаёт
                 var rayDir = s.Type == LightType.Spot ? dir : Vector3.down;
                 if (!FindPoolSurface(pos, rayDir, s.Range, poolMask, out var hit)) continue;
                 float h = pos.y - hit.y + 0.3f;

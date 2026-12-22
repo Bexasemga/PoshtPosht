@@ -68,6 +68,7 @@ namespace Posht.App
         public MyStall Stall { get; private set; }
         public Rival Rival { get; private set; }
         public Festival Festival { get; private set; }
+        public StreetPlaces Places { get; private set; }
         public RewardFx Reward { get; private set; }
 
         EventBus _events;
@@ -177,6 +178,7 @@ namespace Posht.App
             Photo = PhotoMode.Install(this, events, mainCamera, playerMotor.transform);
             Menu = GameMenu.Install(this, playerInput, mainCamera);
             Festival = Festival.Install(hud, events, playerMotor.transform);
+            Places = StreetPlaces.Install(hud, events, playerMotor.transform, mainCamera, Orders, atmosphere ? atmosphere.smokeMat : null);
             LiveReflections.Install(mainCamera);
             HeatHaze.Install(mainCamera);
 

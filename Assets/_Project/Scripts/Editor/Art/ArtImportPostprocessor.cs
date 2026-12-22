@@ -44,7 +44,8 @@ namespace Posht.EditorTools.Art
             {
                 mi.animationType = ModelImporterAnimationType.None;
             }
-            mi.generateSecondaryUV = staticEnv;
+            // дома East — без UV2: свет статики берётся из зондов (APV), вторая развёртка только раздувает вершины
+            mi.generateSecondaryUV = staticEnv && !assetPath.Contains("/Environment/East/");
         }
 
         bool IsAnimFile => assetPath.Contains("/Characters/Anims/");
@@ -107,7 +108,7 @@ namespace Posht.EditorTools.Art
                 string who = System.IO.Path.GetFileNameWithoutExtension(assetPath).Substring(3);
                 face.walkStyle = who is "SaidAka" or "Elder" or "ElderWhite" or "Granny" or "Granny2" or "Opa" ? 1f
                     : who is "Kelin" or "BuyerF" or "YoungWoman" or "Vendor2" ? 2f : 0f;
-                face.warmth = who is "Restaurateur" or "Businessman" or "Porter" or "Worker" ? 0.05f : who is "Girl" or "Boy" or "Kelin" or "SaidAka" ? 0.45f : 0.25f;
+                face.warmth = who is "Restaurateur" or "Businessman" or "Porter" or "Worker" or "Smith" ? 0.05f : who is "Girl" or "Boy" or "Boy2" or "Dorvoz" or "Kelin" or "SaidAka" ? 0.45f : 0.25f;
             }
             var group = root.GetComponent<LODGroup>();
             if (group == null) return;
@@ -119,6 +120,8 @@ namespace Posht.EditorTools.Art
                 : assetPath.Contains("/Stalls/SM_HallCounter_") || assetPath.Contains("/Stalls/SM_GalleryCounter_") ? new[] { 0.1f, 0.012f }
                 : assetPath.Contains("/Stalls/SM_Prop_") ? new[] { 0.15f, 0.02f }
                 : assetPath.Contains("/Environment/Props/") ? new[] { 0.12f, 0.02f, 0.006f }
+                // дома: полная модель до ~70 м, средняя до ~150 м, дальше силуэт с окнами (раньше полная держалась до 145 м, а LOD2 не включался)
+                : assetPath.Contains("/Environment/East/") ? new[] { 0.3f, 0.14f, 0f }
                 : assetPath.Contains("/Environment/") ? new[] { 0.15f, 0f }
                 : null;
             if (h == null) return;

@@ -215,6 +215,11 @@ namespace Posht.App
             bool livelyOk = true;
             yield return LivelySteps(installer, lively, ok => livelyOk &= ok);
 
+            // места на пустых участках: канатоходцы, мастера, блошиный рынок, двор махалли
+            var places = new StringBuilder();
+            bool placesOk = true;
+            yield return PlacesSteps(installer, places, ok => placesOk &= ok);
+
             _report.AppendLine($"# Smoke test — {Application.platform}");
             _report.AppendLine();
             _report.AppendLine($"- Устройство: {SystemInfo.deviceModel}; GPU: {SystemInfo.graphicsDeviceName} ({SystemInfo.graphicsDeviceType}); RAM {SystemInfo.systemMemorySize} МБ; экран {Screen.width}×{Screen.height}");
@@ -250,9 +255,13 @@ namespace Posht.App
             _report.AppendLine("## Торг, толпа, дыни (ночь Ф9)");
             _report.AppendLine();
             _report.Append(lively);
+            _report.AppendLine();
+            _report.AppendLine("## Новые места на улице");
+            _report.AppendLine();
+            _report.Append(places);
             _report.Append(weather);
 
-            bool ok = pink == 0 && _errors.Count == 0 && harnessed && travelled > 5f && melonsEnd >= melonsStart - 2 && rideOk && ordersOk && trafficOk && livelyOk && weatherOk;
+            bool ok = pink == 0 && _errors.Count == 0 && harnessed && travelled > 5f && melonsEnd >= melonsStart - 2 && rideOk && ordersOk && trafficOk && livelyOk && placesOk && weatherOk;
             Finish(ok, ok ? "всё в порядке" : "есть проблемы — см. отчёт");
         }
 
@@ -370,7 +379,7 @@ namespace Posht.App
             }
             {
                 var house = FindObjectsByType<LODGroup>(FindObjectsSortMode.None)
-                    .Where(g => g.name.StartsWith("House_"))
+                    .Where(g => g.transform.parent && g.transform.parent.name.StartsWith("House_"))
                     .OrderBy(g => (g.transform.position - pos0).sqrMagnitude).FirstOrDefault();
                 if (house)
                 {
@@ -562,6 +571,106 @@ namespace Posht.App
         }
 
         // ------------------------------------------------------------ ночь Ф9, п.5: торг, толпа, дыни
+
+        /// <summary>Места на улице: канатоходец идёт по канату, кузнец достаёт до наковальни и клещей, мяч летает, находка
+        /// засчитывается один раз, к новым точкам заказов есть пешая дорога.</summary>
+        IEnumerator PlacesSteps(ChorsuSceneInstaller installer, StringBuilder r, System.Action<bool> result)
+        {
+            void Check(bool ok, string what) { r.AppendLine($"- {(ok ? "✅" : "❌")} {what}"); if (!ok) result(false); Log($"places {(ok ? "OK" : "FAIL")} {what}"); }
+            var p = StreetPlaces.Current;
+            Check(p && p.ClothCount == 16, $"места поставлены, подстилок на блошином рынке {(p ? p.ClothCount : 0)}");
+            if (!p) yield break;
+            var body = installer.CartController.GetComponent<Rigidbody>();
+            IEnumerator Go(Vector3 at)
+            {
+                body.position = at; body.transform.position = at; body.linearVelocity = Vector3.zero;
+                Physics.SyncTransforms();
+                yield return new WaitForSeconds(3f);                              // камера догоняет, люди включаются
+            }
+
+            yield return Go(new Vector3(-64f, 0.2f, 44f));
+            Check(installer.Hud.MapPlacesShown >= 1, $"на мини-карте виден значок места: {installer.Hud.MapPlacesShown}");
+            ScreenCapture.CaptureScreenshot(Path.Combine(Application.persistentDataPath, "smoke_places_hud.png"));
+            yield return null; yield return null;
+            var rope = FindAnyObjectByType<RopeWalker>();
+            Check(rope, "канатоходец на канате");
+            if (rope)
+            {
+                float x0 = rope.X, moved = 0f, off = 0f;
+                for (float t = 0; t < 7f; t += Time.deltaTime)
+                {
+                    yield return null;
+                    moved = Mathf.Max(moved, Mathf.Abs(rope.X - x0));
+                    var at = rope.rig.InverseTransformPoint(rope.body.position);
+                    off = Mathf.Max(off, Mathf.Abs(at.y - RopeWalker.HeightAt(at.x)) + Mathf.Abs(at.z));
+                }
+                Check(moved > 1f && off < 0.02f, $"идёт: за 7 с {moved:0.0} м, от каната отклонился на {off * 100f:0.0} см");
+            }
+
+            yield return Go(new Vector3(89f, 0.2f, -6f));
+            var smith = FindObjectsByType<Craftsman>(FindObjectsSortMode.None).FirstOrDefault(c => c.work == Craftsman.Work.Hammer);
+            Check(smith, "кузнец у наковальни");
+            if (smith)
+            {
+                var a = smith.GetComponent<Animator>();
+                var left = a.GetBoneTransform(HumanBodyBones.LeftHand);
+                int hits0 = smith.Hits;
+                float reach = 0f, strike = 9f;
+                for (float t = 0; t < 6f; t += Time.deltaTime)
+                {
+                    yield return new WaitForEndOfFrame();
+                    reach = Mathf.Max(reach, Vector3.Distance(left.position, smith.HoldPoint));
+                    strike = Mathf.Min(strike, Vector3.Distance(smith.tool.TransformPoint(0f, -0.1f, 0.32f), smith.target.position));
+                }
+                Check(smith.Hits - hits0 >= 3, $"бьёт: ударов за 6 с — {smith.Hits - hits0}");
+                Check(reach < 0.14f && strike < 0.14f, $"левая рука у клещей (промах {reach * 100f:0} см), молот достаёт до железа (промах {strike * 100f:0} см)");
+            }
+
+            yield return Go(new Vector3(-41f, 0.2f, 99f));
+            var game = FindAnyObjectByType<BallGame>();
+            int kicks0 = game ? game.Kicks : 0;
+            yield return new WaitForSeconds(5f);
+            Check(game && game.Kicks - kicks0 >= 3, $"во дворе играют в мяч: ударов за 5 с — {(game ? game.Kicks - kicks0 : 0)}");
+            if (game)
+            {
+                var mid = Vector3.zero;
+                foreach (var k in game.kids) mid += k.transform.position / game.kids.Length;
+                yield return Go(mid + Vector3.up * 0.2f);
+                float wait = 0f;
+                while (game.PlayerKicks == 0 && wait < 10f) { wait += Time.deltaTime; yield return null; }
+                Check(game.PlayerKicks > 0, $"игрок в кругу отбил мяч (ждал ещё {wait:0.0} с)");
+            }
+
+            var money = installer.Orders ? installer.Orders.Progress : null;
+            if (p.NextFind is { } cloth && money != null)
+            {
+                int m0 = money.Money, f0 = p.Found;
+                var street = p.transform.Find("Flea").position;
+                yield return Go(cloth + Vector3.ProjectOnPlane(street - cloth, Vector3.up).normalized * 2f + Vector3.up * 0.2f);
+                Check(p.Found == f0 + 1 && money.Money > m0, $"постоял у подстилки — находка {p.Found}/{StreetPlaces.Finds.Length}, +{money.Money - m0} сум");
+                Check(!p.TakeFind(0) || p.Found == f0 + 2, "вторая такая же не выдаётся");
+            }
+            else Check(false, "находки не разложены по подстилкам");
+
+            // мостики: пешая дорога идёт по настилу, а не по воде рядом
+            foreach (var (name, a, b) in new[] { ("двор махалли", new Vector3(-41f, 0f, 98.4f), new Vector3(-41f, 0f, 103.4f)), ("ряды тканей", new Vector3(-42.9f, 0f, -16f), new Vector3(-48.2f, 0f, -16f)), ("аллея", new Vector3(-27f, 0f, 113.2f), new Vector3(-27f, 0f, 118.4f)) })
+            {
+                var path = new UnityEngine.AI.NavMeshPath();
+                float len = 0f, top = 0f;
+                if (UnityEngine.AI.NavMesh.SamplePosition(a, out var ha, 1.2f, -1) && UnityEngine.AI.NavMesh.SamplePosition(b, out var hb, 1.2f, -1)) UnityEngine.AI.NavMesh.CalculatePath(ha.position, hb.position, -1, path);
+                for (int i = 1; i < path.corners.Length; i++) len += Vector3.Distance(path.corners[i - 1], path.corners[i]);
+                if (UnityEngine.AI.NavMesh.SamplePosition((a + b) / 2f + Vector3.up * 0.46f, out var mid, 0.35f, -1)) top = mid.position.y;
+                Check(path.status == UnityEngine.AI.NavMeshPathStatus.PathComplete && len is > 1f and < 8f && top > 0.3f, $"мостик «{name}»: путь {len:0.0} м, настил на высоте {top:0.00} м");
+            }
+
+            foreach (var spot in new[] { Posht.Gameplay.Economy.OrderTable.Spots.Crafts, Posht.Gameplay.Economy.OrderTable.Spots.Mahalla })
+            {
+                var from = OrderSpots.Get(Posht.Gameplay.Economy.OrderTable.Spots.FruitRows, Vector3.zero);
+                var path = new UnityEngine.AI.NavMeshPath();
+                bool ok = UnityEngine.AI.NavMesh.CalculatePath(from, OrderSpots.Get(spot, Vector3.zero), UnityEngine.AI.NavMesh.AllAreas, path) && path.status == UnityEngine.AI.NavMeshPathStatus.PathComplete;
+                Check(ok, $"к точке «{spot}» есть пешая дорога от фруктовых рядов");
+            }
+        }
 
         IEnumerator LivelySteps(ChorsuSceneInstaller installer, StringBuilder r, System.Action<bool> result)
         {

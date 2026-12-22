@@ -189,6 +189,37 @@ namespace Posht.Tests
             foreach (var m in _melons) Assert.Greater(Local(m.transform).y, -0.2f, "Ничего не провалилось сквозь землю");
         }
 
+        /// <summary>Мостик через арык (размеры — ChorsuPropsDresser.Bridge): по сходням 19° и настилу 0.46 м тачка проходит, не теряя дынь.</summary>
+        [UnityTest]
+        public IEnumerator Careful_CrossesAryqBridge()
+        {
+            const float w = 2.1f, x0 = 0.66f, x1 = 1.9f, top = 0.46f, low = 0.03f, thick = 0.12f, at = 8f;
+            float tilt = Mathf.Atan2(top - low, x1 - x0) * Mathf.Rad2Deg, len = new Vector2(x1 - x0, top - low).magnitude;
+            Block("Aryq", new Vector3(0, 0.16f, at), new Vector3(12, 0.32f, 0.9f));
+            Block("Deck", new Vector3(0, top - thick / 2f, at), new Vector3(w, thick, 2 * x0 + 0.02f));
+            foreach (float s in new[] { -1f, 1f })
+            {
+                var down = Quaternion.Euler(s * tilt, 0, 0) * Vector3.up * (thick / 2f);
+                Block("Ramp", new Vector3(0, (top + low) / 2f, at + s * (x0 + x1) / 2f) - down, new Vector3(w, thick, len + 0.03f), pitch: s * tilt);
+                Block("Rail", new Vector3(s * (w / 2f - 0.05f), top + 0.45f, at), new Vector3(0.1f, 0.9f, 1.66f));
+            }
+            SpawnCart(Vector3.zero);
+            SpawnPlayerBehindCart();
+            yield return Seconds(0.5f);
+            _controller.ToggleHarness();
+            _input.WalkHeld = true;
+            _input.Move = Vector2.up;
+            float t = 0, high = 0;
+            while (Local(_cart.transform).z < 14f && t < 25f) { t += Time.fixedDeltaTime; high = Mathf.Max(high, Local(_motor.transform).y); yield return new WaitForFixedUpdate(); }
+            Debug.Log($"[CartTests] мостик: за {t:0.0} с, на тачке {OnCart}/6, игрок поднимался на {high:0.00} м");
+            _input.Move = Vector2.zero;
+            yield return Seconds(1f);
+            Assert.Greater(Local(_cart.transform).z, 13f, "Переехал мостик");
+            Assert.Greater(high, 0.4f, "Игрок прошёл по настилу");
+            Assert.IsTrue(_controller.IsHarnessed, "Тачка не вырвалась");
+            Assert.GreaterOrEqual(OnCart, 5, $"Довёз минимум 5 из 6 (на тачке {OnCart}, упало {_spills})");
+        }
+
         /// <summary>Полная загрузка (9 дынь, верхний ряд «горкой»): аккуратно через 2 бордюра теряем не больше одной.</summary>
         [UnityTest]
         public IEnumerator Careful_FullLoad_DeliversOverTwoCurbs()

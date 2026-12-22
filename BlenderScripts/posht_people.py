@@ -627,16 +627,9 @@ class Figure:
             r = [[Vector((se(lerp(.9, 2 * math.pi - .9, j / b.n(12, 6)), wd, wd * .95)[0], se(lerp(.9, 2 * math.pi - .9, j / b.n(12, 6)), wd, wd * .95)[1] + .006, z))
                   for j in range(b.n(12, 6) + 1)] for z, wd in ((1.405, .175), (1.44, .152), (1.445, .140), (1.40, .13))]
             b.loft(r, [{"Spine1": .5, "Neck": .5}] * 4, tk, closed=False, two=True)
-            # белбог: платок-пояс с узлом и концами
-            sk_ = b.key("ClothRed" if sp.sash != "ClothRed" else "Gold")
-            self.shell(.995, 1.058, .030, sk_, rows=4, fold=lambda a: .003 * math.sin(9 * a), lip=True)
-            w_, d_, cy = self.torso_at(1.02)
-            y = cy - d_ / 2 - .034
-            b.ellipsoid((.05, y, 1.026), (.026, .020, .022), "Hips", sk_, 8, 6)
-            for x0, x1, ln in ((.045, .030, .20), (.060, .085, .16)):
-                hw = {"Hips": .75, "LeftUpLeg": .25}
-                b.loft([[Vector((lerp(x0, x1, t) + dx * (1 + t * .9), y - .004 - .022 * t + dy, 1.02 - ln * t)) for dx, dy in ((-.016, 0), (0, -.007), (.016, 0), (0, .005))] for t in (0, .35, .7, 1)],
-                       ["Hips", "Hips", hw, hw], sk_, cap1=True)
+            self.belbog("ClothRed" if sp.sash != "ClothRed" else "Gold", .030)
+        elif getattr(sp, "belt", None):
+            self.belbog(sp.belt, .024)
         elif self.fem and sp.dress:
             tk = b.key(sp.dress_trim)
             # ворот с вышитой планкой до груди
@@ -649,6 +642,19 @@ class Figure:
                 for z in (1.375, 1.325, 1.275):
                     p = self.ring(z, .012, seg=1, a0=0, a1=.001)[0]
                     b.ellipsoid(p, (.007, .004, .007), self.torso_w(p), b.key("ClothRed" if sp.dress != "ClothRed" else "Turquoise"), 6, 4)
+
+    def belbog(self, color, off):
+        """Белбог: платок-пояс с узлом и концами. off — отступ от тела (поверх халата, рубахи или жилета)."""
+        b = self.b
+        sk_ = b.key(color)
+        self.shell(.995, 1.058, off, sk_, rows=4, fold=lambda a: .003 * math.sin(9 * a), lip=True)
+        w_, d_, cy = self.torso_at(1.02)
+        y = cy - d_ / 2 - off - .004
+        b.ellipsoid((.05, y, 1.026), (.026, .020, .022), "Hips", sk_, 8, 6)
+        for x0, x1, ln in ((.045, .030, .20), (.060, .085, .16)):
+            hw = {"Hips": .75, "LeftUpLeg": .25}
+            b.loft([[Vector((lerp(x0, x1, t) + dx * (1 + t * .9), y - .004 - .022 * t + dy, 1.02 - ln * t)) for dx, dy in ((-.016, 0), (0, -.007), (.016, 0), (0, .005))] for t in (0, .35, .7, 1)],
+                   ["Hips", "Hips", hw, hw], sk_, cap1=True)
 
     def vest(self):
         sp, b = self.sp, self.b

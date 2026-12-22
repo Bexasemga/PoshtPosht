@@ -22,7 +22,8 @@ namespace Posht.EditorTools.Art
 
         public static readonly string[] Roster =
             { "Hero", "SaidAka", "FruitSeller", "SpiceSeller", "Opa", "Student", "Tourist", "Restaurateur", "BuyerM", "BuyerF", "Porter", "Elder", "Kelin", "Aka",
-              "Boy", "Girl", "Granny", "Granny2", "Businessman", "Youth", "YoungWoman", "ElderWhite", "Uncle", "Worker", "Hipster", "Vendor2" };
+              "Boy", "Girl", "Granny", "Granny2", "Businessman", "Youth", "YoungWoman", "ElderWhite", "Uncle", "Worker", "Hipster", "Vendor2",
+              "Dorvoz", "Smith", "Boy2" };
 
         // какой клип показывать каждому персонажу на витрине (по роли)
         static readonly Dictionary<string, string> RoleClip = new()
@@ -32,6 +33,7 @@ namespace Posht.EditorTools.Art
             ["BuyerF"] = "Walk", ["Porter"] = "CarryBox", ["Elder"] = "Idle", ["Kelin"] = "WalkSoft", ["Aka"] = "Haggle",
             ["Boy"] = "Run", ["Girl"] = "Dance", ["Granny"] = "WalkOld", ["Granny2"] = "Refuse", ["Businessman"] = "Phone", ["Youth"] = "Walk",
             ["YoungWoman"] = "WalkSoft", ["ElderWhite"] = "Greet", ["Uncle"] = "Haggle", ["Worker"] = "CarryBox", ["Hipster"] = "SitBench", ["Vendor2"] = "Arrange",
+            ["Dorvoz"] = "Greet", ["Smith"] = "Idle", ["Boy2"] = "Run",
         };
 
         static readonly List<string> Fails = new();
@@ -95,7 +97,7 @@ namespace Posht.EditorTools.Art
             {
                 string n = Roster[i];
                 if (!models.TryGetValue(n, out var m)) continue;
-                var go = Spawn(m, new Vector3((i % 13 - 6) * 1.0f, 0, i < 13 ? 0 : 2.4f), 0, row1, ac);
+                var go = Spawn(m, new Vector3((i % 13 - 6) * 1.0f, 0, i / 13 * 2.4f), 0, row1, ac);
                 Pose(go, clips["Idle"], 0f, n, checkFeet: true); // проверка ступней на позе покоя (ретаргет)
                 Pose(go, clips[RoleClip[n]], 0.3f, n);
             }

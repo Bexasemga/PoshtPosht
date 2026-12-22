@@ -132,7 +132,7 @@ def house(d, W, F, seed, style=0):
             wy = y + FH * 0.12
             if f == top and loggia and abs(k - core) <= 1 and F >= 2:
                 continue                                                                # здесь лоджия
-            if lod == 0:
+            if lod <= 1:
                 d.bx((x - bay / 2, y + FH / 2, hz + 0.09), (0.3, FH, 0.18), "Cream")    # пилястра
             if f > 0 and look.random() < 0.12 and abs(k - core) >= 1:                  # деревянный резной эркер
                 d.bx((x, wy + wh * 0.4, hz + 0.3), (ww + 0.3, wh * 0.78, 0.5), "WoodMid")
@@ -175,93 +175,9 @@ def house(d, W, F, seed, style=0):
                 if look.random() < wear * 0.4:
                     sh = look.uniform(0.4, 1.1)
                     d.bx((x + look.uniform(-0.3, 0.3), wy - sh / 2, hz + 0.05), (look.uniform(0.15, 0.3), sh, 0.01), look.choice(("StainDark", "RustStreak")))
-        if lod == 0:
+        if lod <= 1:
             d.bx((cols * bay / 2 + x0 - bay / 2 + bay, y + FH / 2, hz + 0.09), (0.3, FH, 0.18), "Cream")   # крайняя пилястра
         d.bx((0, y + FH - 0.02, hz + 0.08), (W - 0.2, 0.12, 0.2), "Cream")                                # межэтажный карниз
-    # верхняя лоджия с арками
-    belv = F >= 2 and look.random() < 0.5             # беседка на крыше
-    wear = 0.2 + look.random() * 0.6
-
-    def lit_key():
-        t = tone.random()
-        return "WindowLit" if t < 0.5 else "WindowLitDim" if t < 0.72 else "WindowLitWhite" if t < 0.88 else "WindowLitTV"
-
-    def win(p=0.4):
-        return lit_key() if lit.random() < p else "WindowDay"
-
-    hz = DEPTH / 2
-    H = 0.5 + F * FH
-    cols = max(3, round(W / 3.4))
-    if cols % 2 == 0:
-        cols += 1
-    bay = (W - 1.6) / cols
-    x0 = -(cols - 1) * bay / 2
-    core = cols // 2
-    d.bx((0, 0.25, 0), (W + 0.1, 0.5, DEPTH + 0.1), "ConcreteDark")                   # цоколь
-    d.bx((0, 0.5 + (H - 0.5) / 2, 0), (W, H - 0.5, DEPTH), wall)                       # стены
-    d.bx((0, H + 0.1, 0), (W + 2.0, 0.2, DEPTH + 2.0), "TileGreen")                    # зелёный черепичный свес
-    d.bx((0, H + 0.38, 0), (W + 0.7, 0.36, DEPTH + 0.7), wall)                         # низкий парапет
-    d.bx((0, H + 0.6, 0), (W + 0.9, 0.1, DEPTH + 0.9), "Concrete")
-    if lod == 2:
-        for f in range(F):
-            y = 0.5 + f * FH + FH * 0.55
-            for k in range(0, cols, 2):
-                n = min(2, cols - k)
-                x = x0 + (k + (n - 1) / 2) * bay
-                d.bx((x, y, hz + 0.02), (n * bay - 0.6, FH * 0.42, 0.04), lit_key() if lit.random() < 0.35 else "WindowFar")
-        d.bx((0, 1.8, hz + 0.1), (3.0, 3.2, 0.2), tile)
-        return
-    # угловые пилястры из изразца
-    for sx in (-1, 1):
-        d.bx((sx * (W / 2 - 0.3), 0.5 + (H - 0.5) / 2, hz - 0.2), (0.6, H - 0.5, 0.5), "Cream")
-    # пояс майолики под свесом
-    n = max(4, int((W - 1.5) / (1.1 if lod == 0 else 2.2)))
-    for i in range(n):
-        x = -(W - 1.6) / 2 + (i + 0.5) * ((W - 1.6) / n)
-        d.bx((x, H - 0.4, hz + 0.03), ((W - 1.6) / n - 0.06, 0.45, 0.04), BAND[(i + seed) % len(BAND)])
-    if lod == 0:
-        for i in range(int((W - 1.6) / 0.32)):                                           # мукарнас: два ряда сосулек под карнизом
-            x = -(W - 1.6) / 2 + 0.2 + i * 0.32
-            d.bx((x, H - 0.72, hz + 0.1), (0.22, 0.2, 0.14), "Cream")
-            if i % 2 == 0:
-                d.bx((x + 0.16, H - 0.9, hz + 0.1), (0.2, 0.18, 0.12), wall)
-        d.bx((0, 0.85, hz + 0.04), (W - 0.2, 0.7, 0.06), "Terracotta")                   # терракотовый пояс цоколя
-        d.bx((0, 1.25, hz + 0.06), (W - 0.2, 0.08, 0.08), "Gold")
-        for i in range(int(W / 0.5)):                                                    # рельеф пояса: ромбы
-            d.bx((-W / 2 + 0.3 + i * 0.5, 0.85, hz + 0.08), (0.18, 0.18, 0.03), "Cream" if i % 2 else "RustStreak")
-        for i in range(int((W - 1) / 1.7)):                                              # кронштейны под свесом
-            x = -(W - 1.0) / 2 + 0.5 + i * 1.7
-            d.bx((x, H - 0.8, hz + 0.4), (0.16, 0.2, 0.8), "WoodDark")
-            d.bx((x, H - 0.62, hz + 0.9), (0.12, 0.12, 0.14), "WoodDark")
-    # окна по этажам
-    top = F - 1
-    for f in range(F):
-        y = 0.5 + f * FH
-        for k in range(cols):
-            x = x0 + k * bay
-            if f == 0 and k == core:
-                continue
-            ww = min(1.3, bay * 0.42)
-            h = FH * 0.62
-            wy = y + FH * 0.2
-            if f == top and loggia and abs(k - core) <= 1 and F >= 2:
-                continue                                                                # здесь лоджия
-            if lod == 0:
-                d.bx((x, wy + h / 2 + 0.05, hz + 0.015), (ww + 0.7, h + 0.35, 0.03), "Cream" if (f + k) % 2 else tile)   # рамка-изразец/ганч
-            if f > 0 and look.random() < 0.12 and abs(k - core) >= 1:                  # деревянный резной эркер
-                d.bx((x, wy + h * 0.45, hz + 0.4), (ww + 0.4, h * 0.9, 0.7), "WoodDark")
-                d.bx((x, wy + h * 0.5, hz + 0.77), (ww * 0.8, h * 0.5, 0.03), win())
-                d.bx((x, wy + h * 0.95 + 0.06, hz + 0.45), (ww + 0.8, 0.1, 0.95), "TileGreen")
-                if lod == 0:
-                    for i in range(4):
-                        d.bx((x - ww * 0.3 + i * ww * 0.2, wy + h * 0.5, hz + 0.78), (0.03, h * 0.7, 0.03), "Gold")
-            else:
-                arch_win(d, x, wy, ww, h, win(), hz + 0.04, lod)
-                if lod == 0:
-                    d.bx((x, wy - 0.03, hz + 0.1), (ww + 0.3, 0.08, 0.16), "Concrete")
-                    if look.random() < wear * 0.4:
-                        sh = look.uniform(0.4, 1.1)
-                        d.bx((x + look.uniform(-0.3, 0.3), wy - sh / 2, hz + 0.045), (look.uniform(0.15, 0.3), sh, 0.01), look.choice(("StainDark", "RustStreak")))
     # верхняя лоджия: открытая арка из трёх проёмов, колонны, деревянные перила
     if loggia:
         y = 0.5 + top * FH + 0.3
