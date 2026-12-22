@@ -49,7 +49,7 @@ namespace Posht.Tests
             player.position = pos;
         }
 
-        [UnityTest]
+        [UnityTest, Timeout(600000)]   // первый тест прогона ждёт разогрев редактора: на загруженном Маке это минуты
         public IEnumerator Cats_Breathe_AndPigeons_FleeFromPlayer()
         {
             yield return SceneManager.LoadSceneAsync(SceneNames.Chorsu, LoadSceneMode.Single);

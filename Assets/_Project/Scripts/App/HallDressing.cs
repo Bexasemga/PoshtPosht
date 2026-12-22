@@ -21,7 +21,8 @@ namespace Posht.App
     /// </summary>
     public sealed class HallDressing : MonoBehaviour
     {
-        const float HallR = 36f, TagsNear = 13f, SmokeNear = 45f, CrowdBoost = 1.5f;
+        const float HallR = 36f, TagsNear = 13f, SmokeNear = 45f;
+        const float HallCrowd = 1.5f, Outdoors = 0.5f, Indoors = 0.75f;             // толпа в долях обычной: в зале; за порогом — снаружи и внутри
 
         readonly List<(Transform at, Canvas canvas, GameObject cover)> _tags = new();
         readonly List<(GameObject go, GameObject cover)> _grills = new();
@@ -36,7 +37,7 @@ namespace Posht.App
         {
             var h = new GameObject("[HallDressing]").AddComponent<HallDressing>();
             h._cam = cam; h._player = player; h._npc = npc; h._smoke = smoke;
-            if (npc) npc.GrowPool(Mathf.CeilToInt(npc.BudgetMax * CrowdBoost));   // сейчас, до пятен-теней: их раздают всем из пула
+            if (npc) npc.GrowPool(Mathf.CeilToInt(npc.BudgetMax * (HallCrowd + Outdoors)));   // сейчас, до пятен-теней: их раздают всем из пула
             HallStairs.Open();
             h._covers = FindAnyObjectByType<StallCovers>(FindObjectsInactive.Include);
             foreach (var c in h.HallCovers())
@@ -117,16 +118,33 @@ namespace Posht.App
                 if (g && g.activeSelf != on) g.SetActive(on);
             }
             if (!_npc) return;
-            bool hall = InHall(_player.position);
-            _npc.Boost = hall && !(_covers && _covers.Closed) ? CrowdBoost : 1f;     // ряды закрыты — толпе в зале делать нечего
+            Share();
             var pp = _player.position;
-            _npc.Recycle(p => InHall(p) != hall && (p - pp).sqrMagnitude > 14f * 14f && Hidden(p));
+            for (int k = 0; k < 3; k++)
+                if (!_npc.Rebalance(p => (p - pp).sqrMagnitude > 14f * 14f && Hidden(p))) break;
+        }
+
+        /// <summary>
+        /// Сколько людей держать и где. У портала часть толпы живёт по другую сторону стены: иначе первые секунды за порогом пусто —
+        /// и когда выходишь на площадь, и когда входишь в зал.
+        /// </summary>
+        public void Share()
+        {
+            if (!_npc || !_player) return;
+            var p = _player.position;
+            bool hall = InHall(p), open = !(_covers && _covers.Closed);            // ряды закрыты — толпе в зале делать нечего
+            float door = float.MaxValue;
+            for (int a = 0; a < 4; a++) door = Mathf.Min(door, Vector3.Distance(p, Quaternion.Euler(0f, a * 90f, 0f) * new Vector3(0f, 0f, HallR)));
+            float near = Mathf.InverseLerp(hall ? 22f : 34f, hall ? 9f : 16f, door);
+            float mine = hall && open ? HallCrowd : 1f, across = near * (!open ? 0.3f : hall ? Outdoors : Indoors);
+            _npc.Boost = mine + across;
+            _npc.Beyond = across / (mine + across);
         }
 
         void OnDestroy()
         {
             if (!_npc) return;
-            _npc.Boost = 1f; _npc.Zone = null; _npc.Hidden = null;
+            _npc.Boost = 1f; _npc.Beyond = 0f; _npc.Zone = null; _npc.Hidden = null;
         }
 
         /// <summary>Убрать всё своё: трейлер ставит ценники, дым и толпу сам — плотнее и по планам.</summary>
@@ -143,7 +161,8 @@ namespace Posht.App
             DestroyImmediate(gameObject);
         }
 
-        static bool InHall(Vector3 p) => p.x * p.x + p.z * p.z < HallR * HallR && p.y < 12f && p.y > -1f;
+        /// <summary>Зал с галереей и подвалом: пока игрок внизу, наверху торг не расходится.</summary>
+        static bool InHall(Vector3 p) => p.x * p.x + p.z * p.z < HallR * HallR && p.y < 12f && p.y > -9f;
 
         /// <summary>Игрок точку не видит: она вне кадра или за стеной — там прохожий может появиться и исчезнуть.</summary>
         bool Hidden(Vector3 p)

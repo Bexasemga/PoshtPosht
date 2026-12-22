@@ -24,6 +24,7 @@ namespace Posht.App
             public float Minutes;
             public bool Rain, Player;      // Player: Pos — где стоит игрок, Look.y — курс в градусах, снимает камера игры
             public Vector3 Pos, Look;
+            public Vector3? From;          // отсюда игрок доходит до Pos — видно, как заполняется место за порогом
         }
 
         const int W = 1600, H = 900;
@@ -94,20 +95,26 @@ namespace Posht.App
                 var ahead = Vector3.ProjectOnPlane(v.Look - v.Pos, Vector3.up).normalized;
                 var at = v.Player ? v.Pos : new Vector3(v.Pos.x - ahead.x * 3f, 0.1f, v.Pos.z - ahead.z * 3f);   // за спиной камеры
                 var turn = v.Player ? Quaternion.Euler(0f, v.Look.y, 0f) : Quaternion.LookRotation(ahead + Vector3.forward * 1e-4f);
+                var goal = at;
+                if (v.From is { } from) at = from;
                 if (v.Player || v.Pos.y < 3f)
                 {
                     body.position = at; body.transform.SetPositionAndRotation(at, turn); body.rotation = turn;
                     body.linearVelocity = Vector3.zero;
                     Physics.SyncTransforms();
                 }
-                if (v.Player || v.Pos.y < 3f) FindAnyObjectByType<Posht.Gameplay.NPC.NpcDirector>().Restock(3f);   // толпу — сразу сюда
+                var crowd = FindAnyObjectByType<Posht.Gameplay.NPC.NpcDirector>();
+                if (v.Player || v.Pos.y < 3f) { FindAnyObjectByType<HallDressing>()?.Share(); crowd.Restock(3f); }   // толпу — сразу сюда
                 float ms = 0f; int n = 0;
                 float wait = jump ? 7f : v.Player ? 6f : 3f;                     // люди успевают разойтись по прилавкам
+                float walk = v.From != null ? Vector3.Distance(at, goal) / 4.5f : 0f;
+                wait += walk;
                 for (float t = 0, f = 0; t < wait || f < 90; t += Mathf.Min(Time.unscaledDeltaTime, 0.1f), f++)
                 {
                     inst.Hud.SetGameMinutes(v.Minutes);
                     if (v.Player) { if (orbit) { orbit.HorizontalAxis.Value = v.Look.y; orbit.VerticalAxis.Value = v.Look.x; } }
                     else cam.transform.SetPositionAndRotation(v.Pos, Quaternion.LookRotation(v.Look - v.Pos));
+                    if (walk > 0f) body.transform.position = body.position = Vector3.Lerp(at, goal, (t - wait + walk) / walk) + Vector3.up * (body.position.y - at.y);
                     Draw();
                     yield return null;
                     if (t > wait - 1f) { ms += Time.unscaledDeltaTime * 1000f; n++; }
@@ -115,6 +122,13 @@ namespace Posht.App
                 if (!v.Player) cam.transform.SetPositionAndRotation(v.Pos, Quaternion.LookRotation(v.Look - v.Pos));
                 Draw();
                 yield return null;
+                int people = 0, seen = 0;
+                foreach (var a in crowd.Active)
+                {
+                    var q = cam.WorldToViewportPoint(a.transform.position + Vector3.up);
+                    people++;
+                    if (q.z > 0f && q.x > 0f && q.x < 1f && q.y > 0f && q.y < 1f) seen++;
+                }
                 if (variants.Count == 0) Save(v.Name);
                 foreach (var (name, sets) in variants)
                 {
@@ -130,7 +144,7 @@ namespace Posht.App
                     Save(v.Name + "__" + name);
                     foreach (var u in undo) u();
                 }
-                log.AppendLine($"{v.Name}: {(n > 0 ? ms / n : 0f):0.0} мс, камера {cam.transform.position}");
+                log.AppendLine($"{v.Name}: {(n > 0 ? ms / n : 0f):0.0} мс, прохожих {people}, за стеной {crowd.Across().have}, в кадре {seen}, камера {cam.transform.position}");
             }
             File.WriteAllText(Path.Combine(dir, "log.txt"), log.ToString());
             yield return new WaitForSeconds(0.5f);
@@ -200,7 +214,7 @@ namespace Posht.App
         {
             const float noon = 12 * 60 + 30, morning = 8 * 60, evening = 18 * 60 + 20, night = 21 * 60, rain = 14 * 60 + 55;
             static Vector3 Ring(float r, float deg, float y) => new(Mathf.Sin(deg * Mathf.Deg2Rad) * r, y, Mathf.Cos(deg * Mathf.Deg2Rad) * r);
-            static View P(string name, float m, Vector3 pos, float yaw, bool wet = false, float pitch = 14f) => new() { Name = name, Minutes = m, Pos = pos, Look = new Vector3(pitch, yaw, 0f), Player = true, Rain = wet };
+            static View P(string name, float m, Vector3 pos, float yaw, bool wet = false, float pitch = 14f, Vector3? from = null) => new() { From = from, Name = name, Minutes = m, Pos = pos, Look = new Vector3(pitch, yaw, 0f), Player = true, Rain = wet };
             static View F(string name, float m, Vector3 pos, Vector3 look, bool wet = false) => new() { Name = name, Minutes = m, Pos = pos, Look = look, Rain = wet };
             View? Counter(string name, string kind, float m, Vector3 pos, Vector3 look)
             {
@@ -223,6 +237,9 @@ namespace Posht.App
             if (Counter("noon_grill", "Kebab", noon, new Vector3(0.7f, 1.6f, 2.5f), new Vector3(0f, 1.1f, -0.5f)) is { } a) yield return a;
             if (Counter("noon_cheese", "Cheese", noon, new Vector3(-0.6f, 1.55f, 1.9f), new Vector3(0f, 1f, -0.4f)) is { } b) yield return b;
             if (Counter("noon_meat", "Meat", noon, new Vector3(0.8f, 1.6f, 2.3f), new Vector3(0f, 1.1f, -0.5f)) is { } c) yield return c;
+
+            yield return P("walk_out", noon, new Vector3(0f, 0.1f, 43f), 0f, from: new Vector3(0f, 0.1f, 24f));
+            yield return P("walk_in", noon, new Vector3(0f, 0.1f, 30f), 180f, from: new Vector3(0f, 0.1f, 58f));
 
             yield return P("evening_enter", evening, new Vector3(0f, 0.1f, 28f), 180f);
             yield return P("evening_row", evening, Ring(18f, 40f, 0.1f), 130f);
