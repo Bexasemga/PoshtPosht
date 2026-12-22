@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import generate_arch as AR  # noqa: E402
 import generate_chorsu as G  # noqa: E402
+import posht_text as TX  # noqa: E402
 import generate_hall as H  # noqa: E402
 
 D = 1.1
@@ -53,7 +54,9 @@ def shell(c, w, back="CARVE", canopy=("ClothWhite", "Turquoise"), sign=None):
                   canopy[j % 2])
         if sign:
             c.box((0, 2.42, 0.02), (w * 0.7, 0.22, 0.03), sign)                       # вывеска цвета товара
-            c.box((0, 2.42, 0.04), (w * 0.7 - 0.1, 0.12, 0.01), "Gold")
+            c.box((0, 2.52, 0.04), (w * 0.7, 0.02, 0.01), "Gold")
+            c.box((0, 2.32, 0.04), (w * 0.7, 0.02, 0.01), "Gold")
+            TX.put(c.m.face, TX.STALLS.get(c.label, ""), (0, 2.42, 0.037), 0.12, w * 0.6, key("DoppiBlack" if sign == "Kuraga" else "ClothWhite"))
 
 
 def shelves(c, w, ys=(1.25, 1.6, 1.95), depth=0.26):
@@ -209,6 +212,7 @@ TYPES = {"Spice": spice, "Carpet": carpet, "Fabric": fabric, "Ceramics": ceramic
 def build_gallery_counter(col, kind, lod=0, w=2.2):
     del _K[:]
     c = C(lod == 0)
+    c.label = kind
     TYPES[kind](c, w)
     return AR.finish_textured(c.m, f"SM_GalleryCounter_{kind}_LOD{lod}", col, list(_K), H.GAL_RULES,
                               tex=lod == 0, fallback={"~carve": "WoodDark"})

@@ -129,7 +129,11 @@ namespace Posht.App
         }
 
         /// <summary>HUD — после всех изменений кадра (сдача заказа в Update), чтобы кошелёк на экране не отставал.</summary>
-        void LateUpdate() => RefreshStats();
+        void LateUpdate()
+        {
+            _ui.SetCompact(_riding && _riding.Ride && _riding.Ride.Riding != null);
+            RefreshStats();
+        }
 
         void Record(Rigidbody rb) { if (rb) _startPoses.Add((rb, rb.position, rb.rotation)); }
 
@@ -506,7 +510,7 @@ namespace Posht.App
                 {
                     Phase.Active => $"Вези {Order.Amount}: {Order.Customer}. Иди к золотому столбу.",
                     Phase.Result => "Готово! Жми «Дальше».",
-                    _ => _ui.OfferCollapsed ? $"{Order.Giver} ждёт. Жми «Заказ» внизу." : $"{Order.Giver} даёт заказ. Жми «Взять заказ».",
+                    _ => _ui.OfferCollapsed ? $"{Order.Giver} ждёт. Жми «Заказ» справа." : $"{Order.Giver} даёт заказ. Жми «Взять заказ».",
                 };
         }
 

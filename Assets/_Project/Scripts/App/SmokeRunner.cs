@@ -506,6 +506,7 @@ namespace Posht.App
             Check(tr, "поток машин поставлен (StreetTraffic)");
             if (!tr) yield break;
             for (float t = 0; t < 3f && !tr.Ready; t += Time.deltaTime) yield return null;
+            if (tr.Ready && tr.Configured == 0) { Check(true, "машины на улицах отключены решением от 20.12 — поток не проверяем"); yield break; }
             Check(tr.Ready && tr.Cars.Count >= 2, $"{tr.RouteInfo}; машин {tr.Cars.Count} ({string.Join(", ", tr.Cars.Select(c => c.Title))})");
             if (!tr.Ready || tr.Cars.Count == 0) yield break;
 
@@ -606,8 +607,14 @@ namespace Posht.App
             // --- толпа
             var crowd = installer.Crowd;
             var motor = FindAnyObjectByType<PlayerMotor>();
-            var npc = FindObjectsByType<Posht.Gameplay.NPC.MarketNpc>(FindObjectsInactive.Exclude)
-                .FirstOrDefault(n => !Posht.Gameplay.World.RespectZone.Contains(n.transform.position) && n.Current != Posht.Gameplay.NPC.MarketNpc.State.Stagger);
+            // после телепорта с заказом прохожие подходят по одному (раз в 0.5 с) — ждём первого до 10 с
+            Posht.Gameplay.NPC.MarketNpc npc = null;
+            for (float t = 0; t < 10f && !npc; t += 0.5f)
+            {
+                npc = FindObjectsByType<Posht.Gameplay.NPC.MarketNpc>(FindObjectsInactive.Exclude)
+                    .FirstOrDefault(n => !Posht.Gameplay.World.RespectZone.Contains(n.transform.position) && n.Current != Posht.Gameplay.NPC.MarketNpc.State.Stagger);
+                if (!npc) yield return new WaitForSecondsRealtime(0.5f);
+            }
             Check(crowd && npc && motor, "реплики толпы подключены, прохожий найден");
             if (crowd && npc && motor)
             {

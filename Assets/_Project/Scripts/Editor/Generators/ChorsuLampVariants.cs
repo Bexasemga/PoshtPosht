@@ -35,8 +35,12 @@ namespace Posht.EditorTools.Generators
                     if (!mats[i] || !src.TryGetValue(mats[i], out var key)) continue;
                     // позиция лампы: у LOD-пар общий родитель; у слитых мешей — сам объект
                     var t = r.transform.parent && r.name.Contains("_LOD") ? r.transform.parent : r.transform;
-                    Pick(t.position, out int h, out int l);
-                    string name = $"M_PAL_{key}{NightLights.VariantSuffix(h, l)}";
+                    // слитые гирлянды лежат в нуле: по позиции все получили бы один тусклый вариант — им яркие, оттенок по подмешу
+                    bool garland = r.name.StartsWith("Garlands_");
+                    int h, l;
+                    if (garland) { h = (i - 1) % 3; l = NightLights.VariantLevels - 1; }
+                    else Pick(t.position, out h, out l);
+                    string name = $"M_PAL_{key}{(garland ? "String" : "")}{NightLights.VariantSuffix(h, l)}";
                     if (!made.TryGetValue(name, out var vm)) made[name] = vm = Make(mats[i], name, h, l);
                     mats[i] = vm; changed = true;
                 }
@@ -79,8 +83,9 @@ namespace Posht.EditorTools.Generators
             // цвет самого стекла — тёмный оттенок: у фонарей внутри стоит точечная лампа (вплотную), и светлая база от неё
             // пересвечивается в одинаковый лимонный; цвет и яркость плафона задаёт эмиссия
             var tint = e / Mathf.Max(0.01f, e.maxColorComponent);
-            m.SetColor("_BaseColor", tint * 0.07f);
-            m.SetFloat("_Smoothness", 0.2f);
+            bool garlandBulb = name.Contains("String");      // лампочки гирлянд днём — светлое матовое стекло
+            m.SetColor("_BaseColor", garlandBulb ? Color.Lerp(tint, Color.white, 0.5f) * 0.75f : tint * 0.07f);
+            m.SetFloat("_Smoothness", garlandBulb ? 0.8f : 0.2f);
             EditorUtility.SetDirty(m);
             return m;
         }

@@ -306,6 +306,19 @@ namespace Posht.EditorTools.Tools
                 var t = cart.transform;
                 views.Add(("08_cart_melons", t.position + t.right * 2.2f + t.forward * 1.6f + Vector3.up * 1.6f, t.position + Vector3.up * 0.5f - t.forward * 0.3f));
             }
+            // POSHT_VIEWS="имя:x,y,z>x,y,z;…" — только эти точки (быстрый взгляд на правку без полного набора)
+            var custom = System.Environment.GetEnvironmentVariable("POSHT_VIEWS");
+            if (!string.IsNullOrEmpty(custom))
+            {
+                views.Clear();
+                foreach (var item in custom.Split(';'))
+                {
+                    var head = item.Split(':'); if (head.Length != 2) continue;
+                    var pp = head[1].Split('>');
+                    Vector3 V(string t) { var f = t.Split(','); return new Vector3(float.Parse(f[0], System.Globalization.CultureInfo.InvariantCulture), float.Parse(f[1], System.Globalization.CultureInfo.InvariantCulture), float.Parse(f[2], System.Globalization.CultureInfo.InvariantCulture)); }
+                    views.Add((head[0].Trim(), V(pp[0]), V(pp[1])));
+                }
+            }
             foreach (var (name, pos, look) in views)
             {
                 go.transform.position = pos;

@@ -35,6 +35,9 @@ namespace Posht.App
         /// <summary>Полосы найдены и машины расставлены.</summary>
         public bool Ready { get; private set; }
 
+        /// <summary>Сколько машин заказано установщиком (0 — поток отключён намеренно).</summary>
+        public int Configured => _spawn?.Count ?? 0;
+
         EventBus _events;
         List<(GameObject model, TextAsset rig)> _spawn;
         Material _glass;

@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import generate_arch as AR  # noqa: E402
 import generate_chorsu as G  # noqa: E402
+import posht_text as TX  # noqa: E402
 import generate_hall as H  # noqa: E402
 
 D = 1.1
@@ -65,7 +66,10 @@ def frame(c, w, hgt, accent, bunting=True, lamps=2):
     c.box((0, hgt - 0.03, -D), (w, 0.06, 0.06), "Metal")
     c.box((0, hgt - 0.03, 0.06), (w, 0.05, 0.05), "Metal")
     c.box((0, hgt - 0.2, -D + 0.04), (w * 0.62, 0.28, 0.04), accent)
-    c.box((0, hgt - 0.2, -D + 0.065), (w * 0.62 + 0.06, 0.03, 0.01), "Gold")
+    c.box((0, hgt - 0.055, -D + 0.065), (w * 0.62 + 0.06, 0.02, 0.01), "Gold")
+    if c.f:
+        dark = accent in ("Honey", "ClothYellow", "NonCrust", "Orange", "Kazy")
+        TX.put(c.m.face, TX.STALLS.get(c.label, ""), (0, hgt - 0.2, -D + 0.066), 0.15, w * 0.55, key("DoppiBlack" if dark else "ClothWhite"))
     c.box((0, hgt - 0.34, -D + 0.065), (w * 0.62 + 0.06, 0.03, 0.01), "Gold")
     if not c.f:
         return
@@ -500,7 +504,7 @@ def tubs(c, w):
         x = -w / 2 + 0.35 + k * 0.6
         mound(c, x, 1.12, -0.62, 0.2, 0.09, kinds[k], 8)
         mound(c, x, 1.24, -0.88, 0.17, 0.08, kinds[(k + 2) % 5], 8)
-        c.box((x, 1.2, -0.37), (0.45, 0.06, 0.02), "ChalkYellow")
+        c.box((x, 1.2, -0.37), (0.45, 0.06, 0.02), "WoodLight")
         c.box((-w / 2 + 0.3 + k * 0.55, 1.78, -D + 0.2), (0.1, 0.2, 0.06), ("Bordo", "Pomegranate")[k % 2])
 
 
@@ -516,7 +520,7 @@ def clutter(c, w, kind):
         return
     for i, x in enumerate((-w * 0.32, 0.0, w * 0.32)):                                  # ценники-«меловые» дощечки
         c.box((x, TOP + 0.1, 0.08), (0.26, 0.15, 0.02), "BoardDark", yaw=0.0)
-        c.box((x, TOP + 0.1, 0.095), (0.2, 0.09, 0.005), "ChalkYellow")
+        TX.put(c.m.face, TX.price_for(x, kind), (x, TOP + 0.1, 0.092), 0.06, 0.22, key("ClothWhite"))
         c.box((x, TOP + 0.02, 0.07), (0.03, 0.03, 0.03), "Silver")
     c.cyl((w * 0.45, TOP + 0.02, -0.15), 0.1, 0.03, 8, "Silver")                           # настольные весы: чаша и стойка
     c.box((w * 0.45, TOP + 0.12, -0.3), (0.04, 0.2, 0.04), "Silver")
@@ -539,6 +543,7 @@ def clutter(c, w, kind):
 def build_counter(col, kind, lod=0, w=3.0):
     del _K[:]
     c = C(lod == 0)
+    c.label = kind
     TYPES[kind](c, w)
     clutter(c, w, kind)
     return AR.finish_textured(c.m, f"SM_HallCounter_{kind}_LOD{lod}", col, list(_K), H.HALL_RULES, tex=lod == 0)

@@ -134,7 +134,7 @@ Material:
     m_Colors:
     - _BaseColor: {r: 1, g: 0.3529412, b: 0.47843137, a: 1}
     - _Color: {r: 1, g: 0.35294116, b: 0.47843128, a: 1}
-    - _EmissionColor: {r: 1.8, g: 0.5, b: 0.8, a: 1.8}
+    - _EmissionColor: {r: 1.5, g: 0.5294118, b: 0.7176471, a: 1.5}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

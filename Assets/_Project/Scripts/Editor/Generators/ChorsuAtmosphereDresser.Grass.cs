@@ -59,6 +59,33 @@ namespace Posht.EditorTools.Generators
                 r.shadowCastingMode = ShadowCastingMode.Off;
             }
 
+            // 22.12: скверы и полосы по краю карты — по плану земли, край режет шейдер
+            var meadow = SaveMesh(MeadowMesh(1900, 61), "Assets/_Project/Art/Generated/M_GrassMeadow.asset");
+            var planGrass = Mat("M_GrassPlan", "Grass.shader");
+            planGrass.enableInstancing = true;
+            planGrass.SetTexture("_Plan", AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexFolder}/T_Ground_Plan.png"));
+            planGrass.SetFloat("_UsePlan", 1f);
+            planGrass.SetFloat("_PlanSize", ChorsuGroundPlan.Size);
+            var park = new GameObject("Park").transform;
+            park.SetParent(holder, false);
+            Physics.SyncTransforms();
+            const float half = 130f;
+            for (float x = -half + Chunk / 2; x < half; x += Chunk)
+            for (float z = -half + Chunk / 2; z < half; z += Chunk)
+            {
+                float best = -9f;
+                foreach (var (ox, oz) in new[] { (0f, 0f), (-1.6f, -1.6f), (1.6f, -1.6f), (-1.6f, 1.6f), (1.6f, 1.6f) })
+                    best = Mathf.Max(best, ChorsuGroundPlan.Lawn(x + ox, z + oz));
+                if (best < 0.2f || (z > 114f && ((x > -66f && x < 6f) || (x > 39f && x < 75f)))) continue;
+                bool blocked = false;
+                foreach (var c in Physics.OverlapBox(new Vector3(x, 0.9f, z), new Vector3(1.2f, 0.4f, 1.2f), Quaternion.identity, ~0, QueryTriggerInteraction.Ignore))
+                    if (c is BoxCollider or MeshCollider && c.bounds.size.x * c.bounds.size.z > 14f) { blocked = true; break; }
+                if (blocked) continue;
+                int q = Mathf.FloorToInt(Hash(Mathf.RoundToInt(x), Mathf.RoundToInt(z), 67) * 4f);
+                Patch(meadow, new Vector3(x, 0, z), q * 90f, park);
+                park.GetChild(park.childCount - 1).GetComponent<MeshRenderer>().sharedMaterial = planGrass;
+            }
+
             // полоса вдоль аллеи: между арыком (z≈116.3) и тротуаром улицы
             var alley = new GameObject("Alley").transform;
             alley.SetParent(holder, false);
@@ -122,6 +149,56 @@ namespace Posht.EditorTools.Generators
             m.normals = nrm;
             m.RecalculateBounds();
             var b2 = m.bounds; b2.Expand(new Vector3(0.3f, 0.1f, 0.3f)); m.bounds = b2; // запас под качание
+            return m;
+        }
+
+        /// <summary>Луг 4×4 м: тонкая высокая трава, широкий низкий клевер кочками и редкие цветы (b вершины — вид цветка).</summary>
+        static Mesh MeadowMesh(int blades, int seed)
+        {
+            var rng = new System.Random(seed);
+            float R() => (float)rng.NextDouble();
+            var v = new List<Vector3>(); var c = new List<Color>(); var t = new List<int>();
+            void Tri(Vector3 a, Vector3 b, Vector3 d, Color ca, Color cb)
+            {
+                int i0 = v.Count;
+                v.Add(a); v.Add(b); v.Add(d); c.Add(ca); c.Add(ca); c.Add(cb); t.Add(i0); t.Add(i0 + 2); t.Add(i0 + 1);
+            }
+            for (int i = 0; i < blades; i++)
+            {
+                var p = new Vector3((R() - 0.5f) * Chunk, 0, (R() - 0.5f) * Chunk);
+                float tuft = Mathf.PerlinNoise(p.x * 1.3f + 7f, p.z * 1.3f + 3f);
+                bool broad = R() < 0.35f;
+                float w = broad ? Mathf.Lerp(0.05f, 0.085f, R()) : Mathf.Lerp(0.022f, 0.04f, R());
+                float h = (broad ? Mathf.Lerp(0.07f, 0.13f, R()) : Mathf.Lerp(0.14f, 0.34f, R())) * Mathf.Lerp(0.65f, 1.35f, tuft);
+                float yaw = R() * Mathf.PI * 2, g = R();
+                var side = new Vector3(Mathf.Cos(yaw), 0, Mathf.Sin(yaw)) * (w * 0.5f);
+                var lean = new Vector3(-Mathf.Sin(yaw), 0, Mathf.Cos(yaw)) * (h * Mathf.Lerp(0.1f, 0.55f, R()));
+                Tri(p - side, p + side, p + lean + Vector3.up * h, new Color(0, g, 0, 1), new Color(1, g, 0, 1));
+            }
+            for (int i = 0; i < 46; i++)
+            {
+                var p = new Vector3((R() - 0.5f) * (Chunk - 0.3f), 0, (R() - 0.5f) * (Chunk - 0.3f));
+                float kind = Mathf.PerlinNoise(p.x * 0.8f + 21f, p.z * 0.8f + 9f);
+                float b = kind < 0.42f ? 0.2f : kind < 0.55f ? 0.45f : kind < 0.66f ? 0.7f : 0.95f;
+                float h = Mathf.Lerp(0.16f, 0.32f, R()), s = Mathf.Lerp(0.022f, 0.036f, R()), a = R() * Mathf.PI, g = R();
+                var top = p + Vector3.up * h;
+                Tri(p - new Vector3(0.006f, 0, 0), p + new Vector3(0.006f, 0, 0), top, new Color(0, g, 0, 1), new Color(0.8f, g, 0, 1));
+                for (int k = 0; k < 2; k++)
+                {
+                    float q = a + k * Mathf.PI / 3f;
+                    var e0 = new Vector3(Mathf.Cos(q), 0.25f, Mathf.Sin(q)) * s; var e1 = new Vector3(Mathf.Cos(q + 2.09f), 0.1f, Mathf.Sin(q + 2.09f)) * s;
+                    var e2 = new Vector3(Mathf.Cos(q + 4.19f), 0.1f, Mathf.Sin(q + 4.19f)) * s;
+                    var fc = new Color(1, g, b, 1);
+                    Tri(top + e0, top + e1, top + e2, fc, fc);
+                }
+            }
+            var m = new Mesh { name = "GrassMeadow" };
+            m.SetVertices(v); m.SetColors(c); m.SetTriangles(t, 0);
+            var nrm = new Vector3[v.Count];
+            for (int i = 0; i < nrm.Length; i++) nrm[i] = Vector3.up;
+            m.normals = nrm;
+            m.RecalculateBounds();
+            var bb = m.bounds; bb.Expand(new Vector3(0.3f, 0.3f, 0.3f)); m.bounds = bb;
             return m;
         }
 

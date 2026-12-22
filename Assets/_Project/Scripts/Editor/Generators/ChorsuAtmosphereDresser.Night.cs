@@ -40,12 +40,12 @@ namespace Posht.EditorTools.Generators
             Spec("StallLamp_Tube", LightType.Spot, 6000f, 6f, 6.5f, new Vector3(0, -0.24f, 0), Vector3.down, 165f, 110f, pool: 0.6f),
             Spec("StallLamp_Lantern", LightType.Point, 2100f, 2.8f, 5f, new Vector3(0, -0.48f, 0), pool: 0.45f),
             Spec("StallLamp_Clamp", LightType.Spot, 5200f, 10f, 7.5f, new Vector3(0, -0.06f, 0.3f), new Vector3(0, -0.6f, 0.8f), 80f, 40f, pool: 0.6f),
-            Spec("Lamp_Classic2", LightType.Point, 2700f, 16f, 14f, new Vector3(0, 3.2f, 0), pool: 0.9f),
+            Spec("Lamp_Classic2", LightType.Spot, 2700f, 13f, 14f, new Vector3(1.05f, 3.4f, 0), new Vector3(0.12f, -1f, 0), 150f, 55f, pool: 0.7f),
             Spec("Lamp_HiTech", LightType.Spot, 4800f, 50f, 18f, new Vector3(1.17f, 4.9f, 0), Vector3.down, 140f, 75f, true, 1f),
             Spec("Lamp_Daisy", LightType.Spot, 4000f, 110f, 28f, new Vector3(0, 8.9f, 0), Vector3.down, 155f, 95f, true, 1.3f),
             Spec("Lamp_Console", LightType.Spot, 5600f, 80f, 24f, new Vector3(1.87f, 7.9f, 0), new Vector3(0.25f, -1f, 0), 130f, 70f, true, 1.1f),
             // старые: чугунный фонарь базара (тёплая лампа под плафоном) и «кобра» на бетонной опоре (натрий)
-            Spec("StreetLamp", LightType.Point, 2700f, 14f, 13f, new Vector3(0.8f, 3.05f, 0), pool: 0.8f),
+            Spec("StreetLamp", LightType.Spot, 2700f, 18f, 13f, new Vector3(1.05f, 3.15f, 0), new Vector3(0.12f, -1f, 0), 150f, 55f, pool: 0.8f),
             Spec("UtilityPole", LightType.Spot, 2000f, 60f, 22f, new Vector3(1.97f, 7.2f, 0), new Vector3(0.33f, -1f, 0), 128f, 70f, true, 1.1f),
         };
 
@@ -71,10 +71,14 @@ namespace Posht.EditorTools.Generators
                 int si = System.Array.FindIndex(LampSpecs, s => n.Contains(s.Name));
                 if (si < 0) continue;
                 var s = LampSpecs[si];
-                var pos = t.TransformPoint(s.Pos);
+                // двурогий столб: свой прожектор под каждым плафоном (точечный у столба давал ореол на столбе, а не на земле)
+                for (int horn = 0; horn < (s.Name == "Lamp_Classic2" ? 2 : 1); horn++)
+                {
+                var flip = horn == 0 ? Vector3.one : new Vector3(-1f, 1f, 1f);
+                var pos = t.TransformPoint(Vector3.Scale(s.Pos, flip));
                 var col = Mathf.CorrelatedColorTemperatureToRGB(s.Kelvin);
                 var l = MakeLight(holder, $"{s.Name}_{lights.Count}", pos, s.Type, col, s.Intensity, s.Range);
-                var dir = t.TransformDirection(s.Dir).normalized;
+                var dir = t.TransformDirection(Vector3.Scale(s.Dir, flip)).normalized;
                 if (s.Type == LightType.Spot)
                 {
                     l.transform.rotation = Quaternion.LookRotation(dir, Mathf.Abs(dir.y) > 0.99f ? t.forward : Vector3.up);
@@ -103,6 +107,7 @@ namespace Posht.EditorTools.Generators
                 for (int k = 0; k < 4; k++) pm.c.Add(cc);
                 pm.t.AddRange(new[] { b, b + 2, b + 1, b, b + 3, b + 2 });
                 poolCount++;
+                }
             }
 
             // меши пятен по клеткам 60 м (сохраняются в сцене, как остальные сгенерированные меши)

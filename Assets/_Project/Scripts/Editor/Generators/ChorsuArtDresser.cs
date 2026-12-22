@@ -63,9 +63,9 @@ namespace Posht.EditorTools.Generators
             // --- площадь и земля: материалы палитры (геометрия greybox та же)
             Recolor(greyboxRoot, "Ground/Plaza_Dome", "PaveLight");
             Recolor(greyboxRoot, "Ground/Ground_Asphalt", "PaveDark");
-            // --- памятники пока в цветах палитры (модели — следующие этапы)
-            RecolorAll(greyboxRoot, "Landmark_Kukeldash", "Sand", "Turquoise");
-            RecolorAll(greyboxRoot, "Landmark_KhojaAhrorVali", "Cream", "Turquoise");
+            // памятники (22.12): болванка остаётся коллайдерами, видна модель из generate_landmarks.py
+            DressLandmark(greyboxRoot, art, "Landmark_Kukeldash", "Kukeldash", ChorsuGreyboxBuilder.KukeldashCenter, rep);
+            DressLandmark(greyboxRoot, art, "Landmark_KhojaAhrorVali", "Mosque", ChorsuGreyboxBuilder.MosqueCenter, rep);
 
             // --- дома по периметру
             var perimeter = greyboxRoot.transform.Find("Perimeter");
@@ -98,6 +98,8 @@ namespace Posht.EditorTools.Generators
             ChorsuBazaarDresser.Dress(art, rep);
             // --- зелень и вода v2: после всех декораторов (ставится только на свободное место)
             ChorsuPropsDresser.Greenery();
+            // --- скверы: хауз, виноградные галереи, тапчаны, деревья на газонах
+            ChorsuPropsDresser.Park();
             // --- город v3: остановки, опоры с проводами, знаки, столбики, кондиционеры
             ChorsuPropsDresser.CityProps();
             // --- фонари: у каждой палатки свой светильник, уличные фонари по мотивам ташкентских
@@ -443,6 +445,14 @@ namespace Posht.EditorTools.Generators
         }
 
         // ================================================================= деревья
+        static void DressLandmark(GameObject root, Transform art, string group, string model, Vector3 pos, Report rep)
+        {
+            var go = Place($"Assets/_Project/Art/Models/Environment/Landmarks/SM_{model}.fbx", art, pos, 0f, rep);
+            if (!go) return;
+            var g = root.transform.Find(group);
+            if (g) foreach (var r in g.GetComponentsInChildren<MeshRenderer>(true)) r.enabled = false;
+        }
+
         /// <summary>
         /// Места деревьев: кольцо вокруг площади купола (r=50, кроме секторов ±25° у входов) и аллея у метро (z=118).
         /// Проверено на свободу от зон greybox; пути NavMesh проверяет ChorsuArtCheck.
@@ -507,14 +517,6 @@ namespace Posht.EditorTools.Generators
         {
             var t = root.transform.Find(path);
             if (t != null && t.TryGetComponent<MeshRenderer>(out var r)) r.sharedMaterial = PaletteMat(key);
-        }
-
-        static void RecolorAll(GameObject root, string group, string wallKey, string domeKey)
-        {
-            var g = root.transform.Find(group);
-            if (g == null) return;
-            foreach (var r in g.GetComponentsInChildren<MeshRenderer>(true))
-                r.sharedMaterial = PaletteMat(r.name.Contains("Dome") ? domeKey : wallKey);
         }
 
         static Material PaletteMat(string key)

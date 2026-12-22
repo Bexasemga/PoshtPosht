@@ -22,9 +22,15 @@ Material:
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
-    m_TexEnvs: []
+    m_TexEnvs:
+    - _Plan:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _PlanSize: 320
+    - _UsePlan: 0
     - _Wind: 0.12
     m_Colors:
     - _Dry: {r: 0.65999997, g: 0.62, b: 0.29999998, a: 1}

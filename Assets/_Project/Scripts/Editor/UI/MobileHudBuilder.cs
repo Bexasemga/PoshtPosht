@@ -93,7 +93,7 @@ namespace Posht.EditorTools.UI
             Set(hud, "actionButton", BuildButtons(controls));
 
             // Тост (центр, под верхними блоками)
-            var toastRt = Rt("Toast", safe, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -200), new Vector2(900, 70));
+            var toastRt = Rt("Toast", safe, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -235), new Vector2(900, 70));
             var toast = Label(toastRt, 38, Color.white, FontStyle.Bold);
             toast.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(2, -2);
 
@@ -374,6 +374,7 @@ namespace Posht.EditorTools.UI
         [MenuItem("Tools/Posht/Art/Bake Mini-Map (open Chorsu scene)")]
         public static void BakeMiniMap()
         {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) { Debug.LogWarning("[MobileHudBuilder] нет графики (-nographics): мини-карту не трогаем"); return; }
             const int size = 1024;
             var go = new GameObject("[MiniMapCamera]");
             var cam = go.AddComponent<Camera>();
@@ -419,6 +420,7 @@ namespace Posht.EditorTools.UI
         [MenuItem("Tools/Posht/Art/Render Hero Avatar")]
         public static void RenderAvatar()
         {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) { Debug.LogWarning("[MobileHudBuilder] нет графики (-nographics): аватар не трогаем"); return; }
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(HeroModelPath);
             if (!model) { Debug.LogWarning($"[MobileHudBuilder] нет {HeroModelPath} — аватар не отрисован"); return; }
             const int layer = 31;

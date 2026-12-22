@@ -19,6 +19,7 @@ from mathutils import Vector  # noqa: E402
 
 import generate_arch as AR  # noqa: E402
 import posht_lib as L  # noqa: E402
+import posht_text as TX  # noqa: E402
 
 # ---- ChorsuGreyboxBuilder.cs (BuildDome) ----
 DOME_R = 36.0            # DomeRadius: центр стены барабана
@@ -166,8 +167,8 @@ def arch_poly(hw, y0, spring, apex, n):
 
 
 # ===================================================================== купол
-K_DOME = ["Sand", "Cream", "Turquoise", "MarketBlue", "Gold", "Terracotta", "WoodDark", "Olive", "~ganch", "~carve"]
-SAND, CREAM, TURQ, BLUE, GOLD, TERRA, WOOD, OLIVE, GANCH, CARVE = range(10)
+K_DOME = ["Sand", "Cream", "Turquoise", "MarketBlue", "Gold", "Terracotta", "WoodDark", "Olive", "~ganch", "~carve", "DoppiBlack"]
+SAND, CREAM, TURQ, BLUE, GOLD, TERRA, WOOD, OLIVE, GANCH, CARVE, INK = range(11)
 # Резьба порталов (LOD0, этап 6): ганч на пилонах, резное дерево на стенках проезда; на LOD1–2 — Cream / WoodDark
 DOME_RULES = {
     "~ganch": AR.Spec("Arch", "Ganch", (1.2, 1.2), centered=True, jitter=False),
@@ -549,11 +550,12 @@ def decorate_face(m, F, dd, sgn, lod):
         m.face([R(-W + 0.7, y_top + 0.25), R(W - 0.7, y_top + 0.25), R(W - 0.7, y_top + 1.25),
                 R(-W + 0.7, y_top + 1.25)], GOLD, out=nrm)
         S = at(0.09)
-        for i in range(11):  # тёмные «буквы» на поясе
-            u = -W + 1.2 + (2 * W - 2.4) * (i + 0.5) / 11
-            hgt = 0.55 if i % 2 else 0.35
-            m.face([S(u - 0.12, y_top + 0.45), S(u + 0.12, y_top + 0.45), S(u + 0.12, y_top + 0.45 + hgt),
-                    S(u - 0.12, y_top + 0.45 + hgt)], BLUE, out=nrm)
+        # надпись на поясе; зеркалить нечего — u растёт вправо для зрителя снаружи (sgn=+1), внутри — наоборот
+        fl = -1 if (F(1, 0, 0) - F(0, 0, 0)).cross(UP).dot(nrm) > 0 else 1
+        TX.put(m.face, "CHORSU  BOZORI", (0, y_top + 0.75), 0.56, 2 * W - 3.2, INK, at=lambda u, y: S(fl * u, y), out=nrm)
+        for s in (-1, 1):  # ромбы по краям надписи
+            q = s * (W - 1.15)
+            m.face([S(q - 0.22, y_top + 0.75), S(q, y_top + 0.47), S(q + 0.22, y_top + 0.75), S(q, y_top + 1.03)], INK, out=nrm)
         for s in (-1, 1):  # вертикальные бирюзовые бордюры пилонов
             m.face([R(s * (W - 0.5), 0.7), R(s * (W - 0.25), 0.7), R(s * (W - 0.25), y_top + 1.5),
                     R(s * (W - 0.5), y_top + 1.5)], TURQ, out=nrm)
@@ -746,30 +748,12 @@ def build_metro(col, lod=0):
 
 
 def build_metro_text(col):
-    """Надпись CHORSU на фризе (меш из текста — только LOD0, отдельный объект)."""
-    cu = bpy.data.curves.new("Metro_Text", "FONT")
-    cu.body = "CHORSU"
-    cu.size = 0.42
-    cu.extrude = 0.015
-    cu.resolution_u = 2
-    cu.align_x = "CENTER"
-    cu.align_y = "CENTER"
-    ob = bpy.data.objects.new("Metro_Text_tmp", cu)
-    col.objects.link(ob)
-    ob.location = L.U(0, 4.18, -5.31)
-    ob.rotation_euler = (math.radians(90), 0, math.radians(180))  # лицом на -Z Unity, не зеркально
-    ob.data.materials.append(L.mat("MarketBlue"))
-    bpy.context.view_layer.update()
-    dg = bpy.context.evaluated_depsgraph_get()
-    me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
-    me.transform(ob.matrix_world)
-    res = bpy.data.objects.new("SM_Metro_Sign_Text", me)
-    col.objects.link(res)
-    bpy.data.objects.remove(ob)
-    me.materials.clear()
-    me.materials.append(L.mat("MarketBlue"))
-    L.shade(res)
-    return res
+    """Надпись CHORSU на фризе (только LOD0, отдельный объект): тёмная по золоту, без майоликового рисунка."""
+    m = MB()
+    TX.put(m.face, "CHORSU", (0, 4.2, -5.31), 0.36, 6.0, 0, side=-1)
+    TX.put(m.face, "METRO", (-3.4, 4.2, -5.31), 0.2, 1.6, 0, side=-1)
+    TX.put(m.face, "METRO", (3.4, 4.2, -5.31), 0.2, 1.6, 0, side=-1)
+    return m.finish("SM_Metro_Sign_Text", col, ["DoppiBlack"])
 
 
 # ===================================================================== модули домов
@@ -825,7 +809,8 @@ def build_facade(col, kind, lod):
         m.face([(-1.0, 0.2, -0.085), (1.0, 0.2, -0.085), (1.0, 2.3, -0.085), (-1.0, 2.3, -0.085)], BL, out=(0, 0, -1))
         m.box((0, 2.75, -0.08), (2.8, 0.45, 0.16), CR)             # вывеска
         if lod == 0:
-            m.box((0, 2.75, -0.17), (2.0, 0.25, 0.02), YEL if kind == "shop_a" else TU)
+            m.box((0, 2.75, -0.17), (2.6, 0.36, 0.02), cloth)
+            TX.put(m.face, "DO'KON" if kind == "shop_a" else "OZIQ-OVQAT", (0, 2.75, -0.185), 0.2, 2.3, YEL, side=-1)
             # маркиза: наклонная полоса 0.9 м
             for i in range(6):
                 x0 = -1.4 + i * 2.8 / 6
@@ -863,28 +848,11 @@ K_TREE = ["WoodMid", "Olive", "Leaf", "WoodDark"]
 
 def build_tree(col, kind, lod):
     """chinar — раскидистый платан; poplar — пирамидальный тополь. Pivot у основания ствола."""
-    import random
-    rnd = random.Random({"chinar": 11, "poplar": 23}[kind])
-    WM, OL, LF, WD = range(4)
-    bm = bmesh.new()
-    if kind == "chinar":
-        L.bm_cyl(bm, L.U(0, 0, 0), L.U(0, 3.2, 0), 0.32, 7 if lod == 0 else 5, WM, radius1=0.2)
-        blobs = [((0, 4.6, 0), 2.4), ((1.5, 4.0, 0.6), 1.6), ((-1.4, 4.2, -0.5), 1.7), ((0.3, 5.6, -0.9), 1.5),
-                 ((-0.5, 4.0, 1.4), 1.5)]
-        if lod == 0:
-            L.bm_cyl(bm, L.U(0, 2.6, 0), L.U(1.3, 3.8, 0.5), 0.13, 5, WM, radius1=0.08)
-            L.bm_cyl(bm, L.U(0, 2.8, 0), L.U(-1.2, 3.9, -0.4), 0.13, 5, WM, radius1=0.08)
-        for i, (c, r) in enumerate(blobs if lod < 2 else blobs[:2]):
-            L.bm_ico(bm, L.U(*c), r * (1 + rnd.uniform(-0.08, 0.08)), subdiv=1 if lod == 0 else 0,
-                     scale=(1, 1, 0.85), mat_index=LF if i % 2 == 0 else OL)
-    else:
-        L.bm_cyl(bm, L.U(0, 0, 0), L.U(0, 2.6, 0), 0.22, 6 if lod == 0 else 4, WD, radius1=0.16)
-        L.bm_cyl(bm, L.U(0, 2.3, 0), L.U(0, 9.8, 0), 1.25, 8 if lod == 0 else 5, OL, radius1=0.15)
-        if lod == 0:
-            L.bm_cyl(bm, L.U(0, 3.0, 0), L.U(0, 8.0, 0), 1.35, 8, LF, radius1=0.5)
-    ob = L.new_object(f"SM_Tree_{kind}_LOD{lod}", bm, col, K_TREE)
-    L.shade(ob)
-    return ob
+    import generate_flora as FL   # там кит деревьев; импорт здесь — flora сама импортирует этот модуль
+    from generate_props import D
+    d = D(lod=lod, seed={"chinar": 11, "poplar": 23}[kind])
+    {"chinar": FL.chinar, "poplar": FL.poplar}[kind](d)
+    return d.finish_obj(f"SM_Tree_{kind}_LOD{lod}", col)
 
 
 # ===================================================================== сборка .blend

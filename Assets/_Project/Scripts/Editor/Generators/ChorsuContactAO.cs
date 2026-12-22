@@ -42,6 +42,8 @@ namespace Posht.EditorTools.Generators
             var v = mf.sharedMesh.vertices; Debug.Log($"[ContactAO-diag] v0={v[0]} v1={v[1]} ymin={System.Linq.Enumerable.Min(v, x => x.y)} ymax={System.Linq.Enumerable.Max(v, x => x.y)}");
         }
 
+        static bool IsTree(string n) => n.Contains("Tree_") || n.Contains("Flora_") || n.Contains("Bush_");
+
         struct Quad { public Vector3 c; public Vector2 half; public Vector2 inner; public float a; }
 
         public static string Build()
@@ -63,6 +65,19 @@ namespace Posht.EditorTools.Generators
                 if (n.StartsWith("Ground") || n.Contains("Floor") || n.Contains("Road") || n.Contains("Street")) continue;
                 var b = mr.bounds;
                 seen++;
+                if (n.Contains("Pergola_") || n.Contains("Kukeldash") || n.Contains("Mosque")) continue;
+                if (n.Contains("Lamp_") || n.Contains("StreetLamp") || n.Contains("UtilityPole") || n.Contains("RoadSign"))   // столб: пятно у основания, не под плафоном
+                {
+                    if (!n.EndsWith("_LOD0")) continue;
+                    var foot = mr.transform.position;
+                    b = new Bounds(new Vector3(foot.x, b.center.y, foot.z), new Vector3(0.5f, b.size.y, 0.5f));
+                }
+                if (IsTree(n))   // дерево стоит на стволе: пятно по стволу, а не чёрный квадрат на всю крону
+                {
+                    if (!n.EndsWith("_LOD0")) continue;
+                    var foot = mr.transform.position;
+                    b = new Bounds(new Vector3(foot.x, b.center.y, foot.z), new Vector3(0.7f, b.size.y, 0.7f));
+                }
                 if (b.size.y < 0.15f) { tooSmall++; continue; }              // плоские накладки (разметка, лужи)
                 if (b.size.x > 9f || b.size.z > 9f) { tooBig++; continue; }  // пол, стены, купол
                 if (b.size.x * b.size.z < 0.04f) { tooSmall++; continue; }

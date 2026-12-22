@@ -130,7 +130,7 @@ namespace Posht.EditorTools.Generators
                 Lamp("Lamp_Classic2", f + new Vector3(dx, 0, dz), Mathf.Atan2(dx, dz) * Mathf.Rad2Deg + 90f, 0.16f);
             // площади: «ромашки» (у метро, перед аркой, у фонтана с юга)
             var m = ChorsuArtDresser.MetroCenter;
-            foreach (var p in new[] { m + new Vector3(0, 0, -13f), new Vector3(0, 0, -62f), f + new Vector3(0, 0, -14f), new Vector3(-62f, 0, -62f) })
+            foreach (var p in new[] { m + new Vector3(0, 0, -13f), new Vector3(-12.5f, 0, -62f), new Vector3(12.5f, 0, -62f), f + new Vector3(0, 0, -14f), new Vector3(-62f, 0, -62f) })
                 Lamp("Lamp_Daisy", p, 18f, 0.2f);
 
             // площадь перед входом (2026-12-21): аллея классических фонарей к метро и «ромашки» (у самих порталов точечный свет пересвечивает стены — там свет даёт зал)

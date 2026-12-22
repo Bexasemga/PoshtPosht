@@ -388,7 +388,12 @@ Shader "Posht/Surface"
                     float3 r1 = cross(dpy, N), r2 = cross(N, dpx);
                     float dt = dot(dpx, r1);
                     float3 g = (dhx * r1 + dhy * r2) / (abs(dt) > 1e-10 ? dt : 1e-10);
-                    N = normalize(N - g * ((dome ? 0.05 * saturate(1 - (dist - 70.0) / 60.0) : 0.0045 * det) * _BumpScale));
+                    N = normalize(N - g * ((dome ? 0.05 * saturate(1 - (dist - 70.0) / 60.0) * saturate(1.5 - px * 15.0) : 0.0045 * det) * _BumpScale));
+                    if (dome) s.smoothness = lerp(s.smoothness, 0.45, saturate(px * 12.0));   // вдали плитки мельче пикселя — средний блеск
+                    // разброс нормалей внутри пикселя → шероховатость (иначе верх купола искрит белым)
+                    float3 nx = ddx(N), ny = ddy(N);
+                    float rough = 1 - s.smoothness; rough *= rough;
+                    s.smoothness = 1 - sqrt(sqrt(saturate(rough * rough + min(dot(nx, nx) + dot(ny, ny), 0.25))));
                 }
                 input.normalWS = N;
                 InputData d;

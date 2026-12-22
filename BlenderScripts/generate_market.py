@@ -22,6 +22,7 @@ from mathutils import Matrix, Vector  # noqa: E402
 
 import generate_products as P  # noqa: E402
 import posht_lib as L  # noqa: E402
+import posht_text as TX  # noqa: E402
 from generate_chorsu import MB, UP  # noqa: E402
 from generate_arch import Spec, join, project_face  # noqa: E402
 from posht_tex import TB, enc, slice_of  # noqa: E402
@@ -471,8 +472,7 @@ def build_stall(col, t: StallType, width=2.2, lod=0):
             px = x + cw * 0.3
             st.obox((px, TABLE_H + 0.15, 0.03), (0.012, 0.3, 0.012), "WoodMid")
             st.obox((px, TABLE_H + 0.32, 0.04), (0.16, 0.11, 0.012), "BoardDark")
-            for k in range(3):  # «цифры» мелом
-                st.obox((px - 0.045 + k * 0.035, TABLE_H + 0.32, 0.048), (0.02, 0.05, 0.004), "ChalkYellow")
+            TX.put(st.m.face, TX.price_for(px, t.name), (px, TABLE_H + 0.32, 0.049), 0.05, 0.145, st.k("ClothWhite"))
     # --- нижняя выкладка перед столом
     for i, (kind, goods) in enumerate(t.ground):
         x = (-0.25 if i == 0 else 0.25) * W
@@ -499,7 +499,11 @@ def build_stall(col, t: StallType, width=2.2, lod=0):
     # --- вывеска над задней стойкой и лампочка
     if lod < 2:
         st.obox((0, 2.98, back_z), (min(W - 0.2, 1.6), 0.34, 0.04), "Cream")
-        st.obox((0, 2.98, back_z + 0.025), (min(W - 0.2, 1.6) - 0.12, 0.08, 0.01), t.cloth[0])
+        sw = min(W - 0.2, 1.6)
+        board = t.cloth[0] if t.cloth[0] != "ClothYellow" else "ClothGreen"
+        st.obox((0, 2.98, back_z + 0.022), (sw - 0.06, 0.28, 0.01), board)
+        if lod == 0:
+            TX.put(st.m.face, TX.STALLS[t.name], (0, 2.98, back_z + 0.031), 0.17, sw - 0.2, st.k("ClothWhite"))
         for x in (-0.5, 0.5):
             st.obox((x * min(W - 0.2, 1.6), 2.86, back_z), (0.03, 0.2, 0.03), "WoodDark")
     if lod == 0:

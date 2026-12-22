@@ -54,8 +54,30 @@ namespace Posht.EditorTools.Art
                 else EditorUtility.SetDirty(m);
                 n++;
             }
+            n += BuildFoliage();
             if (n > 0) Debug.Log($"[Tex] текстурных материалов: {n}");
             return n;
+        }
+
+        public const string FoliageTexture = "Assets/_Project/Art/Textures/Foliage/T_Foliage.png";
+
+        /// <summary>Листва v4: M_TEX_Foliage (Posht/Foliage) с одной текстурой листьев (posht_foliage.py).</summary>
+        static int BuildFoliage()
+        {
+            var shader = Shader.Find("Posht/Foliage");
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(FoliageTexture);
+            if (!shader || !tex) { Debug.LogWarning("[Tex] листва: нет шейдера Posht/Foliage или T_Foliage.png"); return 0; }
+            string path = PathFor("Foliage");
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            bool created = m == null;
+            if (created) m = new Material(shader);
+            else if (m.shader != shader) m.shader = shader;
+            m.SetTexture("_BaseMap", tex);
+            m.enableInstancing = true;
+            m.doubleSidedGI = true;
+            if (created) AssetDatabase.CreateAsset(m, path);
+            else EditorUtility.SetDirty(m);
+            return 1;
         }
     }
 
@@ -68,6 +90,23 @@ namespace Posht.EditorTools.Art
     {
         void OnPreprocessTexture()
         {
+            if (assetPath == TexturedMaterials.FoliageTexture)
+            {
+                var fi = (TextureImporter)assetImporter;
+                fi.textureType = TextureImporterType.Default;
+                fi.sRGBTexture = true;
+                fi.alphaSource = TextureImporterAlphaSource.FromInput;
+                fi.alphaIsTransparency = false;      // цвет под прозрачным уже «лиственный»
+                fi.mipmapEnabled = true;
+                fi.mipMapsPreserveCoverage = true;   // вдали крона не редеет
+                fi.alphaTestReferenceValue = 0.42f;
+                fi.wrapMode = TextureWrapMode.Clamp;
+                fi.filterMode = FilterMode.Trilinear;
+                fi.anisoLevel = 4;
+                fi.maxTextureSize = 2048;
+                fi.textureCompression = TextureImporterCompression.CompressedHQ;
+                return;
+            }
             if (!assetPath.StartsWith(TexturedMaterials.TexRoot) || !assetPath.EndsWith(".png")) return;
             var ti = (TextureImporter)assetImporter;
             if (!PngSize(assetPath, out int w, out int h) || h <= 0) return;

@@ -144,6 +144,11 @@ namespace Posht.EditorTools.Generators
                 else if (n.StartsWith("SM_Cafe_Shashlik")) Put(t, new Vector3(-1.4f, 1.05f, 0.6f), AtmosEmitter.Kind.Smoke, 1.4f);
                 else if (n.StartsWith("SM_Cafe_Tandoor")) Put(t, new Vector3(-1.1f, 1.4f, -0.1f), AtmosEmitter.Kind.Tandoor, 0.5f);
                 else if (n.StartsWith("SM_Cafe_Chaikhana")) Put(t, new Vector3(0.6f, 1.1f, -1.2f), AtmosEmitter.Kind.Tea, 0.25f);
+                else if (n.StartsWith("SM_Hauz"))
+                {
+                    Put(t, new Vector3(0f, 0.7f, 0f), AtmosEmitter.Kind.Fountain, 0.06f);
+                    Put(t, new Vector3(0f, 0.4f, 0f), AtmosEmitter.Kind.Mist, 4f);
+                }
                 else if (n.StartsWith("SM_Fountain_Big"))
                 {
                     Put(t, new Vector3(0f, 1.5f, 0f), AtmosEmitter.Kind.Fountain, 0.06f);
@@ -338,6 +343,18 @@ namespace Posht.EditorTools.Generators
             }
             Set("Ground/Plaza_Dome", plaza, PavingTileM, 45f);
             Set("Ground/Ground_Asphalt", street, 6f, 60f);
+            foreach (Transform o in root.transform.Find("Street_Obstacles"))      // учебные бордюры — той же плиткой, что площадь
+                if (o.name.StartsWith("TutorialCurb") && o.TryGetComponent<MeshRenderer>(out var cr)) list.Add(cr);
+            // 22.12: вся земля — одним материалом по плану (мощёные аллеи, орнамент, газоны, солома в рядах)
+            var planMat = GroundPlanMat(macro);
+            foreach (var r in list) r.sharedMaterial = planMat;
+            foreach (Transform rows in root.transform)
+            {
+                if (!rows.name.StartsWith("Rows_")) continue;
+                foreach (Transform part in rows)
+                    if ((part.name == "Sidewalk" || part.name.StartsWith("Ramp_")) && part.TryGetComponent<MeshRenderer>(out var pr))
+                    { pr.sharedMaterial = planMat; list.Add(pr); n++; }
+            }
             atm.wetGround = list.ToArray();
             return n;
         }
@@ -500,7 +517,7 @@ namespace Posht.EditorTools.Generators
         static Color Paving(float u, float v)
         {
             var p = PaveCell(u, v);
-            ColorUtility.TryParseHtmlString("#B89878", out var baseC);
+            ColorUtility.TryParseHtmlString("#C4B8A4", out var baseC);
             var sand = new Color(0.56f, 0.47f, 0.37f);
             float grout = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((p.edge - 0.012f) / 0.03f));
             float grain = Fbm(u, v, 64, 2, 4);
@@ -513,7 +530,7 @@ namespace Posht.EditorTools.Generators
                 s = Color.Lerp(s, g, Mathf.Clamp01((Fbm(u, v, 24, 2, 93) - 0.55f) * 4f) * 0.8f); // трава в яме
                 s.a = 1; return s;
             }
-            var tint = Color.Lerp(new Color(0.9f, 0.86f, 0.82f), new Color(1.1f, 1.05f, 0.98f), p.id);
+            var tint = Color.Lerp(new Color(0.84f, 0.8f, 0.76f), new Color(1.08f, 1.05f, 1.0f), p.id);
             if (Hash(p.col, p.row, 2) > 0.86f) tint *= new Color(0.92f, 0.97f, 1.02f); // редкие серые плиты
             var c = baseC * tint * Mathf.Lerp(0.9f, 1.06f, grain);
             float pits = Mathf.Clamp01((Value(u, v, 256, 95) - 0.72f) * 8f) * Mathf.Clamp01((Fbm(u, v, 12, 2, 96) - 0.4f) * 4f);
@@ -576,7 +593,7 @@ namespace Posht.EditorTools.Generators
 
         static Color Earth(float u, float v)
         {
-            ColorUtility.TryParseHtmlString("#957A60", out var baseC);
+            ColorUtility.TryParseHtmlString("#A68F75", out var baseC);
             float n = Fbm(u, v, 8, 4, 51);
             float fine = Fbm(u, v, 64, 2, 81);
             float peb = Pebble(u, v, out float tone, out float rim);
@@ -625,6 +642,7 @@ namespace Posht.EditorTools.Generators
                 mr.shadowCastingMode = ShadowCastingMode.Off;
                 mr.receiveShadows = true;
             }
+            int hauz = -1;
             foreach (var t in root.GetComponentsInChildren<Transform>(true))
             {
                 if (!t.gameObject.activeInHierarchy) continue;
@@ -635,6 +653,7 @@ namespace Posht.EditorTools.Generators
                     Put(t, disc, new Vector3(0f, 0.42f, 0f), new Vector3(4.45f, 1f, 4.45f)); // бассейн (вписанный круг)
                     Put(t, disc, new Vector3(0f, 1.31f, 0f), new Vector3(1.86f, 1f, 1.86f)); // верхняя чаша
                 }
+                else if (t.name.StartsWith("SM_Hauz")) { Put(t, disc, new Vector3(0f, 0.3f, 0f), new Vector3(11.4f, 1f, 11.4f)); hauz = holder.childCount - 1; }
             }
             // 22.12: вода в чаше центральной колонны зала (чаша r 1.95, верх 0.95; зеркало чуть выше)
             Put(holder, disc, new Vector3(0f, 0.89f, 0f), new Vector3(1.76f, 1f, 1.76f));
@@ -646,6 +665,7 @@ namespace Posht.EditorTools.Generators
             basin.SetFloat("_DepthMeters", 0.7f);
             basin.SetFloat("_WaveHeight", 0.012f);
             holder.GetChild(holder.childCount - 1).GetComponent<MeshRenderer>().sharedMaterial = basin;
+            if (hauz >= 0) holder.GetChild(hauz).GetComponent<MeshRenderer>().sharedMaterial = basin;
             return n;
         }
 
@@ -701,8 +721,8 @@ namespace Posht.EditorTools.Generators
             }
             d.elements = new[]
             {
-                E(SRPLensFlareType.Circle, 0f, 6f, new Color(1f, 0.85f, 0.6f), 0.5f, 0.1f),     // мягкий ореол
-                E(SRPLensFlareType.Circle, 0f, 1.6f, new Color(1f, 0.95f, 0.85f), 0.8f, 0.6f),  // ядро
+                E(SRPLensFlareType.Circle, 0f, 5f, new Color(1f, 0.82f, 0.55f), 0.22f, 1f),      // мягкий ореол: спад до нуля, иначе у края виден диск
+                E(SRPLensFlareType.Circle, 0f, 1.6f, new Color(1f, 0.95f, 0.85f), 0.55f, 1f),   // ядро
                 E(SRPLensFlareType.Polygon, 0.45f, 0.5f, new Color(0.55f, 0.8f, 1f), 0.25f, 0.9f),
                 E(SRPLensFlareType.Polygon, 0.75f, 0.9f, new Color(1f, 0.7f, 0.45f), 0.15f, 0.9f),
                 E(SRPLensFlareType.Circle, 1.25f, 0.35f, new Color(0.7f, 1f, 0.7f), 0.2f, 0.8f),

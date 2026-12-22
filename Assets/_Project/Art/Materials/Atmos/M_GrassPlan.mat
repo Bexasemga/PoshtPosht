@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: M_GrassPlan
+  m_Shader: {fileID: 4800000, guid: 1f831ba3d8a254c74942ecc276bc4576, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _Plan:
+        m_Texture: {fileID: 2800000, guid: 85a974797233b46f1979a8165e102caf, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _PlanSize: 320
+    - _UsePlan: 1
+    - _Wind: 0.12
+    m_Colors:
+    - _Dry: {r: 0.65999997, g: 0.62, b: 0.29999998, a: 1}
+    - _Root: {r: 0.16999996, g: 0.26999995, b: 0.089999996, a: 1}
+    - _Tip: {r: 0.52, g: 0.65999997, b: 0.23999995, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

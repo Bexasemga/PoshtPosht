@@ -29,7 +29,7 @@ namespace Posht.EditorTools.Generators
             foreach (var b in Blocks)
             {
                 var wv = new List<Vector3>(); var wt = new List<int>();
-                var bv = new List<Vector3>(); var bt = new List<int>();
+                var bv = new List<Vector3>(); var bts = new[] { new List<int>(), new List<int>(), new List<int>() };   // три оттенка вперемешку
                 const float tableDepth = 1.1f, rowDepth = tableDepth * 2 + 0.3f, aisle = 4f, stall = 2.2f;
                 float segLen = stall * 6, curb = ChorsuGreyboxBuilder.CurbHeight, top = curb + 2.17f; // передний край навеса арт-прилавка (generate_stalls_v2: 2.2 м, FZ + 0.45)
                 var rows = new List<float>();
@@ -61,7 +61,7 @@ namespace Posht.EditorTools.Generators
                             {
                                 float t = i / (float)nb;
                                 var p = Vector3.Lerp(a, e, t) + Vector3.down * (0.22f * 4f * t * (1 - t) + 0.05f);
-                                Octa(bv, bt, p, 0.045f);
+                                Bulb(bv, bts[(bulbs * 7 + bulbs / 5) % 3], p, 0.045f);
                                 bulbs++;
                             }
                         }
@@ -70,10 +70,14 @@ namespace Posht.EditorTools.Generators
                 var mesh = new Mesh { name = $"Garlands_{b.name}", indexFormat = IndexFormat.UInt32 };
                 var all = new List<Vector3>(wv); all.AddRange(bv);
                 mesh.SetVertices(all);
-                mesh.subMeshCount = 2;
+                mesh.subMeshCount = 4;
                 mesh.SetTriangles(wt, 0);
-                var bt2 = new List<int>(bt.Count); foreach (var i in bt) bt2.Add(i + wv.Count);
-                mesh.SetTriangles(bt2, 1);
+                for (int h = 0; h < 3; h++)
+                {
+                    var bt2 = new List<int>(bts[h].Count);
+                    foreach (var i in bts[h]) bt2.Add(i + wv.Count);
+                    mesh.SetTriangles(bt2, 1 + h);
+                }
                 mesh.RecalculateNormals(); mesh.RecalculateBounds();
                 string path = $"Assets/_Project/Art/Generated/M_Garlands_{b.name}.asset";
                 var old = AssetDatabase.LoadAssetAtPath<Mesh>(path);
@@ -84,7 +88,7 @@ namespace Posht.EditorTools.Generators
                 go.layer = ProjectLayers.Environment;
                 go.GetComponent<MeshFilter>().sharedMesh = mesh;
                 var mr = go.GetComponent<MeshRenderer>();
-                mr.sharedMaterials = new[] { wireMat, bulbMat };
+                mr.sharedMaterials = new[] { wireMat, bulbMat, bulbMat, bulbMat };   // яркие варианты раздаёт ChorsuLampVariants
                 mr.shadowCastingMode = ShadowCastingMode.Off;
             }
             return $"гирлянды: {bulbs} лампочек";
@@ -103,15 +107,28 @@ namespace Posht.EditorTools.Generators
             }
         }
 
-        static void Octa(List<Vector3> v, List<int> t, Vector3 c, float r)
+        /// <summary>Лампочка-«груша»: 6 граней × 3 пояса, общая нормаль (гладкая).</summary>
+        static void Bulb(List<Vector3> v, List<int> t, Vector3 c, float r)
         {
-            int i = v.Count;
-            v.Add(c + Vector3.up * r * 1.3f); v.Add(c + Vector3.down * r * 1.3f);
-            v.Add(c + Vector3.right * r); v.Add(c + Vector3.forward * r); v.Add(c + Vector3.left * r); v.Add(c + Vector3.back * r);
-            for (int k = 0; k < 4; k++)
+            const int S = 6;
+            int i0 = v.Count;
+            v.Add(c + Vector3.down * r * 1.15f);
+            (float y, float k)[] rings = { (-0.6f, 0.75f), (0.1f, 1f), (0.95f, 0.42f) };
+            foreach (var (y, k) in rings)
+                for (int j = 0; j < S; j++)
+                {
+                    float a = j * Mathf.PI * 2f / S;
+                    v.Add(c + new Vector3(Mathf.Cos(a) * r * k, y * r, Mathf.Sin(a) * r * k));
+                }
+            int top = v.Count;
+            v.Add(c + Vector3.up * r * 1.3f);
+            for (int j = 0; j < S; j++)
             {
-                int a = 2 + k, b = 2 + (k + 1) % 4;
-                t.AddRange(new[] { i, i + b, i + a, i + 1, i + a, i + b });
+                int n = (j + 1) % S, r0 = i0 + 1, r1 = r0 + S, r2 = r1 + S;
+                t.AddRange(new[] { i0, r0 + j, r0 + n });
+                t.AddRange(new[] { r0 + j, r1 + j, r1 + n, r0 + j, r1 + n, r0 + n });
+                t.AddRange(new[] { r1 + j, r2 + j, r2 + n, r1 + j, r2 + n, r1 + n });
+                t.AddRange(new[] { r2 + j, top, r2 + n });
             }
         }
     }

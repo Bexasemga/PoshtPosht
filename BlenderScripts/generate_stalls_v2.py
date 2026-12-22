@@ -22,6 +22,7 @@ import generate_goods_v2 as G  # noqa: E402
 import generate_market as M  # noqa: E402
 import generate_products as P  # noqa: E402
 import posht_lib as L  # noqa: E402
+import posht_text as TX  # noqa: E402
 from generate_chorsu import UP  # noqa: E402
 from generate_goods_v2 import (FACE_FWD, I3, arc_pts, ball, bowl, chain, gem, jar, lathe, plane_ngon,  # noqa: E402
                                plane_poly, plane_ring, plane_slab, rod, rx, ry, rz, seg)
@@ -89,7 +90,10 @@ def sign(st, W, lod, key, y=2.98, z=BZ):
         return
     sw = min(W - 0.2, 1.6)
     st.obox((0, y, z), (sw, 0.34, 0.04), "Cream")
-    st.obox((0, y, z + 0.025), (sw - 0.12, 0.08, 0.01), key)
+    board = {"Honey": "WoodDark", "Copper": "WoodDark", "RishtanTurq": "TealDeep"}.get(key, key)
+    st.obox((0, y, z + 0.022), (sw - 0.06, 0.28, 0.01), board)
+    if lod == 0 and getattr(st, "label", None):
+        TX.put(st.m.face, st.label, (0, y, z + 0.031), 0.17, sw - 0.2, st.k("ClothWhite"))
     for x in (-0.5, 0.5):
         st.obox((x * sw, y - 0.12, z), (0.03, 0.2, 0.03), "WoodDark")
 
@@ -107,8 +111,7 @@ def price(st, x, y, z, lod):
         return
     st.obox((x, y + 0.15, z), (0.012, 0.3, 0.012), "WoodMid")
     st.obox((x, y + 0.32, z + 0.01), (0.16, 0.11, 0.012), "BoardDark")
-    for k in range(3):
-        st.obox((x - 0.045 + k * 0.035, y + 0.32, z + 0.018), (0.02, 0.05, 0.004), "ChalkYellow")
+    TX.put(st.m.face, TX.price_for(x, y, z), (x, y + 0.32, z + 0.019), 0.05, 0.145, st.k("ClothWhite"))
 
 
 def chalk_board(st, c, lod, strokes=4):
@@ -117,9 +120,8 @@ def chalk_board(st, c, lod, strokes=4):
     rod(st, c, c + UP * 0.75, 0.015, 4, "WoodMid")
     st.obox(c + UP * 0.75, (0.36, 0.26, 0.025), "BoardDark")
     if lod == 0:
-        for k in range(strokes):
-            st.obox(c + V(-0.12 + k * 0.08, 0.78, 0.014), (0.05, 0.08 if k % 2 else 0.05, 0.004), "ChalkYellow")
-        st.obox(c + V(0, 0.67, 0.014), (0.26, 0.015, 0.004), "ChalkYellow")
+        TX.put(st.m.face, TX.price_for(c.x, c.z, strokes), c + V(0, 0.79, 0.015), 0.08, 0.3, st.k("ClothWhite"))
+        TX.put(st.m.face, "SO'M", c + V(0, 0.68, 0.015), 0.045, 0.2, st.k("Honey"))
 
 
 def plate(st, c, r, key, segs, h=0.02):
@@ -1442,6 +1444,7 @@ SEEDS = {n: 40 + i for i, n in enumerate(TYPES_V2)}
 def build_stall_v2(col, tname, W=2.2, lod=0):
     rnd = random.Random(SEEDS[tname] * 100 + int(W * 10) + lod)
     st = M.Stall()
+    st.label = TX.STALLS[tname]
     objs = TYPES_V2[tname](st, col, W, lod, rnd) or []
     name = f"SM_Stall_{tname}_W{int(round(W * 10))}_LOD{lod}"
     body = st.finish_body(name, col, lod)

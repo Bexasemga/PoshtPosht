@@ -20,6 +20,7 @@ import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import posht_lib as L  # noqa: E402
+import posht_text as TX  # noqa: E402
 from mathutils import Vector  # noqa: E402
 from generate_props import D, tris, min_y, fresh_col, _sack, _crate, _pcrate  # noqa: E402
 
@@ -98,11 +99,19 @@ def _scale_table(d, c):
 
 
 def _sign_icon(d, c, w, h, bg, icon):
-    """Вывеска-пиктограмма без надписей: щит + простая фигура."""
+    """Вывеска: щит, золотая рамка, слева пиктограмма, справа надпись (узкие щиты — только пиктограмма)."""
     x, y, z = c
     d.bx((x, y, z), (w, h, 0.05), bg)
     if d.lod > 0:
         return
+    for s in (-1, 1):
+        d.bx((x, y + s * (h / 2 - 0.02), z + 0.028), (w, 0.025, 0.012), "Gold")
+        d.bx((x + s * (w / 2 - 0.02), y, z + 0.028), (0.025, h, 0.012), "Gold")
+    text = {"teapot": "CHOYXONA", "skewer": "KABOB", "samsa": "SOMSA", "cup": "SHARBAT"}[icon]
+    if w >= 0.75:
+        room = w - 0.62
+        TX.put(d.face, text, (x - w / 2 + 0.06 + room / 2, y, z + 0.03), min(0.2, h * 0.42), room, d.k("DoppiBlack" if bg in ("Orange", "Turquoise", "ClothOrange") else "ClothWhite"))
+        x += w / 2 - 0.32
     if icon == "teapot":
         d.sp((x, y - 0.03, z + 0.04), 0.13, "Porcelain", segs=8, rings=4, sc=(1.2, 0.9, 0.4))
         d.beam((x + 0.15, y, z + 0.05), (x + 0.27, y + 0.08, z + 0.05), 0.03, 0.03, "Porcelain")
@@ -539,7 +548,7 @@ def b_cafe_tandoor(d):
             for i in range(5):
                 a = i * 1.25
                 d.bx((math.cos(a) * 0.55, 0.6 + (i % 2) * 0.2, math.sin(a) * 0.55), (0.08, 0.06, 0.08), "ClayDark")
-            d.bl((0.1, 1.6, 0), 0.22, "Concrete", sub=0, jit=0.2)                 # жар
+            pass  # пар тандыра даёт AtmosEmitter, серый многогранник убран
     _table(d, 1.6, -0.6, top="Cream", h=0.85, dp=0.7)
     if lod < 2:
         for i in range(8 if lod == 0 else 2):                                   # заготовки самсы

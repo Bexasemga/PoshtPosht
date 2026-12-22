@@ -18,6 +18,7 @@ import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import posht_lib as L  # noqa: E402
+import posht_text as TX  # noqa: E402
 from generate_props import D, tris, min_y, fresh_col  # noqa: E402
 
 OUT_DIR = os.path.join(L.UNITY_MODELS, "Environment", "Wholesale")
@@ -63,6 +64,8 @@ def b_warehouse(d):
     d.bx((0, 7.15, hz + 0.08), (9.0, 0.9, 0.12), "ClothWhite")
     if lod < 2:
         d.bx((0, 7.15, hz + 0.05), (9.3, 1.1, 0.06), "Turquoise")
+    if lod == 0:
+        TX.put(d.face, "ULGURJI SAVDO", (0, 7.15, hz + 0.145), 0.6, 8.4, d.k("ClothBlue"))
     # вертикальные рёбра «профнастила» на фасаде и торцах
     if lod == 0:
         for i in range(-16, 17, 2):
@@ -262,7 +265,9 @@ def b_booth(d):
     d.bx((0, H - 0.05, 0), (S + 0.2, 0.1, S + 0.2), "ConcreteDark")       # крыша
     if lod < 2:
         d.obox((0, 1.95, S / 2 + 0.45), [(S / 2, 0, 0), (0, -0.12, 0.45), (0, 0.03, 0.0)], "ClothRed")  # козырёк
-        d.bx((0, 2.27, S / 2 + 0.02), (2.2, 0.35, 0.05), "ClothWhite")    # вывеска без текста
+        d.bx((0, 2.27, S / 2 + 0.02), (2.2, 0.35, 0.05), "ClothWhite")
+        if lod == 0:
+            TX.put(d.face, "OZIQ-OVQAT", (0, 2.27, S / 2 + 0.047), 0.2, 2.0, d.k("ClothRed"))
         d.bx((S / 2 + 0.01, 1.0, -0.4), (0.02, 1.95, 0.85), "WoodDark")   # дверь
     if lod == 0:
         d.bx((S / 2 + 0.03, 1.0, -0.1), (0.03, 0.05, 0.12), "Metal")

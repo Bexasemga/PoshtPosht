@@ -16,6 +16,7 @@ import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import posht_lib as L  # noqa: E402
+import posht_text as TX  # noqa: E402
 from generate_props import D, tris, min_y, fresh_col  # noqa: E402
 
 OUT_DIR = os.path.join(L.UNITY_MODELS, "Environment", "East")
@@ -321,6 +322,18 @@ def house(d, W, F, seed, style=0):
     # ставни на соседних окнах первого этажа и вывеска лавки у части домов
     if lod == 0 and look.random() < 0.3:
         d.bx((x0 + (core - 1) * bay, 0.5 + FH * 0.2 + FH * 0.62 + 0.4, hz + 0.3), (bay * 0.7, 0.08, 0.05), look.choice(("LedRose", "LedBlue", "BulbAmber", "LedGlow")))
+    # вывеска над первым этажом: у половины домов лавка (кроме аркады — там навес)
+    if lod == 0 and style != 1 and cols >= 5:
+        shop = random.Random(seed * 19 + 7)
+        for k in (core - 2, core + 2):
+            if not 0 <= k < cols or shop.random() < 0.35:
+                continue
+            bg, ink = shop.choice((("WoodDark", "Honey"), ("ClothGreen", "ClothWhite"), ("Bordo", "ClothWhite"), ("ClothBlue", "ClothWhite"), ("MilkWall", "DoppiBlack")))
+            sx, sy, sz = x0 + k * bay, 0.5 + FH - 0.28, hz + 0.2
+            d.bx((sx, sy, sz), (bay * 0.86, 0.5, 0.08), bg)
+            for s in (-1, 1):
+                d.bx((sx, sy + s * 0.24, sz + 0.045), (bay * 0.86, 0.03, 0.02), "Gold")
+            TX.put(d.face, shop.choice(TX.SHOPS), (sx, sy, sz + 0.046), 0.27, bay * 0.74, d.k(ink))
     # беседка на крыше: открытый павильон с тремя арками и деревянной кровлей (как верх башни на образце-павильоне)
     if belv:
         bw, bd, bh = min(W * 0.4, 7.0), DEPTH * 0.4, 3.4

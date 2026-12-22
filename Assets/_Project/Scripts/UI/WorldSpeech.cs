@@ -12,6 +12,7 @@ namespace Posht.UI
     {
         const int PoolSize = 5;
         const float MaxDistance = 28f;
+        const float MaxWidth = 560f;
 
         sealed class Bubble
         {
@@ -20,6 +21,8 @@ namespace Posht.UI
             public Text Uz, Ru;
             public Transform Who;
             public float Until, Height;
+            public bool Dirty;
+            public LayoutElement UzSize, RuSize;
         }
 
         readonly List<Bubble> _pool = new();
@@ -54,6 +57,10 @@ namespace Posht.UI
             b.Uz.text = uz;
             b.Ru.text = ru;
             b.Ru.gameObject.SetActive(!string.IsNullOrEmpty(ru));
+            // ширина строк — по самому длинному тексту, но не шире MaxWidth (дальше перенос): фон всегда больше текста
+            b.UzSize.preferredWidth = Mathf.Min(MaxWidth, b.Uz.preferredWidth + 6f);
+            b.RuSize.preferredWidth = Mathf.Min(MaxWidth, b.Ru.preferredWidth + 6f);
+            b.Dirty = true;
         }
 
         public bool IsSaying(Transform who)
@@ -77,6 +84,7 @@ namespace Posht.UI
                 }
                 b.Root.gameObject.SetActive(show);
                 if (!show) continue;
+                if (b.Dirty) { b.Dirty = false; LayoutRebuilder.ForceRebuildLayoutImmediate(b.Root); }
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(_canvas, sp, null, out var local);
                 b.Root.anchoredPosition = local;
                 float left = b.Until - Time.time;
@@ -111,6 +119,8 @@ namespace Posht.UI
                 Uz = Line(go.transform, 36, FontStyle.Bold, new Color(0.22f, 0.12f, 0.05f)),
                 Ru = Line(go.transform, 27, FontStyle.Italic, new Color(0.35f, 0.3f, 0.25f)),
             };
+            b.UzSize = b.Uz.gameObject.AddComponent<LayoutElement>();
+            b.RuSize = b.Ru.gameObject.AddComponent<LayoutElement>();
             go.SetActive(false);
             return b;
         }
@@ -122,7 +132,8 @@ namespace Posht.UI
             var t = go.AddComponent<Text>();
             t.font = _font; t.fontSize = size; t.fontStyle = style; t.color = color;
             t.alignment = TextAnchor.MiddleCenter;
-            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            t.horizontalOverflow = HorizontalWrapMode.Wrap;
+            t.verticalOverflow = VerticalWrapMode.Overflow;
             t.raycastTarget = false;
             return t;
         }

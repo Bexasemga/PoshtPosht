@@ -296,24 +296,42 @@ namespace Posht.EditorTools.Generators
             return spawn.transform;
         }
 
+        /// <summary>Медресе (22.12): кольцо крыльев вокруг двора 48×20 м, проход 3.8 м через портал. Размеры — generate_landmarks.py (K_*).</summary>
         void BuildKukeldash(Transform g)
         {
             var c = KukeldashCenter;
-            Box(g, "Madrasa_Body", c + new Vector3(0, 6, 0), new Vector3(60, 12, 32), _p.Landmark);
-            Box(g, "Madrasa_Pishtaq", c + new Vector3(0, 11, 17), new Vector3(18, 22, 4), _p.Landmark);
-            foreach (var (x, z) in new[] { (-30f, -16f), (30f, -16f), (-30f, 16f), (30f, 16f) })
-                Cylinder(g, "Madrasa_Tower", c + new Vector3(x, 0, z), 2.5f, 15f, _p.Landmark);
-            SmallDome(g, "Madrasa_Dome_L", c + new Vector3(-16, 12, 0), 5f, 5f);
-            SmallDome(g, "Madrasa_Dome_R", c + new Vector3(16, 12, 0), 5f, 5f);
+            void Wall(string n, float x0, float x1, float z0, float z1, float h) =>
+                Box(g, n, c + new Vector3((x0 + x1) / 2, h / 2, (z0 + z1) / 2), new Vector3(x1 - x0, h, z1 - z0), _p.Landmark);
+            foreach (float s in new[] { -1f, 1f })
+            {
+                void Side(string n, float a, float b, float z0, float z1, float h) => Wall(n, s > 0 ? a : -b, s > 0 ? b : -a, z0, z1, h);
+                Side("Madrasa_Front", 5.6f, 30f, 10f, 16f, 12f);
+                Side("Madrasa_Front_In", 1.9f, 5.6f, 10f, 15.4f, 12f);
+                Side("Madrasa_Pishtaq", 5.6f, 9f, 15f, 19f, 22f);
+                Side("Madrasa_Side_N", 24f, 30f, 2.4f, 10f, 6f);
+                Side("Madrasa_Side_S", 24f, 30f, -10f, -2.4f, 6f);
+                Side("Madrasa_Side_Mid", 27f, 30f, -2.4f, 2.4f, 6f);
+                Side("Madrasa_Back", 2.4f, 30f, -16f, -10f, 6f);
+                Cylinder(g, "Madrasa_Tower", c + new Vector3(s * 30f, 0, 16f), 2.6f, 15f, _p.Landmark);
+                Cylinder(g, "Madrasa_Tower", c + new Vector3(s * 30f, 0, -16f), 2.2f, 9f, _p.Landmark);
+            }
+            Wall("Madrasa_Back_Mid", -2.4f, 2.4f, -16f, -13f, 6f);
             RespectZoneBox(g, "RespectZone_Kukeldash", c, new Vector3(60 + 24, 30, 32 + 24));
         }
 
+        /// <summary>Мечеть (22.12): зал закрыт, айван с колоннами по бокам портала открыт. Размеры — generate_landmarks.py (M_*).</summary>
         void BuildMosque(Transform g)
         {
             var c = MosqueCenter;
-            Box(g, "Mosque_Body", c + new Vector3(0, 5, 0), new Vector3(36, 10, 26), _p.Landmark);
-            Box(g, "Mosque_Portal", c + new Vector3(0, 8, 14), new Vector3(12, 16, 3), _p.Landmark);
-            SmallDome(g, "Mosque_Dome", c + new Vector3(0, 10, 0), 8f, 8f);
+            Box(g, "Mosque_Body", c + new Vector3(0, 5, -1.8f), new Vector3(36, 10, 22.4f), _p.Landmark);
+            Box(g, "Mosque_Portal_In", c + new Vector3(0, 8, 10.9f), new Vector3(6.7f, 16, 3f), _p.Landmark);
+            foreach (float s in new[] { -1f, 1f })
+            {
+                Box(g, "Mosque_Portal", c + new Vector3(s * 4.68f, 8, 12.45f), new Vector3(2.65f, 16, 6.1f), _p.Landmark);
+                Box(g, "Mosque_Aivan_Floor", c + new Vector3(s * 12f, 0.15f, 11.3f), new Vector3(12f, 0.3f, 3.8f), _p.Landmark);
+                foreach (float x in new[] { 8.2f, 11.4f, 14.6f, 17.6f })
+                    Cylinder(g, "Mosque_Column", c + new Vector3(s * x, 0, 12.65f), 0.32f, 8f, _p.Landmark);
+            }
             RespectZoneBox(g, "RespectZone_KhojaAhrorVali", c, new Vector3(36 + 24, 30, 26 + 24));
         }
 

@@ -9,6 +9,9 @@ Shader "Posht/Grass"
         _Tip ("Кончик", Color) = (0.52, 0.66, 0.24, 1)
         _Dry ("Посуше", Color) = (0.66, 0.62, 0.3, 1)
         _Wind ("Ветер", Float) = 0.12
+        [NoScaleOffset] _Plan ("План земли (B — газон)", 2D) = "white" {}
+        _UsePlan ("Резать по плану", Float) = 0
+        _PlanSize ("Размер плана, м", Float) = 320
     }
     SubShader
     {
@@ -27,9 +30,10 @@ Shader "Posht/Grass"
             #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
-            CBUFFER_START(UnityPerMaterial) half4 _Root, _Tip, _Dry; float _Wind; CBUFFER_END
+            CBUFFER_START(UnityPerMaterial) half4 _Root, _Tip, _Dry; float _Wind, _UsePlan, _PlanSize; CBUFFER_END
+            TEXTURE2D(_Plan); SAMPLER(sampler_Plan);
             struct A { float4 pos : POSITION; half4 col : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct V { float4 pos : SV_POSITION; float3 w : TEXCOORD0; half2 hr : TEXCOORD1; float fog : TEXCOORD2; };
+            struct V { float4 pos : SV_POSITION; float3 w : TEXCOORD0; half3 hr : TEXCOORD1; float fog : TEXCOORD2; };
 
             V vert(A i)
             {
@@ -37,6 +41,14 @@ Shader "Posht/Grass"
                 V o;
                 float3 w = TransformObjectToWorld(i.pos.xyz);
                 float h = i.col.r;
+                if (_UsePlan > 0.5)
+                {
+                    // газон кончается там же, где на земле: травинки у края ниже, за краем — под землёй
+                    float lawn = SAMPLE_TEXTURE2D_LOD(_Plan, sampler_Plan, w.xz / _PlanSize + 0.5, 0).b;
+                    float grow = smoothstep(0.42, 0.85, lawn);
+                    float path = frac(sin(dot(floor(w.xz * 0.5), float2(127.1, 311.7))) * 43758.5);
+                    w.y = lerp(-0.12, w.y * lerp(0.7, 1.15, path), grow);
+                }
                 float ph = dot(w.xz, float2(0.35, 0.27)) + i.col.g * 6.2832;
                 float gust = sin(_Time.y * 1.7 + ph) * 0.55 + sin(_Time.y * 0.6 + w.x * 0.06 + w.z * 0.04) * 0.45;
                 float bend = _Wind * h * h;
@@ -44,7 +56,7 @@ Shader "Posht/Grass"
                 w.y -= abs(gust) * bend * 0.3;
                 o.w = w;
                 o.pos = TransformWorldToHClip(w);
-                o.hr = half2(h, i.col.g);
+                o.hr = half3(h, i.col.g, i.col.b);
                 o.fog = ComputeFogFactor(o.pos.z);
                 return o;
             }
@@ -57,6 +69,11 @@ Shader "Posht/Grass"
                 half3 tip = lerp(_Tip.rgb, _Dry.rgb, saturate((n2 - 0.62) * 2.5) * 0.7);
                 tip *= lerp(0.88, 1.08, i.hr.y);
                 half3 col = lerp(_Root.rgb, tip, i.hr.x) * lerp(0.92, 1.05, n);
+                if (i.hr.z > 0.05)      // полевые цветы: b вершины — вид
+                {
+                    tip = i.hr.z < 0.3 ? half3(0.95, 0.94, 0.88) : i.hr.z < 0.55 ? half3(0.95, 0.76, 0.12) : i.hr.z < 0.8 ? half3(0.86, 0.14, 0.09) : half3(0.5, 0.36, 0.78);
+                    col = tip * lerp(0.8, 1.0, n);
+                }
                 half3 N = half3(0, 1, 0);
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.w));
                 half sh = sun.shadowAttenuation;

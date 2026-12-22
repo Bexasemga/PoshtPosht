@@ -99,8 +99,8 @@ namespace Posht.App
         void BuildOffer()
         {
             var rt = Box(_root, "OrderOffer", Panel);
-            // левее центра: справа от карточки — кнопка крика (ПОШТ!/ИА!/БИБИ)
-            Place(rt, new Vector2(0.5f, 0f), new Vector2(-90, 300), new Vector2(860, 330), new Vector2(0.5f, 0f));
+            // справа под «ТРАНСПОРТ», над кнопками действий: герой и дорога впереди открыты. Высота — по тексту (LayoutOffer)
+            Place(rt, new Vector2(1f, 1f), new Vector2(-40, -240), new Vector2(OfferWidth, 330), new Vector2(1f, 1f));
             _offer = rt.gameObject;
 
             // крестик — свернуть карточку (заказ не пропадает)
@@ -113,7 +113,7 @@ namespace Posht.App
 
             // свёрнутая карточка — кнопка «ЗАКАЗ» над панелью предметов, по нажатию раскрывается
             var pill = Box(_root, "OrderOfferPill", Panel);
-            Place(pill, new Vector2(0.5f, 0f), new Vector2(0, 150), new Vector2(300, 70), new Vector2(0.5f, 0f));
+            Place(pill, new Vector2(1f, 1f), new Vector2(-40, -240), new Vector2(250, 64), new Vector2(1f, 1f));
             pill.GetComponent<Image>().raycastTarget = true;
             pill.gameObject.AddComponent<Button>().onClick.AddListener(ExpandOffer);
             var pillAccent = Box(pill, "Accent", Gold);
@@ -153,8 +153,41 @@ namespace Posht.App
             _offerDetails.text = details;
             for (int i = _offerButtons.childCount - 1; i >= 0; i--) Destroy(_offerButtons.GetChild(i).gameObject);
             foreach (var (label, color, onClick) in buttons) MakeButton(_offerButtons, label, color, onClick, 30);
-            _offer.SetActive(true);
-            _offerPill.SetActive(false);
+            LayoutOffer();
+            _offer.SetActive(!_compact);
+            _offerPill.SetActive(_compact);
+        }
+
+        const float OfferWidth = 660f;
+        bool _compact;
+
+        /// <summary>Высота карточки по тексту: реплика, условия и кнопки друг на друга не наезжают.</summary>
+        void LayoutOffer()
+        {
+            float w = OfferWidth - 56f;
+            float H(Text t) => t.cachedTextGeneratorForLayout.GetPreferredHeight(t.text, t.GetGenerationSettings(new Vector2(w, 0f))) / t.pixelsPerUnit;
+            float y = 18f;
+            void Put(Text t, float left, float right, float h)
+            {
+                Stretch(t.rectTransform, new Vector2(left, 0), new Vector2(-right, -y), top: h);
+                y += h;
+            }
+            Put(_offerTitle, 28, 90, 40f); y += 12f;
+            Put(_offerBody, 28, 28, H(_offerBody)); y += 16f;
+            Put(_offerDetails, 28, 28, H(_offerDetails)); y += 20f;
+            var rt = (RectTransform)_offer.transform;
+            rt.sizeDelta = new Vector2(OfferWidth, y + 76f + 20f);
+        }
+
+        bool _autoCollapsed;
+
+        /// <summary>За рулём и верхом карточка не раскрыта: только кнопка «ЗАКАЗ», чтобы не закрывать дорогу.</summary>
+        public void SetCompact(bool on)
+        {
+            if (_compact == on) return;
+            _compact = on;
+            if (on && _offer.activeSelf) { CollapseOffer(); _autoCollapsed = true; }
+            else if (!on && _autoCollapsed) { _autoCollapsed = false; ExpandOffer(); }   // слез — карточка снова открыта; закрытую крестиком не трогаем
         }
 
         public void HideOffer() { _offer.SetActive(false); _offerPill.SetActive(false); }
