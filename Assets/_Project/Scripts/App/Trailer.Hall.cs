@@ -1,10 +1,7 @@
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using Posht.Gameplay.NPC;
 using UnityEngine;
-using UnityEngine.AI;
-using UnityEngine.UI;
 
 namespace Posht.App
 {
@@ -26,20 +23,15 @@ namespace Posht.App
         StallSeller[] _sellersAll = System.Array.Empty<StallSeller>();
         readonly List<GameObject> _hallSellers = new();       // продавцы зала и галереи (Seller_Hall_*, Seller_Gal_*)
 
-        static string HallKind(string name)
-        {
-            int a = name.IndexOf("Counter_");
-            if (a < 0) return "";
-            a += 8;
-            int b = name.IndexOf('_', a);
-            return b > a ? name.Substring(a, b - a) : name.Substring(a);
-        }
+        static string HallKind(string name) => HallDressing.Kind(name);
 
-        static StallSeller NearSeller(IEnumerable<StallSeller> all, Vector3 p, float r) =>
-            all.Where(s => s && (s.transform.position - p).sqrMagnitude < r * r).OrderBy(s => (s.transform.position - p).sqrMagnitude).FirstOrDefault();
+        static StallSeller NearSeller(IEnumerable<StallSeller> all, Vector3 p, float r) => HallDressing.NearSeller(all, p, r);
 
         void PrepareHall()
         {
+            // игровые ценники, дым и толпу зала убираем: для съёмки ставим свои — гуще и по планам
+            var game = FindAnyObjectByType<HallDressing>();
+            if (game) game.Remove();
             // люди зала — группы AmbientLife: дальше 60 м от камеры они выключены (а камера сейчас у входа) — включаем зал
             // и расширяем радиус, чтобы из любой точки зала были видны все; ищем с выключенными
             _ambient = FindAnyObjectByType<AmbientLife>();
@@ -86,149 +78,18 @@ namespace Posht.App
             _log.AppendLine($"мёд: вместо {old.name} ({old.position.x:0.0}, {old.position.z:0.0})");
         }
 
-        // ------------------------------------------------------------------ ценники
-        static readonly Dictionary<string, (int price, string unit)> Prices = new()
-        {
-            ["Meat"] = (98000, "so'm/kg"), ["Butcher"] = (92000, "so'm/kg"), ["Sausage"] = (75000, "so'm/kg"), ["Poultry"] = (42000, "so'm/kg"),
-            ["Fish"] = (68000, "so'm/kg"), ["MilkFridge"] = (14000, "so'm/l"), ["DairyChest"] = (22000, "so'm/kg"), ["Cheese"] = (86000, "so'm/kg"),
-            ["Churns"] = (12000, "so'm/l"), ["Eggs"] = (1700, "so'm/dona"), ["Honey"] = (120000, "so'm/kg"), ["NonRack"] = (6000, "so'm"),
-            ["Freezer"] = (39000, "so'm/kg"), ["Island"] = (28000, "so'm/kg"), ["Kebab"] = (18000, "so'm"), ["Tubs"] = (24000, "so'm/kg"),
-        };
-        static readonly NumberFormatInfo Groups = new() { NumberGroupSeparator = " " };
+        // ------------------------------------------------------------------ ценники и мангалы
+        /// <summary>Цены на ценниках (HallDressing.WriteTags); холсты «TrailerTags» HideUi не гасит.</summary>
+        void PriceTags() => _log.AppendLine($"ценники: {_hallCounters.Count(c => HallDressing.WriteTags(c, "TrailerTags"))} прилавков × 3");
 
-        /// <summary>
-        /// Цены на ценниках: в модели (clutter()) у кромки три тёмные дощечки с пустой жёлтой табличкой 0.2 × 0.09 м —
-        /// x = −0.96 / 0 / +0.96, центр y 0.99, лицо таблички z 0.0975. Пишем цену тёмным «маркером»: холст uGUI в мире
-        /// (проверяет глубину, поэтому из-за прилавков не просвечивает). HideUi такие холсты («TrailerTags») не гасит.
-        /// </summary>
-        void PriceTags()
-        {
-            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            var rng = new System.Random(5);
-            const float S = 0.0005f;   // единица холста — 0.5 мм
-            var ink = new Color(0.11f, 0.09f, 0.08f, 0.95f);
-            int n = 0;
-            foreach (var c in _hallCounters)
-            {
-                if (!Prices.TryGetValue(HallKind(c.name), out var pr)) continue;
-                var cv = new GameObject("TrailerTags", typeof(RectTransform), typeof(Canvas));
-                cv.layer = c.gameObject.layer;
-                cv.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
-                var rt = (RectTransform)cv.transform;
-                rt.SetParent(c, false);
-                rt.localPosition = new Vector3(0f, 0.99f, 0.1005f);
-                rt.localRotation = Quaternion.Euler(0f, 180f, 0f);   // лицом к покупателю (+Z прилавка)
-                rt.localScale = Vector3.one * S;
-                rt.sizeDelta = new Vector2(2.4f / S, 0.1f / S);
-                for (int k = 0; k < 3; k++)
-                {
-                    float x = (k - 1) * 0.96f;
-                    float mul = k == 1 ? 1f : 0.8f + (float)rng.NextDouble() * 0.45f;
-                    float v = pr.price * mul;
-                    float step = v >= 10000f ? 1000f : v >= 1000f ? 100f : 10f;
-                    int price = Mathf.Max(1, Mathf.RoundToInt(v / step)) * (int)step;
-                    Label(rt, new Vector2(-x / S, 0.018f / S), price.ToString("#,0", Groups), 76, FontStyle.Bold);
-                    Label(rt, new Vector2(-x / S, -0.028f / S), pr.unit, 34, FontStyle.Normal);
-                }
-                n++;
-            }
-            _log.AppendLine($"ценники: {n} прилавков × 3");
-
-            void Label(RectTransform parent, Vector2 at, string text, int size, FontStyle style)
-            {
-                var go = new GameObject("Tag", typeof(RectTransform), typeof(Text));
-                go.layer = parent.gameObject.layer;
-                var t = (RectTransform)go.transform;
-                t.SetParent(parent, false);
-                t.anchoredPosition = at;
-                t.sizeDelta = new Vector2(0.2f / S, size * 1.3f);
-                var tx = go.GetComponent<Text>();
-                tx.font = font;
-                tx.fontSize = size;
-                tx.fontStyle = style;
-                tx.alignment = TextAnchor.MiddleCenter;
-                tx.color = ink;
-                tx.horizontalOverflow = HorizontalWrapMode.Overflow;
-                tx.verticalOverflow = VerticalWrapMode.Overflow;
-                tx.raycastTarget = false;
-                tx.text = text;
-            }
-        }
-
-        // ------------------------------------------------------------------ мангалы
-        /// <summary>
-        /// Дым и жар мангалов зала (generate_hall_variants.kebab: угли y 1.04, шампуры y 1.1–1.12 в полосе z −0.7…−0.2,
-        /// вытяжка — наклонный лист от (z −1.15, y 1.9) до (z −0.15, y 1.65)). Дым поднимается и уходит под край вытяжки к покупателю.
-        /// Штатный дым атмосферы в зале не стоит, а его частицы бледные для кадра — свои, гуще.
-        /// </summary>
+        /// <summary>Дым и жар мангалов зала (HallDressing.Grill), гуще игровых.</summary>
         void HallGrills()
         {
             var mat = _atm ? _atm.smokeMat : null;
             foreach (var c in _hallCounters.Where(t => HallKind(t.name) == "Kebab"))
             {
-                var glow = new GameObject("TrailerGrillGlow").AddComponent<Light>();
-                glow.transform.SetParent(c, false);
-                glow.transform.localPosition = new Vector3(0f, 1.22f, -0.3f);
-                glow.type = LightType.Point;
-                glow.color = new Color(1f, 0.47f, 0.17f);
-                glow.intensity = 1.8f;
-                glow.range = 1.9f;
-                glow.shadows = LightShadows.None;
-                if (!mat) continue;
-
-                var go = new GameObject("TrailerGrillSmoke");
-                go.transform.SetParent(c, false);
-                go.transform.localPosition = new Vector3(0f, 1.14f, -0.45f);
-                var ps = go.AddComponent<ParticleSystem>();
-                ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-                var main = ps.main;
-                main.playOnAwake = false;
-                main.simulationSpace = ParticleSystemSimulationSpace.World;
-                main.maxParticles = 260;
-                main.prewarm = true;
-                main.startLifetime = new ParticleSystem.MinMaxCurve(2.6f, 4.2f);
-                main.startSpeed = new ParticleSystem.MinMaxCurve(0.04f, 0.12f);
-                main.startSize = new ParticleSystem.MinMaxCurve(0.24f, 0.46f);
-                main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
-                main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.8f, 0.77f, 0.73f, 0.32f), new Color(0.93f, 0.9f, 0.86f, 0.44f));
-                var shape = ps.shape;
-                shape.shapeType = ParticleSystemShapeType.Box;
-                shape.scale = new Vector3(2.2f, 0.02f, 0.42f);
-                var em = ps.emission;
-                em.rateOverTime = 40f;
-                var vel = ps.velocityOverLifetime;
-                vel.enabled = true;
-                vel.space = ParticleSystemSimulationSpace.Local;
-                vel.x = new ParticleSystem.MinMaxCurve(-0.06f, 0.06f);
-                vel.y = new ParticleSystem.MinMaxCurve(0.3f, 0.5f);
-                vel.z = new ParticleSystem.MinMaxCurve(0.2f, 0.36f);   // под край вытяжки — к покупателю
-                var noise = ps.noise;
-                noise.enabled = true;
-                noise.strength = 0.22f;
-                noise.frequency = 0.55f;
-                noise.scrollSpeed = 0.35f;
-                noise.octaveCount = 2;
-                var size = ps.sizeOverLifetime;
-                size.enabled = true;
-                size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.45f, 1f, 3.2f));
-                var rot = ps.rotationOverLifetime;
-                rot.enabled = true;
-                rot.z = new ParticleSystem.MinMaxCurve(-0.6f, 0.6f);
-                var col = ps.colorOverLifetime;
-                col.enabled = true;
-                var grad = new Gradient();
-                grad.SetKeys(
-                    new[] { new GradientColorKey(new Color(1f, 0.9f, 0.8f), 0f), new GradientColorKey(Color.white, 0.4f), new GradientColorKey(new Color(0.86f, 0.86f, 0.9f), 1f) },
-                    new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.12f), new GradientAlphaKey(0.55f, 0.55f), new GradientAlphaKey(0f, 1f) });
-                col.color = grad;
-                var r = go.GetComponent<ParticleSystemRenderer>();
-                r.sharedMaterial = mat;
-                r.renderMode = ParticleSystemRenderMode.Billboard;
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                r.receiveShadows = false;
-                r.sortMode = ParticleSystemSortMode.OldestInFront;
-                ps.Play();
-                _grills.Add(c);
+                HallDressing.Grill(c, mat, 1f, "TrailerGrill");
+                if (mat) _grills.Add(c);
             }
             if (!mat) _log.AppendLine("мангалы: нет материала дыма (Atmosphere.smokeMat)");
             // первым снимаем мангал, у которого стоит продавец (за дымом — в размытии)
@@ -341,55 +202,9 @@ namespace Posht.App
         void HallCrowd()
         {
             if (!_nd) return;
-            var sellers = _sellersAll;
-            var bargain = _bargains.Select(b => b.transform.position).ToList();
-            bool Busy(Vector3 p) => bargain.Any(b => (b - p).sqrMagnitude < 1.2f * 1.2f);
-            var root = new GameObject("TrailerHallPoints").transform;
-            var pois = new List<Transform>();
-            var poiSellers = new List<StallSeller>();
-            var walk = new List<Transform>();
-
-            Transform Point(Vector3 p, Vector3 face, float tolerance)
-            {
-                if (!NavMesh.SamplePosition(p, out var hit, 0.6f, NavMesh.AllAreas) || Mathf.Abs(hit.position.y - p.y) > tolerance) return null;
-                var t = new GameObject("P").transform;
-                t.SetParent(root, false);
-                t.SetPositionAndRotation(hit.position, Quaternion.LookRotation(face.sqrMagnitude > 1e-4f ? face : Vector3.forward));
-                return t;
-            }
-            void Poi(Vector3 p, Vector3 face, StallSeller s)
-            {
-                var t = Point(p, face, 0.5f);
-                if (!t) return;
-                pois.Add(t);
-                poiSellers.Add(s);
-            }
-
-            foreach (var c in _hallCounters)
-            {
-                if (c == _portrait) continue;
-                var back = c.TransformPoint(0f, 0f, -1.55f);
-                if (Busy(back)) continue;
-                var s = NearSeller(sellers, back, 0.9f);
-                Poi(c.TransformPoint(-0.75f, 0f, 0.8f), -c.forward, s);
-                Poi(c.TransformPoint(0.7f, 0f, 0.85f), -c.forward, s);
-            }
-            foreach (var c in _galleryCounters)
-            {
-                var sp = c.TransformPoint(0.6f, 0f, 0.55f);
-                if (Busy(sp)) continue;
-                Poi(c.TransformPoint(-0.35f, 0f, 1.3f), -c.forward, NearSeller(sellers, sp, 0.9f));
-            }
-            // прогулка: середины кольцевых проходов зала (r 8–13.5, 15.1–20.9, 22.6–28.5) и галерея (y 4.5, r 31.4–35.4)
-            foreach (var (r, y, n) in new[] { (10.8f, 0f, 24), (18f, 0f, 28), (25.5f, 0f, 32), (33.2f, 4.5f, 20) })
-                for (int k = 0; k < n; k++)
-                {
-                    float a = (k + 0.5f * (n % 2)) * Mathf.PI * 2f / n;
-                    var t = Point(new Vector3(Mathf.Sin(a) * r, y, Mathf.Cos(a) * r), Vector3.forward, 0.6f);
-                    if (t) walk.Add(t);
-                }
-            _nd.Rebind(pois.ToArray(), poiSellers.ToArray(), walk.ToArray());
-            _log.AppendLine($"толпа зала: точек у прилавков {pois.Count} (с продавцом {poiSellers.Count(s => s)}), прогулка {walk.Count}");
+            HallDressing.CrowdPoints(null, _hallCounters, _galleryCounters, _portrait, out var pois, out var sellers, out var walk);
+            _nd.Rebind(pois.ToArray(), sellers.ToArray(), walk.ToArray());
+            _log.AppendLine($"толпа зала: точек у прилавков {pois.Count} (с продавцом {sellers.Count(s => s)}), прогулка {walk.Count}");
         }
 
         /// <summary>Продавцы и сценки торга зала: на рассвете их нет, ряды под брезентом.</summary>

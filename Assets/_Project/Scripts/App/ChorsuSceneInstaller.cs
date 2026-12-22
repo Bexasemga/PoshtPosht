@@ -148,6 +148,7 @@ namespace Posht.App
             if (Orders) Haggle = OrderHaggle.Install(Orders);
             FirstMinuteTutorial.Install(events, hud, playerMotor.transform, Orders);
             Life = BazaarLife.Install(events, hud, mainCamera, npcDirector, playerMotor.transform, cartController, Orders);
+            HallDressing.Install(mainCamera, playerMotor.transform, npcDirector, atmosphere ? atmosphere.smokeMat : null);
             LodFadeFix.Apply();
             HallLife.Install(events, hud, mainCamera, playerMotor.transform);
             Crowd = CrowdLines.Install(events, hud);

@@ -13,18 +13,24 @@ namespace Posht.Graphics
         public float sunDay = 500f;
         public Light[] lamps;
         public float lampDay = 30f, lampNight = 70f;
+        /// <summary>Рассеянный свет неба из фонаря: холоднее солнца и ламп.</summary>
+        static readonly Color SkyTint = new(0.84f, 0.92f, 1f);
+
+        /// <summary>Множитель прожектора (HallLighting: днём — вполсилы, чтобы солнечный диск был виден, в ливень — ещё темнее).</summary>
+        public float Dim { get; set; } = 1f;
 
         static readonly int NightId = Shader.PropertyToID("_PoshtNight");
-        float _last = -1f;
+        float _last = -1f, _lastDim = -1f;
 
         void Update()
         {
             float night = Mathf.Clamp01(Shader.GetGlobalFloat(NightId));
-            if (Mathf.Abs(night - _last) < 0.01f) return;
-            _last = night;
+            if (Mathf.Abs(night - _last) < 0.01f && Mathf.Abs(Dim - _lastDim) < 0.005f) return;
+            _last = night; _lastDim = Dim;
             if (sun)
             {
-                sun.intensity = sunDay * (1f - night);
+                sun.color = SkyTint;
+                sun.intensity = sunDay * Dim * (1f - night);
                 sun.enabled = night < 0.98f;
             }
             if (lamps == null) return;
