@@ -376,8 +376,7 @@ namespace Posht.EditorTools.UI
             cam.farClipPlane = 400f;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = Hex(0xC9AE82);
-            int uiLayer = LayerMask.NameToLayer("UI"), playerLayer = LayerMask.NameToLayer("Player");
-            cam.cullingMask = ~((uiLayer >= 0 ? 1 << uiLayer : 0) | (playerLayer >= 0 ? 1 << playerLayer : 0));
+            cam.cullingMask = ~LayerMask.GetMask("UI", "Player", "NPC", "Cart", "Cargo");   // только то, что стоит на месте
             bool fog = RenderSettings.fog;
             RenderSettings.fog = false;
             try

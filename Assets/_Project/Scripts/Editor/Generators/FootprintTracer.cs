@@ -10,11 +10,12 @@ namespace Posht.EditorTools.Generators
     /// на столбах, зонт или ворота давали чёрный прямоугольник во всю свою площадь.
     /// Сетка в осях предмета, в клетке — самая низкая поверхность над землёй. Касание (до 0.3 м) и всё, что окружено
     /// стенками, — полная тень; нависание слабеет к 1.4 м; навес выше тени не даёт. Занятые клетки режутся на
-    /// прямоугольники: сплошная тумба — один, беседка — по одному на столб.
+    /// прямоугольники: сплошная тумба — один, беседка — по одному на столб. Плоское полотно (ковёр, подстилка) следа не
+    /// оставляет — только то, что на нём стоит.
     /// </summary>
     public sealed class FootprintTracer
     {
-        const float Touch = 0.3f, Reach = 1.4f;
+        const float Touch = 0.3f, Reach = 1.4f, Sheet = 0.05f;
 
         public struct Part { public Vector2 Center, Half; public float Weight; }
 
@@ -55,7 +56,7 @@ namespace Posht.EditorTools.Generators
             _nx = Mathf.Clamp(Mathf.CeilToInt(size.x / cell), 1, 200); _nz = Mathf.Clamp(Mathf.CeilToInt(size.z / cell), 1, 200);
             _min = new Vector2(lo.x, lo.z); _cell = new Vector2(size.x / _nx, size.z / _nz);
 
-            var low = new float[_nx * _nz];
+            float[] low = new float[_nx * _nz], top = new float[_nx * _nz];
             System.Array.Fill(low, 1e9f);
             for (int s = 0; s < md.subMeshCount; s++)
             {
@@ -63,12 +64,12 @@ namespace Posht.EditorTools.Generators
                 if (sub.topology != MeshTopology.Triangles || sub.indexCount == 0) continue;
                 var idx = new NativeArray<int>(sub.indexCount, Allocator.Temp);
                 md.GetIndices(idx, s);
-                for (int i = 0; i + 2 < idx.Length; i += 3) Splat(low, p[idx[i]], p[idx[i + 1]], p[idx[i + 2]], lo.y, cell);
+                for (int i = 0; i + 2 < idx.Length; i += 3) Splat(low, top, p[idx[i]], p[idx[i + 1]], p[idx[i + 2]], lo.y, cell);
                 idx.Dispose();
             }
 
             _w = new float[low.Length];
-            for (int i = 0; i < low.Length; i++) _w[i] = 1f - Mathf.Clamp01((low[i] - Touch) / (Reach - Touch));
+            for (int i = 0; i < low.Length; i++) _w[i] = top[i] < Sheet ? 0f : 1f - Mathf.Clamp01((low[i] - Touch) / (Reach - Touch));
             FillInside();
             float sum = 0f;
             foreach (var w in _w) sum += w;
@@ -81,7 +82,7 @@ namespace Posht.EditorTools.Generators
             Split(new RectInt(0, 0, _nx, _nz), 0);
         }
 
-        void Splat(float[] low, Vector3 a, Vector3 b, Vector3 c, float ground, float cell)
+        void Splat(float[] low, float[] top, Vector3 a, Vector3 b, Vector3 c, float ground, float cell)
         {
             if (Mathf.Min(a.y, Mathf.Min(b.y, c.y)) - ground > Reach) return;
             float edge = Mathf.Max(Flat(a - b), Mathf.Max(Flat(b - c), Flat(c - a)));
@@ -92,8 +93,9 @@ namespace Posht.EditorTools.Generators
                 {
                     var q = a + u * i + v * j;
                     int x = Mathf.Clamp((int)((q.x - _min.x) / _cell.x), 0, _nx - 1), z = Mathf.Clamp((int)((q.z - _min.y) / _cell.y), 0, _nz - 1);
-                    ref float l = ref low[z * _nx + x];
-                    l = Mathf.Min(l, q.y - ground);
+                    int at = z * _nx + x;
+                    low[at] = Mathf.Min(low[at], q.y - ground);
+                    top[at] = Mathf.Max(top[at], q.y - ground);
                 }
         }
 

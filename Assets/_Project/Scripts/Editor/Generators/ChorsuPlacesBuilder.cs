@@ -91,7 +91,10 @@ namespace Posht.EditorTools.Generators
             BuildFlea(Place(root, "Flea", FleaPos, 0f));
             BuildYard(Place(root, "Yard", YardPos, 180f));
             foreach (var t in root.GetComponentsInChildren<Transform>(true).Where(t => t.name == "Decor").SelectMany(d => d.GetComponentsInChildren<Transform>(true)))
+            {
+                t.gameObject.layer = ProjectLayers.Environment;       // контактные тени берут только этот слой
                 GameObjectUtility.SetStaticEditorFlags(t.gameObject, StaticEditorFlags.ContributeGI | StaticEditorFlags.ReflectionProbeStatic);
+            }
             foreach (var z in Object.FindObjectsByType<Posht.Gameplay.World.RespectZone>(FindObjectsSortMode.None))
             {
                 var b = z.GetComponent<BoxCollider>().bounds;

@@ -80,6 +80,7 @@ namespace Posht.EditorTools.Generators
             Posht.EditorTools.UI.MobileHudBuilder.BakeMiniMap();
             Posht.EditorTools.UI.MobileHudBuilder.RenderAvatar();
             ChorsuGameplayRigBuilder.Build(palette, result.Spawn, Camera.main);
+            Posht.EditorTools.UI.MobileHudBuilder.BakeMiniMap(); // ещё раз: теперь на карте видны арена, мастерские, блошиный рынок и двор
             // ночь Ф9, п.3: дальние прилавки — кусками по 10 м (после мини-карты и расстановки продавцов: им нужны LODGroup прилавков)
             // графика: небо, облака, время суток, пар/дым, пятна света, лужи, объёмный свет (до склейки прилавков — им нужны имена)
             Debug.Log("[ChorsuSceneGenerator] " + ChorsuAtmosphereDresser.Dress(result.Root));

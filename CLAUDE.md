@@ -161,14 +161,15 @@ cd "$P/BlenderScripts" && $B -b -P render_previews.py -- scene  # превью (
   (столбики `Bollards_Rows_Non` за мастерами — так и задумано: пешком, с тачкой и на ишаке проход есть).
 - Оживление — `App/StreetPlaces` (группы, дойра, подсказки, 10 находок `<SavePrefix>find.<i>`), `RopeWalker`, `Craftsman` (кузнец, гончар, резчик, бешикчи; руки — IK,
   корпус — `SetBoneLocalRotation`), `BallGame`, `Watcher`, `PlaceGlow` (горн и прожектор на канатоходца), звуки и искры — `CraftSynth`.
-- Модели — `BlenderScripts/generate_places.py -- export [Имя…]`, превью `-- render [dor|craft1|craft2|flea1|flea2|bridge|light|yard]`. Высота, длина и провис каната есть и там,
+- Модели — `BlenderScripts/generate_places.py -- export [Имя…]`, превью `-- render [dor|stage|craft1|craft2|potter|flea1|flea2|bridge|light|yard]`. Высота, длина и провис каната есть и там,
   и в `RopeWalker` — менять вместе. Один персонаж из ростера: `POSHT_ONLY=Smith … export_assets.py -- characters`.
 - Поверхности мест — текстурные: сборщик `DT` в `generate_places.py`. Обычный ключ палитры превращается в слой по таблице `TEX` (глина, орех, жжёный кирпич), ключи с `~`
   (`~majol`, `~carve`, `~awnRed`, `~q0`…) — по таблице `SOFT` (слой + запасной цвет для дальних LOD); `d.tgrid` — сетка со своими UV (ковры, полог), `d.poly` — один многоугольник. Новые слои массивов —
   `Adobe`, `AdobeWhite`, `BrickPave`, `Rishtan` (Arch; в последнем четыре расписных лягана 2×2, см. `lyagan_up`), `Walnut`, `Planks` (Wood): добавлять **только в конец** `posht_tex.GROUPS`, иначе у готовых моделей съедут номера. Средний цвет слоя = цвет палитры.
+- Слои `Suzani*` вытянуты 1:1.85: длинная сторона полотна — по v, иначе медальоны сплющивает.
 - **Мостики и арыки** — `ChorsuPropsDresser` (до запекания NavMesh): `Bridge(pos, yaw)`, ход вдоль локальной X, размеры продублированы из `generate_places.BR_*`. По воде толпа не ходит
   (`DryFeet` — объём Not Walkable на каждом `Aryq_4m`: шаг агента 0.75 м выше бортика). Арык двора махалли тоже там, а не в `ChorsuPlacesBuilder`.
-- Вечерний свет мест — модели `Sign_Lamp`, `Show_Flood`, `Gate_Lamp`, `Yard_Tandir`, `Kerosene_Lamp` в таблице `LampSpecs`; `pool: 0` — без пятна на земле. Прожектор на канатоходца стоит с юга, откуда
+- Вечерний свет мест — модели `Sign_Lamp`, `Show_Flood`, `Gate_Lamp`, `Yard_Tandir`, `Kerosene_Lamp`, `Foot_Light` (рампа у задника арены) в таблице `LampSpecs`; `pool: 0` — без пятна на земле. Прожектор на канатоходца стоит с юга, откуда
   подходят зрители (с севера артист виден чёрным силуэтом); яркость и луч — поля `PlaceGlow.power/beam`, подбор через `variants.txt`.
 - **Компонент, который генератор кладёт в сцену, обязан лежать в файле со своим именем.** Иначе Unity вшивает скрипт в сцену: в редакторе всё работает, а собранная
   игра падает при загрузке («level1 is corrupted», код 133). Ловит тест `SceneScriptsTests`.

@@ -129,23 +129,26 @@ namespace Posht.EditorTools.Generators
                 }
                 if (!post) b = LocalBox(mr, b, out ax, out az);
                 if (b.size.y < 0.15f) { tooSmall++; continue; }              // плоские накладки (разметка, лужи)
-                if (b.size.x > 9f || b.size.z > 9f) { tooBig++; continue; }  // пол, стены, купол
+                bool place = mr.transform.root.name == "[Places]";           // канат, задник, подстилки: один меш из многих предметов — только по следу
+                if (!place && (b.size.x > 9f || b.size.z > 9f)) { tooBig++; continue; }  // пол, стены, купол
                 if (b.size.x * b.size.z < 0.04f) { tooSmall++; continue; }
                 if (Lod(n) == 0) done.Add(mr.transform.parent);
 
                 float tall = Mathf.Clamp01(b.size.y / 1.2f), full = Mathf.Lerp(0.5f, 0.75f, tall);
                 float pad = Mathf.Clamp(0.25f + 0.1f * b.size.y, 0.3f, 0.6f);
+                float lift = n.Contains("Flea_") || n.Contains("Show_Hat") ? 0.032f : 0.02f;   // над складками подстилки
                 bool any = false;
                 void Put(Vector3 at, Vector2 half, float soft, float a)
                 {
                     if (!Support(mr, new Vector3(at.x, b.min.y + 0.05f, at.z), mask, out float y)) return;
                     any = true;
-                    quads.Add(new Quad { c = new Vector3(at.x, y + 0.02f, at.z), half = half + Vector2.one * soft, inner = new Vector2(half.x / (half.x + soft), half.y / (half.y + soft)), a = a, ax = ax, az = az });
+                    quads.Add(new Quad { c = new Vector3(at.x, y + lift, at.z), half = half + Vector2.one * soft, inner = new Vector2(half.x / (half.x + soft), half.y / (half.y + soft)), a = a, ax = ax, az = az });
                 }
 
                 var shape = post ? null : mr.TryGetComponent<MeshFilter>(out var mf) ? mf.sharedMesh : null;
                 var print = shape ? FootprintTracer.Trace(shape, Matrix4x4.Rotate(Quaternion.Inverse(Quaternion.LookRotation(az, Vector3.up))) * NoShift(mr.transform)) : null;
-                if (print == null || print.Parts.Count is 0 or > 18)
+                if (place && !post && (print == null || print.Parts.Count is 0 or > 60)) { tooBig++; continue; }
+                if (print == null || print.Parts.Count == 0 || !place && print.Parts.Count > 18)
                     Put(b.center, new Vector2(b.extents.x, b.extents.z), pad, full * (print == null ? 1f : print.Dense));
                 else
                 {

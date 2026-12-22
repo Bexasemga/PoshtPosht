@@ -46,6 +46,16 @@ namespace Posht.Tests
         }
 
         [Test]
+        public void FlatSheet_LeavesNoSpot_OnlyWhatStandsOnIt()
+        {
+            var f = Trace((new Vector3(0, 0.01f, 0), new Vector3(3f, 0.02f, 2f)), (new Vector3(0.8f, 0.22f, 0.3f), new Vector3(0.4f, 0.4f, 0.4f)));
+            Assert.AreEqual(1, f.Parts.Count, "под ковром тени нет");
+            Assert.AreEqual(0.8f, f.Parts[0].Center.x, 0.07f);
+            Assert.AreEqual(0.3f, f.Parts[0].Center.y, 0.07f);
+            Assert.AreEqual(0.2f, f.Parts[0].Half.x, 0.07f);
+        }
+
+        [Test]
         public void Table_IsSoftSpotUnderTheTop()
         {
             var legs = new[] { -0.7f, 0.7f }.SelectMany(x => new[] { -0.35f, 0.35f }.Select(z => (new Vector3(x, 0.35f, z), new Vector3(0.06f, 0.7f, 0.06f))));
