@@ -34,7 +34,7 @@ namespace Posht.Tests
             for (int i = 0; i < 5; i++) yield return null;
         }
 
-        [UnityTest]
+        [UnityTest, Timeout(600000)]   // первый тест прогона ждёт разогрев редактора: на загруженном Маке это минуты
         public IEnumerator Crowd_LivesAroundPlayer_BrowsesStalls_PoolKeepsCount()
         {
             yield return SceneManager.LoadSceneAsync(SceneNames.Chorsu, LoadSceneMode.Single);
