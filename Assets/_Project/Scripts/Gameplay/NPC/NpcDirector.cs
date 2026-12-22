@@ -42,6 +42,17 @@ namespace Posht.Gameplay.NPC
         System.Random _rng;
         float _nextRefill, _nextPairing;
 
+        /// <summary>Во сколько раз толпа больше обычной: под куполом тесно, на улице просторно (HallDressing).</summary>
+        public float Boost { get; set; } = 1f;
+        /// <summary>Часть базара, отгороженная стеной (зал под куполом): новые прохожие выходят там же, где игрок, а не за стеной.</summary>
+        public System.Func<Vector3, bool> Zone { get; set; }
+        /// <summary>Точку сейчас не видно: сначала пробуем выпустить прохожего там, чтобы он не возник на глазах.</summary>
+        public System.Func<Vector3, bool> Hidden { get; set; }
+
+        const float HiddenWithin = 38f;
+
+        int Cap => Mathf.Min(Mathf.RoundToInt(maxActive * Boost), _active.Count + _pool.Count);
+
         public IReadOnlyList<MarketNpc> Active => _active;
         public int PooledCount => _pool.Count;
         public int TotalBrowses { get; private set; }
@@ -127,10 +138,6 @@ namespace Posht.Gameplay.NPC
         }
 
         /// <summary>
-        /// Сразу выпустить NPC до maxActive у точек интереса от <paramref name="minDist"/> до activeRadius от игрока
-        /// (обычный добор идёт по одному и только издалека). Возвращает, сколько вышло.
-        /// </summary>
-        /// <summary>
         /// Кат-сцены (трейлер под куполом): заменить точки интереса, продавцов при них и точки прогулки — например, на прилавки зала.
         /// Звать, когда активных NPC нет (ApplyBudget с max 0): занятость точек начинается с нуля.
         /// </summary>
@@ -149,6 +156,49 @@ namespace Posht.Gameplay.NPC
             }
         }
 
+        /// <summary>Добавить места к имеющимся (столы зала под куполом). Звать после Init; занятость прежних мест сохраняется.</summary>
+        public void AddPoints(IReadOnlyList<Transform> morePois, IReadOnlyList<StallSeller> moreSellers, IReadOnlyList<Transform> moreWalk)
+        {
+            int n = pois.Length, total = n + morePois.Count;
+            System.Array.Resize(ref pois, total);
+            System.Array.Resize(ref _occupancy, total);
+            var sellers = new StallSeller[total];
+            if (poiSellers != null) System.Array.Copy(poiSellers, sellers, Mathf.Min(poiSellers.Length, n));
+            for (int i = n; i < total; i++)
+            {
+                pois[i] = morePois[i - n];
+                sellers[i] = moreSellers != null && i - n < moreSellers.Count ? moreSellers[i - n] : null;
+                _poiIndex[pois[i]] = i;
+                if (sellers[i]) _sellerPois.Add(i);
+            }
+            poiSellers = sellers;
+            if (moreWalk == null) return;
+            int w = walkPoints?.Length ?? 0;
+            System.Array.Resize(ref walkPoints, w + moreWalk.Count);
+            for (int i = 0; i < moreWalk.Count; i++) walkPoints[w + i] = moreWalk[i];
+        }
+
+        /// <summary>Вернуть в пул одного прохожего, для места которого верно условие (остался за стеной, когда игрок ушёл).</summary>
+        public bool Recycle(System.Predicate<Vector3> away)
+        {
+            for (int i = 0; i < _active.Count; i++)
+                if (away(_active[i].transform.position)) { Despawn(i); return true; }
+            return false;
+        }
+
+        /// <summary>Игрок перенёсся (съёмка, кат-сцена): толпу собираем заново вокруг него. Сколько вышло.</summary>
+        public int Restock(float minDist)
+        {
+            Clear();
+            return FillNow(minDist);
+        }
+
+        /// <summary>Всех прохожих — в пул. Звать до того, как точки интереса исчезнут: уходя, NPC ещё смотрит на свою точку.</summary>
+        public void Clear()
+        {
+            while (_active.Count > 0) Despawn(_active.Count - 1);
+        }
+
         /// <summary>Убрать (в пул) всех активных ближе r к точке — например, чтобы никто не прошёл перед камерой. Сколько убрано.</summary>
         public int DespawnNear(Vector3 center, float r)
         {
@@ -158,12 +208,16 @@ namespace Posht.Gameplay.NPC
             return n;
         }
 
+        /// <summary>
+        /// Сразу выпустить NPC до maxActive у точек интереса от <paramref name="minDist"/> до activeRadius от игрока
+        /// (обычный добор идёт по одному и только издалека). Возвращает, сколько вышло.
+        /// </summary>
         public int FillNow(float minDist)
         {
             if (_player == null || _rng == null) return 0;
             _initialFill = false;
             int n = 0;
-            while (_active.Count < maxActive && SpawnOne(minDist, activeRadius)) n++;
+            while (_active.Count < Cap && SpawnOne(minDist, activeRadius)) n++;
             return n;
         }
 
@@ -173,7 +227,9 @@ namespace Posht.Gameplay.NPC
             if (_initialFill)
             {
                 _initialFill = false;
+                var hidden = Hidden; Hidden = null;                             // игрок ещё ничего не видел: ставим и в кадр
                 for (int i = 0; i < maxActive; i++) SpawnOne(3f, activeRadius); // сразу вокруг игрока
+                Hidden = hidden;
             }
             float now = Time.time;
             var pp = _player.position;
@@ -188,11 +244,12 @@ namespace Posht.Gameplay.NPC
                 else if (now >= _nextTick[n]) { n.Tick(); _nextTick[n] = now + 1f / farLogicHz; }
             }
 
-            // добор до плотности — по одному, издалека (новые «приходят», а не появляются рядом)
-            if (_active.Count < maxActive && now >= _nextRefill)
+            // добор до плотности — по одному, издалека (новые «приходят», а не появляются рядом); если вокруг пусто — чаще
+            int cap = Cap;
+            if (_active.Count < cap && now >= _nextRefill)
             {
                 SpawnOne(20f, activeRadius);
-                _nextRefill = now + 0.5f;
+                _nextRefill = now + (_active.Count < cap * 0.6f ? 0.25f : 0.5f);
             }
 
             if (now >= _nextPairing) { PairChats(now); _nextPairing = now + 1f; }
@@ -202,12 +259,19 @@ namespace Posht.Gameplay.NPC
         {
             if (_pool.Count == 0 || pois.Length == 0) return false;
             var pp = _player.position;
-            for (int attempt = 0; attempt < 12; attempt++)
+            int tries = Zone != null ? 40 : 12;
+            bool zone = Zone != null && Zone(pp);
+            for (int attempt = 0; attempt < tries; attempt++)
             {
                 bool street = walkPoints != null && walkPoints.Length > 0 && _rng.NextDouble() < 0.4;
                 var poi = street ? walkPoints[_rng.Next(walkPoints.Length)] : pois[_rng.Next(pois.Length)];
+                // точки прогулки зала и улицы лежат в одном списке: ищем свою, иначе доля гуляющих по площади падает почти до нуля
+                if (street && Zone != null)
+                    for (int k = 0; k < 24 && (Zone(poi.position) != zone || Flat(poi.position - pp) > maxDist); k++) poi = walkPoints[_rng.Next(walkPoints.Length)];
                 float d = Flat(poi.position - pp);
                 if (d < minDist || d > maxDist) continue;
+                if (Zone != null && attempt < 34 && Zone(poi.position) != zone) continue;
+                if (Hidden != null && attempt < 20 && d < HiddenWithin && !Hidden(poi.position)) continue;   // дальше появление не заметно, а кадр без людей — заметен
                 var npc = _pool.Pop();
                 npc.transform.position = poi.position;
                 npc.gameObject.SetActive(true);
@@ -251,7 +315,7 @@ namespace Posht.Gameplay.NPC
         {
             if (walkPoints == null || walkPoints.Length == 0) return null;
             var p = npc.transform.position;
-            for (int k = 0; k < 6; k++)
+            for (int k = 0; k < 10; k++)
             {
                 var w = walkPoints[rng.Next(walkPoints.Length)];
                 float d = Flat(w.position - p);
@@ -267,7 +331,7 @@ namespace Posht.Gameplay.NPC
             var p = npc.transform.position;
             // в половине случаев — к прилавку с продавцом (поторговаться), иначе к любому
             bool wantSeller = _sellerPois.Count > 0 && rng.NextDouble() < 0.5;
-            for (int k = 0; k < 8; k++)
+            for (int k = 0; k < 14; k++)
             {
                 int i = wantSeller ? _sellerPois[rng.Next(_sellerPois.Count)] : rng.Next(pois.Length);
                 if (Flat(pois[i].position - p) > poiSearchRadius || Flat(pois[i].position - p) < 1.5f) continue;

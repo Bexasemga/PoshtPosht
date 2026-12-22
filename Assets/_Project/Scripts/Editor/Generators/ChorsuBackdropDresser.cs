@@ -38,6 +38,7 @@ namespace Posht.EditorTools.Generators
             ground.transform.SetParent(root, false);
             ground.transform.position = new Vector3(0, -0.03f, 0);
             ground.transform.localScale = new Vector3(140f, 1f, 140f);
+            ground.GetComponent<MeshFilter>().sharedMesh = GroundWithHole(140f, 30f);   // под залом земли нет: там настоящие спуски в подвал
             var gr = ground.GetComponent<MeshRenderer>();
             gr.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(PaletteMaterials.PathFor("PaveDark"));
             gr.shadowCastingMode = ShadowCastingMode.Off;
@@ -117,5 +118,34 @@ namespace Posht.EditorTools.Generators
             2 => (new Vector3(dist, 0, t), -90f),
             _ => (new Vector3(-dist, 0, t), 90f),
         };
+
+        /// <summary>Плоскость 10×10 (сетка и UV как у примитива Plane) с квадратным вырезом ±cut метров посередине.
+        /// Имя меша — договор с App/HallStairs: по нему он понимает, что проём уже открыт, и кладёт камень на ступени.</summary>
+        static Mesh GroundWithHole(float scale, float cut)
+        {
+            const string path = "Assets/_Project/Scenes/Chorsu/Backdrop_Ground_Cut.asset";
+            float h = cut / scale;
+            var line = new System.Collections.Generic.List<float>();
+            for (int i = -5; i <= 5; i++) if (Mathf.Abs(i) > h) line.Add(i);
+            line.Add(-h); line.Add(h); line.Sort();
+            int w = line.Count;
+            var v = new System.Collections.Generic.List<Vector3>(); var uv = new System.Collections.Generic.List<Vector2>(); var t = new System.Collections.Generic.List<int>();
+            foreach (float z in line) foreach (float x in line) { v.Add(new Vector3(x, 0f, z)); uv.Add(new Vector2(0.5f - x / 10f, 0.5f - z / 10f)); }
+            for (int j = 0; j + 1 < w; j++)
+                for (int i = 0; i + 1 < w; i++)
+                {
+                    if (line[i] >= -h && line[i + 1] <= h && line[j] >= -h && line[j + 1] <= h) continue;
+                    int a = j * w + i, b = a + 1, c = a + w, d = c + 1;
+                    t.AddRange(new[] { a, c, b, b, c, d });
+                }
+            var m = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            bool isNew = !m;
+            if (isNew) m = new Mesh();
+            m.Clear(); m.name = "Backdrop_Ground_Cut";
+            m.SetVertices(v); m.SetUVs(0, uv); m.SetTriangles(t, 0);
+            m.RecalculateNormals(); m.RecalculateTangents(); m.RecalculateBounds();
+            if (isNew) AssetDatabase.CreateAsset(m, path); else EditorUtility.SetDirty(m);
+            return m;
+        }
     }
 }

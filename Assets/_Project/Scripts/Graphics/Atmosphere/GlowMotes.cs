@@ -17,6 +17,8 @@ namespace Posht.Graphics
         static readonly int LpId = Shader.PropertyToID("_PoshtMoteLP");
         static readonly int LcId = Shader.PropertyToID("_PoshtMoteLC");
         static readonly int FadeId = Shader.PropertyToID("_PoshtMoteFade");
+        static readonly int NightId = Shader.PropertyToID("_PoshtNight");
+        float _place = 0.12f;
 
         ParticleSystem _sparks, _bokeh;
         Camera _cam;
@@ -41,7 +43,7 @@ namespace Posht.Graphics
             var gm = go.AddComponent<GlowMotes>();
             gm._cam = cam;
             if (rain != null) gm._rain = rain;
-            gm._sparks = Build(go.transform, "Sparks", sparkMat, 1600, 0.012f, 0.032f, 0.0022f, 1.0f);
+            gm._sparks = Build(go.transform, "Sparks", sparkMat, 1600, 0.007f, 0.019f, 0.0013f, 1.0f);
             if (bokehMat) gm._bokeh = Build(go.transform, "Bokeh", bokehMat, 90, 0.1f, 0.22f, 0.0f, 0.5f);
             return gm;
         }
@@ -143,6 +145,11 @@ namespace Posht.Graphics
 
             // дождь гасит
             float fade = Mathf.Clamp01(1f - _rain() * 2.5f);
+            // пылинки видно только там, где есть луч: под куполом и у ночных фонарей; днём на улице — едва-едва
+            var cp = cam.transform.position;
+            bool hall = new Vector2(cp.x, cp.z).magnitude < 36f && cp.y < 22f;
+            _place = Mathf.MoveTowards(_place, hall ? 1f : Mathf.Lerp(0.12f, 0.8f, Shader.GetGlobalFloat(NightId)), Time.deltaTime * 0.8f);
+            fade *= _place;
             Shader.SetGlobalFloat(FadeId, fade);
 
             if (Time.unscaledTime >= _nextLamps) { _nextLamps = Time.unscaledTime + 0.25f; GatherLamps(cam.transform.position); }

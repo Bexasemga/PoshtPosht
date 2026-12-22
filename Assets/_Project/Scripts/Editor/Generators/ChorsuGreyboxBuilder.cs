@@ -190,7 +190,7 @@ namespace Posht.EditorTools.Generators
             // Внутри: центральная платформа (+0.5 м) с пандусами и кольца прилавков
             const float platformR = 8f, platformH = 0.5f;
             Cylinder(g, "Center_Platform", Vector3.zero, platformR, platformH, _p.Paving);
-            foreach (float a in new[] { 0f, 90f, 180f, 270f })
+            foreach (float a in new[] { 90f, 270f })                 // север и юг заняты спусками в подвал (StairHoles)
                 Ramp(g, $"Center_Ramp_{a:0}", Dir(a) * (platformR + 3f), Dir(a) * (platformR - 0.3f), platformH, 4f, _p.Paving);
 
             StallRing(g, "Ring_Center", 5.5f, platformH, aisle: 3f);

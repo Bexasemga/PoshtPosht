@@ -28,7 +28,8 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
-    m_Floats: []
+    m_Floats:
+    - _Clear: 0
     m_Colors:
     - _Water: {r: 0.03, g: 0.04, b: 0.05, a: 1}
     - _Wet: {r: 0.13, g: 0.11, b: 0.09, a: 0.6}

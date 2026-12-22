@@ -156,6 +156,7 @@ namespace Posht.App
             if (Orders) Haggle = OrderHaggle.Install(Orders);
             FirstMinuteTutorial.Install(events, hud, playerMotor.transform, Orders);
             Life = BazaarLife.Install(events, hud, mainCamera, npcDirector, playerMotor.transform, cartController, Orders);
+            HallDressing.Install(mainCamera, playerMotor.transform, npcDirector, atmosphere ? atmosphere.smokeMat : null);
             LodFadeFix.Apply();
             HallLife.Install(events, hud, mainCamera, playerMotor.transform);
             FaceDirector.Install(mainCamera, playerMotor.transform, playerHead);
@@ -171,6 +172,7 @@ namespace Posht.App
                 Reward = RewardFx.Install(Orders, hud);
                 Stall = MyStall.Install(Orders, hud, events, playerMotor.transform, cart, cartController);
                 Rival = Rival.Install(Orders, events, npcDirector, cart, Life);
+                TalkFocus.Install(Orders, playerMotor.transform);
             }
             Photo = PhotoMode.Install(this, events, mainCamera, playerMotor.transform);
             Menu = GameMenu.Install(this, playerInput, mainCamera);

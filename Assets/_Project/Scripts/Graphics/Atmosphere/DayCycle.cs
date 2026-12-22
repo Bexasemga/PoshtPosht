@@ -33,6 +33,10 @@ namespace Posht.Graphics
         public float VolumetricDensity = 1f;
         /// <summary>Пасмурность от погоды 0..1: тусклое рассеянное солнце, серое небо, гуще дымка.</summary>
         public float Overcast;
+        /// <summary>0..1: идёт дождь — дома вдали тонут в пелене, рассеянный свет слабее (ставит Atmosphere).</summary>
+        public float Rain { get; set; }
+        /// <summary>0..1: камера под куполом — уличная дымка в зал не заходит (ставит Atmosphere).</summary>
+        public float Indoor { get; set; }
 
         UniversalAdditionalLightData _sunData;
         Vector2 _cloudOffset, _cookieMeters;
@@ -140,17 +144,20 @@ namespace Posht.Graphics
 
             var grey = new Color(0.5f, 0.54f, 0.58f);
             Color zen = Color.Lerp(Eval(ZenC, el), grey * 0.85f, ov), hor = Color.Lerp(Eval(HorC, el), grey * 1.15f, ov);
-            // в пасмурь рассеянный свет ровнее и чуть ярче (облака светят сами)
-            RenderSettings.ambientSkyColor = Color.Lerp(Eval(AmbSky, el), new Color(0.5f, 0.53f, 0.58f), ov);
-            RenderSettings.ambientEquatorColor = Color.Lerp(Eval(AmbEq, el), new Color(0.46f, 0.48f, 0.5f), ov);
+            // в пасмурь рассеянный свет ровнее и чуть ярче (облака светят сами), в ливень — темнее: тучи плотные
+            float dim = Mathf.Lerp(1f, 0.8f, Rain);
+            RenderSettings.ambientSkyColor = Color.Lerp(Eval(AmbSky, el), new Color(0.5f, 0.53f, 0.58f), ov) * dim;
+            RenderSettings.ambientEquatorColor = Color.Lerp(Eval(AmbEq, el), new Color(0.46f, 0.48f, 0.5f), ov) * dim;
             RenderSettings.ambientGroundColor = Eval(AmbGr, el);
             var fog = Color.Lerp(Eval(FogC, el), grey * 1.1f, ov);
             // конец дымки — от профиля (LOW видит ближе), в дождь ближе
             var prof = GraphicsProfileService.Current;
             // лёгкая пыльная дымка на дальних домах: конец ближе (×0.75), начало у 55 м — ближний план чистый
             float end = (prof ? Mathf.Min(prof.fogEnd, prof.cameraFar - 5f) : 560f) * 0.75f;
-            RenderSettings.fogEndDistance = Mathf.Lerp(end, Mathf.Min(end, 260f), ov);
-            RenderSettings.fogStartDistance = Mathf.Min(Mathf.Lerp(55f, 25f, ov), RenderSettings.fogEndDistance * 0.5f);
+            // в ливень дома вдали тонут в серой пелене; под куполом воздух чистый, что бы ни было на улице
+            float street = 1f - Indoor;
+            RenderSettings.fogEndDistance = Mathf.Lerp(end, Mathf.Min(end, Mathf.Lerp(260f, 150f, Rain)), ov * street);
+            RenderSettings.fogStartDistance = Mathf.Min(Mathf.Lerp(55f, Mathf.Lerp(25f, 9f, Rain), ov * street), RenderSettings.fogEndDistance * 0.5f);
             RenderSettings.fogColor = fog;
 
             // облака: ветер и медленно меняющаяся облачность

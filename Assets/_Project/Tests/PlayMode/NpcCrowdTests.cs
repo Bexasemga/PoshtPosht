@@ -87,6 +87,7 @@ namespace Posht.Tests
                 return v.z > 0 && v.x > 0 && v.x < 1 && v.y > 0 && v.y < 1;
             });
             Debug.Log($"[Crowd] в игровом кадре NPC: {inView}");
+            Debug.Log("[Crowd] камера " + cam.transform.position + " → " + cam.transform.forward + ", игрок " + player.position + "; " + string.Join("; ", director.Active.Select(n => n.transform.position.ToString("0") + (cam.WorldToViewportPoint(n.transform.position + Vector3.up) is var v && v.z > 0 && v.x > 0 && v.x < 1 && v.y > 0 && v.y < 1 ? "*" : ""))));
             Assert.GreaterOrEqual(inView, 3, "в игровом кадре видны NPC");
 
             // пул: сжимаем радиус — дальние уходят в пул, недостающие выходят снова

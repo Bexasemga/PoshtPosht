@@ -1,12 +1,15 @@
 using System;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Posht.Graphics
 {
     /// <summary>
-    /// Свет зала по времени суток (22.12). Лучи из окон — параллельные, по настоящему направлению солнца (ночью — луны): светят только окна,
-    /// в которые свет заходит с улицы; пятна на плитке сдвигаются туда, куда луч достаёт пола. К ночи лучи гаснут, зажигаются тёплые ореолы
-    /// и пятна света под столами, включаются лампы над рядами; из окон по лунному направлению падают слабые синие лучи.
+    /// Свет зала по времени суток (22.12). Днём три слоя: слабый холодный фон (запечённые пробы), настоящее солнце
+    /// из окон купола с тенями (<see cref="HallSun"/>) и тёплые лампы над прилавками (<see cref="HallLamps"/>) — на их контрасте и держится картинка.
+    /// Лучи из окон — параллельные, по настоящему направлению солнца (ночью — луны). К ночи лучи гаснут, зажигаются тёплые ореолы
+    /// и пятна света под столами; из окон по лунному направлению падают слабые синие лучи. В ливень солнца нет: горят лампы, из круглого
+    /// окна льёт столб дождя (<see cref="OculusRain"/>).
     /// Читает только глобалы атмосферы (_PoshtSunDir/_PoshtSunColor/_PoshtMoonDir/_PoshtNight/_PoshtHorizon) — ссылок на DayCycle нет.
     /// Объекты и ссылки ставит генератор (ChorsuHallBeams).
     /// </summary>
@@ -27,12 +30,46 @@ namespace Posht.Graphics
         public float tableLightMax = 2.2f;
         [Tooltip("Восточные фонари: ночью включаются с базовой яркостью lanternBase[i]")]
         public Light[] lanternLights;
-        [Tooltip("Материал дождя (M_Rain): капли падают через круглое окно купола на платформу")]
+        [Tooltip("Материал дождя (M_Rain): капли падают через круглое окно купола на платформу — OculusRain")]
         public Material rainMat;
-        ParticleSystem _oculusRain;
         [Tooltip("Бра подвала: горят, только когда камера под полом зала")]
         public Light[] basementLights;
         public float[] lanternBase;
+
+        // Вид зала днём. Не сериализуется нарочно: сцену собирает генератор, а подбор идёт в коде (съёмка -hallshots с variants.txt).
+        /// <summary>Лампы над прилавками днём (в сумерки и в дождь — на полную).</summary>
+        [NonSerialized] public float dayCounterLamps = 0.8f;
+        /// <summary>Общие лампы рядов и восточные фонари днём.</summary>
+        [NonSerialized] public float dayLamps = 0.3f;
+        /// <summary>Видимые лучи из окон купола; много — молочная дымка на весь зал.</summary>
+        [NonSerialized] public float fans = 0.42f;
+        /// <summary>Клубы пыли в воздухе зала: на полной силе — ровная молочная муть поверх всего.</summary>
+        [NonSerialized] public float haze = 0.35f;
+        /// <summary>Рассеянный отвесный свет под круглым окном.</summary>
+        [NonSerialized] public float column = 0.3f;
+        /// <summary>Сияние вокруг солнечных пятен на полу.</summary>
+        [NonSerialized] public float patches = 0.25f;
+        /// <summary>Ореолы ламп: больше 0.4 — сливаются над рядами в «пламя».</summary>
+        [NonSerialized] public float halo = 0.26f;
+        /// <summary>Рассеянный свет из круглого окна (прожектор LanternSun).</summary>
+        [NonSerialized] public float skylight = 0.6f;
+        /// <summary>Запечённый свет проб, пока камера в зале. На полной силе он заливает зал ровно — солнца и ламп не видно.</summary>
+        [NonSerialized] public float probes = 0.48f;
+        /// <summary>Доля света неба в пробах: больше — фон холоднее.</summary>
+        [NonSerialized] public float probesSky = 1.3f;
+        /// <summary>Во сколько раз фон темнее в ливень.</summary>
+        [NonSerialized] public float storm = 0.6f;
+
+        OculusRain _oculusRain;
+        HallSun _sun;
+        HallLamps _lamps;
+        DomeDaylight _dome;
+        Vector3 _toSun = Vector3.up;
+        Color _sunColor = Color.white;
+        float _sunK, _lampK;
+        ProbeVolumesOptions _probes;
+        Material _haze;
+        float _haze0;
 
         static readonly int SunDirId = Shader.PropertyToID("_PoshtSunDir");
         static readonly int SunColId = Shader.PropertyToID("_PoshtSunColor");
@@ -42,60 +79,54 @@ namespace Posht.Graphics
         static readonly int GainId = Shader.PropertyToID("_Gain");
         static readonly int TintId = Shader.PropertyToID("_Tint");
         static readonly int LitId = Shader.PropertyToID("_Lit");
+        static readonly int IndoorId = Shader.PropertyToID("_PoshtIndoor");
         static readonly Vector3 BaseLocal = new Vector3(0f, -1f, -0.55f).normalized;   // направление веера в местных осях окна (радиус = +Z)
-        static readonly Color MoonTint = new(0.62f, 0.74f, 1f), SunTint = new(1f, 0.96f, 0.86f), LampTint = new(1f, 0.76f, 0.48f);
+        static readonly Color MoonTint = new(0.62f, 0.74f, 1f), SunTint = new(0.93f, 0.97f, 1f), RainTint = new(0.66f, 0.82f, 1f), LampTint = new(1f, 0.76f, 0.48f);
 
         MaterialPropertyBlock _mpb;
         float _next;
 
         void OnEnable() => _next = 0f;
 
-        /// <summary>Капли через окно в вершине: столб дождя r≈3.5 м, падает ~2 с и гаснет у платформы (потолок над ней — купол, пола в подвал не пробивает).</summary>
+        /// <summary>Ливень через окно в вершине купола — отдельный эффект со своими каплями, светом и мокрой платформой.</summary>
         void UpdateOculusRain(float rain)
         {
-            if (!rainMat) return;
-            if (!_oculusRain)
+            if (!rainMat || (!_oculusRain && rain <= 0.02f)) return;
+            if (!_oculusRain) _oculusRain = OculusRain.Create(transform, rainMat);
+            _oculusRain.Rain = rain;
+            if (!Application.isPlaying) _oculusRain.Refresh();
+        }
+
+        void Start()
+        {
+            if (!Application.isPlaying) return;
+            _sun = HallSun.Create(this);
+            _lamps = HallLamps.Create(transform);
+            _dome = FindAnyObjectByType<DomeDaylight>();
+            HallFloor.Tune();
+            // старые лучи-конусы висели неподвижно, куда бы ни светило солнце, — их заменили лучи по солнцу
+            var still = GameObject.Find("DomeLight/Beams");
+            if (still) still.SetActive(false);
+            foreach (var name in new[] { "Hall_Haze", "Hall_Mist" })
             {
-                var go = new GameObject("FX_OculusRain");
-                go.transform.SetParent(transform, false);
-                go.transform.position = new Vector3(0, 27.3f, 0);
-                _oculusRain = go.AddComponent<ParticleSystem>();
-                _oculusRain.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-                var main = _oculusRain.main;
-                main.simulationSpace = ParticleSystemSimulationSpace.World;
-                main.startLifetime = 2.15f;
-                main.startSpeed = 0f;
-                main.startSize3D = true;
-                main.startSizeX = new ParticleSystem.MinMaxCurve(0.012f, 0.02f);
-                main.startSizeY = new ParticleSystem.MinMaxCurve(0.4f, 0.6f);
-                main.startSizeZ = 1f;
-                main.startColor = new Color(0.8f, 0.86f, 0.92f, 0.45f);
-                main.maxParticles = 600;
-                var shape = _oculusRain.shape;
-                shape.shapeType = ParticleSystemShapeType.Circle;
-                shape.radius = 3.4f;
-                shape.rotation = new Vector3(90f, 0, 0);
-                var vel = _oculusRain.velocityOverLifetime;
-                vel.enabled = true;
-                vel.space = ParticleSystemSimulationSpace.World;
-                vel.x = new ParticleSystem.MinMaxCurve(-0.2f, 0.2f);
-                vel.y = new ParticleSystem.MinMaxCurve(-12.5f, -11f);
-                vel.z = new ParticleSystem.MinMaxCurve(-0.2f, 0.2f);
-                var em = _oculusRain.emission;
-                em.rateOverTime = 0f;
-                var r = go.GetComponent<ParticleSystemRenderer>();
-                r.sharedMaterial = rainMat;
-                r.renderMode = ParticleSystemRenderMode.Stretch;
-                r.velocityScale = 0.035f;
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                r.receiveShadows = false;
-                _oculusRain.Play();
+                var go = GameObject.Find(name);
+                var r = go ? go.GetComponent<ParticleSystemRenderer>() : null;
+                if (!r || !r.sharedMaterial) continue;
+                if (!_haze) { _haze = new Material(r.sharedMaterial) { name = "M_HallHazeGame" }; _haze0 = _haze.GetFloat(GainId); }
+                r.sharedMaterial = _haze;
             }
-            var emission = _oculusRain.emission;
-            emission.rateOverTime = rain > 0.08f ? 220f * rain : 0f;
+            foreach (var v in FindObjectsByType<Volume>(FindObjectsSortMode.None))
+                if (v.sharedProfile && v.sharedProfile.Has<ProbeVolumesOptions>() && v.profile.TryGet(out _probes)) break;   // profile — копия, ассет не портим
         }
 
         void Update()
+        {
+            Refresh();
+            if (_sun) _sun.Tick(_toSun, _sunColor, _sunK);
+            if (_lamps) _lamps.Tick(_lampK);
+        }
+
+        void Refresh()
         {
             if (Time.unscaledTime < _next) return;
             _next = Time.unscaledTime + 0.08f;
@@ -111,7 +142,7 @@ namespace Posht.Graphics
             float lumSun = (sc.x + sc.y + sc.z) / 3f;
             float rain = Mathf.Clamp01(Shader.GetGlobalFloat("_PoshtRain"));
             UpdateOculusRain(rain);
-            float brightDay = Mathf.Clamp01(lumSun / 1.4f) * (1f - 0.88f * rain);        // дождь и тучи: лучи и солнечные пятна гаснут
+            float brightDay = Mathf.Clamp01(lumSun / 1.4f) * (1f - 0.97f * rain);        // дождь и тучи: лучи и солнечные пятна гаснут
             var toSrc = Vector3.Lerp(new Vector3(md.x, md.y, md.z), new Vector3(sd.x, sd.y, sd.z), sunUp).normalized;
             var hDir = new Vector3(toSrc.x, 0, toSrc.z);
             hDir = hDir.sqrMagnitude < 1e-4f ? Vector3.forward : hDir.normalized;
@@ -127,8 +158,8 @@ namespace Posht.Graphics
             for (int k = 0; k < wins.Length; k++)
             {
                 var w = wins[k];
-                float face = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(-Vector3.Dot(dH, w.radial) * 1.5f));   // свет заходит в это окно
-                float vis = 1.4f * brightDay * sunUp * (0.15f + 0.85f * face) + 0.34f * moonK * (0.12f + 0.88f * face);
+                float face = Mathf.Clamp01(Vector3.Dot((w.radial * 0.55f + Vector3.up).normalized, toSrc) * 1.25f);   // как свет падает на это окно
+                float vis = 1.4f * fans * brightDay * sunUp * face + 0.34f * moonK * (0.12f + 0.88f * face);
                 float gain = Mathf.Min(vis / lf, 8f);
                 var yaw = Quaternion.Euler(0, w.yawDeg, 0);
                 if (w.fan)
@@ -146,21 +177,48 @@ namespace Posht.Graphics
                     hit.y = r < 8.3f ? 0.55f : 0.07f;                                                      // платформа в центре выше пола
                     w.patch.SetPositionAndRotation(hit, Quaternion.LookRotation(dH));
                     w.patch.localScale = new Vector3(1f, 1f, Mathf.Clamp(1f / Mathf.Sin(e), 1f, 2.2f));
-                    Set(w.patchR, lit, gain * inside * 0.7f, tint);
+                    Set(w.patchR, lit, Mathf.Min((1.4f * patches * brightDay * sunUp * face + 0.24f * moonK * face) / lf, 8f) * inside, tint);
                 }
             }
 
             // круглое окно в вершине: днём яркое, зависит от высоты солнца; ночью — слабое лунно-синее
             float zen = Mathf.Clamp01(sd.y);
-            float visOc = 1.2f * brightDay * sunUp * (0.4f + 0.6f * zen) + 0.16f * moonK;
-            if (oculus) Set(oculus, lit, Mathf.Min(visOc / lf, 8f), tint);
+            float visOc = 1.2f * column * brightDay * sunUp * (0.4f + 0.6f * zen) + 0.16f * moonK;
+            // в ливень солнца нет, но из окна льётся холодный свет — на нём виден столб капель
+            visOc = Mathf.Max(visOc, 0.85f * rain * sunUp);
+            if (oculus) Set(oculus, lit, Mathf.Min(visOc / lf, 8f), Color.Lerp(tint, RainTint, rain * sunUp));
 
             // искусственный свет: нарастает с сумерек (comp — поправка на дневной множитель шейдера: _Lit 0 → цвет неба)
             float lamp = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.05f, 0.7f, night));
-            lamp = Mathf.Max(lamp, 0.55f * rain * sunUp);                     // в ливень днём в зале зажигают фонари
+            float nightLamp = lamp;
+            var eye = Camera.main;
+            float near = eye ? Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(55f, 75f, new Vector2(eye.transform.position.x, eye.transform.position.z).magnitude)) : 1f;
+            lamp = Mathf.Max(lamp, Mathf.Lerp(dayLamps, 0.85f, rain) * sunUp * near);      // днём вполсилы, в ливень — все фонари; издалека их не видно
             float lf0 = LightFactor(hz, sc, 0f);
-            if (lampGlow) Set(lampGlow, 0f, Mathf.Min((0.2f + 0.85f * lamp) / lf0, 10f), LampTint);
-            if (pools) Set(pools, 0f, Mathf.Min(0.42f * lamp / lf0, 10f), LampTint);
+            if (lampGlow) Set(lampGlow, 0f, Mathf.Min(halo * (0.35f + 0.65f * lamp) / lf0, 10f), LampTint);
+            if (pools) Set(pools, 0f, Mathf.Min(0.42f * Mathf.Max(nightLamp, 0.6f * rain * sunUp) / lf0, 10f), LampTint);
+            // ночью ряды закрыты брезентом — лампы над столами вполовину
+            _lampK = Mathf.Max(Mathf.Lerp(dayCounterLamps, 1f, rain) * sunUp, 0.45f * nightLamp);
+
+            // настоящее солнце: сила — от яркости неба, цвет — тот же, что у солнца на улице
+            _toSun = new Vector3(sd.x, sd.y, sd.z).normalized;
+            float peak = Mathf.Max(sc.x, sc.y, sc.z, 1e-3f);
+            _sunColor = new Color(sc.x / peak, sc.y / peak, sc.z / peak);
+            _sunK = brightDay * sunUp;
+            if (_haze)
+            {
+                _haze.SetFloat(GainId, _haze0 * Mathf.Lerp(haze, 1f, night));
+                _haze.SetColor(TintId, Color.Lerp(new Color(0.9f, 0.96f, 1.06f), Color.white, night));
+            }
+            // рассеянный свет из круглого окна: днём слабее солнца и холоднее, в ливень — ещё слабее
+            if (_dome) _dome.Dim = skylight * Mathf.Lerp(1f, 0.55f, rain);
+            if (_probes)
+            {
+                // на улице и ночью — как запечено; под куполом днём фон тише
+                float hall = Mathf.Clamp01(Shader.GetGlobalFloat(IndoorId)) * (1f - night);
+                _probes.intensityMultiplier.Override(Mathf.Lerp(1f, probes * Mathf.Lerp(1f, storm, rain), hall));
+                _probes.skyOcclusionIntensityMultiplier.Override(Mathf.Lerp(1f, probesSky, hall));
+            }
             if (basementLights != null)
             {
                 var cam = Camera.main;

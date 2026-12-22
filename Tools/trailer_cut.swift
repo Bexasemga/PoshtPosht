@@ -1,5 +1,8 @@
-// Короткая версия трейлера из уже снятых кадров — без пересъёмки: выбранные планы (или их куски), свои переходы,
-// звук — куски trailer.wav с плавными стыками. Подписи внизу убираются, титры финала сохраняются.
+// Короткая версия трейлера из уже снятых кадров — без пересъёмки: выбранные планы (или их куски), свои переходы.
+// Подписи внизу убираются, титры финала сохраняются.
+// Звук: если рядом с trailer.wav лежат шины (trailer_music / trailer_fx / trailer_sting.wav, пишет TrailerAudio) —
+// музыка идёт непрерывно, одним куском исходника, который кончается вместе с титром; фоны и звуки режутся по планам
+// с равномощными стыками; нарастание и удар переставляются под титр. Без шин — по-старому, кусками trailer.wav.
 //
 // swift Tools/trailer_cut.swift <папка трейлера> <новая папка> план[@от-до][/переход] ...
 //   от-до   — секунды от начала тела плана (по умолчанию всё тело); можно залезть в хвост — кадры там тоже сняты;
@@ -82,7 +85,7 @@ for (k, g) in segs.enumerated() {
     print(String(format: "%@  %5.2f–%5.2f с  (%.2f с)", s.name ?? "?", Double(g.a) / Double(fps), Double(g.a + body) / Double(fps), Double(body) / Double(fps)))
 }
 
-// ---------------------------------------------------------------- звук: куски исходного trailer.wav, стыки — равномощные перекрёстные
+// ---------------------------------------------------------------- звук
 struct Wav { var rate: Int; var ch: Int; var data: [Int16] }
 func readWav(_ url: URL) -> Wav? {
     guard let d = try? Data(contentsOf: url), d.count > 44 else { return nil }
@@ -108,9 +111,10 @@ var tt = 0
 for s in shots { outStarts.append(tt); tt += s.body }
 let total = outStarts.last! + shots.last!.frames
 var audioName: String? = nil
-if let a = edl.audio, let w = readWav(src.appendingPathComponent(a)) {
+
+/// Куски исходной дорожки под планами короткой версии, стыки — равномощные перекрёстные.
+func cutBySegments(_ w: Wav, into mix: inout [Float]) {
     let spf = w.rate / fps, ch = w.ch
-    var mix = [Float](repeating: 0, count: total * spf * ch)
     for k in 1..<shots.count {
         guard let (si, a0, n) = srcRanges[k] else { continue }
         let fin = shots[k].transitionIn.frames * spf, fout = (shots[k].frames - shots[k].body) * spf, len = n * spf
@@ -125,8 +129,49 @@ if let a = edl.audio, let w = readWav(src.appendingPathComponent(a)) {
             }
         }
     }
-    // финал — затухание за 1.2 с
-    let tail = Int(1.2 * Double(w.rate))
+}
+
+/// Непрерывный кусок: исходник с секунды from ложится на секунду to выхода, длиной len; края — плавно.
+func lay(_ w: Wav, from: Double, to: Double, len: Double, fadeIn: Double, fadeOut: Double, into mix: inout [Float]) {
+    let r = Double(w.rate), ch = w.ch
+    let a = Int((from * r).rounded()), d = Int((to * r).rounded()), n = Int(len * r), fi = max(1, Int(fadeIn * r)), fo = max(1, Int(fadeOut * r))
+    for j in 0..<n {
+        let g = min(1, Float(j) / Float(fi)) * min(1, Float(n - j) / Float(fo))
+        for c in 0..<ch {
+            let si = (a + j) * ch + c, di = (d + j) * ch + c
+            if si >= 0 && si < w.data.count && di >= 0 && di < mix.count { mix[di] += Float(w.data[si]) * g }
+        }
+    }
+}
+
+if let a = edl.audio, let w = readWav(src.appendingPathComponent(a)) {
+    let spf = w.rate / fps, ch = w.ch, outSec = Double(total) / Double(fps)
+    var mix = [Float](repeating: 0, count: total * spf * ch)
+    let stem = src.appendingPathComponent(a).deletingPathExtension().path
+    func bus(_ n: String) -> Wav? { readWav(URL(fileURLWithPath: stem + "_" + n + ".wav")) }
+    if let music = bus("music"), let fx = bus("fx") {
+        cutBySegments(fx, into: &mix)
+        // музыка кончается вместе с исходником (последние ноты доигрывают, плотность дойры — как в финале), начинается с сильной доли:
+        // такт музыки TrailerAudio — 8 восьмых при 92 уд/мин, первый с 0.4 с; доля приходится на проявление из чёрного
+        let bar = 8 * 60.0 / 92 / 2, first = 0.4, lead = Double(shots[0].body) / Double(fps)
+        let last = shots.count - 1
+        let titleOut = Double(outStarts[last]) / Double(fps)
+        let titleSrc = Double(starts[segs[last - 1].src] + (edl.shots[segs[last - 1].src].title != nil ? 0 : segs[last - 1].a)) / Double(fps)
+        let srcSec = Double(starts.last! + edl.shots.last!.frames) / Double(fps)
+        var from = srcSec - outSec
+        from = first + ((from + lead - first) / bar).rounded(.down) * bar - lead
+        if from < 0 { from = 0 }
+        lay(music, from: from, to: 0, len: outSec, fadeIn: min(0.3, lead), fadeOut: 0.01, into: &mix)
+        // нарастание (3.5 с до титра) и удар на титре
+        if let sting = bus("sting") { lay(sting, from: titleSrc - 3.6, to: titleOut - 3.6, len: min(7.6, outSec - titleOut + 3.6), fadeIn: 0.1, fadeOut: 0.6, into: &mix) }
+        for i in 0..<mix.count { mix[i] = tanhf(mix[i] / 32000 * 2) * 32000 }   // шины записаны с запасом 6 дБ, до ограничителя
+        print(String(format: "звук: музыка непрерывно с %.2f с исходника, фоны — по планам (%d стыков), титр на %.2f с", from, segs.count - 1, titleOut))
+    } else {
+        cutBySegments(w, into: &mix)
+        print("звук: шин нет — куски сведённой дорожки (музыка на стыках перескакивает)")
+    }
+    // финал — затухание
+    let tail = Int(1.8 * Double(w.rate))
     for j in 0..<tail { let g = Float(tail - j) / Float(tail); for c in 0..<ch { let i = (total * spf - tail + j) * ch + c; if i >= 0 && i < mix.count { mix[i] *= g } } }
     var out = Data()
     func p32(_ v: Int) { var x = UInt32(v).littleEndian; out.append(Data(bytes: &x, count: 4)) }

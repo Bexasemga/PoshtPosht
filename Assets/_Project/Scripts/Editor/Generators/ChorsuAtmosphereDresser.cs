@@ -657,7 +657,7 @@ namespace Posht.EditorTools.Generators
                 else if (t.name.StartsWith("SM_Hauz")) { Put(t, disc, new Vector3(0f, 0.3f, 0f), new Vector3(11.4f, 1f, 11.4f)); hauz = holder.childCount - 1; }
             }
             // 22.12: вода в чаше центральной колонны зала (чаша r 1.95, верх 0.95; зеркало чуть выше)
-            Put(holder, disc, new Vector3(0f, 0.89f, 0f), new Vector3(1.76f, 1f, 1.76f));
+            Put(holder, disc, new Vector3(0f, 0.89f, 0f), new Vector3(3.52f, 1f, 3.52f));
             var basin = Mat("M_WaterBasin", "Water.shader");            // глубже и темнее арыка: чаша зала — бирюзовая вода
             basin.SetTexture("_Noise", mat.GetTexture("_Noise"));
             basin.SetColor("_Shallow", new Color(0.10f, 0.48f, 0.52f, 0.92f));

@@ -46,6 +46,8 @@ namespace Posht.Tests
             Assert.That(elevation, Is.InRange(15f, 35f), "утреннее низкое солнце → длинные тени");
             Assert.AreEqual(LightShadows.Soft, sun.shadows, "мягкие тени");
             Assert.Greater(sun.color.r, sun.color.b + 0.15f, "тёплый свет");
+            Debug.Log("[Lights] " + string.Join("; ", Object.FindObjectsByType<Light>().Where(l => l.enabled && l.type != LightType.Directional).GroupBy(l => l.name + " < " + l.transform.parent?.name).Select(g => g.Key + " ×" + g.Count())));
+            // игрок у метро, до купола 90 м: дневные лампы зала здесь гореть не должны (HallLighting, HallLamps, HallSun гаснут вдали)
             // единственный разрешённый — дневной луч из фонаря купола (DomeDaylight.sun), он и есть солнце внутри
             Assert.AreEqual(0, Object.FindObjectsByType<Light>().Count(l => l.enabled && l.type != LightType.Directional && l.name != "LanternSun" && l.transform.parent?.name != "Basement_Lights"),
                 "нет лишних realtime-источников (только солнце, луч из фонаря купола и лампы подвала)");

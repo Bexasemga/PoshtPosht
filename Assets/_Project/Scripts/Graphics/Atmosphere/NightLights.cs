@@ -37,6 +37,8 @@ namespace Posht.Graphics
         int _budget = 16, _shadows = 2;
 
         public int Lit { get; private set; }
+        /// <summary>Свечение плафонов днём (на улице — еле заметное; пока камера в зале, Atmosphere поднимает: там лампы горят весь день).</summary>
+        public float DayGlow { get; set; } = 0.12f;
 
         public void Init(Camera cam, DayCycle day)
         {
@@ -97,7 +99,7 @@ namespace Posht.Graphics
             if (!_day || _base == null) return;
             float n = _day.Night;
             // включаются по одному в сумерках, а не все разом: у каждого свой порог
-            SetGlow(Mathf.Lerp(0.12f, 1f, Mathf.SmoothStep(0f, 1f, n)), false);
+            SetGlow(Mathf.Lerp(DayGlow, 1f, Mathf.SmoothStep(0f, 1f, n)), false);
             SetWindows(Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.1f, 0.8f, n)));
             if (Time.unscaledTime < _next) { Fade(n); return; }
             _next = Time.unscaledTime + 0.4f;

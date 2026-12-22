@@ -13,6 +13,7 @@ using Posht.Graphics;
 using Posht.Riding;
 using Unity.Cinemachine;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Posht.App
 {
@@ -46,6 +47,20 @@ namespace Posht.App
 
         bool _preview, _dome;
 
+        // план и кадр, который сейчас рендерится: люди, свет и дождь правятся перед самым рендером — после всех Update/LateUpdate
+        Shot _shot;
+        int _frame;
+
+        void OnEnable() => RenderPipelineManager.beginContextRendering += BeforeRender;
+        void OnDisable() => RenderPipelineManager.beginContextRendering -= BeforeRender;
+
+        void BeforeRender(ScriptableRenderContext ctx, List<Camera> cams)
+        {
+            if (_shot == null || !_cam || !cams.Contains(_cam)) return;
+            if (_shot.Clear != null) ClearPeople(_shot, _frame);
+            _shot.Late?.Invoke(_frame);
+        }
+
         static void HideUi()
         {
             foreach (var c in FindObjectsByType<Canvas>(FindObjectsInactive.Exclude, FindObjectsSortMode.None).Where(c => c.enabled && c.isRootCanvas && c.name != "TrailerTags"))
@@ -65,6 +80,8 @@ namespace Posht.App
             public int Music = 1;                       // 0 — тишина, 1 — бурдон+дутар, 2 — + дойра, 3 — полный
             public Action Setup, Cleanup;
             public Action<float, int> Tick;             // (сек от начала тела плана, кадр) — каждый кадр, и в прогреве (сек < 0)
+            public Action<int> Late;                    // (кадр) — перед самым рендером: свет поверх DayCycle/HallLighting
+            public ClearRule Clear;                     // кого убирать из кадра (Trailer.People), null — никого
             public Func<float, (Vector3 pos, Vector3 look)> Path;
             public float Smooth;                        // >0 — камера догоняет цель (сопровождение транспорта)
             // трейлер под куполом: глубина резкости (диафрагма f/…, 0 — выкл), точка фокуса (по умолчанию — куда смотрит камера),
@@ -264,7 +281,7 @@ namespace Posht.App
             {
                 _ov = LoadOverrides();
                 ParkPlayer();
-                TrailerLook.Setup(_cam, _preview ? 1f : _ov.renderScale, _ov.lodBias);
+                TrailerLook.Setup(_cam, _preview ? T("preview.scale", 1f) : _ov.renderScale, _ov.lodBias);
                 _hud = _installer.Hud;
                 _nd = FindAnyObjectByType<NpcDirector>();
                 PrepareHall();
@@ -309,6 +326,7 @@ namespace Posht.App
                 _cam.fieldOfView = s.Fov;
                 s.Setup?.Invoke();
                 RefreshPeople();
+                if (s.Clear != null) ClearBegin();
                 Vector3 camP = default, camL = default;
                 bool first = true;
                 float noiseT = si * 13.7f;
@@ -318,6 +336,7 @@ namespace Posht.App
                 var (p0, l0) = s.Path(1f - 1f / Mathf.Max(2, s.Body));
                 for (int i = -_pre; i < frames; i++)
                 {
+                    _shot = s; _frame = i;
                     float sec = i / (float)Fps;
                     float t = i / (float)Mathf.Max(1, s.Body - 1);
                     float m = Mathf.Lerp(m0, m1, Ease(Mathf.Clamp01(t)));
@@ -353,7 +372,9 @@ namespace Posht.App
                     if (i == 0) HideUi(); // интерфейс салона машины и т.п. появляется по ходу планов — гасим перед каждым планом
                     Listen(s, i, ref flyingPrev);
                     yield return new WaitForEndOfFrame();
-                    bool save = !_preview || i == 0 || i == s.Body / 2 || i == s.Body - 1;
+                    // в превью — три кадра на план; tune «preview.step» N — ещё и каждый N-й
+                    int step = _preview ? (int)T("preview.step", 0f) : 0;
+                    bool save = !_preview || i == 0 || i == s.Body / 2 || i == s.Body - 1 || (step > 0 && i % step == 0);
                     if (save)
                     {
                         var tex = ScreenCapture.CaptureScreenshotAsTexture();
@@ -361,6 +382,8 @@ namespace Posht.App
                         Destroy(tex);
                     }
                 }
+                _shot = null;
+                if (s.Clear != null) ClearEnd(s);
                 s.Cleanup?.Invoke();
                 ClearSpawned();
                 log.AppendLine($"{si:00} {s.Name}: {frames} кадров (тело {s.Body}, хвост {tail})");
@@ -1002,12 +1025,13 @@ namespace Posht.App
                 PigeonFlock orig = null;
                 float fixed0 = Time.fixedDeltaTime;
                 int max0 = 0;
-                var hidden = new List<Renderer>();
                 bool up = false;
                 // на земле — ближняя стайка, в полёте — обе
                 Vector3 Mid() { var c = Vector3.zero; int n = 0; foreach (var f in flocks) if (f) { c += f.Center; n++; if (!up) break; } return n > 0 ? c / n : spot; }
                 var sh = Add(new Shot { Name = "pigeons", Seconds = 6.5f, Minutes = 9 * H + 40, Fov = 40f, FovEnd = 32f, In = "dissolve", InFrames = 14, Music = 1,
-                    Dof = 4f, Smooth = 2.2f, Shake = 0.5f, Focus = () => Mid() });
+                    Dof = 4f, Smooth = 2.2f, Shake = 0.5f, Focus = () => Mid(),
+                    // ходячих у камеры и в её конусе нет весь план; стоящие дальше 9 м остаются — это жизнь фона
+                    Clear = new ClearRule { Near = T("pigeons.near", 4f), Walkers = T("pigeons.walkers", 18f), Still = T("pigeons.still", 9f) } });
                 sh.Path = t =>
                 {
                     float rise = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.36f, 1f, t));
@@ -1031,12 +1055,6 @@ namespace Posht.App
                     if ((src.transform.position - spot).sqrMagnitude < 15f * 15f) { orig = src; src.gameObject.SetActive(false); }
                     // толпа зала ходит кольцом r 18 — прямо через стайку: убираем прохожих ближе 15 м и не добираем новых до конца плана
                     if (_nd) { max0 = _nd.maxActive; _log.AppendLine($"голуби: убрал прохожих рядом — {_nd.DespawnNear(spot, 15f)}"); _nd.maxActive = _nd.Active.Count; }
-                    // сценка торга у соседнего прилавка: покупательница стоит вплотную к подъёму камеры (снято 22.12) —
-                    // прячем людей ближе 2.4 м (рендеры, а не объекты: группы включает AmbientLife), после плана вернём
-                    foreach (var an in FindObjectsByType<Animator>(FindObjectsSortMode.None))
-                        if (an.isHuman && Flat0(an.transform.position - camA).magnitude < 2.4f)
-                            foreach (var r in an.GetComponentsInChildren<Renderer>()) if (r.enabled) { r.enabled = false; hidden.Add(r); }
-                    _log.AppendLine($"голуби: спрятал людей у камеры — рендеров {hidden.Count}");
                     _log.AppendLine($"голуби: {flocks.Sum(f => f.Count)} птиц (две копии стайки {src.name} {P(src.transform.position)})");
                 };
                 sh.Tick = (sec, i) =>
@@ -1051,15 +1069,14 @@ namespace Posht.App
                     flocks.Clear();
                     if (orig) orig.gameObject.SetActive(true);
                     if (_nd && max0 > 0) _nd.maxActive = max0;
-                    foreach (var r in hidden) if (r) r.enabled = true;
-                    hidden.Clear();
                 };
             }
 
             // --- 6. мрамор центральной колонны и чаша с майоликой: снизу вверх
             Add(new Shot { Name = "column", Caption = "МРАМОР И МАЙОЛИКА", Seconds = 5.5f, Minutes = 10 * H + 5, Fov = 40f, FovEnd = 36f,
                 In = "dissolve", InFrames = 16, Music = 1, Dof = 5.6f,
-                // прохожие с кольца r 10.8 заходили в передний план — убираем ближних (новые приходят издалека, за план не дойдут)
+                // прохожие с кольца r 10.8 заходили в передний план, покупатель у края платформы стоял срезанным краем кадра
+                Clear = new ClearRule { Near = 4f, Walkers = T("column.walkers", 14f), Still = T("column.still", 9f) },
                 Setup = () => { if (_nd) _log.AppendLine($"колонна: убрал прохожих рядом — {_nd.DespawnNear(V(0.4f, 0f, -6.2f), 7f)}"); },
                 Path = t => Dolly(t, V(0.45f, 1.0f, -7.6f), V(0.3f, 1.25f, -5.2f), V(0f, 2.6f, 0f), V(0f, 7f, 0f)) });
 
@@ -1118,21 +1135,26 @@ namespace Posht.App
             {
                 Transform head = null;
                 var sh = Add(new Shot { Name = "seller", Seconds = 4.6f, Minutes = 12 * H + 40, Fov = 22f, FovEnd = 20f, In = "dissolve", InFrames = 12, Music = 2,
-                    Dof = 2f, Shake = 0.45f, Smooth = 3f });
+                    Dof = 2f, Shake = 0.45f, Smooth = 3f,
+                    Clear = new ClearRule { Near = 2.2f, Walkers = T("seller.walkers", 9f), Still = T("seller.still", 7.8f), Except = () => _portraitSeller } });
                 Vector3 Face() => head ? head.position + Vector3.up * 0.07f : _portraitSeller ? _portraitSeller.position + Vector3.up * 1.62f : Ahead(2.5f);
                 sh.Setup = () =>
                 {
                     var anim = _portraitSeller ? _portraitSeller.GetComponentInChildren<Animator>() : null;
                     head = anim && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.Head) : null;
                     _log.AppendLine($"портрет: голова {(head ? P(head.position) : "не найдена — по росту")}");
+                    PortraitLight(Face());
                 };
                 sh.Path = t =>
                 {
                     if (!_portrait) return Dolly(t, V(-8f, 1.6f, -8.6f), V(-7.6f, 1.55f, -9.2f), V(-10.2f, 1.2f, -11f), V(-10.2f, 1.2f, -11f));
                     var f = Flat(_portrait.forward); var side = Vector3.Cross(Vector3.up, f); var e = Face();
-                    return Dolly(t, e + f * 2.75f + side * 0.5f - Vector3.up * 0.06f, e + f * 2.6f + side * 0.2f - Vector3.up * 0.05f, e, e);
+                    // чуть снизу: край вытяжки (y 1.65–1.9) уходит за верх кадра, шампуры — размытой полосой у нижнего
+                    float low = T("seller.low", 0.27f);
+                    return Dolly(t, e + f * 2.75f + side * 0.5f - Vector3.up * low, e + f * 2.6f + side * 0.2f - Vector3.up * (low - 0.03f), e, e);
                 };
                 sh.Focus = Face;
+                sh.Cleanup = PortraitLightOff;
                 sh.Cue(2.1f, (au, at, g) => au.Coins(at, g, 0.15f), 0.6f);
             }
 
@@ -1161,31 +1183,8 @@ namespace Posht.App
                 sh.Cue(1.2f + k * 0.5f, (au, at, g) => au.Meow(at, g, 0f), 0.55f);
             }
 
-            // --- 12. ливень: капли через окно купола, лучи гаснут, гром
-            {
-                GameObject extra = null;
-                var sh = Add(new Shot { Name = "rain", Caption = "ДОЖДЬ ПОД КУПОЛОМ", Seconds = 5.5f, Minutes = 14 * H + 55, Fov = 50f, FovEnd = 46f, Rain = true, In = "flash", InFrames = 14, Music = 1,
-                    Path = t => Dolly(t, V(1.4f, 7.6f, -10.5f), V(0.9f, 8.4f, -7.8f), V(0f, 16f, 0f), V(0f, 14f, 0f)) });
-                sh.Tick = (sec, i) =>
-                {
-                    if (extra) return;
-                    var src = GameObject.Find("FX_OculusRain");
-                    if (!src) { if (i == 0) _log.AppendLine("дождь из окна купола: нет FX_OculusRain"); return; }
-                    extra = Instantiate(src, src.transform.position, src.transform.rotation);
-                    _spawned.Add(extra);
-                    var ps = extra.GetComponent<ParticleSystem>();
-                    var main = ps.main;
-                    main.startSizeX = new ParticleSystem.MinMaxCurve(0.03f, 0.05f);
-                    main.startColor = new Color(0.86f, 0.9f, 0.96f, 0.7f);
-                    main.maxParticles = 3000;
-                    var em = ps.emission; em.rateOverTime = 900f;
-                    ps.Play();
-                    _log.AppendLine("дождь из окна купола: +900 капель/с для кадра");
-                };
-                sh.Cue(-0.1f, (au, at, g) => au.Thunder(at, g), 0.85f);
-                sh.Cue(3.4f, (au, at, g) => au.Thunder(at, g), 0.45f);
-                sh.Cleanup = () => { if (extra) Destroy(extra); };
-            }
+            // --- 12. ливень через окно купола: вверх, на капли, и у мокрого пола (Trailer.Rain)
+            BuildRainShots(Add);
 
             // --- 13. ткани галереи: икат, сюзане
             Add(new Shot { Name = "fabric", Caption = "ШЁЛК, ИКАТ, СЮЗАНЕ", Seconds = 4.5f, Minutes = 15 * H + 50, Fov = 34f, In = "dissolve", InFrames = 14, Music = 2,
@@ -1207,6 +1206,8 @@ namespace Posht.App
             {
                 var sh = Add(new Shot { Name = "covers", Caption = "РЯДЫ ЗАКРЫВАЮТСЯ", Seconds = 6.5f, Minutes = 19 * H + 22, MinutesEnd = 19 * H + 40, Hud = 19 * H + 25,
                     Fov = 50f, In = "dissolve", InFrames = 16, Music = 1,
+                    // ходячих — вон: в прогоне 22.12 прохожий прошёл вплотную и закрыл кадр спиной; стоящие у рядов остаются
+                    Clear = new ClearRule { Near = 1.2f, Walkers = T("covers.walkers", 9f) },
                     Path = t => Dolly(t, V(6.8f, 1.6f, 16.4f), V(8.6f, 1.55f, 15.5f), V(16f, 1.2f, 12f), V(17f, 1.1f, 10.5f)) });
                 sh.Tick = (sec, i) => { if (i == 4) Covers(true, false); };
                 for (int k = 0; k < 9; k++) { int kk = k; sh.Cue(0.3f + k * 0.45f + (k % 3) * 0.06f, (au, at, g) => au.Rustle(at, g, 0.7f - kk * 0.12f), 0.5f - k * 0.03f); }
@@ -1225,6 +1226,7 @@ namespace Posht.App
             {
                 var o = pud.position; var tg = Vector3.Cross(Vector3.up, Flat(-o));
                 Add(new Shot { Name = "puddle", Seconds = 4.5f, Minutes = 21 * H + 15, Rain = true, Fov = 44f, In = "dissolve", InFrames = 14, Music = 2, Dof = 2.8f, Shake = 0.5f,
+                    Clear = new ClearRule { Near = 1.5f, Walkers = T("puddle.walkers", 10f) },   // иначе прохожая встаёт между камерой и лужей
                     Path = t => Dolly(t, o + tg * 1.9f + V(0f, 0.22f, 0f), o + tg * 1.3f + V(0f, 0.3f, 0f), o - tg * 3f + V(0f, 0.5f, 0f), o - tg * 3f + V(0f, 0.9f, 0f)),
                     Focus = () => o });
             }
@@ -1253,8 +1255,7 @@ namespace Posht.App
             {
                 var sh = Add(new Shot { Name = "title", Title = "POSHT-POSHT!", Subtitle = "ЧОРСУ  ·  СКОРО", Seconds = 8f, Minutes = 22 * H + 10, Fov = 52f, FovEnd = 60f,
                     In = "zoom", InFrames = 12, Music = 3,
-                    Path = t => Dolly(t, V(0f, 1.3f, -26f), V(0f, 8.5f, -21f), V(0f, 6f, 0f), V(0f, 16f, 0f)) });
-                sh.Cue(0f, (au, at, g) => au.Impact(at, g), 1f);
+                    Path = t => Dolly(t, V(0f, 1.3f, -26f), V(0f, 8.5f, -21f), V(0f, 6f, 0f), V(0f, 16f, 0f)) });   // удар на титре — в WriteAudio, шиной переходов
             }
 
             ApplyOverrides(L, _ov);
@@ -1283,7 +1284,7 @@ namespace Posht.App
             var cp = _cam.transform.position;
             foreach (var a in _people)
             {
-                if (!a) continue;
+                if (!a || _hiddenAnims.Contains(a)) continue;                        // спрятанных из кадра не слышно
                 var tr = a.transform; var p = tr.position;
                 float d = Vector3.Distance(p, cp);
                 if (d > 9f) { _steps.Remove(tr); continue; }
@@ -1312,10 +1313,19 @@ namespace Posht.App
         /// Правки кадровки без пересборки: persistentDataPath/trailer_dome_overrides.json, например
         /// {"renderScale":2,"lodBias":3,"shots":[{"name":"pigeons","a":[-0.9,0.4,-22.6],"b":[-0.6,0.5,-21.6],"la":[0.8,0.2,-17.6],"lb":[1,2,-16],"fov":[40,46],"dof":4}]}:
         /// a/b — камера в начале/конце, la/lb — куда смотрит; fov, min — [начало, конец]; sec — длительность; dof — диафрагма (−1 — выкл);
-        /// shake — [тряска]; skip — выкинуть план.
+        /// shake — [тряска]; skip — выкинуть план. tune — числа постановки по ключам <see cref="T"/>: [{"k":"rain.key","v":900}, …]
+        /// (дождь rain.*, портрет seller.*, люди в кадре pigeons.* и column.*).
         /// </summary>
         [Serializable] sealed class DomeShotOverride { public string name; public float[] a, b, la, lb, fov, min, shake; public float sec, dof; public bool skip; }
-        [Serializable] sealed class DomeOverrides { public float renderScale = 2f, lodBias = 3f; public DomeShotOverride[] shots; }
+        [Serializable] sealed class DomeTune { public string k; public float v; }
+        [Serializable] sealed class DomeOverrides { public float renderScale = 2f, lodBias = 3f; public DomeShotOverride[] shots; public DomeTune[] tune; }
+
+        /// <summary>Число постановки: из правок (tune), если задано, иначе значение из кода.</summary>
+        float T(string key, float def)
+        {
+            if (_ov?.tune != null) foreach (var t in _ov.tune) if (t.k == key) return t.v;
+            return def;
+        }
 
         DomeOverrides LoadOverrides()
         {
@@ -1441,7 +1451,7 @@ namespace Posht.App
                 return shots[k].Music;
             }
             float seconds = total / (float)Fps;
-            au.MusicBus = _dome;
+            if (_dome) au.Out = TrailerAudio.Bus.Music;
             au.Drone(73.42f, sec => 0.55f + 0.15f * Act(sec));
             float[] scale = { 146.83f, 155.56f, 185.0f, 196.0f, 220.0f, 233.08f, 261.63f, 293.66f, 311.13f, 369.99f };
             var rng = new System.Random(7);
@@ -1467,6 +1477,8 @@ namespace Posht.App
                     else if (bar == 2 || bar == 3 || bar == 6 || (act >= 3 && bar == 7)) au.Doira(tt, false, act >= 3 ? 0.8f : 0.55f);
                 }
             }
+            // удары и «вжухи» монтажа — своей шиной: в коротких версиях стыки другие
+            if (_dome) au.Out = TrailerAudio.Bus.Sting;
             for (int i = 0; i < shots.Count; i++)
             {
                 var s = shots[i];
@@ -1475,9 +1487,11 @@ namespace Posht.App
                 if (i > 0 && (s.In == "whip" || s.In == "zoom")) au.Whoosh(t0, 0.7f);
                 if (s.In == "flash") au.Whoosh(t0, 0.5f, 0.4f);
             }
-            au.Riser(start[shots.Count - 1] / (float)Fps, 0.8f, 3.5f);
-            au.MusicBus = false;
-            au.Write(Path.Combine(dir, "trailer.wav"), 0.5f, 2f, wet);
+            float end = start[shots.Count - 1] / (float)Fps;
+            au.Riser(end, 0.8f, 3.5f);
+            if (_dome) au.Impact(end, 1f);
+            au.Out = TrailerAudio.Bus.Fx;
+            au.Write(Path.Combine(dir, "trailer.wav"), 0.5f, 2f, wet, _dome);
         }
     }
 }

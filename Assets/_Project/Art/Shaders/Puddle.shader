@@ -9,6 +9,7 @@ Shader "Posht/Puddle"
         _Noise ("Шум ряби", 2D) = "gray" {}
         _Wet ("Мокрый край", Color) = (0.13, 0.11, 0.09, 0.6)
         _Water ("Вода", Color) = (0.03, 0.04, 0.05, 1)
+        _Clear ("Прозрачность: 0 — тёмная вода, 1 — тонкий слой, видна плитка", Range(0, 1)) = 0
     }
     SubShader
     {
@@ -27,7 +28,7 @@ Shader "Posht/Puddle"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
             TEXTURE2D(_Noise); SAMPLER(sampler_Noise);
-            CBUFFER_START(UnityPerMaterial) float4 _Noise_ST; half4 _Wet, _Water; CBUFFER_END
+            CBUFFER_START(UnityPerMaterial) float4 _Noise_ST; half4 _Wet, _Water; half _Clear; CBUFFER_END
             float4 _PoshtSunDir, _PoshtSunColor;
             float _PoshtPuddleQuality, _PoshtWet, _PoshtRain, _PoshtWaterDepth, _PoshtNight;
             struct A { float4 pos : POSITION; float2 uv : TEXCOORD0; };
@@ -112,6 +113,12 @@ Shader "Posht/Puddle"
                 half3 wc = _Water.rgb * (1 - fres) + env * fres * 0.95 + _PoshtSunColor.rgb * spec;
                 half3 col = lerp(_Wet.rgb, wc, water);
                 half a = max(water, wet * _Wet.a) * (0.7 + 0.3 * _PoshtWet);
+                // тонкий слой воды на плитке: отражение в полную силу, а пол под ним виден — чуть темнее сухого
+                half3 mirror = env * fres * 0.95 + _PoshtSunColor.rgb * spec;
+                half ca = saturate(fres * 0.9 + 0.3);
+                half3 cc = (mirror + _Water.rgb * 0.3) / ca;
+                col = lerp(col, lerp(_Wet.rgb, cc, water), _Clear);
+                a = lerp(a, lerp(wet * _Wet.a, ca, water), _Clear);
                 col = MixFog(col, i.fog);
                 return half4(col, a);
             }
