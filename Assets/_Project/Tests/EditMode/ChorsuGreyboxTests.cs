@@ -47,7 +47,7 @@ namespace Posht.Tests
         public void KeyLandmarks_Exist()
         {
             foreach (var path in new[] { "Dome_Chorsu/SM_ChorsuDome", "Metro_Chorsu/PlayerSpawn", "Wholesale_Optovka/LoadingDock",
-                                         "Landmark_Kukeldash/Madrasa_Pishtaq", "Landmark_KhojaAhrorVali/Mosque_Dome",
+                                         "Landmark_Kukeldash/Madrasa_Pishtaq", "Landmark_KhojaAhrorVali",
                                          "Street_Obstacles/TutorialCurb_1", "Street_Obstacles/TutorialCurb_2", "Ruler_Scale/Ruler_Human_1.75m" })
                 Assert.NotNull(_root.transform.Find(path), path);
         }

@@ -223,13 +223,46 @@ namespace Posht.EditorTools.Generators
                 (c + new Vector3(19.3f, 0, -7.0f), 90), (c + new Vector3(18.6f, 0, -8.1f), 60));
             chats += 4;
 
+            // --- сад и дворы: чаепитие на тапчанах, отдых на скамейках
+            int sitters = 0;
+            var tapchans = Find("SM_Tapchan");
+            string[] elders = { "SaidAka", "ElderWhite", "Granny", "Uncle", "Elder", "Opa", "Aka", "Granny2" };
+            for (int i = 0; i < tapchans.Count; i++)
+            {
+                if (i % 4 == 3) continue;                                  // часть тапчанов свободна
+                var t = tapchans[i];
+                var scene = NewGroup($"Tapchan_{i:00}", t.position);
+                var seats = new[] { (new Vector3(-0.42f, SeatTapchan, -0.58f), 12f), (new Vector3(0.45f, SeatTapchan, -0.58f), -10f), (new Vector3(-0.84f, SeatTapchan, 0.32f), 90f), (new Vector3(0.84f, SeatTapchan, 0.30f), -90f) };
+                int n = 2 + i % 3;
+                for (int k = 0; k < n; k++)
+                {
+                    var (local, yaw) = seats[(k + i) % 4];
+                    Sit(elders[(i * 3 + k) % elders.Length], scene, t.TransformPoint(local), t.eulerAngles.y + yaw);
+                    sitters++;
+                }
+                scene.gameObject.AddComponent<MarketScene>().kind = MarketScene.Kind.Tapchan;
+            }
+            var benches = Find("SM_Bench");
+            string[] resting = { "YoungWoman", "Student", "Uncle", "Kelin", "Businessman", "Hipster", "BuyerM", "Granny2", "Youth", "Tourist" };
+            for (int i = 0; i < benches.Count; i++)
+            {
+                if (i % 5 is 1 or 4) continue;
+                var t = benches[i];
+                var scene = NewGroup($"Bench_{i:00}", t.position);
+                bool pair = i % 3 == 0;
+                Sit(resting[i % resting.Length], scene, t.TransformPoint(new Vector3(pair ? -0.42f : 0.2f, 0.01f, 0.02f)), t.eulerAngles.y + (pair ? 14f : 0f));
+                sitters++;
+                if (pair) { Sit(resting[(i + 3) % resting.Length], scene, t.TransformPoint(new Vector3(0.42f, 0.01f, 0.02f)), t.eulerAngles.y - 14f); sitters++; }
+                scene.gameObject.AddComponent<MarketScene>().kind = MarketScene.Kind.Bench;
+            }
+
             // --- грузчики: от машин/паллет к рядам, туда-обратно
             porters += Porter("Porter_Pallets_To_Rows", new Vector3(-101.5f, 0, 76f), new Vector3(-111.6f, 0, 79.5f), 1.1f) ? 1 : 0;
             porters += Porter("Porter_Truck_To_Bakhcha", new Vector3(-91f, 0, 64.5f), new Vector3(-91f, 0, 46.3f), 1.2f) ? 1 : 0;
             porters += Porter("Porter_Dock_To_Sacks", c + new Vector3(6.5f, 0, 15.8f), c + new Vector3(11.2f, 0, 9.0f), 1.0f) ? 1 : 0;
             porters += Porter("Porter_Rows_Aisle", new Vector3(-127.6f, 0, 52f), new Vector3(-127.6f, 0, 112f), 1.15f) ? 1 : 0;
 
-            Debug.Log($"[AmbientLife] торг {bargains}, продавцов {sellers}, компаний {chats}, грузчиков {porters}, людей {_root.GetComponentsInChildren<Animator>(true).Length}");
+            Debug.Log($"[AmbientLife] торг {bargains}, продавцов {sellers}, компаний {chats}, грузчиков {porters}, сидят {sitters}, людей {_root.GetComponentsInChildren<Animator>(true).Length}");
             return life;
         }
 
@@ -290,6 +323,19 @@ namespace Posht.EditorTools.Generators
             go.name = model;
             go.transform.SetPositionAndRotation(Ground(pos), Quaternion.Euler(0, yaw, 0));
             return go;
+        }
+
+        const float SeatTapchan = 0.58f;   // верх курпачи
+
+        /// <summary>Сидящий: точная высота (без поиска земли), без капсулы — под ним уже есть коллайдер мебели.</summary>
+        static void Sit(string model, Transform parent, Vector3 pos, float yaw)
+        {
+            var go = Actor(model, parent, pos, yaw);
+            if (!go) return;
+            go.name = model + "_Sit";
+            go.transform.position = pos;
+            if (go.TryGetComponent<CapsuleCollider>(out var c)) c.enabled = false;
+            if (go.TryGetComponent<UnityEngine.AI.NavMeshObstacle>(out var o)) o.enabled = false;
         }
 
         static GameObject BuildActorPrefab(string model)

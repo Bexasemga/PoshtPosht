@@ -150,6 +150,7 @@ namespace Posht.App
             Life = BazaarLife.Install(events, hud, mainCamera, npcDirector, playerMotor.transform, cartController, Orders);
             LodFadeFix.Apply();
             HallLife.Install(events, hud, mainCamera, playerMotor.transform);
+            FaceDirector.Install(mainCamera, playerMotor.transform, playerHead);
             Crowd = CrowdLines.Install(events, hud);
             Smash = MelonSmash.Install(events, hud);
             foreach (var item in initialCargo) if (item && item.itemId == "melon") item.smashSpeed = 4.5f;

@@ -25,7 +25,8 @@ namespace Posht.EditorTools.Generators
         public const float RunSpeed = 3.6f;
 
         public static readonly string[] ClipNames =
-            { "Idle", "Walk", "Run", "PushCart", "LookAround", "Talk", "PickUp", "Sell", "CarryBox", "Sweep", "Pour", "Arrange" };
+            { "Idle", "Walk", "Run", "PushCart", "LookAround", "Talk", "PickUp", "Sell", "CarryBox", "Sweep", "Pour", "Arrange",
+              "WalkOld", "WalkSoft", "Greet", "Haggle", "Refuse", "Dance", "Sit", "Tea", "SitBench", "Phone" };
 
         public static AnimationClip LoadClip(string name) =>
             AssetDatabase.LoadAllAssetsAtPath($"{AnimsFolder}/A_{name}.fbx")
@@ -56,6 +57,11 @@ namespace Posht.EditorTools.Generators
             ac.AddParameter("Sweeping", AnimatorControllerParameterType.Bool);
             ac.AddParameter("Pouring", AnimatorControllerParameterType.Bool);
             ac.AddParameter("Arranging", AnimatorControllerParameterType.Bool);
+            // v4: торг, праздник, отдых на тапчане/скамейке, телефон; Style — походка (0 обычная, 1 старческая, 2 мягкая)
+            foreach (var b in new[] { "Haggling", "Dancing", "Sitting", "Tea", "SitBench", "Phoning" }) ac.AddParameter(b, AnimatorControllerParameterType.Bool);
+            ac.AddParameter("Style", AnimatorControllerParameterType.Float);
+            ac.AddParameter("Greet", AnimatorControllerParameterType.Trigger);
+            ac.AddParameter("Refuse", AnimatorControllerParameterType.Trigger);
             ac.AddParameter("LookAround", AnimatorControllerParameterType.Trigger);
             ac.AddParameter("PickUp", AnimatorControllerParameterType.Trigger);
 
@@ -66,7 +72,12 @@ namespace Posht.EditorTools.Generators
             var tree = new BlendTree { name = "Locomotion", blendType = BlendTreeType.Simple1D, blendParameter = "Speed", useAutomaticThresholds = false, hideFlags = HideFlags.HideInHierarchy };
             AssetDatabase.AddObjectToAsset(tree, ac);
             tree.AddChild(clips["Idle"], 0f);
-            tree.AddChild(clips["Walk"], WalkSpeed);
+            var gait = new BlendTree { name = "Gait", blendType = BlendTreeType.Simple1D, blendParameter = "Style", useAutomaticThresholds = false, hideFlags = HideFlags.HideInHierarchy };
+            AssetDatabase.AddObjectToAsset(gait, ac);
+            gait.AddChild(clips["Walk"], 0f);
+            gait.AddChild(clips["WalkOld"], 1f);
+            gait.AddChild(clips["WalkSoft"], 2f);
+            tree.AddChild(gait, WalkSpeed);
             tree.AddChild(clips["Run"], RunSpeed);
             loco.motion = tree;
             sm.defaultState = loco;
@@ -94,14 +105,22 @@ namespace Posht.EditorTools.Generators
             BoolPair(loco, carry, "Carrying");
             BoolPair(loco, talk, "Talking");
             BoolPair(loco, sell, "Selling");
-            foreach (var (clip, flag, y) in new[] { ("Sweep", "Sweeping", 360), ("Pour", "Pouring", 480), ("Arrange", "Arranging", 600) })
+            foreach (var (clip, flag, y) in new[] { ("Sweep", "Sweeping", 360), ("Pour", "Pouring", 480), ("Arrange", "Arranging", 600),
+                         ("Haggle", "Haggling", 720), ("Dance", "Dancing", 840), ("Sit", "Sitting", 960), ("SitBench", "SitBench", 1080), ("Phone", "Phoning", 1200) })
             {
                 var st = sm.AddState(clip, new Vector3(0, y)); st.motion = clips[clip];
                 BoolPair(loco, st, flag);
+                if (clip == "Sit")                                    // чаепитие — поверх сидения: пиала ко рту и обратно
+                {
+                    var tea = sm.AddState("Tea", new Vector3(-300, y)); tea.motion = clips["Tea"];
+                    BoolPair(st, tea, "Tea");
+                }
             }
 
             // разовые: из любого состояния, назад в движение по окончании
-            foreach (var (st, trig) in new[] { (look, "LookAround"), (pick, "PickUp") })
+            var greet = sm.AddState("Greet", new Vector3(600, -240)); greet.motion = clips["Greet"];
+            var refuse = sm.AddState("Refuse", new Vector3(600, 240)); refuse.motion = clips["Refuse"];
+            foreach (var (st, trig) in new[] { (look, "LookAround"), (pick, "PickUp"), (greet, "Greet"), (refuse, "Refuse") })
             {
                 var t = sm.AddAnyStateTransition(st);
                 t.AddCondition(AnimatorConditionMode.If, 0, trig);

@@ -21,14 +21,17 @@ namespace Posht.EditorTools.Art
         const string ScenePath = "Assets/_Project/Scenes/Dev/CharacterShowcase.unity";
 
         public static readonly string[] Roster =
-            { "Hero", "SaidAka", "FruitSeller", "SpiceSeller", "Opa", "Student", "Tourist", "Restaurateur", "BuyerM", "BuyerF", "Porter", "Elder", "Kelin", "Aka" };
+            { "Hero", "SaidAka", "FruitSeller", "SpiceSeller", "Opa", "Student", "Tourist", "Restaurateur", "BuyerM", "BuyerF", "Porter", "Elder", "Kelin", "Aka",
+              "Boy", "Girl", "Granny", "Granny2", "Businessman", "Youth", "YoungWoman", "ElderWhite", "Uncle", "Worker", "Hipster", "Vendor2" };
 
         // какой клип показывать каждому персонажу на витрине (по роли)
         static readonly Dictionary<string, string> RoleClip = new()
         {
             ["Hero"] = "PushCart", ["SaidAka"] = "Talk", ["FruitSeller"] = "Sell", ["SpiceSeller"] = "Sell", ["Opa"] = "Idle",
             ["Student"] = "Walk", ["Tourist"] = "LookAround", ["Restaurateur"] = "Talk", ["BuyerM"] = "PickUp",
-            ["BuyerF"] = "Walk", ["Porter"] = "CarryBox", ["Elder"] = "Idle", ["Kelin"] = "Walk", ["Aka"] = "Walk",
+            ["BuyerF"] = "Walk", ["Porter"] = "CarryBox", ["Elder"] = "Idle", ["Kelin"] = "WalkSoft", ["Aka"] = "Haggle",
+            ["Boy"] = "Run", ["Girl"] = "Dance", ["Granny"] = "WalkOld", ["Granny2"] = "Refuse", ["Businessman"] = "Phone", ["Youth"] = "Walk",
+            ["YoungWoman"] = "WalkSoft", ["ElderWhite"] = "Greet", ["Uncle"] = "Haggle", ["Worker"] = "CarryBox", ["Hipster"] = "SitBench", ["Vendor2"] = "Arrange",
         };
 
         static readonly List<string> Fails = new();
@@ -92,7 +95,7 @@ namespace Posht.EditorTools.Art
             {
                 string n = Roster[i];
                 if (!models.TryGetValue(n, out var m)) continue;
-                var go = Spawn(m, new Vector3((i - 5) * 1.1f, 0, 0), 0, row1, ac);
+                var go = Spawn(m, new Vector3((i % 13 - 6) * 1.0f, 0, i < 13 ? 0 : 2.4f), 0, row1, ac);
                 Pose(go, clips["Idle"], 0f, n, checkFeet: true); // проверка ступней на позе покоя (ретаргет)
                 Pose(go, clips[RoleClip[n]], 0.3f, n);
             }
@@ -102,7 +105,7 @@ namespace Posht.EditorTools.Art
             var names = CharacterAnimatorBuilder.ClipNames;
             for (int i = 0; i < names.Length; i++)
             {
-                var go = Spawn(models["Student"], new Vector3((i - 4) * 1.3f, 0, -4f), 90, row2, ac);
+                var go = Spawn(models["Student"], new Vector3((i - 10.5f) * 0.95f, 0, -4f), 90, row2, ac);
                 go.name = "Clip_" + names[i];
                 Pose(go, clips[names[i]], 0.3f, "Student/" + names[i]);
             }
@@ -117,9 +120,9 @@ namespace Posht.EditorTools.Art
             Directory.CreateDirectory("Screenshots");
             Shot(cam, "_warmup", Vector3.up, Vector3.forward); // первый рендер в batchmode — до готовности шейдеров
             File.Delete("Screenshots/_warmup.png");
-            Shot(cam, "Characters_01_roster", new Vector3(0, 1.7f, 9.5f), new Vector3(0, 0.9f, 0));
+            Shot(cam, "Characters_01_roster", new Vector3(0, 2.6f, 11.5f), new Vector3(0, 0.8f, 1f));
             Shot(cam, "Characters_02_clips", new Vector3(0, 1.6f, -14.5f), new Vector3(0, 0.85f, -4f));
-            Shot(cam, "Characters_03_close", new Vector3(-3.3f, 1.5f, 3.4f), new Vector3(-3.8f, 1.05f, 0));
+            Shot(cam, "Characters_03_close", new Vector3(-3.3f, 1.6f, 5.0f), new Vector3(-3.8f, 1.25f, 2.4f));
             Report.Add($"витрина {ScenePath}: {Roster.Length} персонажей + {names.Length} клипов");
         }
 

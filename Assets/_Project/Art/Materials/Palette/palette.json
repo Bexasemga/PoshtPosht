@@ -1056,6 +1056,34 @@
    "roughness": 0.65,
    "metallic": 0.0,
    "emission": 0.0
+  },
+  {
+   "key": "Lip",
+   "hex": "#A65A48",
+   "roughness": 0.55,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "LipRose",
+   "hex": "#B8454C",
+   "roughness": 0.5,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "EyeWhite",
+   "hex": "#F0EAE0",
+   "roughness": 0.25,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "IrisBrown",
+   "hex": "#4A2C18",
+   "roughness": 0.2,
+   "metallic": 0.0,
+   "emission": 0.0
   }
  ]
 }

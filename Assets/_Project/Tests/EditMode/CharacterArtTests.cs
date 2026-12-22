@@ -49,8 +49,8 @@ namespace Posht.Tests
             Assert.AreEqual(3, tree.children.Length);
             // повторная сборка не плодит дубликаты
             CharacterAnimatorBuilder.Build();
-            Assert.AreEqual(7, ac.layers[0].stateMachine.states.Length);
-            Assert.AreEqual(2, AssetDatabase.LoadAllAssetsAtPath(CharacterAnimatorBuilder.ControllerPath).OfType<BlendTree>().Count()); // Locomotion + PushCart; перезапуск сборщика не плодит дубли
+            Assert.AreEqual(18, ac.layers[0].stateMachine.states.Length);
+            Assert.AreEqual(3, AssetDatabase.LoadAllAssetsAtPath(CharacterAnimatorBuilder.ControllerPath).OfType<BlendTree>().Count()); // Locomotion + Gait + PushCart; перезапуск сборщика не плодит дубли
         }
     }
 }

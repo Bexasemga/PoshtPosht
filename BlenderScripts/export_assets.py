@@ -107,9 +107,9 @@ def characters():
     """Этап 4: весь ростер (SK_<Name>.fbx — скелет + меш; в Unity Humanoid)."""
     for name, spec in Ch.ROSTER.items():
         col = fresh_col("Characters")
-        root, rig, body = Ch.build_character(col, spec)
+        root, rig, bodies = Ch.build_character(col, spec, lods=(0.6, 0.34))   # LODGroup Unity создаст сам по именам _LOD0.._LOD2
         rig.parent = None
-        export([rig, body], f"Characters/SK_{name}.fbx")
+        export([rig] + bodies, f"Characters/SK_{name}.fbx")
 
 
 def anims():

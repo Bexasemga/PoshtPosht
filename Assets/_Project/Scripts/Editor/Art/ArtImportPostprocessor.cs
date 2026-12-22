@@ -24,7 +24,7 @@ namespace Posht.EditorTools.Art
             mi.importCameras = false;
             mi.importLights = false;
             mi.importVisibility = false;
-            mi.importBlendShapes = false;
+            mi.importBlendShapes = assetPath.Contains("/Characters/") && !IsAnimFile;   // мимика (FaceAnimator)
             mi.isReadable = false;
             mi.meshCompression = ModelImporterMeshCompression.Off;
             mi.importNormals = ModelImporterNormals.Import;
@@ -50,7 +50,7 @@ namespace Posht.EditorTools.Art
         bool IsAnimFile => assetPath.Contains("/Characters/Anims/");
 
         /// <summary>Клипы, которые не зацикливаются (разовые действия).</summary>
-        public static readonly string[] OneShotClips = { "PickUp" };
+        public static readonly string[] OneShotClips = { "PickUp", "Greet", "Refuse" };
 
         /// <summary>
         /// A_Walk.fbx -> один клип "Walk": цикл (кроме разовых), анимации «на месте» — поворот/высота/позиция корня
@@ -101,9 +101,18 @@ namespace Posht.EditorTools.Art
         void OnPostprocessModel(GameObject root)
         {
             if (!IsOurs) return;
+            if (assetPath.Contains("/Characters/SK_"))
+            {
+                var face = root.AddComponent<Posht.Gameplay.NPC.FaceAnimator>();
+                string who = System.IO.Path.GetFileNameWithoutExtension(assetPath).Substring(3);
+                face.walkStyle = who is "SaidAka" or "Elder" or "ElderWhite" or "Granny" or "Granny2" or "Opa" ? 1f
+                    : who is "Kelin" or "BuyerF" or "YoungWoman" or "Vendor2" ? 2f : 0f;
+                face.warmth = who is "Restaurateur" or "Businessman" or "Porter" or "Worker" ? 0.05f : who is "Girl" or "Boy" or "Kelin" or "SaidAka" ? 0.45f : 0.25f;
+            }
             var group = root.GetComponent<LODGroup>();
             if (group == null) return;
-            float[] h = assetPath.Contains("SM_ChorsuDome") ? new[] { 0.35f, 0.12f, 0f }
+            float[] h = assetPath.Contains("/Characters/") ? new[] { 0.22f, 0.07f, 0.01f }
+                : assetPath.Contains("SM_ChorsuDome") ? new[] { 0.35f, 0.12f, 0f }
                 : assetPath.Contains("/Facades/") ? new[] { 0.05f, 0.012f }
                 : assetPath.Contains("/Trees/") ? new[] { 0.2f, 0.06f, 0.008f }
                 : assetPath.Contains("/Stalls/SM_Stall_") ? new[] { 0.3f, 0.1f, 0.012f }

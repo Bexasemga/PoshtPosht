@@ -12,6 +12,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402
+from mathutils import Matrix, Vector  # noqa: E402
 
 import generate_characters as Ch  # noqa: E402
 import posht_lib as L  # noqa: E402
@@ -234,6 +235,141 @@ def clip_arrange(n):
                          "Hips": {"rot": (0, 0, 0), "loc": (0, -0.01, 0)}})
 
 
+# ---------------------------------------------------------------- v4: походки, жесты, отдых (22.12)
+def clip_walk_old(n):
+    # аксакал: короткий шаркающий шаг, корпус вперёд, левая рука заложена за спину
+    for f in range(0, n + 1, 1):
+        t = f / n
+        sw = math.cos(2 * math.pi * t)
+        yield f, _merge(legs_cycle(t, 0.62, 0.72, 0.012), arms_swing(t, 11, 22),
+                        {"Spine": (11, -2 * sw, 1.5 * math.sin(2 * math.pi * t)), "Spine1": (7, -2 * sw, 0), "Neck": (-4, 0, 0), "Head": (-9, sw, 0),
+                         **BEHIND, "LeftHand": (10, 0, 0)})
+
+
+def clip_walk_soft(n):
+    # мягкий женский шаг: руки почти спокойны, бёдра покачиваются
+    for f in range(0, n + 1, 1):
+        t = f / n
+        sw = math.cos(2 * math.pi * t)
+        d = legs_cycle(t, 0.86, 0.9, 0.018)
+        d["Hips"] = {"rot": (0, 7 * sw, 5 * math.sin(2 * math.pi * t)), "loc": d["Hips"]["loc"]}
+        yield f, _merge(d, arms_swing(t, 13, 20),
+                        {"Spine": (1, -4 * sw, -3 * math.sin(2 * math.pi * t)), "Spine1": (0, -4 * sw, -2 * math.sin(2 * math.pi * t)), "Head": (0, 3 * sw, 0)})
+
+
+def clip_greet(n):
+    # «Ассалому алайкум»: правая ладонь к сердцу, лёгкий поклон
+    for t, k in ((0.0, 0.0), (0.25, 1.0), (0.45, 1.15), (0.7, 1.0), (1.0, 0.0)):
+        yield int(t * n), _merge({"RightArm": (38 * k, 0, 14 * k), "RightForeArm": (8 + 112 * k, -38 * k, 0), "RightHand": (12 * k, 0, 0),
+                                  "LeftForeArm": (8, 0, 0), "Spine": (12 * max(0, k - .1), 0, 0), "Spine1": (6 * k, 0, 0), "Head": (10 * max(0, k - .1), 0, 0)})
+
+
+def clip_haggle(n):
+    # торг: ладони разводит, показывает на пальцах, пожимает плечами
+    for f in range(0, n + 1, 3):
+        t = f / n
+        a, c = math.sin(2 * math.pi * t), math.sin(4 * math.pi * t)
+        op = max(0.0, a)
+        yield f, _merge({"RightArm": (34 + 16 * c, 0, -14 - 22 * op), "RightForeArm": (76 - 16 * c, 0, 0), "RightHand": (-14 * c, 0, 0),
+                         "LeftArm": (28 + 12 * op, 0, 12 + 24 * op), "LeftForeArm": (62 + 18 * op, 0, 0), "LeftHand": (10 * c, 0, 0),
+                         "LeftShoulder": (0, 0, -7 * op), "RightShoulder": (0, 0, 7 * op),
+                         "Head": (-3 + 5 * c, 10 * a, 5 * op), "Spine": (4 + 3 * a, 0, 0), "Spine1": (2 * c, 5 * a, 0)})
+
+
+def clip_refuse(n):
+    # «нет-нет, дорого»: качает головой, отмахивается правой
+    for i in range(0, 9):
+        t = i / 8
+        k = math.sin(math.pi * t)
+        s_ = math.sin(2 * math.pi * t * 2.5)
+        yield int(t * n), _merge({"Head": (-4 * k, 26 * s_ * k, 0), "RightArm": (44 * k, 0, -10 * k - 16 * s_ * k), "RightForeArm": (8 + 62 * k, 0, 0),
+                                  "RightHand": (-20 * k, 0, 18 * s_ * k), "LeftForeArm": (8, 0, 0), "Spine1": (-5 * k, 5 * s_ * k, 0)})
+
+
+def clip_dance(n):
+    # праздник: руки подняты, кисти играют, корпус и колени пружинят
+    for f in range(0, n + 1, 2):
+        t = f / n
+        a, c = math.sin(2 * math.pi * t), math.sin(4 * math.pi * t)
+        dip = (1 - math.cos(4 * math.pi * t)) / 2
+        yield f, _merge({"LeftArm": (30 + 24 * a, 0, 88 + 14 * a), "RightArm": (30 - 24 * a, 0, -88 + 14 * a),
+                         "LeftForeArm": (58 - 26 * a, 0, 0), "RightForeArm": (58 + 26 * a, 0, 0),
+                         "LeftHand": (30 * c, 0, 22 * c), "RightHand": (-30 * c, 0, 22 * c),
+                         "Spine": (0, 7 * a, 5 * a), "Spine1": (0, 6 * a, 4 * a), "Head": (-3, 12 * a, -7 * a),
+                         "LeftUpLeg": (10 * dip + 6 * max(0, a), 0, 0), "RightUpLeg": (10 * dip + 6 * max(0, -a), 0, 0),
+                         "LeftLeg": (-20 * dip - 14 * max(0, a), 0, 0), "RightLeg": (-20 * dip - 14 * max(0, -a), 0, 0),
+                         "LeftFoot": (10 * dip, 0, 0), "RightFoot": (10 * dip, 0, 0),
+                         "Hips": {"rot": (0, 8 * a, 3 * a), "loc": (0, -0.02 * dip, 0)}})
+
+
+def limb(side, kind, d1, d2):
+    """Поза руки/ноги по направлениям звеньев (координаты Blender: +X — левая сторона, -Y — вперёд) -> углы двух костей.
+    Локоть и колено остаются шарниром: ось X обеих костей — нормаль к плоскости сгиба. Таз/корпус считаем неповёрнутыми."""
+    P = "Left" if side > 0 else "Right"
+    names = ("UpLeg", "Leg", "Foot") if kind == "leg" else ("Arm", "ForeArm", "Hand")
+    d1, d2 = Vector(d1).normalized(), Vector(d2).normalized()
+    ax = d1.cross(d2).normalized() * (-1 if kind == "leg" else 1)          # колено гнётся минусом, локоть плюсом
+
+    def rest(a, b):
+        y = (Vector(Ch.J[b]) - Vector(Ch.J[a]))
+        y.x *= side
+        y.normalize()
+        z = Vector((0, -1, 0))
+        z = (z - y * z.dot(y)).normalized()
+        return Matrix((y.cross(z), y, z)).transposed()
+
+    def want(y):
+        return Matrix((ax, y, ax.cross(y))).transposed()
+    r1, r2 = rest(names[0], names[1]), rest(names[1], names[2])
+    w1, w2 = want(d1), want(d2)
+    b1 = r1.inverted() @ w1                                                 # родитель в покое: базис = поворот от своей позы покоя
+    b2 = (w1 @ r1.inverted() @ r2).inverted() @ w2
+    deg = lambda m: tuple(math.degrees(v) for v in m.to_euler("XYZ"))
+    return {P + names[0]: deg(b1), P + names[1]: deg(b2)}
+
+
+# сидя по-турецки: таз почти на настиле, бёдра разведены вперёд-в стороны, голени скрещены
+SIT = {**limb(1, "leg", (.66, -.74, -.06), (-.92, -.22, -.12)), **limb(-1, "leg", (-.66, -.74, -.02), (.90, -.40, -.10)),
+       "LeftFoot": (-24, 0, 0), "RightFoot": (-24, 0, 0)}
+BEHIND = limb(1, "arm", (.30, .42, -.86), (-.86, .30, .22))                    # левая рука заложена за спину
+SIT_Y = -0.79
+
+
+def clip_sit(n):
+    for f in range(0, n + 1, 6):
+        t = f / n
+        b = math.sin(2 * math.pi * t)
+        yield f, _merge(SIT, {"Hips": {"rot": (0, 0, 0), "loc": (0, SIT_Y, 0)}, "Spine": (10 + b, 0, 0), "Spine1": (6 + b, 0, 0), "Head": (-6, 10 * math.sin(2 * math.pi * t + 1), 0),
+                              "LeftArm": (26, 0, 14), "RightArm": (26, 0, -14), "LeftForeArm": (42, 0, 0), "RightForeArm": (42, 0, 0)})
+
+
+def clip_tea(n):
+    # пьёт чай из пиалы: правая рука от колена ко рту и обратно
+    for t, k in ((0.0, 0.0), (0.22, 1.0), (0.42, 1.0), (0.62, 0.0), (1.0, 0.0)):
+        yield int(t * n), _merge(SIT, {"Hips": {"rot": (0, 0, 0), "loc": (0, SIT_Y, 0)}, "Spine": (9 - 3 * k, 0, 0), "Spine1": (6, 0, 0), "Head": (-4 - 8 * k, 8 * (1 - k), 0),
+                                       "LeftArm": (26, 0, 14), "LeftForeArm": (42, 0, 0),
+                                       "RightArm": (34 + 24 * k, 0, -12 + 8 * k), "RightForeArm": (58 + 68 * k, -16 * k, 0), "RightHand": (-6 * k, 0, 0)})
+
+
+def clip_bench(n):
+    # сидит на скамейке
+    for f in range(0, n + 1, 6):
+        t = f / n
+        b = math.sin(2 * math.pi * t)
+        yield f, _merge({"Hips": {"rot": (-4, 0, 0), "loc": (0, -0.36, 0)}, "LeftUpLeg": (84, 0, 5), "RightUpLeg": (84, 0, -5), "LeftLeg": (-84, 0, 0), "RightLeg": (-84, 0, 0),
+                         "LeftFoot": (4, 0, 0), "RightFoot": (4, 0, 0), "Spine": (2 + b, 0, 0), "Spine1": (3 + b, 0, 0), "Head": (-2, 16 * math.sin(2 * math.pi * t), 0),
+                         "LeftArm": (30, 0, 6), "RightArm": (30, 0, -6), "LeftForeArm": (48, 0, 0), "RightForeArm": (48, 0, 0)})
+
+
+def clip_phone(n):
+    # говорит по телефону, свободной рукой жестикулирует
+    for f in range(0, n + 1, 5):
+        t = f / n
+        a, c = math.sin(2 * math.pi * t), math.sin(4 * math.pi * t)
+        yield f, _merge({"RightArm": (52, 0, -20), "RightForeArm": (128, -10, 0), "RightHand": (0, 0, 0),
+                         "LeftArm": (18 + 12 * c, 0, 8 + 8 * max(0, a)), "LeftForeArm": (52 + 18 * c, 0, 0), "Head": (3 * c, 10 * a, 6), "Spine1": (2, 6 * a, 0)})
+
+
 # (имя, генератор, длительность с, зациклен)
 CLIPS = [
     ("Idle", clip_idle, 2.0, True),
@@ -248,6 +384,16 @@ CLIPS = [
     ("Sweep", clip_sweep, 1.6, True),
     ("Pour", clip_pour, 2.2, True),
     ("Arrange", clip_arrange, 2.4, True),
+    ("WalkOld", clip_walk_old, 1.25, True),
+    ("WalkSoft", clip_walk_soft, 1.0, True),
+    ("Greet", clip_greet, 1.8, False),
+    ("Haggle", clip_haggle, 2.6, True),
+    ("Refuse", clip_refuse, 1.6, False),
+    ("Dance", clip_dance, 1.6, True),
+    ("Sit", clip_sit, 4.0, True),
+    ("Tea", clip_tea, 5.0, True),
+    ("SitBench", clip_bench, 4.0, True),
+    ("Phone", clip_phone, 3.0, True),
 ]
 
 
@@ -270,7 +416,7 @@ def build_clip(rig, name, gen, seconds):
 
 def export_clip(col, name, gen, seconds, path):
     """Скелет героя + клип -> FBX (меш тоже кладём: Unity строит Humanoid-аватар по нему без сюрпризов)."""
-    root, rig, body = Ch.build_character(col, Ch.ROSTER["Hero"])
+    root, rig, body = Ch.build_character(col, Ch.ROSTER["Hero"], q=0.34)   # меш в клипах не виден — самый лёгкий
     rig.parent = None
     build_clip(rig, name, gen, seconds)
     L.palettize([body])

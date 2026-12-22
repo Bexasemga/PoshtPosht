@@ -54,6 +54,7 @@ namespace Posht.UI
             if (b == null) foreach (var x in _pool) if (Time.time >= x.Until) { b = x; break; }
             if (b == null) { b = _pool[0]; foreach (var x in _pool) if (x.Until < b.Until) b = x; }
             b.Who = who; b.Until = Time.time + seconds; b.Height = height;
+            who.GetComponentInChildren<Posht.Core.ISpeaker>()?.Speak(seconds * 0.8f);
             b.Uz.text = uz;
             b.Ru.text = ru;
             b.Ru.gameObject.SetActive(!string.IsNullOrEmpty(ru));
