@@ -1084,6 +1084,20 @@
    "roughness": 0.2,
    "metallic": 0.0,
    "emission": 0.0
+  },
+  {
+   "key": "WindowDay",
+   "hex": "#3B5866",
+   "roughness": 0.15,
+   "metallic": 0.0,
+   "emission": 0.01
+  },
+  {
+   "key": "GlassClear",
+   "hex": "#A9C4C8",
+   "roughness": 0.05,
+   "metallic": 0.0,
+   "emission": 0.01
   }
  ]
 }

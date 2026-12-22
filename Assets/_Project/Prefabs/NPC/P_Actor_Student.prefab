@@ -161,6 +161,10 @@ PrefabInstance:
       propertyPath: m_Layer
       value: 11
       objectReference: {fileID: 0}
+    - target: {fileID: -6290090910238299330, guid: 14874abfdc5b54f63a417edf662a46b7, type: 3}
+      propertyPath: m_Layer
+      value: 11
+      objectReference: {fileID: 0}
     - target: {fileID: -6145352029151738915, guid: 14874abfdc5b54f63a417edf662a46b7, type: 3}
       propertyPath: m_Layer
       value: 11
@@ -173,15 +177,15 @@ PrefabInstance:
       propertyPath: m_Layer
       value: 11
       objectReference: {fileID: 0}
+    - target: {fileID: -5385564379040914549, guid: 14874abfdc5b54f63a417edf662a46b7, type: 3}
+      propertyPath: m_Layer
+      value: 11
+      objectReference: {fileID: 0}
     - target: {fileID: -4539348796487007367, guid: 14874abfdc5b54f63a417edf662a46b7, type: 3}
       propertyPath: m_Layer
       value: 11
       objectReference: {fileID: 0}
     - target: {fileID: -4263257464237539809, guid: 14874abfdc5b54f63a417edf662a46b7, type: 3}
-      propertyPath: m_Layer
-      value: 11
-      objectReference: {fileID: 0}
-    - target: {fileID: -3800951152403928173, guid: 14874abfdc5b54f63a417edf662a46b7, type: 3}
       propertyPath: m_Layer
       value: 11
       objectReference: {fileID: 0}
@@ -226,6 +230,10 @@ PrefabInstance:
       value: Student
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 14874abfdc5b54f63a417edf662a46b7, type: 3}
+      propertyPath: m_Layer
+      value: 11
+      objectReference: {fileID: 0}
+    - target: {fileID: 2037280616440309588, guid: 14874abfdc5b54f63a417edf662a46b7, type: 3}
       propertyPath: m_Layer
       value: 11
       objectReference: {fileID: 0}

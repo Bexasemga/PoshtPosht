@@ -69,7 +69,7 @@ def house(d, W, F, seed, style=0):
         return "WindowLit" if t < 0.5 else "WindowLitDim" if t < 0.72 else "WindowLitWhite" if t < 0.88 else "WindowLitTV"
 
     def win(p=0.4):
-        return lit_key() if lit.random() < p else "GlassDark"
+        return lit_key() if lit.random() < p else "WindowDay"
 
     hz = DEPTH / 2
     H = 0.5 + F * FH
@@ -187,7 +187,7 @@ def house(d, W, F, seed, style=0):
         return "WindowLit" if t < 0.5 else "WindowLitDim" if t < 0.72 else "WindowLitWhite" if t < 0.88 else "WindowLitTV"
 
     def win(p=0.4):
-        return lit_key() if lit.random() < p else "GlassDark"
+        return lit_key() if lit.random() < p else "WindowDay"
 
     hz = DEPTH / 2
     H = 0.5 + F * FH
@@ -379,17 +379,126 @@ def house(d, W, F, seed, style=0):
         for i in range(int((W - 1.0) / (0.28 if lod == 0 else 0.7))):
             d.bx((-(W - 1) / 2 + i * (0.28 if lod == 0 else 0.7), H + 0.85, hz + 0.3), (0.06, 0.5, 0.06), "CastIron")   # решётка парапета
         d.bx((0, H + 1.12, hz + 0.3), (W - 0.9, 0.06, 0.08), "CastIron")
-    # торцы и тыл: арочные окна без решёток — дома видны и сбоку, и со спины
+    # торцы: пилястры, пояса, арочные окна в рамах со ставнями, газовая труба, кондиционер — не голая стена (2026-12-22)
+    trim = random.Random(seed * 23 + 9)
+    for sx in (-1, 1):
+        X = sx * W / 2
+        for zz in (-hz + 0.35, 0.0, hz - 0.35):
+            d.bx((X + sx * 0.05, 0.5 + (H - 0.5) / 2, zz), (0.14, H - 0.5, 0.5), "Cream")
+        d.bx((X + sx * 0.04, H - 0.4, 0), (0.1, 0.4, DEPTH - 0.4), tile)
+        d.bx((X + sx * 0.04, 0.85, 0), (0.1, 0.7, DEPTH), "Terracotta")
+        if lod == 0:
+            d.bx((X + sx * 0.06, 1.24, 0), (0.12, 0.08, DEPTH), "Gold")
+        for f in range(F):
+            y = 0.5 + f * FH + 0.75
+            if f > 0:
+                d.bx((X + sx * 0.05, 0.5 + f * FH, 0), (0.12, 0.18, DEPTH), "Cream")
+            for zz in (-2.55, 2.55):
+                key = win(0.3)
+                d.bx((X + sx * 0.02, y + 0.85, zz), (0.06, 1.7, 1.15), key)
+                if lod <= 1:
+                    d.bx((X + sx * 0.02, y + 1.83, zz), (0.06, 0.26, 0.85), key)
+                    d.bx((X + sx * 0.02, y + 2.05, zz), (0.06, 0.18, 0.45), key)
+                    for s in (-1, 1):
+                        d.bx((X + sx * 0.07, y + 0.9, zz + s * 0.65), (0.12, 1.95, 0.14), "WoodMid")
+                    d.bx((X + sx * 0.12, y - 0.06, zz), (0.26, 0.1, 1.5), "Cream")
+                    d.bx((X + sx * 0.07, y + 2.24, zz), (0.12, 0.14, 1.3), tile)
+                if lod == 0:
+                    d.bx((X + sx * 0.06, y + 0.85, zz), (0.05, 1.7, 0.05), "WoodMid")
+                    d.bx((X + sx * 0.06, y + 1.1, zz), (0.05, 0.05, 1.15), "WoodMid")
+                    for s in (-1, 1):                                                    # распахнутые ставни
+                        d.bx((X + sx * 0.09, y + 0.85, zz + s * 1.02), (0.05, 1.7, 0.56), "TealDeep" if tile != "TealDeep" else "WoodLight")
+                        for j in range(5):
+                            d.bx((X + sx * 0.125, y + 0.25 + j * 0.3, zz + s * 1.02), (0.02, 0.05, 0.46), "Cream")
+                    if trim.random() < 0.35:                                             # кондиционер под окном
+                        d.bx((X + sx * 0.3, y - 0.42, zz + 0.2), (0.34, 0.5, 0.75), "MilkWall")
+                        d.bx((X + sx * 0.48, y - 0.42, zz + 0.1), (0.02, 0.38, 0.4), "CastIron")
+                    elif trim.random() < 0.45:                                           # ящик с цветами
+                        d.bx((X + sx * 0.25, y - 0.14, zz), (0.26, 0.2, 1.1), "WoodDark")
+                        for j in range(6):
+                            d.sp((X + sx * 0.25, y + 0.03, zz - 0.45 + j * 0.18), 0.11, ("Leaf", "ClothRed", "Leaf", "AdrasPink")[j % 4], 6, 4)
+        if lod == 0:                                                                     # газовая труба и ниша с кирпичной кладкой
+            d.bx((X + sx * 0.16, 3.0, 0.42), (0.05, 5.0 if F > 1 else 1.6, 0.05), "Honey")
+            for i in range(int((H - 2.2) / 0.62)):
+                for j in range(3):
+                    if (i + j) % 2 == 0:
+                        d.bx((X + sx * 0.03, 1.6 + i * 0.62, -0.5 + j * 0.5), (0.08, 0.16, 0.34), "SunBrick")
     for f in range(F):
         y = 0.5 + f * FH + FH * 0.2
-        for zz in (-2.8, 0.8):
-            for sx in (-1, 1):
-                d.bx((sx * (W / 2 + 0.02), y + FH * 0.3, zz), (0.04, FH * 0.5, 1.0), win(0.3))
         for k in range(0, cols):
             d.bx((x0 + k * bay, y + FH * 0.3, -hz - 0.02), (bay * 0.35, FH * 0.5, 0.04), win(0.3))
 
 
+def row_shop(d):
+    """Ряд лавок 20x8 м, 2 этажа, оба длинных фасада одинаковые (узкий проход у рядов тканей; раньше — белые коробки).
+    Внизу лавки: двери-ставни, витрина, маркиза и вывеска; наверху стрельчатые окна с балконами. Высота стен 6 м — как коллайдер."""
+    lod = d.lod
+    W, Dp, H, n = 20.0, 8.0, 6.0, 5
+    hz, bay = Dp / 2 - 0.12, W / 5
+    lit = random.Random(77)
+    d.bx((0, 0.2, 0), (W, 0.4, Dp - 0.1), "ConcreteDark")
+    d.bx((0, H / 2 + 0.2, 0), (W - 0.2, H - 0.4, Dp - 0.24), "ClayWall")
+    d.bx((0, H + 0.1, 0), (W + 0.7, 0.2, Dp + 0.6), "TileGreen")
+    d.bx((0, H + 0.36, 0), (W - 0.1, 0.36, Dp - 0.2), "MilkWall")
+    for i in range(3):                                                                   # крыша: купольные фонари, как у крытых рядов
+        x = (i - 1) * 6.4
+        d.cyl_y((x, H + 0.3, 0), 1.75, 0.7, d.seg(20), "MilkWall")
+        d.cyl_y((x, H + 0.9, 0), 1.85, 0.12, d.seg(20), "Turquoise")
+        d.sp((x, H + 1.0, 0), 1.7, ("TealDeep", "Turquoise", "TealDeep")[i], d.seg(20), d.seg(10), sc=(1, 0.85, 1))
+        d.cyl_y((x, H + 2.4, 0), 0.05, 0.6, 6, "Gold", r1=0.02)
+    for side in (-1, 1):
+        Z = side * hz
+        for i in range(n + 1):
+            d.bx((-W / 2 + 0.3 + i * (W - 0.6) / n, H / 2 + 0.2, Z + side * 0.05), (0.44, H - 0.4, 0.14), "Cream")
+        d.bx((0, 3.3, Z + side * 0.05), (W - 0.2, 0.2, 0.14), "TealDeep")
+        d.bx((0, H - 0.22, Z + side * 0.05), (W - 0.2, 0.36, 0.12), "CobaltMaj")
+        for i in range(n):
+            x = -W / 2 + (i + 0.5) * bay
+            key = "WindowLit" if lit.random() < 0.4 else "WindowLitWhite" if lit.random() < 0.4 else "WindowDay"
+            d.bx((x - 0.72, 1.55, Z + side * 0.02), (1.5, 1.9, 0.06), key)                # витрина
+            d.bx((x + 0.85, 1.4, Z + side * 0.03), (1.1, 2.0, 0.08), "WoodMid")           # дверь
+            for s in (-0.55, 0.55):
+                w = "WindowLit" if lit.random() < 0.4 else "WindowDay"
+                d.bx((x + s * 1.5, 4.45, Z + side * 0.02), (1.0, 1.4, 0.06), w)
+                d.bx((x + s * 1.5, 5.24, Z + side * 0.02), (0.62, 0.22, 0.06), w)
+            if lod < 2:
+                bg, ink = (("Bordo", "ClothWhite"), ("ClothGreen", "ClothWhite"), ("WoodDark", "Honey"), ("ClothBlue", "ClothWhite"), ("MilkWall", "DoppiBlack"))[(i + (side > 0) * 2) % 5]
+                d.bx((x, 2.88, Z + side * 0.1), (bay - 0.7, 0.46, 0.1), bg)
+                TX.put(d.face, TX.SHOPS[(i * 2 + (side > 0) * 5) % len(TX.SHOPS)], (x, 2.88, Z + side * 0.151), 0.27, bay * 0.7, d.k(ink), side=side)
+                for s in (-0.55, 0.55):
+                    d.bx((x + s * 1.5, 3.68, Z + side * 0.1), (1.3, 0.1, 0.2), "Cream")
+                    d.bx((x + s * 1.5, 5.44, Z + side * 0.06), (1.2, 0.14, 0.12), "Turquoise")
+                    for q in (-1, 1):
+                        d.bx((x + s * 1.5 + q * 0.56, 4.5, Z + side * 0.05), (0.12, 1.7, 0.1), "WoodMid")
+            if lod == 0:
+                for k in range(4):
+                    d.bx((x + 0.45 + k * 0.27, 1.4, Z + side * 0.08), (0.03, 1.9, 0.03), "WoodDark")
+                d.bx((x - 0.72, 1.55, Z + side * 0.06), (0.05, 1.9, 0.05), "WoodDark")
+                d.bx((x - 0.72, 0.56, Z + side * 0.1), (1.6, 0.1, 0.2), "WoodDark")
+                d.bx((x + 1.25, 1.6, Z + side * 0.08), (0.06, 0.06, 0.06), "Gold")
+                for k in range(8):                                                        # полосатая маркиза-козырёк, неглубокая: проход узкий
+                    d.bx((x - (bay - 0.7) / 2 + (k + 0.5) * (bay - 0.7) / 8, 2.56, Z + side * 0.2), ((bay - 0.7) / 8, 0.12, 0.3), "ClothRed" if k % 2 else "ClothWhite")
+    for sx in (-1, 1):                                                                    # торцы: пештак с нишей и окном
+        X = sx * (W / 2 - 0.1)
+        d.bx((X + sx * 0.05, 2.6, 0), (0.14, 4.6, 3.6), "CobaltMaj")
+        d.bx((X + sx * 0.09, 2.4, 0), (0.14, 4.1, 2.9), "MilkWall")
+        d.bx((X + sx * 0.13, 1.6, 0), (0.12, 2.5, 1.9), "WoodMid")
+        d.bx((X + sx * 0.13, 3.3, 0), (0.12, 0.7, 1.5), "WindowLit")
+        d.bx((X + sx * 0.13, 3.8, 0), (0.12, 0.3, 0.9), "WindowLit")
+        for s in (-1, 1):
+            d.bx((X + sx * 0.04, 3.2, s * 2.9), (0.08, 2.2, 1.1), "WindowDay")
+            d.bx((X + sx * 0.08, 3.2, s * 2.9), (0.06, 2.2, 0.06), "WoodMid")
+            d.bx((X + sx * 0.06, 2.02, s * 2.9), (0.2, 0.1, 1.4), "Cream")
+        if lod == 0:
+            for k in range(9):
+                d.bx((X + sx * 0.12, 4.65, -1.6 + k * 0.4), (0.06, 0.24, 0.24), "Turquoise" if k % 2 else "Gold")
+
+
 def build(col, name, lod):
+    if name == "RowShop":
+        d = D(lod=lod, seed=5)
+        row_shop(d)
+        return d.finish_obj(f"SM_East_RowShop_LOD{lod}", col)
     w, f, v = name
     key = zlib.crc32(f"East_{w}_{f}_{v}".encode())
     d = D(lod=lod, seed=key)
@@ -399,10 +508,10 @@ def build(col, name, lod):
 
 def export_all(items=None):
     written = []
-    for it in items or SETS:
+    for it in items or SETS + ["RowShop"]:
         col = fresh_col("East")
         objs = [build(col, it, lod) for lod in range(3)]
-        path = os.path.join(OUT_DIR, f"SM_East_{it[0]}_{it[1]}_{it[2]}.fbx")
+        path = os.path.join(OUT_DIR, "SM_East_RowShop.fbx" if it == "RowShop" else f"SM_East_{it[0]}_{it[1]}_{it[2]}.fbx")
         L.export_fbx(objs, path)
         written.append((os.path.relpath(path, L.ROOT), [tris(o) for o in objs]))
     print("EXPORTED", len(written))
@@ -414,7 +523,7 @@ if __name__ == "__main__":
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     cmd = args[0] if args else "stats"
     if cmd == "export":
-        export_all()
+        export_all(["RowShop"] if args[1:] == ["RowShop"] else None)
     else:
         for it in SETS[:3]:
             col = fresh_col("East")

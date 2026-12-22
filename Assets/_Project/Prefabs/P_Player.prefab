@@ -328,7 +328,7 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: -7003296742402622398, guid: b86803dd124fe44529eda6af9980ab94, type: 3}
+    - target: {fileID: -8472641481019946231, guid: b86803dd124fe44529eda6af9980ab94, type: 3}
       propertyPath: m_Layer
       value: 8
       objectReference: {fileID: 0}
@@ -349,6 +349,10 @@ PrefabInstance:
       value: 8
       objectReference: {fileID: 0}
     - target: {fileID: -5613872786239134856, guid: b86803dd124fe44529eda6af9980ab94, type: 3}
+      propertyPath: m_Layer
+      value: 8
+      objectReference: {fileID: 0}
+    - target: {fileID: -3894396390101627686, guid: b86803dd124fe44529eda6af9980ab94, type: 3}
       propertyPath: m_Layer
       value: 8
       objectReference: {fileID: 0}
@@ -397,6 +401,10 @@ PrefabInstance:
       value: 8
       objectReference: {fileID: 0}
     - target: {fileID: 1808532313412411354, guid: b86803dd124fe44529eda6af9980ab94, type: 3}
+      propertyPath: m_Layer
+      value: 8
+      objectReference: {fileID: 0}
+    - target: {fileID: 2230494448259134416, guid: b86803dd124fe44529eda6af9980ab94, type: 3}
       propertyPath: m_Layer
       value: 8
       objectReference: {fileID: 0}

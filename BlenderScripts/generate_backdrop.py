@@ -40,7 +40,7 @@ def _block(d, W, H, Dp, floors, bay, wall, accent, seed, loggia_rate=0.35, mosai
         return "WindowLit" if t < 0.5 else "WindowLitDim" if t < 0.72 else "WindowLitWhite" if t < 0.88 else "WindowLitTV"
 
     def win(p=0.38):
-        return lit_key() if lit.random() < p else "GlassDark"
+        return lit_key() if lit.random() < p else "WindowDay"
     hz = Dp / 2
     fh = (H - 0.8) / floors
     d.bx((0, 0.4, 0), (W + 0.1, 0.8, Dp + 0.1), "ConcreteDark")            # цоколь

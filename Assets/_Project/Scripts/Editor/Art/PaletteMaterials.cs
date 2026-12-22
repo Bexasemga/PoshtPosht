@@ -67,8 +67,9 @@ namespace Posht.EditorTools.Art
                 string path = PathFor(e.key);
                 var m = AssetDatabase.LoadAssetAtPath<Material>(path);
                 bool created = m == null;
-                if (created) m = new Material(shader);
-                else if (m.shader != shader) m.shader = shader;
+                var sh = e.key.StartsWith("Window") ? Shader.Find("Posht/Window") : shader;   // окна домов: комната за стеклом
+                if (created) m = new Material(sh);
+                else if (m.shader != sh) m.shader = sh;
 
                 ColorUtility.TryParseHtmlString(e.hex, out var c);
                 m.SetColor("_BaseColor", c);
@@ -76,7 +77,10 @@ namespace Posht.EditorTools.Art
                 m.SetFloat("_Smoothness", smooth);
                 m.SetFloat("_Metallic", metal);
                 m.enableInstancing = true;
-                if (e.emission > 0)
+                if (e.key == "GlassClear") Glass(m, c);
+                if (e.key.StartsWith("Window")) { m.SetFloat("_Smoothness", 0.94f); m.SetColor("_EmissionColor", Color.black); }
+                else if (e.key == "GlassClear") m.SetColor("_EmissionColor", Color.black);
+                else if (e.emission > 0)
                 {
                     m.EnableKeyword("_EMISSION");
                     m.SetColor("_EmissionColor", c * e.emission * 0.5f);
@@ -128,6 +132,28 @@ namespace Posht.EditorTools.Art
                 case "Glint": smooth = 0.9f; break;
                 case "AryqWater": smooth = 0.9f; break;
             }
+        }
+
+        /// <summary>Прозрачное стекло (остановка, витрины): премультиплицированная альфа — блик и отражение остаются яркими.</summary>
+        static void Glass(Material m, Color c)
+        {
+            m.SetColor("_BaseColor", new Color(c.r, c.g, c.b, 0.16f));
+            m.SetFloat("_Surface", 1f);
+            m.SetFloat("_Blend", 1f);
+            m.SetFloat("_ZWrite", 0f);
+            m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.One);
+            m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
+            m.SetFloat("_DstBlendAlpha", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_Smoothness", 0.95f);
+            m.SetFloat("_Metallic", 0f);
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.EnableKeyword("_ALPHAPREMULTIPLY_ON");
+            m.SetShaderPassEnabled("ShadowCaster", false);
+            m.SetShaderPassEnabled("DepthOnly", false);
+            m.SetShaderPassEnabled("DepthNormals", false);
         }
 
         static void BuildAtlas(Root root, Shader shader)

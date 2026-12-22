@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Posht.Core;
 using Posht.EditorTools.Art;
 using UnityEditor;
@@ -64,6 +65,9 @@ namespace Posht.EditorTools.Generators
             Recolor(greyboxRoot, "Ground/Plaza_Dome", "PaveLight");
             Recolor(greyboxRoot, "Ground/Ground_Asphalt", "PaveDark");
             // памятники (22.12): болванка остаётся коллайдерами, видна модель из generate_landmarks.py
+            // лавки узкого прохода у рядов тканей: коробки остаются коллайдером, вид — ряд лавок с куполками (SM_East_RowShop)
+            foreach (var shop in greyboxRoot.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("Alley_Shop_")).ToArray())
+                if (Place("Assets/_Project/Art/Models/Environment/East/SM_East_RowShop.fbx", art, new Vector3(shop.position.x, 0, shop.position.z), 90f, rep)) HideOne(shop);
             DressLandmark(greyboxRoot, art, "Landmark_Kukeldash", "Kukeldash", ChorsuGreyboxBuilder.KukeldashCenter, rep);
             DressLandmark(greyboxRoot, art, "Landmark_KhojaAhrorVali", "Mosque", ChorsuGreyboxBuilder.MosqueCenter, rep);
 
