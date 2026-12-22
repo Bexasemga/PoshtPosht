@@ -140,7 +140,7 @@ class MB:
         col.objects.link(ob)
         for k in keys:
             me.materials.append(L.mat(k))
-        L.shade(ob)
+        L.shade(ob, 46)      # круглое — гладкое, коробки — с рёбрами (22.12: без «гранёных» кувшинов, тыкв и труб)
         return ob
 
 

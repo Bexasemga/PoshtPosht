@@ -35,7 +35,7 @@ namespace Posht.Gameplay.NPC
                 var f = all[i];
                 if (!f) { all.RemoveAt(i); continue; }
                 float d2 = (f.transform.position - c).sqrMagnitude;
-                if (d2 > FaceRange * FaceRange) continue;
+                if (d2 > FaceRange * FaceRange && !f.AlwaysLive) continue;
                 bool self = _playerRoot && f.transform.IsChildOf(_playerRoot);
                 Vector3? look = null;
                 if (!self && (f.transform.position - ph).sqrMagnitude < LookRange * LookRange)

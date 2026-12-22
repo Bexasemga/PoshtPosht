@@ -308,23 +308,13 @@ namespace Posht.EditorTools.UI
             var phase = Label(Rt("Phase", block, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(180, 0), new Vector2(100, 36)), 22, Cream);
             phase.alignment = TextAnchor.MiddleLeft;
             phase.text = "Утро";
-            var netIcon = Img(Rt("NetIcon", block, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-150, 0), new Vector2(26, 26)), UiArtGenerator.Get("Icon_Signal"), Color.white);
-            var net = Label(Rt("Network", block, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-70, 0), new Vector2(120, 36)), 22, Color.white);
-            net.alignment = TextAnchor.MiddleLeft;
-            net.text = "Офлайн";
+            // вместо «Wi-Fi» — где мы (сеть и смена графики тут не нужны: графика — в настройках меню)
+            var place = Label(Rt("Place", block, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-110, 0), new Vector2(200, 36)), 22, Gold);
+            place.alignment = TextAnchor.MiddleRight;
+            place.text = "Чорсу, Ташкент";
 
             Set(hud, "barClock", clock);
             Set(hud, "barPhase", phase);
-            Set(hud, "barNetwork", net);
-            Set(hud, "barNetworkIcon", netIcon);
-
-            // Этап 11: на телефоне нет F6 — касание правой части инфо-строки (сеть) переключает графику LOW/MEDIUM/HIGH.
-            var gfx = Rt("GraphicsToggle", block, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-95, 0), new Vector2(190, 36));
-            var hit = Img(gfx, null, new Color(1, 1, 1, 0));
-            hit.raycastTarget = true;
-            var btn = gfx.gameObject.AddComponent<Button>();
-            btn.transition = Selectable.Transition.None;
-            Set(hud, "graphicsButton", btn);
         }
 
         // ----------------------------------------------------------------- управление

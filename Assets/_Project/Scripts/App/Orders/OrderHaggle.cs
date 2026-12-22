@@ -1,13 +1,14 @@
 using System;
 using Posht.Gameplay.Economy;
-using UnityEngine;
+using Posht.Gameplay.NPC;
+using Posht.UI;
 
 namespace Posht.App
 {
     /// <summary>
-    /// Торг на карточке заказа (ночь Ф9, п.5): после обучения у заказа три кнопки — «ВЗЯТЬ», «+15%», «+30%».
-    /// Ответ продавца — реплика и новая цена; после торга остаётся «ВЗЯТЬ» (и «ДРУГОЙ ЗАКАЗ», если обидели).
-    /// Подключается через <see cref="ChorsuOrders.CustomOffer"/>, логика — <see cref="Haggle"/>.
+    /// Торг на карточке заказа: после обучения — разговор в несколько ходов (<see cref="HaggleSession"/>): просишь +10% или +25%, хвалишь товар,
+    /// делаешь вид, что уходишь. У продавца терпение (чашки чая на карточке) и настроение — его видно по лицу на портрете.
+    /// Кончилось терпение — заказ пропал. Старый одношаговый торг (<see cref="Haggle"/>) остаётся для автопрогона.
     /// </summary>
     public sealed class OrderHaggle
     {
@@ -18,6 +19,7 @@ namespace Posht.App
         public int Attempts { get; private set; }
         public int Agreed { get; private set; }
         public string LastLine { get; private set; }
+        public HaggleSession Session { get; private set; }
 
         OrderHaggle(ChorsuOrders o) => _o = o;
 
@@ -31,11 +33,50 @@ namespace Posht.App
         bool Offer(OrderDef order)
         {
             if (order.Tutorial) return false; // в обучении без торга
-            _o.Ui.ShowOffer(order.Title, $"{order.Giver}: «{order.Intro}»", _o.OfferDetails(order),
-                ("ВЗЯТЬ", OrderUi.Green, () => _o.Accept()),
-                ($"ТОРГ +{Haggle.LittleBonus * 100:0}%", OrderUi.Blue, () => Ask(HaggleAsk.Little)),
-                ($"ТОРГ +{Haggle.LotBonus * 100:0}%", OrderUi.Red, () => Ask(HaggleAsk.Lot)));
+            Session = new HaggleSession(_rng.Next(), _o.Progress.Level, _o.Progress.Respect);
+            Show(order.Intro);
             return true;
+        }
+
+        void Show(string line)
+        {
+            var order = _o.Order; var s = Session;
+            string cups = new string('●', Math.Max(0, s.Patience)) + new string('○', Math.Max(0, HaggleSession.MaxPatience - s.Patience));
+            string price = s.Bonus > 0.001f ? $" · цена +{s.Bonus * 100f:0}%" : "";
+            string body = $"{order.Giver}: «{line}»\nТерпение {cups}{price}";
+            if (s.Over)
+            {
+                _o.Ui.ShowOffer(order.Title, body, "Заказ ушёл другому возчику.", ("ДРУГОЙ ЗАКАЗ", UiSkin.Blue, () => _o.Skip()));
+                return;
+            }
+            _o.Ui.ShowOffer(order.Title, body, _o.OfferDetails(order, s.Multiplier),
+                ("ПО РУКАМ!", UiSkin.Leaf, () => _o.Accept()),
+                ("ПРОШУ +10%", UiSkin.Blue, () => Play(HaggleMove.Ask10)),
+                ("ПРОШУ +25%", UiSkin.Brick, () => Play(HaggleMove.Ask25)),
+                ("ПОХВАЛИТЬ", UiSkin.Teal, () => Play(HaggleMove.Praise)),
+                ("УЙТИ…", new UnityEngine.Color(0.35f, 0.36f, 0.42f), () => Play(HaggleMove.WalkAway)));
+        }
+
+        public void Play(HaggleMove move)
+        {
+            if (Session == null || _o.State != ChorsuOrders.Phase.Offer) return;
+            float before = Session.Bonus;
+            Session.Play(move);
+            Attempts++;
+            if (Session.Bonus > before) Agreed++;
+            LastLine = Session.Line;
+            _o.PriceMultiplier = Session.Multiplier;
+            var face = _o.Giver ? _o.Giver.GetComponentInChildren<FaceAnimator>() : null;
+            if (face)
+            {
+                face.Speak(2.2f);
+                face.Express(Session.Mood switch
+                {
+                    HaggleMood.Friendly => FaceAnimator.Mood.Smile, HaggleMood.Annoyed => FaceAnimator.Mood.Sad,
+                    HaggleMood.Angry or HaggleMood.Gone => FaceAnimator.Mood.Angry, _ => FaceAnimator.Mood.Surprise,
+                }, 6f);
+            }
+            Show(Session.Line);
         }
 
         public void Ask(HaggleAsk ask)

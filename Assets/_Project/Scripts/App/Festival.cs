@@ -1,0 +1,75 @@
+using Posht.Core.Events;
+using Posht.Gameplay.Economy;
+using Posht.UI;
+using UnityEngine;
+
+namespace Posht.App
+{
+    /// <summary>
+    /// Праздники на площади по часам: утром сумаляк (Навруз), днём музыканты играют для прохожих, под вечер общий плов, вечером свадьба с карнаями и танцами.
+    /// Декорации и люди — «[Festival]» из генератора (дети Navruz, Music, Plov, Wedding); здесь только смена, музыка и объявления.
+    /// </summary>
+    public sealed class Festival : MonoBehaviour
+    {
+        public enum Kind { None, Navruz, Music, Plov, Wedding }
+
+        MobileHud _hud; EventBus _events; Transform _player;
+        AudioSource _src;
+        float _next;
+        bool _told;
+
+        public static Festival Current { get; private set; }
+        public Kind Now { get; private set; } = (Kind)(-1);
+        public bool IsPlaying => Now > Kind.None;
+
+        public static Festival Install(MobileHud hud, EventBus events, Transform player)
+        {
+            var g = GameObject.Find("[Festival]");
+            if (!g) return null;
+            var f = g.AddComponent<Festival>();
+            f._hud = hud; f._events = events; f._player = player;
+            f._src = g.AddComponent<AudioSource>();
+            f._src.spatialBlend = 1f; f._src.loop = true; f._src.minDistance = 7f; f._src.maxDistance = 70f; f._src.rolloffMode = AudioRolloffMode.Linear; f._src.dopplerLevel = 0f;
+            Current = f;
+            f.Set(At(hud.GameMinutes));
+            return f;
+        }
+
+        void OnDestroy() { if (Current == this) Current = null; }
+
+        public static Kind At(float min) => min switch
+        {
+            < 8.5f * 60 => Kind.Navruz,
+            < 11f * 60 => Kind.None,
+            < 16f * 60 => Kind.Music,
+            < 18.5f * 60 => Kind.Plov,
+            < 22f * 60 => Kind.Wedding,
+            _ => Kind.None,
+        };
+
+        void Set(Kind k)
+        {
+            if (k == Now) return;
+            Now = k; _told = false;
+            foreach (Transform c in transform) c.gameObject.SetActive(c.name == k.ToString());
+            var clip = k switch { Kind.Wedding => MusicSynth.Wedding, Kind.Music => MusicSynth.Rubab, Kind.Plov => MusicSynth.Rubab, Kind.Navruz => MusicSynth.Doira, _ => null };
+            _src.clip = clip;
+            if (clip) _src.Play(); else _src.Stop();
+        }
+
+        void Update()
+        {
+            _src.volume = GameMenu.MusicVolume * (Now == Kind.Wedding ? 0.9f : 0.75f);
+            if (Time.time < _next) return;
+            _next = Time.time + 1f;
+            Set(At(_hud.GameMinutes));
+            if (_told || Now <= Kind.None || AutoRun.On || (_player.position - transform.position).sqrMagnitude > 45f * 45f) return;
+            _told = true;
+            _events.Publish(new HintMessage(Now switch
+            {
+                Kind.Navruz => "На площади варят сумаляк", Kind.Music => "Музыканты играют на площади",
+                Kind.Plov => "Общий плов на площади — подходи!", _ => "На площади свадьба! Слышишь карнаи?",
+            }));
+        }
+    }
+}

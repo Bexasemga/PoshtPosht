@@ -146,7 +146,7 @@ def build_stall(col, style: StallStyle, name="Stall"):
         L.bm_cyl(bm, U(bx, 2.07, -0.3), U(bx, 2.0, -0.3), 0.025, 6, mat_index=K["Metal"], radius1=0.018)
         L.bm_ico(bm, U(bx, 1.96, -0.3), 0.04, 1, mat_index=K["BulbGlow"])
     body = L.new_object(f"SM_{name}", bm, col, keys)
-    L.shade(body)
+    L.shade(body, 46)
     body.parent = root
 
     # --- ценник на колышке (текст — только для превью; в игре — TextMeshPro поверх доски)

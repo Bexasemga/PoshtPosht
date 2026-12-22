@@ -32,6 +32,8 @@ namespace Posht.Gameplay.Economy
         public TransportRef Transport;
         /// <summary>Транспорт дают на время (свой не нужен): уровень 3 — ишак Карим-аки.</summary>
         public bool LentTransport;
+        /// <summary>Груз тает в пути (лёд): состояние падает со временем.</summary>
+        public bool Melts;
         public string Intro;          // реплика продавца при выдаче
         public string Thanks;         // реплика покупателя
         public bool Tutorial => Index < OrderTable.TutorialCount;
@@ -103,6 +105,18 @@ namespace Posht.Gameplay.Economy
             (Spots.Dishes, "Гончар Риштана"), (Spots.Textiles, "Анвар-ака"),
         };
 
+        static readonly (string title, string giver, string customer, string spot, string one, string few, string many, int units, int price, OrderKind kind, bool melts, string intro, string thanks)[] Cargo =
+        {
+            ("Горячие лепёшки", "Шерзод-тандирчи", "Ҳасан-бобо", Spots.Kukeldash, "лепёшка", "лепёшки", "лепёшек", 40, 4_000, OrderKind.Urgent, false,
+             "Лепёшки только из тандыра! Вези к чайхане, пока горячие.", "Ещё горячие! Рахмат, ука!"),
+            ("Риштанские блюда", "Гончар Риштана", "Анвар-ака", Spots.Textiles, "блюдо", "блюда", "блюд", 12, 25_000, OrderKind.Fragile, false,
+             "Двенадцать ляганов, кобальт по белому. Галопом нельзя — одни черепки привезёшь!", "Ни одной трещинки! Мастер ты, ука."),
+            ("Ковры для свадьбы", "Анвар-ака", "Бахтиёр-ака", Spots.Kukeldash, "ковёр", "ковра", "ковров", 6, 60_000, OrderKind.Normal, false,
+             "Ковры на свадьбу — самые красивые, хивинские. Не урони в пыль!", "Вот это ковры! Теперь и свадьба — свадьба."),
+            ("Лёд тает!", "Карим-ака", "Нигора-хола", Spots.FruitRows, "кусок льда", "куска льда", "кусков льда", 8, 6_000, OrderKind.Urgent, true,
+             "Лёд для шербета! Солнце не ждёт: чем дольше едешь, тем меньше привезёшь.", "Холодненький! Успел, ука."),
+        };
+
         static readonly (string spot, string customer)[] DonkeyTargets =
         {
             (Spots.Textiles, "Анвар-ака"), (Spots.Dishes, "Гончар Риштана"), (Spots.Kukeldash, "Ҳасан-бобо"), (Spots.Bread, "Шерзод-тандирчи"),
@@ -125,6 +139,18 @@ namespace Posht.Gameplay.Economy
                     Intro = "Свадьба! 20 мешков риса к чайхане у Кукельдаша. Микровэн — по улице, в ряды не заезжай.",
                     Thanks = "Плов будет на всю махаллю! Рахмат!",
                 };
+            // особый груз на ишаке: каждый четвёртый заказ — хлеб, блюда, ковры, лёд (ишака дают, если своего нет)
+            if (k % 4 == 2)
+            {
+                var c4 = Cargo[(k / 4) % Cargo.Length];
+                return new OrderDef
+                {
+                    Index = index, Title = $"Заказ {index + 1} · {c4.title}", Giver = c4.giver, Customer = c4.customer,
+                    GiverSpot = Spots.DonkeyPost, TargetSpot = c4.spot, Goods = c4.one, GoodsPlural = c4.many, GoodsFew = c4.few,
+                    Units = c4.units, WholesalePrice = c4.price, Kind = c4.kind, Transport = TransportRef.Donkey, LentTransport = !ownsDonkey && !ownsArava,
+                    Melts = c4.melts, Intro = c4.intro, Thanks = c4.thanks,
+                };
+            }
             if ((ownsDonkey || ownsArava) && k % 2 == 1)
             {
                 var t = DonkeyTargets[(k / 2) % DonkeyTargets.Length];

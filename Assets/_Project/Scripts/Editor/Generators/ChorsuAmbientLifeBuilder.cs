@@ -19,7 +19,7 @@ namespace Posht.EditorTools.Generators
     /// ChorsuBazaarDresser по именам SM_WCanopy_*, SM_Pile_*, SM_Cafe_*, SM_Table_Chairs.
     /// Детерминированно: свой генератор случайных чисел, объекты в порядке координат.
     /// </summary>
-    public static class ChorsuAmbientLifeBuilder
+    public static partial class ChorsuAmbientLifeBuilder
     {
         const string ControllerPath = "Assets/_Project/Art/Animation/AC_Character.controller";
         const string ActorFolder = ChorsuGameplayRigBuilder.PrefabsFolder + "/NPC";
@@ -263,6 +263,7 @@ namespace Posht.EditorTools.Generators
             porters += Porter("Porter_Rows_Aisle", new Vector3(-127.6f, 0, 52f), new Vector3(-127.6f, 0, 112f), 1.15f) ? 1 : 0;
 
             Debug.Log($"[AmbientLife] торг {bargains}, продавцов {sellers}, компаний {chats}, грузчиков {porters}, сидят {sitters}, людей {_root.GetComponentsInChildren<Animator>(true).Length}");
+            BuildFeast();   // праздники на площади и своя лавка
             return life;
         }
 

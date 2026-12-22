@@ -1,0 +1,176 @@
+using System.Collections.Generic;
+using Posht.Core.Events;
+using Posht.Gameplay.Economy;
+using Posht.UI;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Posht.App
+{
+    /// <summary>
+    /// Своя лавка на площади (<see cref="StallBusiness"/>): место ставит генератор («[MyStall]», дети Level0..3), вид растёт с уровнем.
+    /// Панель: купить партию (на оптовке дешевле, издалека — плюс доставка 12%), наценка, касса, расширение. Там же — улучшения тачки.
+    /// </summary>
+    public sealed class MyStall : MonoBehaviour
+    {
+        ChorsuOrders _o;
+        MobileHud _hud;
+        EventBus _events;
+        Transform _site, _player;
+        Posht.Gameplay.Cart.CartPhysics _cart;
+        Posht.Gameplay.Cart.PlayerCartController _cartCtl;
+        float _k0, _d0, _r0, _s0, _g0;
+        RectTransform _panel;
+        Text _head, _upLabel, _tillLabel;
+        Button _up, _till;
+        readonly List<(Text info, Text price, Button b1, Button b10)> _rows = new();
+        readonly List<(Text info, Button b)> _parts = new();
+        float _lastMin = -1f, _next;
+
+        public StallBusiness Biz { get; private set; }
+        public CartUpgrades Upgrades { get; private set; }
+        public bool Visible => _panel && _panel.gameObject.activeSelf;
+        public Transform Site => _site;
+
+        public static MyStall Install(ChorsuOrders o, MobileHud hud, EventBus events, Transform player, Posht.Gameplay.Cart.CartPhysics cart, Posht.Gameplay.Cart.PlayerCartController ctl)
+        {
+            var m = new GameObject("[MyStallLogic]").AddComponent<MyStall>();
+            m._o = o; m._hud = hud; m._events = events; m._player = player; m._cart = cart; m._cartCtl = ctl;
+            var store = new PlayerPrefsStore();
+            m.Biz = new StallBusiness(store, o.SavePrefix);
+            m.Upgrades = new CartUpgrades(store, o.SavePrefix);
+            if (o.SavePrefix.Contains("smoke")) { m.Biz.Reset(); m.Upgrades.Reset(); }
+            var g = GameObject.Find("[MyStall]"); m._site = g ? g.transform : null;
+            m._k0 = cart.stiffness; m._d0 = cart.damping; m._r0 = cart.rollingResistance; m._s0 = ctl.slowdownPerKg; m._g0 = cart.antiRollStiffness;
+            m.Upgrades.Changed += m.ApplyCart;
+            m.ApplyCart(); m.ApplyLook(); m.Build();
+            o.Progress.Changed += m.Refresh;
+            return m;
+        }
+
+        /// <summary>Рессоры — мягче и лучше гасят, колёса — легче катятся, борта — меньше крен (груз не сползает).</summary>
+        void ApplyCart()
+        {
+            int w = Upgrades.Level(CartUpgrades.Part.Wheels), s = Upgrades.Level(CartUpgrades.Part.Springs), b = Upgrades.Level(CartUpgrades.Part.Sides);
+            _cart.rollingResistance = _r0 * (1f - 0.2f * w);
+            _cartCtl.slowdownPerKg = _s0 * (1f - 0.16f * w);
+            _cart.damping = _d0 * (1f + 0.12f * s);
+            _cart.stiffness = _k0 * (1f - 0.05f * s);
+            _cart.antiRollStiffness = _g0 * (1f + 0.18f * b);
+        }
+
+        void ApplyLook()
+        {
+            if (!_site) return;
+            for (int i = 0; i < _site.childCount; i++)
+            {
+                var c = _site.GetChild(i);
+                if (c.name.StartsWith("Level")) c.gameObject.SetActive(c.name == "Level" + Biz.Level);
+                else if (c.name == "People") c.gameObject.SetActive(Biz.Level > 0);
+            }
+        }
+
+        void Build()
+        {
+            var open = _o.Ui.MakeButton(_o.Ui.Root, "МОЯ ЛАВКА", UiSkin.Teal, Toggle, 26);
+            OrderUi.Place((RectTransform)open.transform, Vector2.one, new Vector2(-298f, -160f), new Vector2(250f, 62f), Vector2.one);
+            var root = Ui.Canvas("MyStallCanvas", 40, transform);
+            var dim = Ui.Fill(root, "Dim", new Color(0, 0, 0, 0.45f), true);
+            _panel = dim;
+            Vector2 C = new(0.5f, 0.5f), TL = new(0, 1), TR = Vector2.one, TC = new(0.5f, 1), BC = new(0.5f, 0);
+            var card = Ui.Panel(dim, "Card", C, C, Vector2.zero, new Vector2(1360, 940));
+            Ui.Label(card, "МОЯ ЛАВКА", 42, TextAnchor.MiddleCenter, UiSkin.Gold, TC, TC, new Vector2(0, -38), new Vector2(700, 56), true);
+            _head = Ui.Label(card, "", 25, TextAnchor.MiddleCenter, UiSkin.Cream, TC, TC, new Vector2(0, -96), new Vector2(1200, 40));
+            float y = -150;
+            for (int i = 0; i < StallBusiness.Goods.Length; i++, y -= 104)
+            {
+                int g = i;
+                var row = Ui.Rect(card, "Row" + i, TL, TL, new Vector2(60, y), new Vector2(1240, 96)); row.gameObject.AddComponent<Image>().color = new Color(1, 1, 1, 0.06f);
+                var info = Ui.Label(row, "", 25, TextAnchor.MiddleLeft, Color.white, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(20, 0), new Vector2(470, 90));
+                Vector2 R = new(1, 0.5f);
+                var b10 = Ui.Button(row, "+10", UiSkin.Leaf, () => Buy(g, 10), R, R, new Vector2(-12, 0), new Vector2(110, 70), 26);
+                var b1 = Ui.Button(row, "+5", UiSkin.Leaf, () => Buy(g, 5), R, R, new Vector2(-132, 0), new Vector2(110, 70), 26);
+                Ui.Button(row, "+", UiSkin.Blue, () => { Biz.ChangeMarkup(g, 5); Refresh(); }, R, R, new Vector2(-270, 0), new Vector2(64, 64), 32);
+                var price = Ui.Label(row, "", 24, TextAnchor.MiddleCenter, UiSkin.Gold, R, R, new Vector2(-344, 0), new Vector2(240, 84));
+                Ui.Button(row, "−", UiSkin.Blue, () => { Biz.ChangeMarkup(g, -5); Refresh(); }, R, R, new Vector2(-594, 0), new Vector2(64, 64), 32);
+                _rows.Add((info, price, b1, b10));
+            }
+            y -= 6;
+            _till = Ui.Button(card, "КАССА", UiSkin.Gold, () => { int t = Biz.Collect(_o.Progress); if (t > 0) { UiSound.Coin(1.2f); _events.Publish(new HintMessage($"Из кассы: +{PlayerProgress.FormatSum(t)}")); } Refresh(); }, TL, TL, new Vector2(60, y), new Vector2(600, 76), 27);
+            _tillLabel = _till.GetComponentInChildren<Text>();
+            _up = Ui.Button(card, "ОТКРЫТЬ", UiSkin.Teal, Upgrade, TR, TR, new Vector2(-60, y), new Vector2(600, 76), 27);
+            _upLabel = _up.GetComponentInChildren<Text>();
+            y -= 96;
+            Ui.Label(card, "УЛУЧШЕНИЯ ТАЧКИ", 26, TextAnchor.MiddleLeft, UiSkin.Gold, TL, TL, new Vector2(64, y), new Vector2(600, 36), true);
+            y -= 42;
+            for (int i = 0; i < 3; i++)
+            {
+                var part = (CartUpgrades.Part)i;
+                var cell = Ui.Rect(card, "Part" + i, TL, TL, new Vector2(60 + i * 416, y), new Vector2(408, 176)); cell.gameObject.AddComponent<Image>().color = new Color(1, 1, 1, 0.06f);
+                var info = Ui.Label(cell, "", 21, TextAnchor.UpperLeft, Color.white, TL, TL, new Vector2(16, -10), new Vector2(380, 100));
+                var b = Ui.Button(cell, "КУПИТЬ", UiSkin.Leaf, () => { if (Upgrades.Buy(_o.Progress, part)) UiSound.Coin(1f); Refresh(); }, BC, BC, new Vector2(0, 10), new Vector2(370, 56), 23);
+                _parts.Add((info, b));
+            }
+            Ui.Button(card, "X", UiSkin.Brick, Toggle, TR, TR, new Vector2(-34, -34), new Vector2(66, 60), 28);
+            _panel.gameObject.SetActive(false);
+        }
+
+        public void Toggle() { _panel.gameObject.SetActive(!Visible); Refresh(); }
+
+        /// <summary>Издалека партию привозит носильщик — дороже на 12%.</summary>
+        float Fee => OrderSpots.Get(OrderTable.Spots.Wholesale, Vector3.zero) is var w && (w - _player.position).sqrMagnitude < 45f * 45f ? 1f : 1.12f;
+
+        void Buy(int g, int n)
+        {
+            int got = Biz.Buy(_o.Progress, g, n, _hud.GameMinutes, Fee);
+            _events.Publish(new HintMessage(got > 0 ? $"Куплено: {StallBusiness.Goods[g].Name} × {got}" : "Не хватает денег или места"));
+            Refresh();
+        }
+
+        public void Upgrade()
+        {
+            if (!Biz.Upgrade(_o.Progress)) { _events.Publish(new HintMessage("Не хватает денег")); return; }
+            UiSound.Coin(0.8f);
+            ApplyLook(); Refresh();
+            _events.Publish(new HintMessage(Biz.Level == 1 ? "Лавка открыта! Закупи товар" : "Лавка стала больше!"));
+        }
+
+        void Refresh()
+        {
+            if (!Visible) return;
+            var p = _o.Progress; float min = _hud.GameMinutes;
+            _head.text = $"В кошельке: {PlayerProgress.FormatSum(p.Money)} · место {Biz.Used}/{StallBusiness.Capacity[Biz.Level]}{(Fee > 1f ? " · с доставкой +12%" : " · ты на оптовке: без доставки")}";
+            for (int i = 0; i < _rows.Count; i++)
+            {
+                var g = StallBusiness.Goods[i]; var r = _rows[i];
+                bool open = p.Level >= g.MinLevel;
+                r.info.text = open ? $"{g.Name}: {Biz.Stock[i]} {g.Unit}\nопт {PlayerProgress.FormatSum(Mathf.RoundToInt(StallBusiness.BuyPrice(i, min) * Fee / 100f) * 100)}{(g.SpoilPerHour > 0 ? " · портится" : "")}" : $"{g.Name}\nс ур. {g.MinLevel}";
+                r.price.text = $"{PlayerProgress.FormatSum(Biz.SellPrice(i))}\nнаценка {Biz.Markup[i]:+0;−0;0}%";
+                r.b1.interactable = r.b10.interactable = open && Biz.Level > 0;
+            }
+            _tillLabel.text = $"ЗАБРАТЬ ИЗ КАССЫ {PlayerProgress.FormatSum(Biz.Till)}";
+            _till.interactable = Biz.Till > 0;
+            _upLabel.text = Biz.Level == 0 ? $"ОТКРЫТЬ ЛАВКУ {PlayerProgress.FormatSum(Biz.NextPrice)}" : Biz.Level < 3 ? $"РАСШИРИТЬ {PlayerProgress.FormatSum(Biz.NextPrice)}" : "САМАЯ БОЛЬШАЯ ЛАВКА";
+            _up.interactable = Biz.Level < 3 && p.CanAfford(Biz.NextPrice);
+            for (int i = 0; i < 3; i++)
+            {
+                var part = (CartUpgrades.Part)i; int l = Upgrades.Level(part);
+                _parts[i].info.text = $"{CartUpgrades.Names[i]} {new string('★', l)}{new string('☆', 3 - l)}\n{CartUpgrades.Blurbs[i]}";
+                _parts[i].b.interactable = l < 3 && p.CanAfford(Upgrades.NextPrice(part));
+                _parts[i].b.GetComponentInChildren<Text>().text = l < 3 ? $"КУПИТЬ {PlayerProgress.FormatSum(Upgrades.NextPrice(part))}" : "ЛУЧШЕ НЕ БЫВАЕТ";
+            }
+        }
+
+        void Update()
+        {
+            if (Time.time < _next) return;
+            _next = Time.time + 0.5f;
+            float m = _hud.GameMinutes;
+            if (_lastMin < 0f || Mathf.Abs(m - _lastMin) > 30f) { _lastMin = m; return; }     // часы перевели — это не торговля
+            float dh = (m - _lastMin) / 60f; _lastMin = m;
+            if (dh <= 0f) return;
+            int sold = Biz.Tick(dh, m, _o.Progress.Respect);
+            if (sold > 0) Refresh();
+        }
+    }
+}

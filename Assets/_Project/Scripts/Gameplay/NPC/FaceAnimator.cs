@@ -40,6 +40,8 @@ namespace Posht.Gameplay.NPC
         public Mood Current => Time.time < _moodUntil ? _mood : Mood.Calm;
         public bool IsSpeaking => Time.time < _speakUntil;
         public Transform Head => _head;
+        /// <summary>Лицо на портрете: мимика работает, даже если человек далеко от камеры.</summary>
+        public bool AlwaysLive { get; set; }
         public bool HasFace => _face;
 
         /// <summary>Показать эмоцию на время.</summary>

@@ -15,7 +15,7 @@ namespace Posht.DevTools
         public const string LabScene = "RidingLab";
         public const string BazaarScene = "Chorsu";
         static DevMenu _instance;
-        Text _sceneLabel;
+        Text _sceneLabel, _tune;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Create()
@@ -37,7 +37,7 @@ namespace Posht.DevTools
             scaler.referenceResolution = new Vector2(1920, 1080);
             scaler.matchWidthOrHeight = 1f;
             gameObject.AddComponent<GraphicRaycaster>();
-            Button(font, "⚙ Настройки", new Vector2(-130, -40), TuningPanel.Toggle);
+            _tune = Button(font, "⚙ Настройки", new Vector2(-130, -40), TuningPanel.Toggle);
             _sceneLabel = Button(font, "", new Vector2(130, -40), SwitchScene);
             SceneManager.activeSceneChanged += (_, _) => Refresh();
             Refresh();
@@ -45,9 +45,11 @@ namespace Posht.DevTools
 
         void Refresh()
         {
+            // на базаре эти кнопки не нужны: ползунки и полигон — в настройках меню паузы (App/GameMenu)
             bool lab = SceneManager.GetActiveScene().name == LabScene;
+            _tune.transform.parent.gameObject.SetActive(lab);
             _sceneLabel.text = lab ? "← Базар" : "Полигон →";
-            _sceneLabel.transform.parent.gameObject.SetActive(Application.CanStreamedLevelBeLoaded(lab ? BazaarScene : LabScene));
+            _sceneLabel.transform.parent.gameObject.SetActive(lab && Application.CanStreamedLevelBeLoaded(BazaarScene));
         }
 
         static void SwitchScene()

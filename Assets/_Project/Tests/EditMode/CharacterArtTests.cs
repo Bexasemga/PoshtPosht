@@ -31,7 +31,7 @@ namespace Posht.Tests
                 var clip = CharacterAnimatorBuilder.LoadClip(c);
                 Assert.IsNotNull(clip, $"нет клипа {c}");
                 Assert.IsTrue(clip.isHumanMotion, $"{c} не Humanoid");
-                Assert.AreEqual(c != "PickUp", clip.isLooping, $"{c}: зацикливание");
+                Assert.AreEqual(c is not ("PickUp" or "Greet"), clip.isLooping, $"{c}: зацикливание");
             }
         }
 

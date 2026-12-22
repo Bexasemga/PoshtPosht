@@ -123,7 +123,6 @@ namespace Posht.UI
             _subs.Add(events.Subscribe<PoshtShouted>(_ => ShowBubble("Пошт-пошт!", 1.2f)));
             _subs.Add(events.Subscribe<CargoSpilled>(_ => ShowToast("Ой! Товар упал — подбери (кнопка ВЗЯТЬ)")));
             _subs.Add(events.Subscribe<CartHarnessChanged>(e => { if (!e.BrokeAway) ShowToast(e.Harnessed ? "Впрягся в тачку" : "Отпустил тачку"); }));
-            _subs.Add(events.Subscribe<PlayerButtonPressed>(e => { if (e.Button == PlayerButton.Photo) ShowToast("Фото — будет на M8"); }));
         }
 
         void Awake()

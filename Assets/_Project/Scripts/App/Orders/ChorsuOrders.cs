@@ -58,6 +58,8 @@ namespace Posht.App
         public Phase State { get; private set; }
         public OrderUi Ui => _ui;
         public Vector3 Target { get; private set; }
+        /// <summary>Кто даёт заказ (для портрета и мимики в торге).</summary>
+        public Transform Giver => _giver ? _giver.transform : null;
         MobileHud _hud;
 
         /// <summary>Опт по часам HUD: утром дешевле, вечером дороже (BazaarClock). От него — штраф за потерянный товар.</summary>
@@ -95,7 +97,7 @@ namespace Posht.App
             o._riding = riding;
             o._crowd = crowd;
             o._metro = cartCtl.transform.position;
-            bool smoke = Environment.GetCommandLineArgs().Any(a => a.Trim().ToLowerInvariant() == "-smoketest");
+            bool smoke = Environment.GetCommandLineArgs().Any(a => a.Trim().ToLowerInvariant() is "-smoketest" or "-v4shots");
             o.SavePrefix = smoke ? "posht.smoke." : "posht.";
             o.Progress = new PlayerProgress(new PlayerPrefsStore(), o.SavePrefix);
             if (smoke) o.Progress.ResetAll();
@@ -330,6 +332,7 @@ namespace Posht.App
                 if (gait == Gait.Dash) Condition -= 0.035f * dt;
                 else if (gait == Gait.Gallop) Condition -= 0.008f * dt;
             }
+            if (Order.Melts && Limit > 1f) Condition -= 0.32f / Limit * dt;          // лёд тает: к сроку останется две трети
             Condition = Mathf.Clamp01(Condition);
         }
 

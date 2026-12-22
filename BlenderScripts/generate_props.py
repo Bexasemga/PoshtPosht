@@ -684,9 +684,14 @@ def b_bus_stop(d):
             d.beam((x, 0.0, z), (x, 2.45, z), 0.08, 0.08, "TrimGrey")
     d.bx((0, 2.5, -0.05), (4.3, 0.1, 1.9), "Turquoise")                       # крыша
     d.bx((0, 2.44, -0.05), (4.2, 0.04, 1.8), "Cream")
-    d.bx((0, 1.3, -0.7), (3.7, 2.1, 0.03), "GlassDark")                       # задняя стенка
+    d.bx((0, 1.3, -0.7), (3.7, 2.1, 0.03), "GlassClear")                       # задняя стенка
     for x in (-1.9, 1.9):
-        d.bx((x, 1.4, -0.1), (0.03, 1.8, 1.0), "GlassDark")
+        d.bx((x, 1.4, -0.1), (0.03, 1.8, 1.0), "GlassClear")
+        d.bx((x, 0.48, -0.08), (0.05, 0.05, 1.25), "TrimGrey")
+        d.bx((x, 2.32, -0.08), (0.05, 0.05, 1.25), "TrimGrey")
+    for y in (0.24, 2.36):
+        d.bx((0, y, -0.7), (3.8, 0.05, 0.05), "TrimGrey")
+    d.bx((0, 1.3, -0.7), (0.05, 2.1, 0.05), "TrimGrey")
     d.bx((0, 0.46, -0.45), (3.2, 0.05, 0.38), "WoodLight")                     # скамья
     for x in (-1.3, 0, 1.3):
         d.bx((x, 0.23, -0.45), (0.06, 0.44, 0.3), "TrimGrey")
@@ -1759,6 +1764,190 @@ def b_flower_star(d):
         d.bl((0.25 * math.cos(a), 0.55 + 0.12 * (k % 2), 0.25 * math.sin(a)), (0.32, 0.4, 0.5)[lod], ("LeafDeep", "RoseRed", "Leaf")[k % 3], sub=1, floor=0.2)
 
 
+# ===================================================================== праздники и своя лавка (2026-12-22)
+def b_karnay(d):
+    """Карнай: прямая медная труба 2.1 м с раструбом. Pivot — мундштук, труба идёт по +Z."""
+    s = d.seg(12)
+    d.tb((0, 0, 0), (0, 0, 0.05), 0.026, s, "Gold", r1=0.014)
+    d.tb((0, 0, 0.05), (0, 0, 1.55), 0.015, s, "Copper", r1=0.026)
+    for z in (0.35, 0.8, 1.25):
+        d.tb((0, 0, z), (0, 0, z + 0.05), 0.03, s, "Gold")
+    prof = [(1.55, 0.026), (1.72, 0.036), (1.86, 0.058), (1.97, 0.095), (2.05, 0.15), (2.09, 0.2)]
+    for (z0, r0), (z1, r1) in zip(prof, prof[1:]):
+        d.tb((0, 0, z0), (0, 0, z1), r0, s + 4, "Copper", r1=r1, cap=False)
+        d.tb((0, 0, z1), (0, 0, z0), r1 - 0.004, s + 4, "Bordo", r1=r0 - 0.004, cap=False)
+    if d.lod == 0:
+        d.ring((0, 0, 2.09), 0.2, 0.008, 20, "Gold", sides=5, axis="z")
+
+
+def b_surnay(d):
+    """Сурнай: деревянная дудка 0.5 м с раструбом. Pivot — трость, по +Z."""
+    s = d.seg(10)
+    d.tb((0, 0, 0), (0, 0, 0.05), 0.005, 5, "Rope")
+    d.tb((0, 0, 0.05), (0, 0, 0.38), 0.014, s, "WoodDark", r1=0.02)
+    d.tb((0, 0, 0.38), (0, 0, 0.5), 0.02, s, "WoodDark", r1=0.048)
+    d.tb((0, 0, 0.36), (0, 0, 0.385), 0.024, s, "Gold")
+
+
+def b_doira(d):
+    """Дойра: обечайка, кожа и кольца внутри. Pivot — центр, кожа смотрит в +Z."""
+    n = d.seg(28)
+    d.tb((0, 0, -0.03), (0, 0, 0.03), 0.225, n, "WoodDark", cap=False)
+    d.tb((0, 0, 0.03), (0, 0, -0.03), 0.213, n, "WoodMid", cap=False)
+    d.tb((0, 0, 0.026), (0, 0, 0.032), 0.222, n, "Cream")
+    d.ring((0, 0, 0.03), 0.222, 0.007, n, "Bordo", sides=4, axis="z")
+    if d.lod == 0:
+        for i in range(24):
+            a = 2 * math.pi * i / 24
+            d.ring((0.198 * math.cos(a), 0.198 * math.sin(a), -0.012), 0.012, 0.0025, 6, "Silver", sides=3, axis="z")
+
+
+def b_rubab(d):
+    """Рубаб: корпус-луковица, длинный гриф, колки. Pivot — центр корпуса, гриф по +X вверх."""
+    s = d.seg(14)
+    d.sp((0, 0, 0), 0.15, "WoodDark", segs=s, rings=8, sc=(1.25, 1.0, 0.75))
+    d.tb((0, 0, 0.095), (0, 0, 0.112), 0.118, s, "Cream")
+    d.beam((0.14, 0.02, 0.05), (0.85, 0.16, 0.05), 0.035, 0.03, "WoodMid", up=(0, 0, 1))
+    d.beam((0.83, 0.155, 0.05), (0.98, 0.2, 0.02), 0.045, 0.04, "WoodDark", up=(0, 0, 1))
+    if d.lod == 0:
+        for i in range(5):
+            x = 0.86 + 0.026 * i
+            d.tb((x, 0.12 + 0.008 * i, 0.04), (x - 0.01, 0.23 + 0.008 * i, 0.04), 0.006, 5, "Cream")
+        for i in range(6):
+            x = 0.22 + i * 0.1
+            d.beam((x, 0.02 + x * 0.16, 0.068), (x + 0.006, 0.055 + x * 0.16, 0.068), 0.004, 0.004, "Gold", up=(0, 0, 1))
+
+
+def _kazan(d, y, R, fill, bump):
+    """Чугунный казан: чаша, борт, ушки; внутри — еда с бугорками."""
+    s = d.seg(24)
+    prof = [(0.0, 0.28), (0.1, 0.55), (0.26, 0.8), (0.45, 0.95), (0.62, 1.0)]
+    for (h0, r0), (h1, r1) in zip(prof, prof[1:]):
+        d.tb((0, y + h0 * R, 0), (0, y + h1 * R, 0), r0 * R, s, "CastIron", r1=r1 * R, cap=h0 == 0)
+        d.tb((0, y + h1 * R, 0), (0, y + h0 * R, 0), r1 * R - 0.015, s, "SootDark", r1=r0 * R - 0.015, cap=False)
+    d.ring((0, y + 0.62 * R, 0), R, 0.018, s, "CastIron", sides=6, axis="y")
+    for k in range(4):
+        with d.at((0, 0, 0), 90 * k + 45):
+            d.bx((0, y + 0.56 * R, R + 0.03), (0.16, 0.03, 0.08), "CastIron")
+    d.cyl_y((0, y + 0.44 * R, 0), 0.94 * R, 0.02, s, fill)
+    if bump and d.lod == 0:
+        for i in range(70):
+            a, q = d.r.uniform(0, 6.283), math.sqrt(d.r.random()) * 0.85 * R
+            d.bl((q * math.cos(a), y + 0.47 * R + 0.05 * (1 - q / R), q * math.sin(a)), d.r.uniform(0.025, 0.05),
+                 bump[i % len(bump)], sub=0, sc=(1.2, 0.7, 1.2), jit=0.2)
+
+
+def _hearth(d, R, h):
+    """Очаг: кольцо сырцового кирпича с топкой, дрова и огонь."""
+    n = d.seg(18)
+    for row in range(3 if d.lod == 0 else 1):
+        hh = h / (3 if d.lod == 0 else 1)
+        for i in range(n):
+            a = 360.0 * (i + 0.5 * (row % 2)) / n
+            if min(a % 360, 360 - a % 360) < 22 and row < 2:
+                continue
+            with d.at((0, 0, 0), a):
+                d.bx((0, hh * (row + 0.5), R), (2 * math.pi * R / n * 0.94, hh * 0.92, 0.14), ("SunBrick", "Clay", "SunBrick")[(i + row) % 3])
+    for k in range(5):
+        d.tb((-0.12 + 0.06 * k, 0.05 + 0.02 * (k % 2), R * 0.4), (-0.1 + 0.05 * k, 0.05, R + 0.5), 0.032, 6, "BarkGrey" if k % 2 else "WoodDark")
+    for k in range(6 if d.lod == 0 else 2):
+        d.bl((-0.16 + 0.065 * k, 0.1 + 0.03 * (k % 3), R * 0.7), 0.055, "BulbAmber", sub=0, sc=(0.8, 1.5, 0.8), jit=0.3)
+
+
+def b_kazan_plov(d):
+    """Праздничный плов: казан 1.3 м на очаге, рис с морковью и нутом, шумовка."""
+    _hearth(d, 0.66, 0.5)
+    _kazan(d, 0.38, 0.72, "PlovRice", ("PlovRice", "Carrot", "PlovRice", "Kazy", "NonCrust"))
+    d.beam((0.2, 0.75, 0.1), (0.75, 1.25, 0.35), 0.025, 0.02, "WoodLight")
+    d.cyl_y((0.16, 0.71, 0.08), 0.1, 0.012, d.seg(10), "Metal")
+
+
+def b_kazan_sumalak(d):
+    """Сумаляк: казан тёмно-медовой массы, длинное деревянное весло."""
+    _hearth(d, 0.6, 0.46)
+    _kazan(d, 0.35, 0.64, "Date", None)
+    if d.lod == 0:
+        for k in range(3):
+            d.ring((0.1 * k - 0.1, 0.655, 0.05), 0.12 + 0.12 * k, 0.012, 18, "Raisin", sides=4, axis="y")
+    d.beam((0.1, 0.55, 0.0), (0.95, 1.45, 0.0), 0.045, 0.035, "WoodLight")
+    d.beam((-0.03, 0.42, 0.0), (0.14, 0.6, 0.0), 0.13, 0.025, "WoodLight")
+
+
+def _lyagan(d, x, y, z, R, heap):
+    s = d.seg(16)
+    d.cyl_y((x, y, z), R * 0.6, 0.012, s, "Porcelain", r1=R * 0.7)
+    d.cyl_y((x, y + 0.012, z), R * 0.7, 0.028, s, "CobaltMaj", r1=R, cap=False)
+    d.cyl_y((x, y + 0.03, z), R * 0.9, 0.006, s, "Porcelain")
+    if heap:
+        for i in range(12 if d.lod == 0 else 4):
+            a = i * 2.4
+            q = R * 0.55 * math.sqrt(i / 12.0)
+            d.bl((x + q * math.cos(a), y + 0.055 + 0.05 * (1 - q / R), z + q * math.sin(a)), R * 0.26, heap[i % len(heap)], sub=0, sc=(1, 0.8, 1), jit=0.15)
+
+
+def b_wedding_table(d):
+    """Свадебный стол 3 м: белая скатерть с золотой каймой, лепёшки стопками, ляганы, фрукты, чайники, цветы."""
+    H = 0.76
+    d.bx((0, H, 0), (3.0, 0.04, 0.9), "ClothWhite")
+    for z in (-0.455, 0.455):
+        d.bx((0, H - 0.3, z), (3.02, 0.6, 0.012), "ClothWhite")
+        d.bx((0, H - 0.56, z * 1.004), (3.02, 0.05, 0.016), "Gold")
+    for x in (-1.505, 1.505):
+        d.bx((x, H - 0.3, 0), (0.012, 0.6, 0.92), "ClothWhite")
+        d.bx((x * 1.002, H - 0.56, 0), (0.016, 0.05, 0.92), "Gold")
+    if d.lod == 0:
+        for k in range(9):
+            x = -1.32 + k * 0.33
+            for z in (-0.462, 0.462):
+                d.tb((x, H - 0.28, z), (x, H - 0.28, z * 1.012), 0.07, 8, "Bordo" if k % 2 else "CobaltMaj")
+    y = H + 0.022
+    _lyagan(d, 0, y, 0.0, 0.27, ("PlovRice", "Carrot", "PlovRice"))
+    _lyagan(d, -0.85, y, 0.12, 0.2, ("GrapeGreen", "AppleRed", "Pomegranate"))
+    _lyagan(d, 0.85, y, 0.12, 0.2, ("SamsaCrust", "SamsaCrust"))
+    for sx in (-1.25, 1.25):
+        for k in range(4):
+            d.cyl_y((sx, y + 0.035 * k, -0.12), 0.15, 0.03, d.seg(16), "NonCrust", r1=0.145)
+            if k == 3:
+                d.cyl_y((sx, y + 0.035 * k + 0.03, -0.12), 0.085, 0.004, d.seg(12), "NonCenter")
+    for sx in (-0.42, 0.42):
+        d.sp((sx, y + 0.085, -0.2), 0.085, "CobaltMaj", segs=d.seg(14), rings=8, sc=(1, 0.9, 1), floor=y)
+        d.cyl_y((sx, y + 0.155, -0.2), 0.035, 0.02, 8, "Gold", r1=0.02)
+        d.tb((sx + 0.07, y + 0.07, -0.2), (sx + 0.155, y + 0.14, -0.2), 0.016, 6, "CobaltMaj", r1=0.01)
+        if d.lod == 0:
+            for j in range(4):
+                d.cyl_y((sx - 0.13 + 0.09 * j, y, 0.24), 0.024, 0.045, 8, "Porcelain", r1=0.042)
+    for sx in (-0.62, 0.62):
+        d.cyl_y((sx, y, -0.28), 0.05, 0.14, d.seg(10), "RishtanTurq", r1=0.065)
+        for k in range(7 if d.lod == 0 else 3):
+            a = k * 0.9
+            d.bl((sx + 0.07 * math.cos(a), y + 0.22 + 0.04 * (k % 3), -0.28 + 0.07 * math.sin(a)), 0.055, ("RoseRed", "PetuniaWhite", "RosePink")[k % 3], sub=0, jit=0.2)
+
+
+def b_dastarkhan(d):
+    """Дастархан на земле: ковёр с каймой, скатерть, лепёшки, ляганы, чайник, курпачи по краям."""
+    d.bx((0, 0.012, 0), (3.6, 0.024, 2.8), "Bordo")
+    d.bx((0, 0.018, 0), (3.3, 0.024, 2.5), "Gold")
+    d.bx((0, 0.022, 0), (3.2, 0.024, 2.4), "CobaltMaj")
+    if d.lod == 0:
+        for k in range(8):
+            for z in (-1.32, 1.32):
+                d.bx((-1.55 + k * 0.443, 0.026, z), (0.16, 0.004, 0.09), "Cream", yaw=45)
+    d.bx((0, 0.04, 0), (2.3, 0.02, 1.0), "ClothWhite")
+    for z, key in ((-0.92, "AdrasPink"), (0.92, "AdrasPurple")):
+        for x in (-0.8, 0.8):
+            d.obox((x, 0.075, z), ((0.74, 0, 0), (0, 0.045, 0), (0, 0, 0.3)), key)
+    y = 0.052
+    _lyagan(d, -0.05, y, 0, 0.27, ("PlovRice", "Carrot", "PlovRice"))
+    _lyagan(d, 0.75, y, 0.12, 0.18, ("GrapeGreen", "AppleRed", "Pomegranate"))
+    for k in range(3):
+        d.cyl_y((-0.75, y + 0.032 * k, 0.05), 0.15, 0.028, d.seg(16), "NonCrust", r1=0.145)
+    d.sp((0.42, y + 0.085, -0.25), 0.085, "CobaltMaj", segs=d.seg(14), rings=8, sc=(1, 0.9, 1), floor=y)
+    d.cyl_y((0.42, y + 0.155, -0.25), 0.035, 0.02, 8, "Gold", r1=0.02)
+    if d.lod == 0:
+        for j in range(6):
+            d.cyl_y((-0.95 + 0.38 * j, y, 0.36 if j % 2 else -0.36), 0.024, 0.045, 8, "Porcelain", r1=0.042)
+
+
 # ===================================================================== реестр
 # Имя -> (билдер, число LOD, группа рендера)
 ASSETS = {
@@ -1825,11 +2014,19 @@ ASSETS = {
     "Lantern_Pole": (b_lantern_pole, 2, "lamps"),
     "Lantern_Sconce": (b_lantern_sconce, 2, "lamps"),
     "Lantern_Kerb": (b_lantern_kerb, 2, "lamps"),
+    "Karnay": (b_karnay, 2, "feast"),
+    "Surnay": (b_surnay, 2, "feast"),
+    "Doira": (b_doira, 2, "feast"),
+    "Rubab": (b_rubab, 2, "feast"),
+    "Kazan_Plov": (b_kazan_plov, 2, "feast"),
+    "Kazan_Sumalak": (b_kazan_sumalak, 2, "feast"),
+    "Wedding_Table": (b_wedding_table, 2, "feast"),
+    "Dastarkhan": (b_dastarkhan, 2, "feast"),
     # Cat_Sleeping и голуби — живые, из частей: generate_animals.py
 }
 # pivot не на земле (подвес) — не проверяем minY
 HANGING = {"Garland_Flags_8m", "Garland_Bulbs_8m", "AC_Unit", "StallLamp_Bulb", "StallLamp_Shade", "StallLamp_Tube",
-           "StallLamp_Lantern", "StallLamp_Clamp", "Lantern_Fanus", "Lantern_Onion", "Lantern_Chandelier", "Lantern_Sconce"}
+           "StallLamp_Lantern", "StallLamp_Clamp", "Lantern_Fanus", "Lantern_Onion", "Lantern_Chandelier", "Lantern_Sconce", "Karnay", "Surnay", "Doira", "Rubab"}
 
 
 def build(col, name, lod):
@@ -1910,6 +2107,9 @@ LAYOUTS = {
     "city": ([("BusStop", -1.5, -1.2, 0), ("Bollard", 1.4, 0.8, 0), ("Bollard", 1.9, 0.8, 0), ("UtilityPole", 3.6, -1.5, 0),
               ("RoadSign", 2.6, 0.3, 0), ("BikeRack", -1.2, 1.4, 0), ("InfoBoard", 1.0, -1.2, -10)],
              ((1.0, 3.0, 11.0), (0.6, 1.6, -0.4)), 30, 14.0),
+    "feast": ([("Kazan_Plov", -2.6, -0.8, 20), ("Kazan_Sumalak", -0.6, -1.2, -10), ("Wedding_Table", 2.2, -1.0, -10), ("Dastarkhan", 0.2, 1.8, 5),
+               ("Karnay", -3.4, 1.0, 70, 0.6), ("Doira", 3.0, 1.2, 0, 0.5), ("Rubab", -2.4, 1.9, 0, 0.4), ("Surnay", 3.5, 1.4, 60, 0.6)],
+              ((0.6, 3.4, 7.4), (0.0, 0.4, 0.0)), 32, 12.0),
     "life": ([("Bicycle", -1.1, 0.0, 70), ("Moped", 0.3, -0.3, 100), ("Bench", 0.2, -1.5, 0)],
              ((1.2, 1.5, 3.6), (0.4, 0.4, -0.2)), 34, 6.0),
 }

@@ -62,6 +62,13 @@ namespace Posht.App
         public CrowdLines Crowd { get; private set; }
         public MelonSmash Smash { get; private set; }
         public Atmosphere Atmosphere => atmosphere;
+        /// <summary>v4: меню, фото, своя лавка, соперник, праздники, портрет говорящего, награда.</summary>
+        public GameMenu Menu { get; private set; }
+        public PhotoMode Photo { get; private set; }
+        public MyStall Stall { get; private set; }
+        public Rival Rival { get; private set; }
+        public Festival Festival { get; private set; }
+        public RewardFx Reward { get; private set; }
 
         EventBus _events;
         System.IDisposable _pigeonSub;
@@ -122,6 +129,7 @@ namespace Posht.App
                     case PlayerButton.Grab: cartController.ToggleHarness(); break;
                     case PlayerButton.Action: if (_footContext) _footContext.Press(); else cartController.Interact(); break;
                     case PlayerButton.Posht: posht.TryShout(); break;
+                    case PlayerButton.Photo: if (Photo) Photo.Open(); break;
                 }
             };
 
@@ -156,6 +164,18 @@ namespace Posht.App
             foreach (var item in initialCargo) if (item && item.itemId == "melon") item.smashSpeed = 4.5f;
             // П2: транспорт за деньги — садиться можно только на свой (ишак ещё и на время учебного заказа)
             if (Riding && Orders) Riding.Ride.MountBlock = Orders.MountBlock;
+
+            if (Orders)
+            {
+                SpeakerPortrait.Install(Orders);
+                Reward = RewardFx.Install(Orders, hud);
+                Stall = MyStall.Install(Orders, hud, events, playerMotor.transform, cart, cartController);
+                Rival = Rival.Install(Orders, events, npcDirector, cart, Life);
+            }
+            Photo = PhotoMode.Install(this, events, mainCamera, playerMotor.transform);
+            Menu = GameMenu.Install(this, playerInput, mainCamera);
+            Festival = Festival.Install(hud, events, playerMotor.transform);
+            LiveReflections.Install(mainCamera);
 
             // Графика: время суток по часам HUD, пятна-тени под людьми, тачкой, товаром и ишаком
             if (atmosphere)

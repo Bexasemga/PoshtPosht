@@ -1,0 +1,134 @@
+using System.Collections;
+using System.IO;
+using System.Linq;
+using Posht.Gameplay.Economy;
+using Posht.UI;
+using UnityEngine;
+
+namespace Posht.App
+{
+    /// <summary>
+    /// Прогон новых экранов v4 в собранной игре: аргумент <c>-v4shots</c> → кадры v4_*.png и v4_log.txt в папке данных, потом выход.
+    /// Идёт по-настоящему: меню, заказ, торг, итог, лавка, праздники, фото, языки. Сохранение отдельное («posht.smoke.»).
+    /// </summary>
+    public sealed class V4Shots : MonoBehaviour
+    {
+        public static bool Requested => System.Environment.GetCommandLineArgs().Any(a => a.Trim().ToLowerInvariant() == "-v4shots");
+        string _dir; readonly System.Text.StringBuilder _log = new();
+        int _errors;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Boot()
+        {
+            if (!Requested) return;
+            Application.runInBackground = true;
+            var go = new GameObject("[V4Shots]"); DontDestroyOnLoad(go); go.AddComponent<V4Shots>();
+        }
+
+        void Log(string s) { _log.AppendLine(s); Debug.Log("[V4] " + s); }
+
+        IEnumerator Shot(string name, float wait = 1.2f)
+        {
+            for (float t = 0, f = 0; t < wait || f < 12; t += Mathf.Min(Time.unscaledDeltaTime, 0.1f), f++) yield return null;
+            ScreenCapture.CaptureScreenshot(Path.Combine(_dir, $"v4_{name}.png"));
+            yield return null; yield return null;
+        }
+
+        IEnumerator Start()
+        {
+            _dir = Application.persistentDataPath;
+            Application.logMessageReceived += (m, s, t) => { if (t is LogType.Error or LogType.Exception or LogType.Assert) { _errors++; _log.AppendLine("ОШИБКА: " + m + "\n" + s); } };
+            ChorsuSceneInstaller g = null;
+            for (float w = 0; !(g = FindAnyObjectByType<ChorsuSceneInstaller>()) && w < 60f; w += Time.unscaledDeltaTime) yield return null;
+            var lang0 = Loc.Current;
+            Loc.Current = Loc.Language.Ru;
+            var hud = FindAnyObjectByType<MobileHud>();
+            var o = g.Orders; var menu = g.Menu; var cam = Camera.main;
+
+            yield return Shot("01_title", 3f); Log($"заставка видна: {menu.TitleVisible}");
+            menu.ShowSettings(true); yield return Shot("02_settings"); menu.ShowSettings(false);
+            Loc.Current = Loc.Language.En; yield return Shot("03_title_en"); Loc.Current = Loc.Language.Ru;
+            menu.Play(); yield return Shot("04_game", 2.5f);
+            menu.SetPause(true); yield return Shot("05_pause", 0.4f); menu.SetPause(false);
+
+            // обычный заказ с торгом (учебные — без торга)
+            o.ShowOffer(OrderTable.TutorialCount); yield return Shot("06_offer", 1.5f);
+            foreach (var (mv, n) in new[] { (HaggleMove.Ask10, "07_haggle1"), (HaggleMove.Praise, "08_haggle2") })
+                if (g.Haggle?.Session is { Over: false }) { g.Haggle.Play(mv); yield return Shot(n); }
+            Loc.Current = Loc.Language.Uz; yield return Shot("09_offer_uz"); Loc.Current = Loc.Language.Ru;
+            o.Accept(); yield return Shot("10_active", 2f);
+            o.TeleportCarrierToTarget();
+            for (float t = 0; t < 6f && o.State == ChorsuOrders.Phase.Active; t += Time.deltaTime) yield return null;
+            yield return Shot("11_result", 0.9f); yield return Shot("12_result_end", 2f);
+            Log($"сдано: звёзд {o.LastStars}, оплата {o.LastPay}, монет вылетело {(g.Reward ? g.Reward.CoinsFlown : -1)}");
+            o.Next();
+            for (int i = 0; i < 6; i++) { o.ShowOffer(OrderTable.TutorialCount + i); Log($"заказ {i}: {o.Order.Title} | {o.Order.Transport} | гонка {Rival.IsRace(o.Order)}"); yield return null; }
+
+            // своя лавка
+            o.Progress.AddMoney(2_000_000);
+            if (g.Stall)
+            {
+                g.Stall.Toggle(); yield return Shot("13_stall_panel", 0.6f); g.Stall.Toggle();
+                for (int lv = 0; lv <= 3; lv++)
+                {
+                    if (lv > 0) g.Stall.Upgrade();
+                    yield return View(menu, cam, $"14_stall_lv{lv}", g.Stall.Site.TransformPoint(new Vector3(3.2f, 2.3f, 6.2f)), g.Stall.Site.position + Vector3.up * 0.9f);
+                }
+                g.Stall.Toggle(); yield return Shot("15_stall_panel3", 0.6f); g.Stall.Toggle();
+            }
+            else Log("НЕТ своей лавки в сцене");
+
+            // праздники: час сцены меняем через часы HUD
+            if (g.Festival)
+                foreach (var (hour, n) in new[] { (7.6f, "Navruz"), (12.5f, "Music"), (17.2f, "Plov"), (19.4f, "Wedding") })
+                {
+                    hud.SetGameMinutes(hour * 60f);
+                    for (float t = 0; t < 2.5f; t += Time.unscaledDeltaTime) yield return null;
+                    var c = g.Festival.transform;
+                    Log($"праздник {hour}: {g.Festival.Now}");
+                    yield return View(menu, cam, "16_" + n, c.TransformPoint(new Vector3(1.5f, 2.6f, -9.5f)), c.position + Vector3.up * 1.0f);
+                    yield return View(menu, cam, "17_" + n + "_close", c.TransformPoint(n switch { "Wedding" => new Vector3(-1.5f, 1.8f, -2.4f), "Navruz" => new Vector3(-1.2f, 1.9f, -3.6f), "Plov" => new Vector3(-1.5f, 1.9f, 4.2f), _ => new Vector3(0f, 1.7f, -1.2f) }),
+                        c.TransformPoint(n switch { "Wedding" => new Vector3(-4.6f, 1.4f, -0.4f), "Navruz" => new Vector3(-0.5f, 1.0f, 1.2f), "Plov" => new Vector3(-3.6f, 0.9f, 1.4f), _ => new Vector3(-0.2f, 1.2f, 2.2f) }));
+                }
+            else Log("НЕТ [Festival] в сцене");
+
+            // свет по часам: отражения и вечерние улицы
+            foreach (var (hour, n) in new[] { (9f, "morning"), (18.8f, "sunset"), (21.5f, "night") })
+            {
+                hud.SetGameMinutes(hour * 60f);
+                for (float t = 0; t < 3f; t += Time.unscaledDeltaTime) yield return null;
+                yield return View(menu, cam, $"18_{n}_plaza", new Vector3(12f, 1.8f, 70f), new Vector3(0f, 7f, 0f));
+                yield return View(menu, cam, $"18_{n}_street", new Vector3(19f, 1.8f, 128.6f), new Vector3(60f, 5f, 142f));
+                yield return View(menu, cam, $"18_{n}_park", new Vector3(-6f, 1.8f, 58f), new Vector3(-24f, 1.5f, 72f));
+            }
+            hud.SetGameMinutes(10f * 60f);
+            yield return null;
+            if (g.Photo)
+            {
+                g.Photo.Open(); yield return Shot("19_photo", 1.5f);
+                g.Photo.Shoot(); yield return Shot("20_photo_taken", 1.6f);
+                Log($"фото: {g.Photo.Taken}, файл {g.Photo.LastFile}");
+                g.Photo.Close(); yield return Shot("21_after_photo", 1f);
+            }
+            var lr = FindAnyObjectByType<Posht.Graphics.LiveReflections>();
+            Log($"живые отражения: {(lr ? lr.Renders : -1)} обновлений, включены {(lr && lr.Active)}");
+            Loc.Current = lang0;
+            Log($"ошибок: {_errors}");
+            File.WriteAllText(Path.Combine(_dir, "v4_log.txt"), _log.ToString());
+            Application.Quit(_errors == 0 ? 0 : 1);
+        }
+
+        IEnumerator View(GameMenu menu, Camera cam, string name, Vector3 pos, Vector3 look)
+        {
+            menu.HideGameUi(true); menu.TakeCamera(true);
+            for (float t = 0, f = 0; t < 1.6f || f < 40; t += Mathf.Min(Time.unscaledDeltaTime, 0.1f), f++)
+            {
+                cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(look - pos));
+                yield return null;
+            }
+            ScreenCapture.CaptureScreenshot(Path.Combine(_dir, $"v4_{name}.png"));
+            yield return null; yield return null;
+            menu.TakeCamera(false); menu.HideGameUi(false);
+        }
+    }
+}

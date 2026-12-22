@@ -33,6 +33,11 @@ namespace Posht.App
         public bool ResultVisible => _result && _result.activeSelf;
         public string ResultStarsText => _resStars ? _resStars.text : "";
         public RectTransform Root => _root;
+        public RectTransform StarsRect => _resStars ? _resStars.rectTransform : null;
+        public void SetStars(int n) => _resStars.text = new string('★', n) + new string('☆', 3 - Mathf.Clamp(n, 0, 3));
+        RawImage _portrait;
+        /// <summary>Живой портрет говорящего слева от реплики (рисует App/SpeakerPortrait).</summary>
+        public void SetPortrait(Texture t) { _portrait.texture = t; _portrait.transform.parent.gameObject.SetActive(t); LayoutOffer(); }
         public Font Font => _font;
 
         public event Action NextPressed, RetryPressed, OfferToggled;
@@ -132,16 +137,21 @@ namespace Posht.App
             _offerBody = Label(rt, "", 26, TextAnchor.UpperLeft, Color.white);
             _offerBody.horizontalOverflow = HorizontalWrapMode.Wrap;
             Stretch(_offerBody.rectTransform, new Vector2(28, 0), new Vector2(-28, -66), top: 110);
+            // портрет в золотой рамке
+            var frame = Box(rt, "Portrait", Gold);
+            Place(frame, new Vector2(0, 1), new Vector2(28, -72), new Vector2(148, 148), new Vector2(0, 1));
+            _portrait = new GameObject("Face", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+            _portrait.transform.SetParent(frame, false); _portrait.raycastTarget = false;
+            Stretch(_portrait.rectTransform, new Vector2(4, 4), new Vector2(-4, -4));
+            frame.gameObject.SetActive(false);
             _offerDetails = Label(rt, "", 24, TextAnchor.UpperLeft, new Color(0.85f, 0.9f, 0.8f));
             _offerDetails.horizontalOverflow = HorizontalWrapMode.Wrap;
             Stretch(_offerDetails.rectTransform, new Vector2(28, 0), new Vector2(-28, -178), top: 64);
 
-            _offerButtons = new GameObject("Buttons", typeof(RectTransform), typeof(HorizontalLayoutGroup)).GetComponent<RectTransform>();
+            _offerButtons = new GameObject("Buttons", typeof(RectTransform)).GetComponent<RectTransform>();
             _offerButtons.SetParent(rt, false);
             _offerButtons.anchorMin = new Vector2(0, 0); _offerButtons.anchorMax = new Vector2(1, 0); _offerButtons.pivot = new Vector2(0.5f, 0);
             _offerButtons.offsetMin = new Vector2(28, 20); _offerButtons.offsetMax = new Vector2(-28, 96);
-            var hl = _offerButtons.GetComponent<HorizontalLayoutGroup>();
-            hl.spacing = 16; hl.childAlignment = TextAnchor.MiddleCenter; hl.childForceExpandWidth = true; hl.childControlWidth = true; hl.childControlHeight = true;
             _offer.SetActive(false);
         }
 
@@ -151,7 +161,7 @@ namespace Posht.App
             _offerTitle.text = title;
             _offerBody.text = body;
             _offerDetails.text = details;
-            for (int i = _offerButtons.childCount - 1; i >= 0; i--) Destroy(_offerButtons.GetChild(i).gameObject);
+            for (int i = _offerButtons.childCount - 1; i >= 0; i--) { var old = _offerButtons.GetChild(i).gameObject; old.SetActive(false); Destroy(old); }
             foreach (var (label, color, onClick) in buttons) MakeButton(_offerButtons, label, color, onClick, 30);
             LayoutOffer();
             _offer.SetActive(!_compact);
@@ -165,7 +175,8 @@ namespace Posht.App
         void LayoutOffer()
         {
             float w = OfferWidth - 56f;
-            float H(Text t) => t.cachedTextGeneratorForLayout.GetPreferredHeight(t.text, t.GetGenerationSettings(new Vector2(w, 0f))) / t.pixelsPerUnit;
+            float H(Text t, float cut = 0f) => t.cachedTextGeneratorForLayout.GetPreferredHeight(t.text, t.GetGenerationSettings(new Vector2(w - cut, 0f))) / t.pixelsPerUnit;
+            bool face = _portrait && _portrait.texture; float side = face ? 164f : 0f;
             float y = 18f;
             void Put(Text t, float left, float right, float h)
             {
@@ -173,10 +184,26 @@ namespace Posht.App
                 y += h;
             }
             Put(_offerTitle, 28, 90, 40f); y += 12f;
-            Put(_offerBody, 28, 28, H(_offerBody)); y += 16f;
+            Put(_offerBody, 28 + side, 28, Mathf.Max(face ? 150f : 0f, H(_offerBody, side))); y += 16f;
             Put(_offerDetails, 28, 28, H(_offerDetails)); y += 20f;
             var rt = (RectTransform)_offer.transform;
-            rt.sizeDelta = new Vector2(OfferWidth, y + 76f + 20f);
+            // больше трёх кнопок (торг) — в два ряда
+            int n = 0; for (int i = 0; i < _offerButtons.childCount; i++) if (_offerButtons.GetChild(i).gameObject.activeSelf) n++;
+            int cols = n > 3 ? 2 : Mathf.Max(1, n), rows = Mathf.CeilToInt(n / (float)cols);
+            float bh = 70f, gap = 12f, th = rows * bh + (rows - 1) * gap;
+            _offerButtons.offsetMin = new Vector2(28, 24); _offerButtons.offsetMax = new Vector2(-28, 24 + th);
+            int k = 0;
+            for (int i = 0; i < _offerButtons.childCount; i++)
+            {
+                var b = (RectTransform)_offerButtons.GetChild(i);
+                if (!b.gameObject.activeSelf) continue;
+                int row = k == 0 || n <= 3 ? 0 : (k + (n % 2)) / 2, col = n % 2 == 1 && n > 3 ? (k == 0 ? 0 : (k + 1) % 2) : k % cols;
+                bool wide = n > 3 && n % 2 == 1 && k == 0;                                  // первая («По рукам!») — во всю ширину
+                float bw = wide ? w : (w - gap * (cols - 1)) / cols;
+                Place(b, new Vector2(0, 1), new Vector2(col * (bw + gap), -row * (bh + gap)), new Vector2(bw, bh), new Vector2(0, 1));
+                k++;
+            }
+            rt.sizeDelta = new Vector2(OfferWidth, y + th + 28f);
         }
 
         bool _autoCollapsed;
@@ -258,9 +285,10 @@ namespace Posht.App
             var rt = Box(parent, "Btn_" + text, color);
             var img = rt.GetComponent<Image>();
             img.raycastTarget = true;
+            Posht.UI.UiSkin.DressButton(img, color);
             var b = rt.gameObject.AddComponent<Button>();
             b.targetGraphic = img;
-            b.onClick.AddListener(() => onClick?.Invoke());
+            b.onClick.AddListener(() => { UiSound.Click(); onClick?.Invoke(); });
             var le = rt.gameObject.AddComponent<LayoutElement>();
             le.minHeight = 70; le.preferredHeight = 76;
             var t = Label(rt, text, size, TextAnchor.MiddleCenter, Color.white, FontStyle.Bold);
@@ -275,6 +303,7 @@ namespace Posht.App
             go.transform.SetParent(parent, false);
             var img = go.GetComponent<Image>();
             img.color = color;
+            if (color == Panel) Posht.UI.UiSkin.DressPanel(img);
             img.raycastTarget = false;
             return (RectTransform)go.transform;
         }

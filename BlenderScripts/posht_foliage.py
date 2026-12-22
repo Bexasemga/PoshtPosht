@@ -364,15 +364,15 @@ def attach(ob, fol):
     verts = [tuple(v.co) for v in me.vertices]
     faces = [tuple(p.vertices) for p in me.polygons]
     midx = [p.material_index for p in me.polygons]
-    base_n = [tuple(p.normal) for p in me.polygons]
+    base_n = [[tuple(me.corner_normals[i].vector) for i in p.loop_indices] for p in me.polygons]   # сглаживание ствола сохраняется
     mats = list(me.materials)
     slot = len(mats)
     corners_uv, corners_c, corners_n = [], [], []
     for p, nn in zip(me.polygons, base_n):
-        for _ in p.vertices:
+        for k in range(len(p.vertices)):
             corners_uv.append((0.0, 0.0))
             corners_c.append((1.0, 1.0, 1.0, 1.0))
-            corners_n.append(nn)
+            corners_n.append(nn[k])
     for pts, uvs, nrm, cols in fol:
         i0 = len(verts)
         verts.extend(tuple(L.U(*p)) for p in pts)

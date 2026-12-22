@@ -237,6 +237,73 @@ def _heap(d, c, rx, rz, h, keys, r, seed, n0=60):
             d.bl((x, y, z), r * rr.uniform(0.85, 1.15), rr.choice(keys), sub=0, jit=0.06)
 
 
+def _fruit(d, c, r, kind, yaw=0.0, roll=0.0):
+    """Плод с формой: дыня с дольками и сеткой, арбуз с зубчатыми полосами, капуста с листьями, морковь с хвостиком."""
+    n, m = {"melon": (20, 9), "water": (24, 9), "cabbage": (14, 8), "carrot": (8, 1)}[kind] if d.lod == 0 else {"melon": (10, 5), "water": (12, 5), "cabbage": (8, 4), "carrot": (5, 1)}[kind]
+    ca, sa, cr, sr = math.cos(math.radians(yaw)), math.sin(math.radians(yaw)), math.cos(math.radians(roll)), math.sin(math.radians(roll))
+
+    def W(x, y, z):                       # ось плода — z; крен, потом поворот
+        y, z = y * cr - z * sr, y * sr + z * cr
+        return (c[0] + x * ca + z * sa, c[1] + y, c[2] - x * sa + z * ca)
+    if kind == "carrot":
+        d.tb(W(0, 0, -r * 1.6), W(0, 0, r * 0.6), r * 0.05, n, "Carrot", r1=r * 0.42)
+        d.sp(W(0, 0, r * 0.6), r * 0.42, "Carrot", segs=n, rings=4)
+        if d.lod == 0:
+            for k in range(3):
+                d.tb(W(0, 0, r * 0.9), W((k - 1) * r * 0.4, r * 0.2, r * 1.6), r * 0.05, 4, "LeafBright", r1=0.002)
+        return
+    L_ = {"melon": 1.32, "water": 1.12, "cabbage": 0.95}[kind]
+    keys = {"melon": ("MelonYellow", "MelonNet"), "water": ("WatermelonDark", "WatermelonLight"), "cabbage": ("LeafBright", "AppleGreen")}[kind]
+    P = []
+    for j in range(m + 1):
+        t = math.pi * j / m
+        row = []
+        for i in range(n):
+            a = 2 * math.pi * i / n
+            rb = 1.0 + (0.035 * math.cos(n / 2 * a) if kind == "melon" else 0.03 * math.sin(3 * a + 5 * t) if kind == "cabbage" else 0.0)
+            q = r * math.sin(t) ** (0.8 if kind == "melon" else 1.0) * rb
+            row.append(W(q * math.cos(a), q * math.sin(a), -r * L_ * math.cos(t)))
+        P.append(row)
+    ctr = Vector(c)
+    for j in range(m):
+        for i in range(n):
+            q = [P[j][i], P[j][(i + 1) % n], P[j + 1][(i + 1) % n], P[j + 1][i]]
+            if j == 0:
+                q = [q[0], q[2], q[3]]
+            elif j == m - 1:
+                q = [q[0], q[1], q[2]]
+            k = keys[1] if (i % 2 if kind == "melon" else (i + (j % 2)) % 4 == 0 if kind == "water" else (i * 3 + j) % 7 == 0) else keys[0]
+            mid = sum((Vector(p) for p in q), Vector()) / len(q)
+            d.face(q, d.k(k), out=mid - ctr)
+    if d.lod == 0:
+        d.tb(W(0, 0, r * L_ * 0.97), W(0, r * 0.12, r * L_ * 1.16), r * 0.09, 5, "Stem", r1=r * 0.05)
+
+
+def _pile(d, c, rx, rz, h, kind, r, seed):
+    """Уложенная гора: ряды плодов кольцами по склону, вплотную, каждый со своим поворотом. LOD2 — гладкий холм."""
+    rr = random.Random(seed)
+    core = {"melon": "MelonNet", "water": "WatermelonDark", "cabbage": "AppleGreen", "carrot": "Carrot"}[kind]
+    with d.at(c):
+        d.sp((0, 0, 0), 1.0, core, segs=d.seg(18), rings=6, sc=(rx * 0.93, h * 0.9, rz * 0.93), floor=0.0)
+        if d.lod == 2:
+            return
+        long_r = r * (1.25 if kind == "melon" else 1.0)
+        steps = max(2, int(math.hypot(max(rx, rz), h) / (r * 1.62)))
+        for s in range(steps + 1):
+            e = (math.pi / 2) * s / steps
+            ex, ez, y = rx * math.cos(e), rz * math.cos(e), h * math.sin(e)
+            per = math.pi * (ex + ez)
+            n = max(1, int(per / (2.02 * long_r)))
+            for i in range(n):
+                a = 2 * math.pi * (i + 0.5 * (s % 2)) / n
+                k = rr.uniform(0.9, 1.08)
+                x, z = ex * math.cos(a), ez * math.sin(a)
+                if d.lod == 1 and (i + s) % 2:
+                    continue
+                _fruit(d, (x, max(r * 0.8, y + r * 0.35), z), r * k * (1.0 if d.lod == 0 else 1.3), kind,
+                       yaw=90 - math.degrees(a) + 90 + rr.uniform(-28, 28), roll=rr.uniform(-12, 12))
+
+
 def _straw_mat(d, w, dp):
     d.bx((0, 0.01, 0), (w, 0.02, dp), "RaisinGold")
     if d.lod == 0:
@@ -257,7 +324,7 @@ def _shade_umbrella(d, c, r, keys, h=2.4):
 def b_pile_melons(d):
     """Гора дынь на соломенной подстилке, ящик-прилавок, весы, зонт от солнца."""
     _straw_mat(d, 3.2, 2.4)
-    _heap(d, (0, 0.02, -0.1), 1.2, 0.9, 0.7, ["MelonYellow", "MelonNet", "MelonYellow"], 0.16, 3, 55)
+    _pile(d, (0, 0.02, -0.1), 1.15, 0.85, 0.62, "melon", 0.145, 3)
     _crate(d, (1.3, 0, 0.9), (0.6, 0.28, 0.4), "WoodLight", -8)
     if d.lod < 2:
         _scale_table(d, (1.3, 0.28, 0.9))
@@ -271,11 +338,15 @@ def b_pile_watermelons(d):
         for x in (-1.6, 1.6):
             d.bx((x, 0.2, -0.1), (0.05, 0.4, 2.0), "WoodMid")
         d.bx((0, 0.2, -1.1), (3.2, 0.4, 0.05), "WoodMid")
-    _heap(d, (0, 0.02, -0.15), 1.4, 0.9, 0.75, ["WatermelonDark", "WatermelonLight", "WatermelonDark"], 0.2, 5, 45)
+    _pile(d, (0, 0.02, -0.15), 1.3, 0.82, 0.62, "water", 0.19, 5)
     _crate(d, (1.0, 0, 0.95), (0.6, 0.28, 0.4), "WoodLight", 5)
     if d.lod == 0:
-        d.sp((1.0, 0.28, 0.95), 0.17, "WatermelonDark", segs=8, rings=4, sc=(1, 0.7, 1), floor=0.28)
-        d.bx((1.0, 0.4, 0.95), (0.3, 0.01, 0.28), "Tomato")                      # срез
+        for s_, x_ in ((-1, 0.86), (1, 1.14)):                                    # разрезанный арбуз: корка, белая кайма, мякоть, семечки
+            d.sp((x_, 0.42, 0.95), 0.13, "WatermelonDark", segs=20, rings=10, sc=(1, 1, 1), ceil=0.42)
+            d.cyl_y((x_, 0.417, 0.95), 0.128, 0.006, 20, "Cream")
+            d.cyl_y((x_, 0.42, 0.95), 0.112, 0.006, 20, "Tomato")
+            for q in range(9):
+                d.sp((x_ + 0.07 * math.cos(q * 0.7), 0.427, 0.95 + 0.07 * math.sin(q * 0.7)), 1.0, "EyeDark", segs=5, rings=3, sc=(0.005, 0.003, 0.009))
     if d.lod < 2:
         _shade_umbrella(d, (-1.4, 0, 0.95), 1.2, ["ClothBlue", "ClothWhite"])
 
@@ -283,7 +354,7 @@ def b_pile_watermelons(d):
 def b_pile_carrots(d):
     """Морковь кучами на брезенте: красная и жёлтая (для плова), мешки, нож-шинковка на доске."""
     d.bx((0, 0.01, 0), (3.0, 0.02, 2.2), "ClothBlue")
-    _heap(d, (-0.7, 0.02, -0.2), 0.8, 0.6, 0.45, ["Carrot", "Carrot", "Orange"], 0.07, 7, 70)
+    _pile(d, (-0.7, 0.02, -0.2), 0.74, 0.54, 0.4, "carrot", 0.09, 7)
     _heap(d, (0.75, 0.02, -0.2), 0.7, 0.55, 0.4, ["Kuraga", "ChalkYellow", "Kuraga"], 0.07, 8, 60)
     if d.lod < 2:
         for i in range(3):
@@ -294,7 +365,7 @@ def b_pile_carrots(d):
 def b_pile_cabbage(d):
     """Капуста горой, рядом свёкла и редька в ящиках."""
     d.bx((0, 0.01, 0), (2.8, 0.02, 2.0), "ClothGreen")
-    _heap(d, (0, 0.02, -0.25), 1.0, 0.7, 0.6, ["LeafBright", "AppleGreen", "LeafBright"], 0.15, 11, 45)
+    _pile(d, (0, 0.02, -0.25), 0.92, 0.62, 0.5, "cabbage", 0.14, 11)
     _fruit_crate(d, (-0.8, 0, 0.75), "PomegranateDark", yaw=6)
     _fruit_crate(d, (0.0, 0, 0.8), "ClothWhite", yaw=-4)
     _fruit_crate(d, (0.8, 0, 0.75), "PomegranateDark", yaw=3, plastic="MarketBlue")

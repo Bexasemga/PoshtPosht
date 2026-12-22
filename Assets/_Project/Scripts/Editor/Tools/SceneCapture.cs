@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using Posht.EditorTools.Generators;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -276,6 +277,16 @@ namespace Posht.EditorTools.Tools
             Object.DestroyImmediate(go); Object.DestroyImmediate(rt); Object.DestroyImmediate(tex);
         }
 
+        static Transform FindOff(string path)
+        {
+            var parts = path.Split('/');
+            var r = UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects().Select(g => g.transform)
+                .SelectMany(t => t.GetComponentsInChildren<Transform>(true)).FirstOrDefault(t => t.name == parts[0]);
+            foreach (var p in parts.Skip(1)) r = r ? r.Find(p) : null;
+            if (!r) Debug.LogWarning("[SceneCapture] нет группы " + path);
+            return r;
+        }
+
         [MenuItem("Tools/Posht/Capture Chorsu Screenshots")]
         public static void Capture()
         {
@@ -321,13 +332,21 @@ namespace Posht.EditorTools.Tools
             }
             foreach (var (name, pos, look) in views)
             {
+                // «имя@Группа|Группа» — на время кадра включить выключенные группы сцены («[Festival]/Wedding»), людей поставить в позу
+                var shown = name.Split('@').Skip(1).SelectMany(s => s.Split('|')).Select(FindOff).Where(t => t && !t.gameObject.activeSelf).ToList();
+                foreach (var t in shown)
+                {
+                    t.gameObject.SetActive(true);
+                    foreach (var an in t.GetComponentsInChildren<Animator>()) { an.Rebind(); an.Update(0.8f); }
+                }
                 go.transform.position = pos;
                 go.transform.LookAt(look);
                 cam.Render();
+                foreach (var t in shown) t.gameObject.SetActive(false);
                 RenderTexture.active = rt;
                 tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
                 tex.Apply();
-                File.WriteAllBytes(Path.Combine(OutDir, name + ".png"), tex.EncodeToPNG());
+                File.WriteAllBytes(Path.Combine(OutDir, name.Split('@')[0] + ".png"), tex.EncodeToPNG());
             }
             RenderTexture.active = null;
             cam.targetTexture = null;

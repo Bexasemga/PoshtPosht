@@ -92,7 +92,7 @@ def sign(st, W, lod, key, y=2.98, z=BZ):
     st.obox((0, y, z), (sw, 0.34, 0.04), "Cream")
     board = {"Honey": "WoodDark", "Copper": "WoodDark", "RishtanTurq": "TealDeep"}.get(key, key)
     st.obox((0, y, z + 0.022), (sw - 0.06, 0.28, 0.01), board)
-    if lod == 0 and getattr(st, "label", None):
+    if getattr(st, "label", None):   # и на LOD1: с дороги вывеска не должна быть пустой
         TX.put(st.m.face, st.label, (0, y, z + 0.031), 0.17, sw - 0.2, st.k("ClothWhite"))
     for x in (-0.5, 0.5):
         st.obox((x * sw, y - 0.12, z), (0.03, 0.2, 0.03), "WoodDark")

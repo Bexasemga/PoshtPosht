@@ -1,0 +1,336 @@
+# ru | uz | en. Шаблоны: {0} — любой кусок, {#0} — число. Порядок важен: сначала точные, потом общие.
+# --- меню
+ИГРАТЬ | O'YNASH | PLAY
+НАСТРОЙКИ | SOZLAMALAR | SETTINGS
+РУССКИЙ | RUSCHA | RUSSIAN
+Базар просыпается. Тачка ждёт. | Bozor uyg'onmoqda. Arava kutyapti. | The bazaar is waking up. Your cart awaits.
+ПАУЗА | TO'XTATILDI | PAUSED
+ПРОДОЛЖИТЬ | DAVOM ETISH | RESUME
+ФОТОРЕЖИМ | SURATGA OLISH | PHOTO MODE
+В МЕНЮ | MENYUGA | MAIN MENU
+Графика | Grafika | Graphics
+Язык | Til | Language
+Громкость | Ovoz | Volume
+Музыка | Musiqa | Music
+НИЗКАЯ | PAST | LOW
+СРЕДНЯЯ | O'RTA | MEDIUM
+ВЫСОКАЯ | YUQORI | HIGH
+УЛЬТРА | ULTRA | ULTRA
+Для разработчика | Dasturchi uchun | For developers
+ПОЛЗУНКИ ОЩУЩЕНИЙ | SEZGI SOZLAGICHLARI | FEEL SLIDERS
+ПОЛИГОН | SINOV MAYDONI | TEST TRACK
+ГОТОВО | TAYYOR | DONE
+# --- фото
+ФОТОЗАДАНИЯ | SURAT TOPSHIRIQLARI | PHOTO TASKS
+СНЯТЬ | OLISH | SHOOT
+Приближение | Yaqinlashtirish | Zoom
+Размытие фона | Fon xiraligi | Background blur
+Снимок сохранён | Surat saqlandi | Photo saved
+Не удалось сохранить снимок | Suratni saqlab bo'lmadi | Could not save the photo
+Фото — пешком: сначала слезь | Surat — piyoda: avval tushing | Photos on foot only: dismount first
+Купол Чорсу целиком | Chorsu gumbazi to'liq | The whole Chorsu dome
+Медресе Кукельдаш | Ko'kaldosh madrasasi | Kukeldash madrasa
+Портрет ишака | Eshak portreti | Portrait of the donkey
+Чаепитие на тапчане | Tapchandagi choyxo'rlik | Tea on the tapchan
+Отдых на скамейке | O'rindiqda dam olish | Resting on a bench
+Праздник на площади | Maydondagi bayram | Festival on the square
+★ {0} | ★ {0} | ★ {0}
+☆ {0} · {1} | ☆ {0} · {1} | ☆ {0} · {1}
+Фотозадание: {0} · +{1} | Surat topshirig'i: {0} · +{1} | Photo task: {0} · +{1}
+# --- HUD
+ДЕЙСТВИЕ | HARAKAT | ACTION
+ПОШТ! | PO'SHT! | POSHT!
+Пошт-пошт! | Po'sht-po'sht! | Posht-posht!
+Ой! Товар упал — подбери (кнопка ВЗЯТЬ) | Voy! Mol tushdi — oling (OLISH tugmasi) | Oops! Goods fell — pick them up (TAKE)
+Впрягся в тачку | Aravani ushladingiz | You took the cart
+Отпустил тачку | Aravani qo'yib yubordingiz | You let go of the cart
+Моб. сеть | Mobil tarmoq | Mobile data
+Офлайн | Oflayn | Offline
+Ночь | Tun | Night
+Утро | Ertalab | Morning
+День | Kunduzi | Day
+Вечер | Kechqurun | Evening
+ОТПУСТИТЬ | QO'YIB YUBORISH | LET GO
+ПОЛОЖИТЬ | QO'YISH | PUT DOWN
+ПОЛОЖ | QO'YISH | PUT
+СЕСТЬ | MINISH | RIDE
+ТАЧКА | ARAVA | CART
+ВЗЯТЬ | OLISH | TAKE
+ОСМОТР | KO'RISH | INSPECT
+ВЫЙТИ | CHIQISH | EXIT
+СЛЕЗТЬ | TUSHISH | DISMOUNT
+ПОДГОНЯТЬ | HAYDASH | URGE
+ГАЗ | GAZ | GAS
+ГАЗ (сам) | GAZ (o'zi) | GAS (auto)
+ТОРМОЗ | TORMOZ | BRAKE
+НАЗАД | ORQAGA | REVERSE
+ДРИФТ | DRIFT | DRIFT
+ВИД | KO'RINISH | VIEW
+ИА! | IA! | HEE-HAW!
+БИБИ | BI-BI | HONK
+РЫВОК | YUGURISH | DASH
+РУКИ ЗАНЯТЫ | QO'LLAR BAND | HANDS FULL
+В МАШИНУ | MASHINAGA | GET IN
+ЧУЖОЙ ИШАК | BIROVNING ESHAGI | NOT YOUR DONKEY
+НЕ ТВОЯ | SIZNIKI EMAS | NOT YOURS
+Ур. {#0} | {0}-daraja | Lv. {0}
+ур. {#0} | {0}-daraja | lv. {0}
+Обрў {#0} | Obro' {0} | Respect {0}
+# --- подсказки
+Прочитай заказ и жми «Взять заказ» | Buyurtmani o'qing va «Buyurtmani olish»ni bosing | Read the order and press "Take order"
+Иди к тачке: WASD, обзор — мышь с ПКМ. Жёлтый ромб на карте — куда везти | Aravaga boring: WASD, atrofga qarash — sichqoncha (o'ng tugma). Xaritadagi sariq romb — manzil | Go to the cart: WASD, look with the right mouse button. The yellow diamond on the map is your target
+Иди к тачке: стик слева, обзор — свайп. Жёлтый ромб на карте — куда везти | Aravaga boring: chapda stik, qarash — surish. Xaritadagi sariq romb — manzil | Go to the cart: stick on the left, swipe to look. The yellow diamond on the map is your target
+У ручек тачки жми F — взяться | Arava dastasi yonida F ni bosing | Press F at the cart handles to grab it
+У ручек тачки жми главную кнопку — взяться | Arava dastasi yonida asosiy tugmani bosing | Press the main button at the cart handles
+Люди на пути? Кричи «Пошт!» — Q | Yo'lda odamlarmi? «Po'sht!» deb qichqiring — Q | People in the way? Shout "Posht!" — Q
+Люди на пути? Кричи «Пошт!» — кнопка слева | Yo'lda odamlarmi? «Po'sht!» deb qichqiring — chapdagi tugma | People in the way? Shout "Posht!" — the left button
+Тише на поворотах и бордюрах: груз качается — сейчас упадёт | Burilish va bordyurda sekin: yuk chayqalyapti | Slow down on turns and curbs: the load is swaying
+Груз качается — тише на поворотах! | Yuk chayqalyapti — burilishda sekin! | The load sways — slow down on turns!
+Сначала положи товар | Avval molni qo'ying | Put the goods down first
+Подойди к ручкам тачки | Arava dastasiga yaqinlashing | Come to the cart handles
+Тачка вырвалась! | Arava qo'ldan chiqib ketdi! | The cart broke free!
+Руки заняты тачкой | Qo'llar arava bilan band | Your hands are on the cart
+Рядом нет товара | Yaqinda mol yo'q | No goods nearby
+Дыня в тачке ({#0}) | Qovun aravada ({0}) | Melon in the cart ({0})
+На тачке нет места | Aravada joy yo'q | No room in the cart
+Дыня разбилась! Шмяк… | Qovun yorildi! Shalp… | The melon smashed! Splat…
+Груз тряхнуло! | Yuk silkindi! | The load got jolted!
+Утро: на оптовке дешевле | Ertalab: optomda arzonroq | Morning: wholesale is cheaper
+Полдень: в рядах не протолкнуться | Tush: rastalarda tirband | Noon: the rows are packed
+Вечер: ряды скоро закроются | Kech: rastalar tez yopiladi | Evening: the rows close soon
+Ряды закрылись до утра | Rastalar ertalabgacha yopildi | The rows are closed till morning
+Ряды открылись | Rastalar ochildi | The rows are open
+Ночь: базар спит | Tun: bozor uxlayapti | Night: the bazaar sleeps
+Мелкий заказ: отнеси дыню продавцу (ромб на карте) — 3 000 сум | Kichik ish: qovunni sotuvchiga eltib bering (xaritada romb) — 3 000 so'm | Small errand: take the melon to the seller (diamond on the map) — 3,000 soums
++3 000 сум за мелкий заказ | Kichik ish uchun +3 000 so'm | +3,000 soums for the errand
+Вор! Схватил сумку — догони его в зале! | O'g'ri! Sumkani oldi — zalda quvib yeting! | Thief! He grabbed a bag — catch him in the hall!
+Растерянный турист ищет выход — подойди к нему | Adashgan sayyoh chiqishni qidiryapti — yoniga boring | A lost tourist is looking for the exit — go to them
+Привоз товара: грузчики спешат — уступи дорогу или крикни «Пошт!» | Mol keldi: hammollar shoshyapti — yo'l bering yoki «Po'sht!» deng | Delivery: porters in a hurry — give way or shout "Posht!"
+Показал туристу выход — он благодарит: «Rahmat!» | Sayyohga chiqishni ko'rsatdingiz — «Rahmat!» | You showed the tourist out: "Rahmat!"
+Поймал вора! Сумка вернулась к хозяйке | O'g'ri ushlandi! Sumka egasiga qaytdi | Thief caught! The bag is back with its owner
+Вор скрылся в толпе… | O'g'ri olomonga singib ketdi… | The thief vanished into the crowd…
+На площади варят сумаляк | Maydonda sumalak qaynayapti | Sumalak is being cooked on the square
+Музыканты играют на площади | Maydonda sozandalar chalyapti | Musicians play on the square
+Общий плов на площади — подходи! | Maydonda xalq oshi — keling! | Plov for everyone on the square — come over!
+На площади свадьба! Слышишь карнаи? | Maydonda to'y! Karnay ovozini eshityapsizmi? | A wedding on the square! Hear the karnays?
+Ойбек везёт туда же! Приедешь первым — премия 15% | Oybek ham o'sha yoqqa eltyapti! Birinchi yetsangiz — 15% mukofot | Oybek is heading there too! Arrive first for a 15% bonus
+Ойбек приехал первым | Oybek birinchi keldi | Oybek arrived first
+Обогнал Ойбека! Премия +{0} | Oybekdan o'zdingiz! Mukofot +{0} | You beat Oybek! Bonus +{0}
+# --- заказы
+ЗАКАЗ | BUYURTMA | ORDER
+ЗАКАЗ  ▲ | BUYURTMA  ▲ | ORDER  ▲
+ЗАКАЗ {#0} | {0}-BUYURTMA | ORDER {0}
+УРОВЕНЬ {#0} ИЗ {#1} | {1} DAN {0}-BOSQICH | LEVEL {0} OF {1}
+ВЗЯТЬ ЗАКАЗ | BUYURTMANI OLISH | TAKE ORDER
+ДРУГОЙ ЗАКАЗ | BOSHQA BUYURTMA | ANOTHER ORDER
+ЕЩЁ РАЗ | YANA BIR BOR | RETRY
+ДАЛЬШЕ | KEYINGI | NEXT
+ПО РУКАМ! | KELISHDIK! | DEAL!
+ПРОШУ +10% | +10% SO'RASH | ASK +10%
+ПРОШУ +25% | +25% SO'RASH | ASK +25%
+ПОХВАЛИТЬ | MAQTASH | PRAISE
+УЙТИ… | KETISH… | WALK AWAY…
+Заказ ушёл другому возчику. | Buyurtma boshqa aravakashga ketdi. | The order went to another carter.
+Терпение {0} · цена +{1} | Sabr {0} · narx +{1} | Patience {0} · price +{1}
+Терпение {0} | Sabr {0} | Patience {0}
+Опоздал… | Kechikdingiz… | Too late…
+Не довёз | Yetkazolmadingiz | Not delivered
+Отлично! | Zo'r! | Excellent!
+Доставлено! | Yetkazildi! | Delivered!
+Товар не доехал. | Mol yetib bormadi. | The goods did not make it.
+{0} не дождался. Попробуй ещё раз. | {0} kuta olmadi. Yana urinib ko'ring. | {0} could not wait. Try again.
+Готово! Жми «Дальше». | Tayyor! «Keyingi»ni bosing. | Done! Press "Next".
+Вези {0}: {1}. Иди к золотому столбу. | {0} elting: {1}. Oltin ustunga boring. | Deliver {0} to {1}. Head for the golden pillar.
+{0} ждёт. Жми «Заказ» справа. | {0} kutyapti. O'ngdagi «Buyurtma»ni bosing. | {0} is waiting. Press "Order" on the right.
+{0} даёт заказ. Жми «Взять заказ». | {0} buyurtma beryapti. «Buyurtmani olish»ni bosing. | {0} has an order. Press "Take order".
+Заказ принят: {0} → {1} | Buyurtma qabul qilindi: {0} → {1} | Order taken: {0} → {1}
+Оплата в срок: ~{0} | Vaqtida to'lov: ~{0} | Pay if on time: ~{0}
+срок {#0} | muddat {0} | time {0}
+время {#0} из {#1} | vaqt {1} dan {0} | time {0} of {1}
+Довёз {#0} | Yetkazildi {0} | Delivered {0}
+уронил {#0} | tushdi {0} | dropped {0}
+состояние {#0} | holati {0} | condition {0}
+груз {#0} | yuk {0} | load {0}
+Оплата: +{0}  (база {1}) | To'lov: +{0}  (asos {1}) | Pay: +{0}  (base {1})
+Кошелёк: {0} · Ур. {#1} (+{#2} опыта) | Hamyon: {0} · {1}-daraja (+{2} tajriba) | Wallet: {0} · Lv. {1} (+{2} xp)
+НОВЫЙ УРОВЕНЬ {#0}! | YANGI DARAJA {0}! | LEVEL UP: {0}!
+{#0} × скорость {#1} × качество {#2} × торг {#3} | {0} × tezlik {1} × sifat {2} × savdo {3} | {0} × speed {1} × quality {2} × haggle {3}
+{#0} × скорость {#1} × качество {#2} + чаевые {#3} | {0} × tezlik {1} × sifat {2} + choychaqa {3} | {0} × speed {1} × quality {2} + tip {3}
+{#0} × скорость {#1} × качество {#2} − штраф {#3} | {0} × tezlik {1} × sifat {2} − jarima {3} | {0} × speed {1} × quality {2} − penalty {3}
+{#0} × скорость {#1} × качество {#2} | {0} × tezlik {1} × sifat {2} | {0} × speed {1} × quality {2}
+хрупкое | mo'rt | fragile
+срочно | shoshilinch | urgent
+крупный | yirik | bulk
+тачка | arava | cart
+ишак | eshak | donkey
+ишак (дают на время) | eshak (vaqtincha) | donkey (on loan)
+микровэн | mikroven | microvan
+утро: опт дешевле, потеря стоит меньше | ertalab: optom arzon | morning: wholesale is cheaper
+вечер: опт дороже | kech: optom qimmat | evening: wholesale is dearer
+{#0} дыня | {0} ta qovun | {0} melon
+{#0} дыни | {0} ta qovun | {0} melons
+{#0} дынь | {0} ta qovun | {0} melons
+{#0} мешок специй | {0} qop ziravor | {0} sack of spice
+{#0} мешка специй | {0} qop ziravor | {0} sacks of spice
+{#0} мешков специй | {0} qop ziravor | {0} sacks of spice
+{#0} мешок риса | {0} qop guruch | {0} sack of rice
+{#0} мешков риса | {0} qop guruch | {0} sacks of rice
+{#0} мешок | {0} qop | {0} sack
+{#0} мешка | {0} qop | {0} sacks
+{#0} мешков | {0} qop | {0} sacks
+{#0} лепёшек | {0} ta non | {0} flatbreads
+{#0} блюд | {0} ta lagan | {0} dishes
+{#0} ковров | {0} ta gilam | {0} carpets
+{#0} кусков льда | {0} bo'lak muz | {0} blocks of ice
+{#0} м | {0} m | {0} m
+{0} → {1} | {0} → {1} | {0} → {1}
+Карим-ака | Karim aka | Karim-aka
+Саид-ака | Said aka | Said-aka
+Нигора-хола | Nigora xola | Nigora-hola
+Анвар-ака | Anvar aka | Anvar-aka
+Шерзод-тандирчи | Sherzod tandirchi | Sherzod the baker
+Гончар Риштана | Rishton kuloli | The Rishtan potter
+Ҳасан-бобо | Hasan bobo | Hasan-bobo
+Бахтиёр-ака | Baxtiyor aka | Bakhtiyor-aka
+Уровень 1 · Первая доставка | 1-bosqich · Birinchi yetkazish | Level 1 · First delivery
+Уровень 2 · Сквозь толпу | 2-bosqich · Olomon orasidan | Level 2 · Through the crowd
+Уровень 3 · Срочно, на ишаке | 3-bosqich · Shoshilinch, eshakda | Level 3 · Urgent, by donkey
+Заказ {#0} | {0}-buyurtma | Order {0}
+Тачка | Arava | Cart
+На ишаке | Eshakda | By donkey
+На араве | Aravada | By donkey cart
+Свадебный котёл | To'y qozoni | Wedding cauldron
+Горячие лепёшки | Issiq non | Hot bread
+Риштанские блюда | Rishton laganlari | Rishtan dishes
+Ковры для свадьбы | To'y gilamlari | Carpets for the wedding
+Лёд тает! | Muz eriyapti! | The ice is melting!
+{0}: «Ассалому алейкум, ука! Отвези эти 9 дынь Саид-аке — он торгует в куполе, в рядах. Шагом — дыни нежные, а внутри тесно!» | {0}: «Assalomu alaykum, uka! Bu 9 qovunni Said akaga eltib ber — u gumbaz ichida savdo qiladi. Sekin yur — qovunlar nozik, ichkari tor!» | {0}: "Assalomu alaykum, uka! Take these 9 melons to Said-aka — he trades under the dome. Walk slowly — melons are tender and it's crowded inside!"
+{0}: «Нигора-хола ждёт спелые дыни во фруктовых рядах. Там толпа — кричи «Пошт!», не толкай людей.» | {0}: «Nigora xola meva rastalarida pishgan qovun kutyapti. U yerda olomon — «Po'sht!» deb qichqir, odamlarni turtma.» | {0}: "Nigora-hola is waiting for ripe melons in the fruit rows. It's crowded — shout 'Posht!' and don't push people."
+{0}: «Анвар-ака в рядах тканей остался без зиры! Бери моего ишака, хурджун уже на нём. Быстро, но не гони по толпе.» | {0}: «Anvar aka gazlama rastasida zirasiz qoldi! Eshagimni ol, xurjun ustida. Tez, lekin olomonda chopma.» | {0}: "Anvar-aka in the fabric rows is out of cumin! Take my donkey, the bags are on. Be quick, but don't race through people."
+{0}: «Молодец, ука! Вот твои деньги. Завтра приходи ещё.» | {0}: «Barakalla, uka! Mana puling. Ertaga yana kel.» | {0}: "Well done, uka! Here's your money. Come again tomorrow."
+{0}: «Рахмат, ука!» | {0}: «Rahmat, uka!» | {0}: "Rahmat, uka!"
+{0}: «Рахмат!» | {0}: «Rahmat!» | {0}: "Rahmat!"
+{0}: «{1}» | {0}: «{1}» | {0}: "{1}"
+# --- торг
+Хоп, договорились! | Xo'p, kelishdik! | All right, deal!
+Ладно, ука, накину. | Mayli, uka, qo'shaman. | Fine, uka, I'll add some.
+Ты умеешь говорить. Добавлю! | Gapga ustasan. Qo'shaman! | You can talk. I'll add!
+Э, так не пойдёт. Вот моя цена. | E, bunaqasi ketmaydi. Mana narxim. | No, that won't do. Here is my price.
+Много просишь! Давай посередине. | Ko'p so'rayapsan! O'rtasida kelishaylik. | You ask too much! Let's meet halfway.
+Мне детей кормить, ука. Чуть-чуть добавлю. | Bolalarim bor, uka. Ozgina qo'shaman. | I have kids to feed, uka. I'll add a little.
+Последняя цена! Не зли меня. | Oxirgi narx! Jahlimni chiqarma. | Final price! Don't make me angry.
+Вой-бў, совесть есть? | Voy-bo', insof bormi? | Oh my, have you no shame?
+Ещё слово — и отдам другому! | Yana bir so'z — boshqasiga beraman! | One more word and I'll give it to someone else!
+Кет! Найду другого возчика. | Ket! Boshqa aravakash topaman. | Go! I'll find another carter.
+Всё, базар окончен! | Bo'ldi, savdo tugadi! | That's it, we're done!
+Иди, иди. Без тебя довезут. | Bor, bor. Sensiz ham eltishadi. | Go, go. It'll get there without you.
+Ха-ха, рахмат! Хороший ты парень. | Ha-ha, rahmat! Yaxshi yigitsan. | Ha-ha, thank you! You're a good one.
+Приятно слышать. Садись, выпей чаю. | Eshitish yoqimli. O'tir, choy ich. | Nice to hear. Sit, have some tea.
+Хватит льстить, говори цену. | Maqtashni bas qil, narxni ayt. | Enough flattery, name your price.
+Слова сладкие, а дыни сами себя не довезут. | So'zing shirin, lekin qovunlar o'zi yurmaydi. | Sweet words, but melons don't walk.
+Эй, постой! Куда? Накину ещё! | Ey, to'xta! Qayoqqa? Yana qo'shaman! | Hey, wait! Where to? I'll add more!
+Ука, вернись! Договоримся! | Uka, qayt! Kelishamiz! | Uka, come back! We'll agree!
+Ну и иди. Рынок большой. | Mayli, bor. Bozor katta. | Then go. It's a big market.
+Хоп, не держу. | Xo'p, ushlab turmayman. | Fine, I won't hold you.
+# --- лавки
+ТРАНСПОРТ | TRANSPORT | TRANSPORT
+ЛАВКА ТРАНСПОРТА | TRANSPORT DO'KONI | TRANSPORT SHOP
+КУПИТЬ | SOTIB OLISH | BUY
+КУПИТЬ {0} | SOTIB OLISH {0} | BUY {0}
+ЗАКРЫТЬ | YOPISH | CLOSE
+ТВОЙ | SIZNIKI | OWNED
+В кошельке: {0} | Hamyonda: {0} | Wallet: {0}
+Куплено: {0}! | Sotib olindi: {0}! | Bought: {0}!
+Ишак — {0} | Eshak — {0} | Donkey — {0}
+Арава — {0} | Arava — {0} | Donkey cart — {0}
+Микровэн «Карвон» — {0} | «Karvon» mikroveni — {0} | "Karvon" microvan — {0}
+Быстрее тачки, хурджун на 4 места. Капризный — следи за тактом. | Aravadan tez, xurjun 4 joyli. Injiq — maromga e'tibor bering. | Faster than the cart, bags for 4. Moody — mind the rhythm.
+Тележка к твоему ишаку: 12 мест вместо 4. Медленнее на поворотах. | Eshagingizga arava: 4 o'rniga 12 joy. Burilishda sekinroq. | A cart for your donkey: 12 slots instead of 4. Slower on turns.
+Крупные заказы по улицам вокруг базара: 20 мешков за раз. В ряды не заедет. | Bozor atrofidagi yirik buyurtmalar: bir yo'la 20 qop. Rastalarga kirmaydi. | Bulk orders on the streets: 20 sacks at once. Won't fit into the rows.
+С УР. {#0} | {0}-DARAJADAN | FROM LV. {0}
+НЕ ХВАТАЕТ {0} | {0} YETMAYDI | {0} SHORT
+СНАЧАЛА: ИШАК | AVVAL: ESHAK | DONKEY FIRST
+МОЯ ЛАВКА | MENING DO'KONIM | MY STALL
+место {#0} | joy {0} | space {0}
+с доставкой +12% | yetkazish bilan +12% | with delivery +12%
+ты на оптовке: без доставки | optomdasiz: yetkazishsiz | at the wholesale yard: no delivery fee
+Дыни: {#0} шт | Qovun: {0} dona | Melons: {0}
+Зелень: {#0} пучок | Ko'kat: {0} bog' | Greens: {0} bunches
+Курага и изюм: {#0} кг | Turshak va mayiz: {0} kg | Dried fruit: {0} kg
+Специи: {#0} кг | Ziravorlar: {0} kg | Spices: {0} kg
+Дыни | Qovun | Melons
+Зелень | Ko'kat | Greens
+Курага и изюм | Turshak va mayiz | Dried fruit
+Специи | Ziravorlar | Spices
+опт {0} | optom {0} | wholesale {0}
+портится | buziladi | spoils
+с ур. {#0} | {0}-darajadan | from lv. {0}
+наценка {#0} | ustama {0} | markup {0}
+КАССА | KASSA | TILL
+ЗАБРАТЬ ИЗ КАССЫ {0} | KASSADAN OLISH {0} | COLLECT {0}
+Из кассы: +{0} | Kassadan: +{0} | From the till: +{0}
+ОТКРЫТЬ ЛАВКУ {0} | DO'KON OCHISH {0} | OPEN STALL {0}
+РАСШИРИТЬ {0} | KENGAYTIRISH {0} | EXPAND {0}
+САМАЯ БОЛЬШАЯ ЛАВКА | ENG KATTA DO'KON | BIGGEST STALL
+Лавка открыта! Закупи товар | Do'kon ochildi! Mol oling | Stall open! Stock it up
+Лавка стала больше! | Do'kon kattalashdi! | The stall has grown!
+Куплено: {0} × {#1} | Olindi: {0} × {1} | Bought: {0} × {1}
+Не хватает денег или места | Pul yoki joy yetmaydi | Not enough money or space
+Не хватает денег | Pul yetmaydi | Not enough money
+УЛУЧШЕНИЯ ТАЧКИ | ARAVANI YAXSHILASH | CART UPGRADES
+Колёса на подшипниках {0} | Podshipnikli g'ildirak {0} | Bearing wheels {0}
+Рессоры {0} | Ressorlar {0} | Springs {0}
+Высокие борта {0} | Baland bortlar {0} | High sides {0}
+Тачка легче катится и меньше тормозит с грузом. | Arava yengil yuradi, yuk bilan kam sekinlashadi. | Rolls easier and slows less under load.
+Мягче на бордюрах: дыни не подпрыгивают. | Bordyurda yumshoq: qovunlar sakramaydi. | Softer on curbs: melons don't bounce.
+Груз не сползает на поворотах. | Burilishda yuk siljimaydi. | The load stays put on turns.
+ЛУЧШЕ НЕ БЫВАЕТ | BUNDAN ZO'RI YO'Q | FULLY UPGRADED
+# --- езда
+{0} км/ч | {0} km/soat | {0} km/h
+ТУРБО! | TURBO! | TURBO!
+СУПЕР-ТУРБО! | SUPER-TURBO! | SUPER TURBO!
+ИДЕАЛЬНО! | A'LO! | PERFECT!
+Хорошо! | Yaxshi! | Good!
+мимо такта | maromdan chiqdi | off beat
+Хрум! Доверие +5 | Qars! Ishonch +5 | Crunch! Trust +5
+Морковки кончились — обиделся! | Sabzi tugadi — xafa bo'ldi! | Out of carrots — he sulks!
+Не дёргай! Обиделся! | Tortma! Xafa bo'ldi! | Don't tug! He sulks!
+Оп! Поставили на дорогу | Hop! Yo'lga qo'yildi | Oops! Back on the road
+Графика: {0} | Grafika: {0} | Graphics: {0}
+# --- реплики прохожих (подпись под узбекской строкой; для узбекского она скрыта)
+Ой, потише! | Voy, sekinroq! | Hey, slow down!
+Не спеши, ука! | Shoshma, uka! | Don't rush, uka!
+Куда торопишься? | Qayoqqa shoshyapsan? | What's the hurry?
+Осторожно! | Ehtiyot bo'l! | Careful!
+Да проезжай уж… | O'tib ol… | Go on, pass…
+Оглушил же! | Qulog'im bitdi! | You deafened me!
+Ой, мои помидоры! | Voy, pomidorlarim! | Oh, my tomatoes!
+Яблоки рассыпались! | Olmalarim tushdi! | My apples!
+Эй, моя сумка! | Ey, sumkam! | Hey, my bag!
+Подходите! Дёшево! | Keling! Arzon! | Come! Cheap!
+Дыня сладкая, как мёд! | Qovun asaldek! | Melon sweet as honey!
+Смотрите, пробуйте! | Ko'ring, tatib ko'ring! | Look, taste it!
+Цена хорошая, ака! | Narxi joyida, aka! | Good price, aka!
+Только с грядки! | Yangi uzilgan! | Freshly picked!
+Сегодня скидка! | Bugun chegirma! | Discount today!
+Сколько стоит? | Qancha turadi? | How much?
+Дорого же! | Qimmat-ku! | That's expensive!
+Скиньте чуть-чуть! | Ozgina tushiring! | Knock a bit off!
+Здравствуйте! | Assalomu alaykum! | Hello!
+Как поживаете? | Yaxshimisiz? | How are you?
+Дайте килограмм. | Bir kilo bering. | A kilo, please.
+С утра дешевле! | Ertalab arzon! | Cheaper in the morning!
+Оптом — сюда! | Optomga keling! | Wholesale here!
+Закрываемся! Приходите завтра! | Yopamiz! Ertaga keling! | Closing! Come tomorrow!
+На сегодня хватит. | Bugunga yetar. | Enough for today.
+Свежая баранина! | Yangi qo'y go'shti! | Fresh lamb!
+Горячий кебаб, ака! | Issiq kabob, aka! | Hot kebab, aka!
+Горячая лепёшка из тандыра! | Tandirdan issiq non! | Hot bread from the tandoor!
+Горный мёд — лекарство! | Tog' asali — davo! | Mountain honey — a cure!
+Всё есть, подходите! | Hammasi bor, keling! | We have it all, come!
+Спасибо, ука! Держи. | Rahmat, uka! Ol. | Thanks, uka! Here you go.
+Не догонишь, ука! | Yetolmaysan, uka! | You won't catch me, uka!
+Я первый приехал! | Birinchi men keldim! | I got here first!
+Медленный ты! | Sekin ekansan! | You're slow!
+{#0} сум | {0} so'm | {0} soums
+Чорсу, Ташкент | Chorsu, Toshkent | Chorsu, Tashkent
