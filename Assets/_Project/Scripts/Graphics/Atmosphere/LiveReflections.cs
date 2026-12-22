@@ -22,6 +22,9 @@ namespace Posht.Graphics
         bool _on;
 
         public int Renders { get; private set; }
+        /// <summary>Замер (PerfAb): как будто камера ушла на столько — перерисовки идут, а кадр тот же.</summary>
+        public Vector3 Shift { get; set; }
+        public AntialiasingMode Smoothing => _on ? AntialiasingMode.SubpixelMorphologicalAntiAliasing : AntialiasingMode.None;
         public bool Active => _probe && _probe.enabled;
 
         public static LiveReflections Install(Camera cam)
@@ -48,14 +51,14 @@ namespace Posht.Graphics
             if (!_on && _probe) _probe.enabled = false;
             if (!_cam) return;
             var d = _cam.GetUniversalAdditionalCameraData();
-            d.antialiasing = _on ? AntialiasingMode.SubpixelMorphologicalAntiAliasing : AntialiasingMode.None;
+            d.antialiasing = Smoothing;
             d.antialiasingQuality = AntialiasingQuality.High;
         }
 
         void Update()
         {
             if (!_on || !_cam || Time.unscaledTime < _next) return;
-            var c = _cam.transform.position;
+            var c = _cam.transform.position + Shift;
             bool hall = new Vector2(c.x, c.z).magnitude < HallRadius && c.y < 22f;
             if (hall) { if (_probe.enabled) _probe.enabled = false; _render = -1; _at = Vector3.one * 1e6f; return; }
             if (_render >= 0 && Time.unscaledTime - _next < 3f && !_probe.IsFinishedRendering(_render)) return;
