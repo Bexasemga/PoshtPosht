@@ -9,14 +9,12 @@ using UnityEngine;
 namespace Posht.App
 {
     /// <summary>
-    /// Ночь Ф9, п.4: хэтч «Шаҳар» и седан «Ипак» ездят по улицам вокруг базара — препятствия для тачки, ишака и микровэна.
-    /// Полосы не заданы руками: при старте прямые линии по X и Z (шаг 3 м) режутся на отрезки, где кузов нигде
-    /// не задевает декор/дома/транспорт и под колёсами асфальт (как <see cref="ChorsuRiding.FindFreeSpot"/>); берутся
-    /// две самых длинных полосы (≥ 40 м, не ближе 6 м друг к другу), по каждой машины едут в одну сторону, в конце
-    /// «сворачивают в проулок» (пропадают) и через несколько секунд появляются в начале, если там свободно.
+    /// Поток на двух улицах по краю базара (северная z 135, восточная x 135): с 24.12.2026 ездят маршрутки «Карвон»,
+    /// в сумерках с фарами; Матиз и Кобальт убраны (20.12), их число — параметры <see cref="Install"/>.
+    /// Полосы дорог режутся на отрезки, где кузов нигде не задевает декор и под колёсами асфальт (≥ 40 м, до трёх самых
+    /// длинных), движение правостороннее; в конце полосы машина «сворачивает в проулок» и вскоре появляется в начале.
     /// Машины кинематические, перед людьми, тачкой, транспортом и друг другом тормозят до остановки;
     /// стоят дольше 1.5 с из-за игрока — сигналят (вне <see cref="RespectZone"/>). Ставится из ChorsuSceneInstaller.
-    /// (Первая версия — замкнутое кольцо по краю карты — на этой сцене кольца не нашла: края заняты декором.)
     /// </summary>
     public sealed class StreetTraffic : MonoBehaviour
     {
@@ -40,12 +38,13 @@ namespace Posht.App
 
         EventBus _events;
         List<(GameObject model, TextAsset rig)> _spawn;
-        Material _glass;
+        Material _glass, _lamp;
+        internal Material Lamp => _lamp;
 
-        public static StreetTraffic Install(EventBus events, int hatches = 2, int sedans = 2)
+        public static StreetTraffic Install(EventBus events, int hatches = 2, int sedans = 2, int vans = 0)
         {
             var assets = RideAssets.Load();
-            if (!assets || (!assets.HatchModel && !assets.SedanModel)) { Debug.LogWarning("[StreetTraffic] нет моделей машин в RideAssets"); return null; }
+            if (!assets || (!assets.HatchModel && !assets.SedanModel && !assets.MinivanModel)) { Debug.LogWarning("[StreetTraffic] нет моделей машин в RideAssets"); return null; }
             var t = new GameObject("[StreetTraffic]").AddComponent<StreetTraffic>();
             t._events = events;
             t._spawn = new List<(GameObject, TextAsset)>();
@@ -54,7 +53,8 @@ namespace Posht.App
                 if (i < hatches && assets.HatchModel) t._spawn.Add((assets.HatchModel, assets.HatchRig));
                 if (i < sedans && assets.SedanModel) t._spawn.Add((assets.SedanModel, assets.SedanRig));
             }
-            t._glass = assets.CarGlass;
+            for (int i = 0; i < vans && assets.MinivanModel; i++) t._spawn.Add((assets.MinivanModel, assets.MinivanRig));
+            t._glass = assets.CarGlass; t._lamp = assets.LampGlow;
             return t;
         }
 
@@ -84,7 +84,9 @@ namespace Posht.App
 
         // ------------------------------------------------------------ полосы
 
-        const float Half = 147f, LineStep = 3f, SampleStep = 2f, MinLane = 40f;
+        /// <summary>Полосы дорог: северная улица (z 135) и восточная (x 135), правая и левая. Раньше поток искал любую свободную прямую и ехал через площадь.</summary>
+        static readonly float[] Roads = { 133.3f, 136.7f };
+        const float Half = 147f, SampleStep = 2f, MinLane = 40f;
 
         void FindLanes()
         {
@@ -92,7 +94,7 @@ namespace Posht.App
             var rotX = Quaternion.LookRotation(Vector3.right);
             var rotZ = Quaternion.identity;
             for (int axis = 0; axis < 2; axis++)
-            for (float c = -Half + 6f; c <= Half - 6f; c += LineStep)
+            foreach (float c in Roads)
             {
                 float runStart = float.NaN;
                 for (float u = -Half; u <= Half + 0.01f; u += SampleStep)
@@ -118,16 +120,15 @@ namespace Posht.App
                 {
                     bool sameAxis = (r.axis == 0) == (Mathf.Abs(l.Dir.x) > 0.5f);
                     float lc = r.axis == 0 ? l.Start.z : l.Start.x;
-                    if (sameAxis && Mathf.Abs(lc - r.c) < 6f) near = true;
+                    if (sameAxis && Mathf.Abs(lc - r.c) < 3f) near = true;
                 }
                 if (near) continue;
-                // вторая полоса — встречная: едет в обратную сторону
-                bool reverse = Lanes.Count % 2 == 1;
+                bool reverse = (r.axis == 0) == (r.c > 135f);                        // правостороннее движение
                 Vector3 pa = r.axis == 0 ? new Vector3(r.a, 0f, r.c) : new Vector3(r.c, 0f, r.a);
                 Vector3 pb = r.axis == 0 ? new Vector3(r.b, 0f, r.c) : new Vector3(r.c, 0f, r.b);
                 if (reverse) (pa, pb) = (pb, pa);
                 Lanes.Add(new Lane { Start = pa, Dir = (pb - pa).normalized, Length = Vector3.Distance(pa, pb) });
-                if (Lanes.Count == 2) break;
+                if (Lanes.Count == 3) break;
             }
         }
 
@@ -203,6 +204,7 @@ namespace Posht.App
             var wheels = new List<Transform>();
             foreach (var t in visual.GetComponentsInChildren<Transform>(true)) if (t.name.StartsWith("wheel_")) wheels.Add(t);
             car._wheels = wheels.ToArray();
+            car.AddLamps(owner.Lamp);
             car._engine = car.Src(ProcAudio.Engine, true, 0.12f);
             car._horn = car.Src(ProcAudio.Horn, false, 0.7f);
             root.transform.SetPositionAndRotation(car.Ground(lane.At(s)), Quaternion.LookRotation(lane.Dir));
@@ -218,6 +220,46 @@ namespace Posht.App
             if (loop && clip) a.Play();
             return a;
         }
+
+        // ---- фары: в сумерках ближний свет и красные габариты, при торможении габариты ярче
+        Light _head;
+        readonly List<(Renderer r, Material[] off, bool tail)> _lamps = new();
+        Material _white, _red;
+        int _lampState = -1;
+        static readonly int NightId = Shader.PropertyToID("_PoshtNight"), Emission = Shader.PropertyToID("_EmissionColor");
+
+        void AddLamps(Material src)
+        {
+            var go = new GameObject("Headlight");
+            go.transform.SetParent(transform, false);
+            var h = CarRig.V(_rig.headlightL, new Vector3(-0.5f, 0.75f, _halfLen));
+            go.transform.localPosition = new Vector3(0f, h.y, h.z + 0.1f);
+            go.transform.localRotation = Quaternion.Euler(7f, 0f, 0f);
+            _head = go.AddComponent<Light>();
+            _head.type = LightType.Spot; _head.shadows = LightShadows.None; _head.color = new Color(1f, 0.95f, 0.85f);
+            _head.spotAngle = 74f; _head.innerSpotAngle = 26f; _head.range = 26f; _head.intensity = 150f; _head.enabled = false;
+            if (!src) return;
+            _white = new Material(src); _white.EnableKeyword("_EMISSION"); _white.SetColor(Emission, new Color(1f, 0.95f, 0.84f) * 5f);
+            _red = new Material(src); _red.EnableKeyword("_EMISSION");
+            foreach (var r in _visual.GetComponentsInChildren<Renderer>(true))
+                if (r.name.StartsWith("lamp_head") || r.name.StartsWith("lamp_tail")) _lamps.Add((r, r.sharedMaterials, r.name.StartsWith("lamp_tail")));
+        }
+
+        void Lamps()
+        {
+            bool night = Shader.GetGlobalFloat(NightId) > 0.25f;
+            int state = night ? _braking ? 2 : 1 : 0;
+            if (state == _lampState) return;
+            _lampState = state;
+            _head.enabled = night;
+            if (_red) _red.SetColor(Emission, new Color(1f, 0.08f, 0.05f) * (_braking ? 5f : 1.6f));
+            foreach (var (r, off, tail) in _lamps)
+                if (r) r.sharedMaterials = night ? System.Array.ConvertAll(off, _ => tail ? _red : _white) : off;
+        }
+
+        void OnDestroy() { if (_white) Destroy(_white); if (_red) Destroy(_red); }
+
+        bool _braking;
 
         internal void PlayHorn() { if (_horn && _horn.clip) _horn.PlayOneShot(_horn.clip); }
 
@@ -253,6 +295,7 @@ namespace Posht.App
             LastGap = free;
             float target = free <= Gap ? 0f : Mathf.Min(Cruise, Mathf.Sqrt(2f * Brake * Mathf.Max(0f, free - Gap)));
             bool wasMoving = Speed > 0.3f;
+            _braking = Speed > target + 0.2f || target < 0.1f;
             Speed = Speed > target ? Mathf.Max(target, Speed - Brake * 1.5f * dt) : Mathf.Min(target, Speed + Accel * dt);
             if (wasMoving && Speed <= 0.3f) Stops++;
 
@@ -266,7 +309,7 @@ namespace Posht.App
             {
                 // «свернул в проулок»: пропал, появится в начале полосы через 3–6 с
                 _hiddenUntil = Time.time + 3f + _index % 4;
-                _visual.gameObject.SetActive(false); _box.enabled = false;
+                _visual.gameObject.SetActive(false); _box.enabled = false; _head.enabled = false; _lampState = -1;
                 if (_engine) _engine.mute = true;
                 Speed = 0f;
                 return;
@@ -285,6 +328,7 @@ namespace Posht.App
         void Update()
         {
             if (Hidden) return;
+            Lamps();
             float spin = Speed / Mathf.Max(0.1f, _rig.wheelRadius) * Mathf.Rad2Deg * Time.deltaTime;
             foreach (var w in _wheels) if (w) w.Rotate(Vector3.right, spin, Space.Self);
             if (_engine) _engine.pitch = 0.7f + Speed / Cruise * 0.5f;

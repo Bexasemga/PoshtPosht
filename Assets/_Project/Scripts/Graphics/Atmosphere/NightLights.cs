@@ -28,6 +28,9 @@ namespace Posht.Graphics
         static readonly int[] Budget = { 6, 12, 32, 56 };   // Low, Medium, High, Ultra
         static readonly int[] ShadowBudget = { 0, 0, 2, 4 }; // мягкие тени у ближайших уличных прожекторов
 
+        /// <summary>Во сколько раз ярче уличные фонари (прожекторы на столбах).</summary>
+        public const float Street = 2.4f;
+
         DayCycle _day;
         Camera _cam;
         float[] _base, _d;
@@ -53,6 +56,8 @@ namespace Posht.Graphics
                 {
                     var l = lights[k];
                     _base[k] = l.intensity;
+                    // уличные фонари: дорога и площадь под ними почти не светлели — светят сильнее, прилавки прежние
+                    if (l.type == LightType.Spot && l.range > 12f) { _base[k] *= Street; l.range *= 1.15f; }
                     Vary(l, ref _base[k]);
                     l.enabled = false;
                 }

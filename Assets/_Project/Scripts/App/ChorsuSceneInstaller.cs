@@ -154,7 +154,7 @@ namespace Posht.App
 
             // Заказы (Ф9): старая зона доставки у Саид-аки больше не нужна — сдачу считает ChorsuOrders
             deliveryZone.enabled = false;
-            Traffic = StreetTraffic.Install(events, 0, 0); // Матиз («Шаҳар») и Кобальт («Ипак») временно убраны (20.12); вернуть — Install(events)
+            Traffic = StreetTraffic.Install(events, 0, 0, 3); // по дорогам ездят маршрутки «Карвон», вечером с фарами; Матиз и Кобальт убраны (20.12)
             Orders = ChorsuOrders.Install(events, cart, initialCargo, cartController, Riding, npcDirector, hud);
             if (Orders) Haggle = OrderHaggle.Install(Orders);
             FirstMinuteTutorial.Install(events, hud, playerMotor.transform, Orders);
@@ -189,6 +189,7 @@ namespace Posht.App
             if (atmosphere)
             {
                 atmosphere.Init(mainCamera, () => Menu && Menu.SkyMinutes is { } sky ? sky : hud.GameMinutes);   // у заставки меню своё время суток
+                CityNight.Install(atmosphere.day, mainCamera);   // подсветка купола, порталов и Кукельдаша ночью
                 var blobs = atmosphere.blobs;
                 if (blobs)
                 {

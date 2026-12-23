@@ -67,6 +67,7 @@ Shader "Posht/Window"
                 return o;
             }
 
+            float _PoshtNight;                                             // 0 день … 1 ночь (DayCycle)
             float H21(float2 p) { p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return frac(p.x * p.y); }
 
             half4 frag(V i) : SV_Target
@@ -121,6 +122,11 @@ Shader "Posht/Window"
                 Light L = GetMainLight(TransformWorldToShadowCoord(P));
                 half3 sky = SampleSH(N);
                 half3 lampC = _EmissionColor.rgb;
+                // вечером свет зажигают в разных комнатах: у каждой свой час и свой оттенок (лампа, люстра, белая, телевизор)
+                float who = H21(cell * 3.17 + plane * 5.9), hue = H21(cell.yx * 4.3 + plane * 1.7);
+                half lit = saturate((_PoshtNight - lerp(0.25, 0.95, who * 2.2)) * 8.0) * step(who, 0.42);
+                half3 bulb = hue < 0.5 ? half3(1.0, 0.62, 0.28) : hue < 0.78 ? half3(1.0, 0.76, 0.46) : hue < 0.93 ? half3(0.86, 0.93, 1.0) : half3(0.42, 0.6, 1.0);
+                lampC = max(lampC, bulb * lit * lerp(1.1, 2.2, frac(who * 17.0)));
                 half sun = saturate(dot(N, L.direction)) * L.shadowAttenuation;
                 half3 dayIn = sky * 0.34 + L.color * sun * 0.12 * (1 - depthK * 0.6);
                 half3 inside = room * (dayIn + lampC * lerp(1.0, 0.55, depthK) * lerp(0.75, 1.25, id));

@@ -46,7 +46,7 @@ Shader "Posht/LightPool"
                 fall = fall * fall * (0.35 + 0.65 / (1.0 + 6.0 * r2));
                 float d = distance(_WorldSpaceCameraPos, i.ws);
                 float nearK = smoothstep(_PoshtPoolNear * 0.8, _PoshtPoolNear * 0.8 + 6.0, d);
-                half3 c = i.col.rgb * fall * nearK * saturate(_PoshtNight);
+                half3 c = i.col.rgb * fall * 1.7 * nearK * saturate(_PoshtNight);
                 c = MixFogColor(c, half3(0, 0, 0), i.fog);
                 return half4(c, 1);
             }

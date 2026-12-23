@@ -284,6 +284,12 @@ namespace Posht.App
             foreach (var (nm, kind, near) in new[] { ("fruit", "Fruit", new Vector3(75f, 0f, 45f)), ("bread", "Bread", new Vector3(65f, 0f, -8f)), ("copper", "Copper", new Vector3(65f, 0f, -55f)),
                                                       ("suzani", "Suzani", new Vector3(-75f, 0f, -5f)), ("melon", "MelonPile", new Vector3(75f, 0f, 45f)), ("adras", "Adras", new Vector3(-75f, 0f, -5f)) })
                 if (Stall("row_at_" + nm, kind, near, noon) is { } q) yield return q;
+            const float late = 21 * 60 + 30;
+            yield return F("night_spawn", late, new Vector3(25f, 1.8f, 91f), new Vector3(0f, 9f, 0f));
+            yield return F("night_square", late, new Vector3(6f, 1.8f, 74f), new Vector3(0f, 6f, 0f));
+            yield return F("night_road", late, new Vector3(-20f, 1.8f, 135f), new Vector3(60f, 2.5f, 135f));
+            yield return F("night_street", late, new Vector3(30f, 1.8f, 60f), new Vector3(110f, 6f, 90f));
+            yield return F("night_roof", late, new Vector3(-60f, 16f, 60f), new Vector3(60f, 4f, -60f));
             yield return F("row_square", noon, new Vector3(6f, 1.8f, 74f), new Vector3(0f, 3f, 36f));
             yield return F("row_fruit_eve", evening, new Vector3(56f, 1.75f, 32.5f), new Vector3(72f, 1.2f, 33.2f));
             yield return F("row_fruit_night", night, new Vector3(56f, 1.75f, 32.5f), new Vector3(72f, 1.2f, 33.2f));

@@ -74,6 +74,7 @@ namespace Posht.Graphics
         public float Night { get; private set; }
         [Tooltip("Сила лунного света ночью")]
         [SerializeField] float moonIntensity = 0.32f;
+        [System.NonSerialized] public float moonTurn = 0f, moonGain = 1.5f;
 
         /// <summary>Съёмка: во сколько раз усилить рассеянный свет неба (поиск причин тёмных мест).</summary>
         [NonSerialized] public float ambientGain = 1f;
@@ -130,7 +131,9 @@ namespace Posht.Graphics
             sc = Color.Lerp(sc, new Color(0.86f, 0.9f, 0.96f), ov);
             // ночью свет даёт луна: высоко на юго-востоке, холодная; солнце под горизонтом не светит
             Night = Mathf.InverseLerp(2f, -7f, el);
-            float mA = (az + 150f) * Mathf.Deg2Rad, mE = 38f * Mathf.Deg2Rad;
+            // луна всходит на юго-востоке и идёт на юг, невысоко: от метро она висит над куполом, а не за верхним краем кадра
+            float late = Mathf.Repeat(Now - sunset, 1440f) / 600f;
+            float mA = (150f + 70f * late + moonTurn) * Mathf.Deg2Rad, mE = (20f + 12f * Mathf.Sin(Mathf.Clamp01(late) * Mathf.PI)) * Mathf.Deg2Rad;
             var toMoon = new Vector3(Mathf.Sin(mA) * Mathf.Cos(mE), Mathf.Sin(mE), Mathf.Cos(mA) * Mathf.Cos(mE));
             float moonVis = Mathf.InverseLerp(-1.5f, -8f, el);
             Shader.SetGlobalFloat(NightId, Night);
@@ -140,7 +143,7 @@ namespace Posht.Graphics
                 bool moon = el < -1.5f;
                 sun.transform.rotation = Quaternion.LookRotation(moon ? -toMoon : -toSun, Vector3.up);
                 sun.color = moon ? new Color(0.62f, 0.72f, 1f) : sc;
-                sun.intensity = moon ? moonIntensity * moonVis * Mathf.Lerp(1f, 0.35f, ov) : si;
+                sun.intensity = moon ? moonIntensity * moonGain * moonVis * Mathf.Lerp(1f, 0.35f, ov) : si;
                 // у горизонта тени бесконечные и рваные — мягче
                 sun.shadowStrength = (moon ? 0.6f : Mathf.Lerp(0.55f, 0.85f, Mathf.InverseLerp(3f, 15f, el))) * Mathf.Lerp(1f, 0.45f, ov);
             }

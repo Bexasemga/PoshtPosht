@@ -118,15 +118,18 @@ Shader "Posht/SkyClouds"
                 float mm = dot(d, moonDir);
                 if (night > 0.001)
                 {
-                    half moonDisk = smoothstep(0.99955, 0.9998, mm);
+                    half moonDisk = smoothstep(0.99925, 0.9994, mm);
                     // терминатор: тень сбоку — «растущая» луна
                     float3 side = normalize(cross(moonDir, float3(0, 1, 0)) + 1e-5);
-                    half phase = smoothstep(-0.004, 0.012, dot(d - moonDir * mm, side) + 0.006);
-                    half3 moonCol = half3(0.95, 0.97, 1.0) * (0.25 + 0.75 * phase);
-                    half halo = pow(saturate(mm), 220.0) * 0.18 + pow(saturate(mm), 18.0) * 0.05;
+                    half phase = smoothstep(-0.006, 0.016, dot(d - moonDir * mm, side) + 0.016);
+                    // моря — тёмные пятна, лимб чуть темнее
+                    float2 mp = float2(dot(d - moonDir * mm, side), d.y - moonDir.y * mm) * 26.0;
+                    half seas = 0.82 + 0.18 * sin(mp.x * 5.1 + 1.3) * sin(mp.y * 6.3 + mp.x * 2.2);
+                    half3 moonCol = half3(1.0, 0.97, 0.9) * (0.16 + 0.84 * phase) * seas;
+                    half halo = pow(saturate(mm), 420.0) * 0.4 + pow(saturate(mm), 24.0) * 0.09;
                     sky += half3(0.55, 0.65, 0.95) * halo * night;
                     starMask = 1.0 - moonDisk;
-                    sky = lerp(sky, moonCol * 1.8, moonDisk * night);
+                    sky = lerp(sky, moonCol * 2.2, moonDisk * night);
                     float tt = g ? _PoshtCloud.w : _Time.y;
                     sky += Stars(d, tt) * smoothstep(0.04, 0.3, up) * starMask * night * (1.0 - cover * 0.6) * half3(0.9, 0.95, 1.0);
                 }
