@@ -57,6 +57,10 @@ namespace Posht.App
             float night = Shader.GetGlobalFloat(NightId);
             if (!_hero)
             {
+                var cam = Camera.main;                                          // жар виден вблизи: за 60 м источник только тратит бюджет света
+                bool close = !cam || (cam.transform.position - transform.position).sqrMagnitude < 3600f;
+                if (_light.enabled != close) _light.enabled = close;
+                if (!close) return;
                 float t = Time.time;
                 float flicker = 0.7f + 0.3f * Mathf.PerlinNoise(t * 6.5f, _seed) + 0.16f * Mathf.PerlinNoise(t * 17f, _seed + 9f);
                 _light.intensity = Mathf.Lerp(forgeDay, forgeNight, night) * flicker;

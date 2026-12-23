@@ -48,7 +48,7 @@ namespace Posht.App
         public static GameMenu Install(ChorsuSceneInstaller scene, PlayerInputReader input, Camera cam)
         {
             Loc.Install();
-            AudioListener.volume = PlayerPrefs.GetFloat(VolKey, 1f);
+            AudioListener.volume = AutoRun.Silent ? 0f : PlayerPrefs.GetFloat(VolKey, 1f);
             MusicVolume = PlayerPrefs.GetFloat(MusicKey, 0.6f);
             var m = new GameObject("[GameMenu]").AddComponent<GameMenu>();
             m._scene = scene; m._input = input; m._cam = cam; m._brain = cam.GetComponent<CinemachineBrain>();

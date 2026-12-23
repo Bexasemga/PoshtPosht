@@ -9,6 +9,14 @@ namespace Posht.App
     {
         static readonly string[] Flags = { "-smoketest", "-perfab", "-trailer", "-scenic", "-cinematic", "-showreel", "-ridesmoke", "-hallshots", "-hudshot", "-cargoprobe", "-runtests", "-nomenu" };
         static bool? _on;
+        /// <summary>Запуск без звука: автопрогоны и съёмка кадров не шумят на машине. Ключ -mute глушит и обычный запуск; трейлеру звук нужен для записи.</summary>
+        public static bool Silent => _silent ??= Has("-mute") || (On && !Has("-trailer") && !Has("-cinematic") && !Has("-showreel"));
+        static bool? _silent;
+        static bool Has(string flag) => Environment.GetCommandLineArgs().Any(a => a.Trim().ToLowerInvariant() == flag);
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void Mute() { if (Silent) AudioListener.volume = 0f; }
+
         public static bool On => _on ??= Application.isBatchMode || Environment.GetCommandLineArgs().Any(a => Flags.Contains(a.Trim().ToLowerInvariant()));
     }
 }

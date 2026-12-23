@@ -85,7 +85,13 @@ namespace Posht.App
             Depth = inside ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.8f, -3.6f, p.y)) : 0f;
             // с улицы сквозь вход видно лестницу: лампы и люди включаются заранее
             bool near = inside || (Mathf.Abs(p.x) < 16f && p.z > -26f && p.z < 6f);
-            foreach (var l in _lamps) if (l.enabled != near) l.enabled = near;
+            // с улицы видна только лестница и касса — лампы платформы ждут, пока спустишься; спиной к входу не нужна ни одна
+            bool faces = inside || (near && _cam.transform.forward.z > -0.1f);
+            for (int i = 0; i < _lamps.Length; i++)
+            {
+                bool lit = faces && (i < 4 || inside);
+                if (_lamps[i].enabled != lit) _lamps[i].enabled = lit;
+            }
             if (_people && _people.gameObject.activeSelf != near) _people.gameObject.SetActive(near);
             Sound(_air, near ? 0.12f + 0.2f * Depth : 0f);
             Run(near);

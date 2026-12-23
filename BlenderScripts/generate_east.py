@@ -870,9 +870,20 @@ def bloom(d, x, y, z, r, key):
     """Кустик: листва и россыпь мелких соцветий поверх."""
     d.bl((x, y, z), r, "LeafBright", sub=0)
     if d.lod == 0:
-        for i in range(5):
-            q = i * 1.2566 + d.r.uniform(-0.3, 0.3)
-            d.sp((x + math.cos(q) * r * 0.62, y + r * d.r.uniform(0.35, 0.95), z + math.sin(q) * r * 0.62), r * 0.27, key, 5, 3)
+        seed = [d.r.uniform(0, 1) for _ in range(10)]          # ровно 10 чисел, как раньше: остальной фасад не меняется
+        c, mi, eye = Vector((x, y + r * 0.1, z)), d.k(key), d.k("FlowerYellow")
+        for i in range(8):                                     # пятилепестковые цветки по куполу кустика
+            t = (i + 0.5) / 8
+            q, up = i * 2.4 + seed[i % 10], 1 - 0.95 * t
+            h = math.sqrt(max(0.0, 1 - up * up))
+            N = Vector((h * math.cos(q), up, h * math.sin(q)))
+            U = N.cross(Vector((0.31, 0.2, 0.93))).normalized()
+            V, o, pr = U.cross(N), c + N * (r * 0.98), r * (0.33 + 0.1 * seed[(i * 3) % 10])
+            e = lambda a, k, lift: o + (U * math.cos(a) + V * math.sin(a)) * (pr * k) + N * (pr * lift)
+            for j in range(5):
+                a = q + j * 1.2566
+                d.face([o, e(a - 0.52, 0.7, 0.2), e(a, 1.0, 0.32), e(a + 0.52, 0.7, 0.2)], mi, out=N)
+            d.face([e(a, 0.2, 0.1) for a in (0, 1.2566, 2.5133, 3.7699, 5.0265)], eye, out=N)
 
 
 def flowerbox(d, x, y, w, z, key):
