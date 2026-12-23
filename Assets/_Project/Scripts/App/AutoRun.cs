@@ -10,7 +10,7 @@ namespace Posht.App
         static readonly string[] Flags = { "-smoketest", "-perfab", "-trailer", "-scenic", "-cinematic", "-showreel", "-ridesmoke", "-hallshots", "-hudshot", "-cargoprobe", "-runtests", "-nomenu" };
         static bool? _on;
         /// <summary>Запуск без звука: автопрогоны и съёмка кадров не шумят на машине. Ключ -mute глушит и обычный запуск; трейлеру звук нужен для записи.</summary>
-        public static bool Silent => _silent ??= Has("-mute") || (On && !Has("-trailer") && !Has("-cinematic") && !Has("-showreel"));
+        public static bool Silent => _silent ??= Has("-mute") || Has("-menushots") || Has("-v4shots") || (On && !Has("-trailer") && !Has("-cinematic") && !Has("-showreel"));
         static bool? _silent;
         static bool Has(string flag) => Environment.GetCommandLineArgs().Any(a => a.Trim().ToLowerInvariant() == flag);
 

@@ -82,7 +82,7 @@ namespace Posht.EditorTools.Art
                 var c = rot * Vector3.forward * (r + 1f) + Vector3.up * 2.05f;
                 var half = new Vector3(3.2f, 1.95f, 2.5f);
                 if (Physics.CheckBox(c, half, rot, env, QueryTriggerInteraction.Ignore))
-                    Fails.Add($"портал {a}: проход занят коллайдером greybox");
+                    Fails.Add($"портал {a}: проход занят коллайдером: {string.Join(", ", System.Linq.Enumerable.Select(Physics.OverlapBox(c, half, rot, env, QueryTriggerInteraction.Ignore), x => $"{x.name} {x.bounds.center} {x.bounds.size}"))}");
                 if (Physics.CheckBox(c, half, rot, art, QueryTriggerInteraction.Ignore))
                     Fails.Add($"портал {a}: проход перекрыт видимой моделью");
             }
@@ -146,7 +146,7 @@ namespace Posht.EditorTools.Art
             {
                 if (!NavMesh.SamplePosition(t, out var hit, 2f, NavMesh.AllAreas)) { Fails.Add($"путь: {t} не на NavMesh"); continue; }
                 NavMesh.CalculatePath(spawn.transform.position, hit.position, NavMesh.AllAreas, path);
-                if (path.status != NavMeshPathStatus.PathComplete) Fails.Add($"путь от метро до {t}: {path.status}");
+                if (path.status != NavMeshPathStatus.PathComplete) Fails.Add($"путь от метро до {t}: {path.status}, цель {hit.position}, дошли до {(path.corners.Length > 0 ? path.corners[^1] : Vector3.zero)}");
                 else ok++;
             }
             Report.Add($"NavMesh: {ok}/{PathTargets.Length} маршрутов от метро целы (с деревьями и арт-слоем)");

@@ -442,6 +442,8 @@ namespace Posht.App
                 yield return null; yield return null;
                 Log($"вид: {file}");
             }
+            // снимки сделаны — поток снова едет (иначе проверка машин ниже видит стоящие)
+            if (traffic) foreach (var tc in traffic.Cars) if (tc) tc.enabled = true;
             // закат: те же места в 19:25 (низкое тёплое солнце, длинные тени)
             var day = atm ? atm.GetComponent<DayCycle>() : null;
             if (day)
@@ -941,9 +943,10 @@ namespace Posht.App
             if (ctl.Riding == null) ctl.Mount(donkey); // не куплен — дальше проверяем езду, как раньше, напрямую
             yield return null;
             var ui = ctl.Ui;
-            Check(ui.IsVisible(Posht.Riding.RideTouchControls.Btn.Boost) && ui.IsVisible(Posht.Riding.RideTouchControls.Btn.Horn)
+            bool screen = Posht.UI.TouchUi.Enabled;                       // без сенсорного экрана экранных кнопок нет — правят клавиши
+            Check(!screen && !ui.IsVisible(Posht.Riding.RideTouchControls.Btn.Boost) && !ui.IsVisible(Posht.Riding.RideTouchControls.Btn.Horn) || ui.IsVisible(Posht.Riding.RideTouchControls.Btn.Boost) && ui.IsVisible(Posht.Riding.RideTouchControls.Btn.Horn)
                   && !ui.IsVisible(Posht.Riding.RideTouchControls.Btn.Gas) && !ui.ArrowsVisible,
-                "на ишаке кнопки: ПОДГОНЯТЬ и ИА! есть, ГАЗ и стрелок нет");
+                screen ? "на ишаке кнопки: ПОДГОНЯТЬ и ИА! есть, ГАЗ и стрелок нет" : "на ишаке: экрана с касанием нет — кнопки езды скрыты");
             Check(ctl.Riding == (Posht.Riding.IMountable)donkey && !brain.enabled && rideCam.enabled,
                 $"сел на ишака: Cinemachine выкл — {(!brain.enabled ? "да" : "НЕТ")}, камера езды вкл — {(rideCam.enabled ? "да" : "НЕТ")}");
             if (rideCam.FirstPerson) rideCam.ToggleView();
@@ -994,9 +997,9 @@ namespace Posht.App
                 yield return new WaitForSeconds(0.4f);
                 ctl.Mount(van);
                 yield return null;
-                Check(ctl.Ui.IsVisible(Posht.Riding.RideTouchControls.Btn.Gas) && ctl.Ui.IsVisible(Posht.Riding.RideTouchControls.Btn.Brake)
+                Check(!Posht.UI.TouchUi.Enabled && !ctl.Ui.IsVisible(Posht.Riding.RideTouchControls.Btn.Gas) && !ctl.Ui.IsVisible(Posht.Riding.RideTouchControls.Btn.Brake) || ctl.Ui.IsVisible(Posht.Riding.RideTouchControls.Btn.Gas) && ctl.Ui.IsVisible(Posht.Riding.RideTouchControls.Btn.Brake)
                       && !ctl.Ui.IsVisible(Posht.Riding.RideTouchControls.Btn.Boost) && ctl.Ui.ArrowsVisible == Posht.Riding.Feel.Controls.carArrows,
-                    $"в машине кнопки: ГАЗ и ТОРМОЗ есть, ПОДГОНЯТЬ нет, стрелки ◀ ▶ — {(ctl.Ui.ArrowsVisible ? "да" : "нет")}");
+                    $"в машине кнопки (касание {(Posht.UI.TouchUi.Enabled ? "есть" : "нет — скрыты")}): ГАЗ и ТОРМОЗ есть, ПОДГОНЯТЬ нет, стрелки ◀ ▶ — {(ctl.Ui.ArrowsVisible ? "да" : "нет")}");
                 Check(ctl.Riding == (Posht.Riding.IMountable)van && car.Controlled && !brain.enabled, "сел в микровэн");
                 if (rideCam.FirstPerson) rideCam.ToggleView();
                 var c0 = van.transform.position;
