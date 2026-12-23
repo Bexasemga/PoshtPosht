@@ -69,9 +69,14 @@ namespace Posht.Graphics
             {
                 // дальнюю сторону купола закрывает он сам, а из зала фасадов не видно вовсе
                 var lp = x.l.transform.position;
-                bool seen = x.kind == 2 || r > 34f && (lp.x * dir.x + lp.z * dir.y) / new Vector2(lp.x, lp.z).magnitude > -0.12f;
-                float k = Mathf.Clamp01((n - x.at) * 4f);
-                bool on = seen && k > 0f && Tier[t] && (lp - eye).sqrMagnitude < Far * Far;
+                float seen = 1f;
+                if (x.kind != 2)
+                {
+                    float side = (lp.x * dir.x + lp.z * dir.y) / new Vector2(lp.x, lp.z).magnitude;
+                    seen = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.5f, -0.2f, side)) * Mathf.InverseLerp(30f, 37f, r);
+                }
+                float k = Mathf.Clamp01((n - x.at) * 4f) * seen;
+                bool on = k > 0.001f && Tier[t] && (lp - eye).sqrMagnitude < Far * Far;
                 if (x.l.enabled != on) x.l.enabled = on;
                 if (on) x.l.intensity = k * (x.kind == 0 ? portal : x.kind == 1 ? dome : madrasa);
             }

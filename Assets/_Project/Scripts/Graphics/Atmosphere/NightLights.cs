@@ -57,7 +57,7 @@ namespace Posht.Graphics
                     var l = lights[k];
                     _base[k] = l.intensity;
                     // уличные фонари: дорога и площадь под ними почти не светлели — светят сильнее, прилавки прежние
-                    if (l.type == LightType.Spot && l.range > 12f) { _base[k] *= Street; l.range *= 1.15f; }
+                    if (l.type == LightType.Spot && l.range > 12f && !l.name.StartsWith("Show_")) { _base[k] *= Street; l.range *= 1.15f; }
                     Vary(l, ref _base[k]);
                     l.enabled = false;
                 }

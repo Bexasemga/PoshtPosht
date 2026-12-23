@@ -289,6 +289,9 @@ namespace Posht.App
             yield return F("night_square", late, new Vector3(6f, 1.8f, 74f), new Vector3(0f, 6f, 0f));
             yield return F("night_road", late, new Vector3(-20f, 1.8f, 135f), new Vector3(60f, 2.5f, 135f));
             yield return F("night_street", late, new Vector3(30f, 1.8f, 60f), new Vector3(110f, 6f, 90f));
+            yield return F("night_cars", late, new Vector3(20f, 1.6f, 138.6f), new Vector3(-30f, 0.6f, 134f));
+            yield return F("night_kukeldash", late, new Vector3(-10f, 1.8f, -66f), new Vector3(0f, 7f, -103f));
+            yield return F("night_dorvoz", late, new Vector3(-58f, 1.8f, 40f), new Vector3(-64f, 3f, 56f));
             yield return F("night_roof", late, new Vector3(-60f, 16f, 60f), new Vector3(60f, 4f, -60f));
             yield return F("row_square", noon, new Vector3(6f, 1.8f, 74f), new Vector3(0f, 3f, 36f));
             yield return F("row_fruit_eve", evening, new Vector3(56f, 1.75f, 32.5f), new Vector3(72f, 1.2f, 33.2f));

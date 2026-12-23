@@ -234,10 +234,10 @@ namespace Posht.App
             go.transform.SetParent(transform, false);
             var h = CarRig.V(_rig.headlightL, new Vector3(-0.5f, 0.75f, _halfLen));
             go.transform.localPosition = new Vector3(0f, h.y, h.z + 0.1f);
-            go.transform.localRotation = Quaternion.Euler(7f, 0f, 0f);
+            go.transform.localRotation = Quaternion.Euler(3.5f, 0f, 0f);
             _head = go.AddComponent<Light>();
             _head.type = LightType.Spot; _head.shadows = LightShadows.None; _head.color = new Color(1f, 0.95f, 0.85f);
-            _head.spotAngle = 74f; _head.innerSpotAngle = 26f; _head.range = 26f; _head.intensity = 150f; _head.enabled = false;
+            _head.spotAngle = 74f; _head.innerSpotAngle = 40f; _head.range = 34f; _head.intensity = 210f; _head.enabled = false;
             if (!src) return;
             _white = new Material(src); _white.EnableKeyword("_EMISSION"); _white.SetColor(Emission, new Color(1f, 0.95f, 0.84f) * 5f);
             _red = new Material(src); _red.EnableKeyword("_EMISSION");
