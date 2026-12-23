@@ -107,6 +107,8 @@ namespace Posht.App
         }
 
         string KeyOf(Task t) => (_scene.Orders ? _scene.Orders.SavePrefix : "posht.") + "photo." + t.Id;
+        /// <summary>Задания для страницы меню: название, награда, снято ли.</summary>
+        public IEnumerable<(string name, int reward, bool done)> TaskList { get { foreach (var t in _tasks) yield return (t.Name, t.Reward, Done(t)); } }
         bool Done(Task t) => PlayerPrefs.GetInt(KeyOf(t), 0) == 1;
 
         public void Open()

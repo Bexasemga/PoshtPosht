@@ -84,8 +84,10 @@ namespace Posht.App
             _events = events;
 
             // Графический профиль (этап 10): до запуска толпы — от него зависит размер пула NPC
+            GraphicsTweaks.Enabled = !AutoRun.On;
             var gfx = GraphicsProfileService.ApplyStart();
             ApplyCrowdBudget(gfx);
+            Posht.Riding.SsaoGuard.SetUserOff(!GraphicsTweaks.On(GraphicsTweak.Ssao, true));
 
             // Игрок
             playerInput.AddLookSource(touchLook);
@@ -185,7 +187,7 @@ namespace Posht.App
             // Графика: время суток по часам HUD, пятна-тени под людьми, тачкой, товаром и ишаком
             if (atmosphere)
             {
-                atmosphere.Init(mainCamera, () => hud.GameMinutes);
+                atmosphere.Init(mainCamera, () => Menu && Menu.SkyMinutes is { } sky ? sky : hud.GameMinutes);   // у заставки меню своё время суток
                 var blobs = atmosphere.blobs;
                 if (blobs)
                 {
@@ -203,7 +205,8 @@ namespace Posht.App
         void ApplyCrowdBudget(GraphicsProfile p)
         {
             if (!p || !npcDirector) return;
-            npcDirector.ApplyBudget(p.npcPoolSize, p.npcMaxActive, p.npcActiveRadius, p.npcNearLogicRadius, p.npcFarLogicHz, p.npcAnimatorDistance);
+            float k = GraphicsTweaks.Value(GraphicsTweak.Crowd, 1f);
+            npcDirector.ApplyBudget(Mathf.RoundToInt(p.npcPoolSize * Mathf.Max(1f, k)), Mathf.RoundToInt(p.npcMaxActive * k), p.npcActiveRadius, p.npcNearLogicRadius, p.npcFarLogicHz, p.npcAnimatorDistance);
         }
 
         /// <summary>F6 или касание инфо-строки HUD — следующий графический профиль (LOW → MEDIUM → HIGH → ULTRA на ПК), выбор запоминается.</summary>
@@ -212,9 +215,32 @@ namespace Posht.App
             var config = GraphicsConfig.Load();
             if (!config) return;
             var tier = GraphicsProfileService.Current ? GraphicsProfileService.Current.tier : GraphicsTier.High;
-            var next = config.Get((GraphicsTier)(((int)tier + 1) % GraphicsConfig.TierCount(Application.isMobilePlatform)));
-            ApplyCrowdBudget(GraphicsProfileService.Apply(next, remember: true));
-            _events?.Publish(new HintMessage($"Графика: {next.tier.ToString().ToUpperInvariant()}"));
+            var next = (GraphicsTier)(((int)tier + 1) % GraphicsConfig.TierCount(Application.isMobilePlatform));
+            SetGraphics(next);
+            _events?.Publish(new HintMessage($"Графика: {next.ToString().ToUpperInvariant()}"));
+        }
+
+        /// <summary>Готовое качество целиком: свои поправки игрока сбрасываются.</summary>
+        public void SetGraphics(GraphicsTier tier)
+        {
+            GraphicsTweaks.Clear();
+            var config = GraphicsConfig.Load();
+            if (config) ApplyGraphics(config.Get(tier), true);
+        }
+
+        /// <summary>Поправили один пункт — тот же профиль заново, уже с поправкой.</summary>
+        public void ReapplyGraphics()
+        {
+            if (GraphicsProfileService.Current) ApplyGraphics(GraphicsProfileService.Current, false);
+            PlayerPrefs.Save();
+        }
+
+        void ApplyGraphics(GraphicsProfile p, bool remember)
+        {
+            ApplyCrowdBudget(GraphicsProfileService.Apply(p, remember));
+            if (npcDirector) npcDirector.GrowPool(Mathf.RoundToInt(p.npcMaxActive * GraphicsTweaks.Value(GraphicsTweak.Crowd, 1f)));
+            ApplyCrowdBudget(p);                                                     // лимит — ещё раз, уже по новому пулу
+            Posht.Riding.SsaoGuard.SetUserOff(!GraphicsTweaks.On(GraphicsTweak.Ssao, true));
         }
 
         void Update()

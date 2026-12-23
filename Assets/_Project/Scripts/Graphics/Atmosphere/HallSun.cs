@@ -28,6 +28,9 @@ namespace Posht.Graphics
         [Header("Пятна из шестнадцати окон")]
         [Range(0f, 10f), Tooltip("Освещённость в пятнах")] public float window = 4f;
 
+        /// <summary>Поворот тонких лучей вокруг оси столба, ° — медленно вращаясь, они переливаются (заставка меню).</summary>
+        [System.NonSerialized] public float raysSpin;
+
         static readonly int[] ShadowBudget = { 0, 0, 4, 8 };                    // теней от пятен: LOW, MEDIUM, HIGH, ULTRA
         static readonly int GainId = Shader.PropertyToID("_Gain"), TintId = Shader.PropertyToID("_Tint"), LitId = Shader.PropertyToID("_Lit");
 
@@ -139,7 +142,7 @@ namespace Posht.Graphics
             float axis = side.magnitude;
             _body.SetPositionAndRotation(eye, Quaternion.LookRotation(axis > 0.01f ? side : Vector3.ProjectOnPlane(Vector3.forward, d), -d));
             _body.localScale = new Vector3(EyeR * 1.35f, len * 1.12f, 1f);
-            _rays.SetPositionAndRotation(eye, Quaternion.FromToRotation(Vector3.down, d));
+            _rays.SetPositionAndRotation(eye, Quaternion.FromToRotation(Vector3.down, d) * Quaternion.Euler(0f, raysSpin, 0f));
             _rays.localScale = new Vector3(EyeR, len * 1.05f, EyeR);
             float against = cam ? Mathf.Max(0f, Vector3.Dot(cam.transform.forward, toSun)) : 0f;   // против солнца пыль светится ярче
             float k0 = shaft * sun * (0.75f + 0.6f * against) / lf;

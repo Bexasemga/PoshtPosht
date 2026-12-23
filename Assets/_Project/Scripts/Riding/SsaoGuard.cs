@@ -15,7 +15,10 @@ namespace Posht.Riding
         static readonly List<ScriptableRendererFeature> _disabled = new();
         static bool _quitHooked;
 
-        static bool _want;
+        static bool _want, _ride, _user;
+
+        /// <summary>Игрок выключил SSAO в настройках. Звать после каждой смены профиля.</summary>
+        public static void SetUserOff(bool off) { _user = off; Want(_ride); }
 
         /// <summary>Автопрогон: «как было до Фазы 7» — SSAO не трогать (замер разницы).</summary>
         public static bool Bypass;
@@ -27,11 +30,11 @@ namespace Posht.Riding
         public static void Want(bool suppress)
         {
             var current = UniversalRenderPipeline.asset;
-            if (current != _asset) { Restore(); _asset = current; if (_want) Apply(); }
-            if (Bypass) suppress = false;
-            if (suppress == _want) return;
+            _ride = suppress && !Bypass;
+            suppress = _ride || _user;
+            if (current != _asset) { Restore(); _asset = current; if (suppress) Apply(); }
+            else if (suppress != _want) { if (suppress) Apply(); else Restore(); }
             _want = suppress;
-            if (suppress) Apply(); else Restore();
         }
 
         static void Apply()

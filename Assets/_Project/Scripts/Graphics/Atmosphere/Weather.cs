@@ -39,6 +39,13 @@ namespace Posht.Graphics
                 : Mathf.MoveTowards(Wet, 0f, dt / drySeconds);
         }
 
+        /// <summary>Погода целиком: заставка меню запоминает её, крутит свою и возвращает как было.</summary>
+        public (float overcast, float rain, float wet, bool? forced) State
+        {
+            get => (Overcast, Rain, Wet, Forced);
+            set { Overcast = value.overcast; Rain = value.rain; Wet = value.wet; Forced = value.forced; }
+        }
+
         /// <summary>Сразу в нужное состояние (снимки, тесты).</summary>
         public void Snap(bool rain)
         {

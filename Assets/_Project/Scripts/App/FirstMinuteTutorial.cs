@@ -103,7 +103,7 @@ namespace Posht.App
 
         void Update()
         {
-            if (_i < 0 || _i >= _steps.Count) return;
+            if (_i < 0 || _i >= _steps.Count || GameMenu.Current && GameMenu.Current.TitleVisible) return;
             _t += Time.deltaTime;
             float a = Mathf.Clamp01(_t * 4f);
             _panel.color = new Color(0.08f, 0.06f, 0.04f, 0.72f * a);

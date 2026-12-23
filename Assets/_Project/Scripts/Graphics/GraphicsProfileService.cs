@@ -21,6 +21,7 @@ namespace Posht.Graphics
         static bool _saved;
         static RenderPipelineAsset _origPipeline;
         static float _origLodBias;
+        static int _origVSync;
         static VolumeProfile _runtimeVolumeProfile;
 
         /// <summary>Стартовый уровень: выбор игрока → режим конфига → Auto.</summary>
@@ -48,9 +49,11 @@ namespace Posht.Graphics
         {
             if (!p) return null;
             SaveOriginals();
-            if (p.pipeline) QualitySettings.renderPipeline = p.pipeline;
-            QualitySettings.lodBias = p.lodBias;
-            Application.targetFrameRate = ResolveFrameRate(p.targetFrameRate);
+            var pipeline = GraphicsTweaks.Pipeline(p);
+            if (pipeline && QualitySettings.renderPipeline != pipeline) QualitySettings.renderPipeline = pipeline;
+            QualitySettings.lodBias = GraphicsTweaks.Value(GraphicsTweak.Lod, p.lodBias);
+            QualitySettings.vSyncCount = GraphicsTweaks.Has(GraphicsTweak.VSync) ? (int)GraphicsTweaks.Value(GraphicsTweak.VSync, 0f) : _origVSync;
+            Application.targetFrameRate = ResolveFrameRate((int)GraphicsTweaks.Value(GraphicsTweak.Fps, p.targetFrameRate));
 
             var cam = Camera.main;
             if (cam) cam.farClipPlane = p.cameraFar;
@@ -90,8 +93,8 @@ namespace Posht.Graphics
                 // собственная копия профиля на время игры — ассет на диске не меняется
                 if (!vol.HasInstantiatedProfile()) _runtimeVolumeProfile = vol.profile;
                 var prof = vol.profile;
-                if (prof.TryGet<Bloom>(out var bloom)) bloom.active = p.bloom;
-                if (prof.TryGet<Vignette>(out var vignette)) vignette.active = p.vignette;
+                if (prof.TryGet<Bloom>(out var bloom)) bloom.active = GraphicsTweaks.On(GraphicsTweak.Bloom, p.bloom);
+                if (prof.TryGet<Vignette>(out var vignette)) vignette.active = GraphicsTweaks.On(GraphicsTweak.Vignette, p.vignette);
             }
         }
 
@@ -101,6 +104,7 @@ namespace Posht.Graphics
             _saved = true;
             _origPipeline = QualitySettings.renderPipeline;
             _origLodBias = QualitySettings.lodBias;
+            _origVSync = QualitySettings.vSyncCount;
 #if UNITY_EDITOR
             Application.quitting += Restore;
 #endif
@@ -112,6 +116,8 @@ namespace Posht.Graphics
             if (!_saved) return;
             QualitySettings.renderPipeline = _origPipeline;
             QualitySettings.lodBias = _origLodBias;
+            QualitySettings.vSyncCount = _origVSync;
+            GraphicsTweaks.DropPipeline();
             _saved = false;
 #if UNITY_EDITOR
             Application.quitting -= Restore;

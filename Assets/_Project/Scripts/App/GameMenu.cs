@@ -1,6 +1,9 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
 using Posht.DevTools;
 using Posht.Gameplay.Player;
-using Posht.Graphics;
+using Posht.Riding;
 using Posht.UI;
 using Unity.Cinemachine;
 using UnityEngine;
@@ -11,30 +14,36 @@ using UnityEngine.UI;
 namespace Posht.App
 {
     /// <summary>
-    /// Главное меню поверх живого базара (камера медленно облетает площадь), пауза и настройки. Кнопка паузы — сверху по центру, Esc.
-    /// Инструменты разработчика (полигон, ползунки ощущений) — внизу настроек, а не на игровом экране.
+    /// Главное меню и пауза. Заставка идёт поверх живого зала под куполом (<see cref="TitleScene"/>): вкладки сверху, список слева,
+    /// карточки и страницы справа. Пауза — те же вкладки поверх замершей игры. Здесь — состояние, ввод и переходы;
+    /// внешний вид — GameMenu.View.cs, страницы и настройки — GameMenu.Pages.cs.
+    /// Управление: мышь и касание; ↑↓ Enter Esc, Q/E — вкладки, H — спрятать меню и смотреть на купол; геймпад.
     /// В автопрогоне и съёмке (<see cref="AutoRun"/>) меню не показывается.
     /// </summary>
-    public sealed class GameMenu : MonoBehaviour
+    public sealed partial class GameMenu : MonoBehaviour
     {
         const string VolKey = "posht.vol", MusicKey = "posht.music";
+        const float IdleHide = 40f;
         static bool _seenTitle;                 // после выхода с полигона сразу игра, а не заставка
 
         ChorsuSceneInstaller _scene;
         PlayerInputReader _input;
         CinemachineBrain _brain;
         Camera _cam;
-        RectTransform _root, _title, _pause, _settings, _pauseButton;
-        Canvas[] _gameUi;
-        bool[] _gameUiOn;
-        RawImage _pattern;
-        Text _gfx, _lang;
-        float _t;
+        TitleScene _back;
+        readonly List<Canvas> _hidden = new();
+        bool _hiding, _title, _busy, _asleep;
+        float _veilA = 0f, _idle;
+        int _titleFrames;
 
         public static float MusicVolume { get; private set; } = 0.6f;
-        public bool TitleVisible => _title && _title.gameObject.activeSelf;
-        public bool Paused { get; private set; }
         public static GameMenu Current { get; private set; }
+        public bool TitleVisible => _title;
+        public bool Paused { get; private set; }
+        /// <summary>Часы неба для заставки; null — небо идёт по часам базара.</summary>
+        public float? SkyMinutes => _back ? _back.SkyMinutes : null;
+        public TitleScene Background => _back;
+        bool Open => _title || Paused;
 
         public static GameMenu Install(ChorsuSceneInstaller scene, PlayerInputReader input, Camera cam)
         {
@@ -43,158 +52,215 @@ namespace Posht.App
             MusicVolume = PlayerPrefs.GetFloat(MusicKey, 0.6f);
             var m = new GameObject("[GameMenu]").AddComponent<GameMenu>();
             m._scene = scene; m._input = input; m._cam = cam; m._brain = cam.GetComponent<CinemachineBrain>();
+            m._back = TitleScene.Create(scene, cam, m.transform);
             m.Build();
             return m;
         }
 
-        void Awake() => Current = this;
-        void OnDestroy() { Time.timeScale = 1f; AudioListener.pause = false; if (Current == this) Current = null; }
-
-        static readonly Vector2 C = new(0.5f, 0.5f);
-
-        void Build()
+        void Awake() { Current = this; Loc.Changed += Relabel; }
+        void OnDestroy()
         {
-            _root = Ui.Canvas("MenuCanvas", 500, transform);
-            _pauseButton = (RectTransform)Ui.Button(_root, "II", new Color(0.1f, 0.12f, 0.17f, 0.8f), () => SetPause(true), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -14), new Vector2(84, 60), 28).transform;
-
-            // --- заставка
-            _title = Ui.Fill(_root, "Title", new Color(0, 0, 0, 0), true);
-            var side = Ui.Fill(_title, "Side", new Color(0.05f, 0.07f, 0.11f, 0.78f), false);
-            side.anchorMax = new Vector2(0.4f, 1);
-            _pattern = new GameObject("Girih", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
-            var prt = _pattern.rectTransform; prt.SetParent(side, false); prt.anchorMin = Vector2.zero; prt.anchorMax = Vector2.one; prt.offsetMin = prt.offsetMax = Vector2.zero;
-            _pattern.texture = UiSkin.Girih; _pattern.color = new Color(UiSkin.Gold.r, UiSkin.Gold.g, UiSkin.Gold.b, 0.07f); _pattern.raycastTarget = false;
-            _pattern.uvRect = new Rect(0, 0, 4, 5.6f);
-            var edge = Ui.Fill(side, "Edge", UiSkin.Gold, false); edge.anchorMin = new Vector2(1, 0); edge.offsetMin = new Vector2(-4, 0);
-            var L = new Vector2(0, 0.5f);
-            Ui.Label(side, "POSHT-POSHT!", 80, TextAnchor.MiddleLeft, UiSkin.Gold, L, L, new Vector2(70, 300), new Vector2(680, 110), true);
-            Ui.Label(side, "CHORSU", 54, TextAnchor.MiddleLeft, UiSkin.Cream, L, L, new Vector2(74, 214), new Vector2(660, 70), true);
-            Ui.Label(side, "Базар просыпается. Тачка ждёт.", 28, TextAnchor.MiddleLeft, new Color(1, 1, 1, 0.75f), L, L, new Vector2(76, 156), new Vector2(620, 44));
-            var size = new Vector2(440, 88);
-            Ui.Button(side, "ИГРАТЬ", UiSkin.Leaf, Play, L, L, new Vector2(74, 40), size, 40);
-            Ui.Button(side, "НАСТРОЙКИ", UiSkin.Blue, () => ShowSettings(true), L, L, new Vector2(74, -66), size, 32);
-            Ui.Button(side, "РУССКИЙ", new Color(0.3f, 0.32f, 0.38f), () => Loc.Current = Loc.Language.Ru, L, L, new Vector2(74, -176), new Vector2(140, 60), 22);
-            Ui.Button(side, "O'ZBEK", new Color(0.3f, 0.32f, 0.38f), () => Loc.Current = Loc.Language.Uz, L, L, new Vector2(224, -176), new Vector2(140, 60), 22);
-            Ui.Button(side, "ENGLISH", new Color(0.3f, 0.32f, 0.38f), () => Loc.Current = Loc.Language.En, L, L, new Vector2(374, -176), new Vector2(140, 60), 22);
-
-            // --- пауза
-            _pause = Ui.Fill(_root, "Pause", new Color(0, 0, 0, 0.5f), true);
-            var card = Ui.Panel(_pause, "Card", C, C, Vector2.zero, new Vector2(560, 640));
-            var top = new Vector2(0.5f, 1);
-            Ui.Label(card, "ПАУЗА", 46, TextAnchor.MiddleCenter, UiSkin.Gold, top, top, new Vector2(0, -50), new Vector2(480, 60), true);
-            var b = new Vector2(420, 84);
-            Ui.Button(card, "ПРОДОЛЖИТЬ", UiSkin.Leaf, () => SetPause(false), top, top, new Vector2(0, -140), b, 34);
-            Ui.Button(card, "ФОТОРЕЖИМ", UiSkin.Teal, () => { SetPause(false); if (_scene.Photo) _scene.Photo.Open(); }, top, top, new Vector2(0, -240), b, 32);
-            Ui.Button(card, "НАСТРОЙКИ", UiSkin.Blue, () => ShowSettings(true), top, top, new Vector2(0, -340), b, 32);
-            Ui.Button(card, "В МЕНЮ", UiSkin.Brick, () => { SetPause(false); ShowTitle(true); }, top, top, new Vector2(0, -440), b, 32);
-
-            // --- настройки
-            _settings = Ui.Fill(_root, "Settings", new Color(0, 0, 0, 0.55f), true);
-            var sc = Ui.Panel(_settings, "Card", C, C, Vector2.zero, new Vector2(860, 760));
-            Ui.Label(sc, "НАСТРОЙКИ", 44, TextAnchor.MiddleCenter, UiSkin.Gold, top, top, new Vector2(0, -46), new Vector2(700, 60), true);
-            float y = -130;
-            void Row(string name) => Ui.Label(sc, name, 30, TextAnchor.MiddleLeft, UiSkin.Cream, new Vector2(0, 1), new Vector2(0, 1), new Vector2(80, y), new Vector2(330, 60));
-            var R = new Vector2(1, 1);
-            Row("Графика"); _gfx = Ui.Button(sc, "HIGH", UiSkin.Teal, () => { _scene.CycleGraphics(); Refresh(); }, R, R, new Vector2(-80, y), new Vector2(360, 64), 28).GetComponentInChildren<Text>(); y -= 92;
-            Row("Язык"); _lang = Ui.Button(sc, "РУССКИЙ", UiSkin.Teal, () => { Loc.Current = (Loc.Language)(((int)Loc.Current + 1) % 3); Refresh(); }, R, R, new Vector2(-80, y), new Vector2(360, 64), 28).GetComponentInChildren<Text>(); y -= 92;
-            Row("Громкость"); Ui.Slider(sc, AudioListener.volume, v => { AudioListener.volume = v; PlayerPrefs.SetFloat(VolKey, v); }, R, R, new Vector2(-80, y - 6), new Vector2(360, 50)); y -= 92;
-            Row("Музыка"); Ui.Slider(sc, MusicVolume, v => { MusicVolume = v; PlayerPrefs.SetFloat(MusicKey, v); }, R, R, new Vector2(-80, y - 6), new Vector2(360, 50)); y -= 100;
-            Ui.Label(sc, "Для разработчика", 22, TextAnchor.MiddleLeft, new Color(1, 1, 1, 0.5f), new Vector2(0, 1), new Vector2(0, 1), new Vector2(80, y), new Vector2(500, 40)); y -= 46;
-            var grey = new Color(0.3f, 0.32f, 0.38f);
-            Ui.Button(sc, "ПОЛЗУНКИ ОЩУЩЕНИЙ", grey, () => { ShowSettings(false); SetPause(false); if (TitleVisible) Play(); TuningPanel.Toggle(); }, new Vector2(0, 1), new Vector2(0, 1), new Vector2(80, y), new Vector2(340, 58), 22);
-            if (Application.CanStreamedLevelBeLoaded(DevMenu.LabScene))
-                Ui.Button(sc, "ПОЛИГОН", grey, () => { Time.timeScale = 1f; SceneManager.LoadScene(DevMenu.LabScene); }, R, R, new Vector2(-80, y), new Vector2(340, 58), 22);
-            Ui.Button(sc, "ГОТОВО", UiSkin.Leaf, () => ShowSettings(false), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 44), new Vector2(340, 80), 34);
-
-            _pause.gameObject.SetActive(false); _settings.gameObject.SetActive(false); _title.gameObject.SetActive(false);
-            Refresh();
+            Loc.Changed -= Relabel;
+            Time.timeScale = 1f; AudioListener.pause = false;
+            if (Current == this) Current = null;
         }
 
         void Start()
         {
-            if (!AutoRun.On && !_seenTitle) ShowTitle(true);
+            if (AutoRun.On || _seenTitle) return;
+            ShowTitle(true);
+            _veilA = 1f;
+            StartCoroutine(Opening());
         }
 
-        void Refresh()
+        /// <summary>Первый показ: из темноты.</summary>
+        IEnumerator Opening()
         {
-            var tier = GraphicsProfileService.Current ? GraphicsProfileService.Current.tier : GraphicsTier.High;
-            _gfx.text = tier switch { GraphicsTier.Low => "НИЗКАЯ", GraphicsTier.Medium => "СРЕДНЯЯ", GraphicsTier.High => "ВЫСОКАЯ", _ => "УЛЬТРА" };
-            _lang.text = Loc.Current switch { Loc.Language.Uz => "O'ZBEKCHA", Loc.Language.En => "ENGLISH", _ => "РУССКИЙ" };
+            _busy = true;
+            for (int i = 0; i < 8; i++) yield return null;                        // свет зала и толпа встают на места
+            _busy = false;
+            yield return Veil(0f, 1.6f);
         }
 
-        public void ShowSettings(bool on) { _settings.gameObject.SetActive(on); Refresh(); }
+        IEnumerator Veil(float to, float seconds)
+        {
+            while (!Mathf.Approximately(_veilA, to)) { _veilA = Mathf.MoveTowards(_veilA, to, Mathf.Min(Time.unscaledDeltaTime, 0.05f) / seconds); yield return null; }
+        }
+
+        // ------------------------------------------------------------------ состояние
+        /// <summary>Открыть или закрыть настройки (вкладка меню).</summary>
+        public void ShowSettings(bool on) => SelectTab(on ? TabSettings : TabPlay);
 
         /// <summary>Спрятать игровые экраны на время заставки и фото, потом вернуть как было.</summary>
         public void HideGameUi(bool hide)
         {
-            if (hide)
-            {
-                if (_gameUi != null) return;
-                _gameUi = FindObjectsByType<Canvas>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-                _gameUiOn = new bool[_gameUi.Length];
-                for (int i = 0; i < _gameUi.Length; i++)
-                {
-                    var c = _gameUi[i];
-                    if (!c.isRootCanvas || c.renderMode == RenderMode.WorldSpace || c.transform == _root || c.name.StartsWith("Photo")) { _gameUi[i] = null; continue; }
-                    _gameUiOn[i] = c.enabled; c.enabled = false;
-                }
-            }
+            _hiding = hide;
+            if (hide) HideNew();
             else
             {
-                if (_gameUi == null) return;
-                for (int i = 0; i < _gameUi.Length; i++) if (_gameUi[i]) _gameUi[i].enabled = _gameUiOn[i];
-                _gameUi = null;
+                foreach (var c in _hidden) if (c) c.enabled = true;
+                _hidden.Clear();
             }
-            _pauseButton.gameObject.SetActive(!hide);
+            _pauseButton.gameObject.SetActive(!hide && !Open);
+        }
+
+        void HideNew()
+        {
+            foreach (var c in FindObjectsByType<Canvas>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            {
+                if (!c.enabled || !c.isRootCanvas || c.renderMode == RenderMode.WorldSpace || c.transform == _root || c.name.StartsWith("Photo")) continue;
+                c.enabled = false;
+                _hidden.Add(c);
+            }
         }
 
         /// <summary>Забрать камеру и ввод у игры (заставка, фото) и вернуть.</summary>
         public void TakeCamera(bool take)
         {
-            if (_scene.Riding && _scene.Riding.Ride && _scene.Riding.Ride.Riding != null) { if (_input) _input.enabled = _input.enabled; return; }
+            if (_scene.Riding && _scene.Riding.Ride && _scene.Riding.Ride.Riding != null) return;
             if (_brain) _brain.enabled = !take;
             if (_input) _input.enabled = !take;
         }
 
-        void ShowTitle(bool on)
+        /// <summary>Показать или убрать заставку сразу, без затемнения.</summary>
+        public void ShowTitle(bool on)
         {
-            if (on && _scene.Riding && _scene.Riding.Ride && _scene.Riding.Ride.Riding != null) _scene.Riding.Ride.Dismount();
-            _title.gameObject.SetActive(on);
+            if (_title == on) return;
+            if (on)
+            {
+                if (Paused) SetPause(false);
+                if (_scene.Riding && _scene.Riding.Ride && _scene.Riding.Ride.Riding != null) _scene.Riding.Ride.Dismount();
+            }
+            _title = on; _titleFrames = 0; _idle = 0f; _asleep = false;
+            if (on) _back.Begin(); else _back.End();
             HideGameUi(on); TakeCamera(on);
-            _t = 0f;
+            ShowMenu();
         }
 
-        public void Play() { _seenTitle = true; ShowTitle(false); }
+        /// <summary>Из заставки в игру: затемнение, возврат часов, погоды и камеры, потом — then.</summary>
+        public void Play() => Leave(null);
+
+        void Leave(Action then)
+        {
+            if (!_title || _busy) return;
+            StopAllCoroutines();
+            StartCoroutine(LeaveRoutine(then));
+        }
+
+        IEnumerator LeaveRoutine(Action then)
+        {
+            _busy = true; _seenTitle = true;
+            yield return Veil(1f, 0.45f);
+            ShowTitle(false);
+            for (float t = 0f, f = 0; t < 0.3f || f < 6; t += Time.unscaledDeltaTime, f++) yield return null;   // камера и свет — уже игровые
+            _busy = false;
+            then?.Invoke();
+            yield return Veil(0f, 0.7f);
+        }
+
+        void ToTitle()
+        {
+            if (_busy) return;
+            SetPause(false);
+            StopAllCoroutines();
+            StartCoroutine(Go());
+            IEnumerator Go()
+            {
+                _busy = true;
+                yield return Veil(1f, 0.4f);
+                ShowTitle(true);
+                for (int i = 0; i < 6; i++) yield return null;
+                _busy = false;
+                yield return Veil(0f, 1f);
+            }
+        }
+
+        void Lab()
+        {
+            _seenTitle = true; Time.timeScale = 1f; AudioListener.pause = false;
+            SceneManager.LoadScene(DevMenu.LabScene);
+        }
+
+        static void Quit() { PlayerPrefs.Save(); Application.Quit(); }
 
         public void SetPause(bool on)
         {
-            if (TitleVisible) return;
+            if (_title || _busy || Paused == on) return;
             Paused = on;
             Time.timeScale = on ? 0f : 1f;
             AudioListener.pause = on;
-            _pause.gameObject.SetActive(on);
-            if (!on) _settings.gameObject.SetActive(false);
+            if (!on) RideInput.Instance.Suppress(3);                               // Enter/клик из меню не должен стать прыжком или гудком
+            HideGameUi(on);                                                        // карточка заказа и мини-карта под меню только мешают читать
+            ShowMenu();
+            if (!on) PlayerPrefs.Save();
         }
 
+        // ------------------------------------------------------------------ ввод
         void Update()
         {
-            var kb = Keyboard.current;
-            if (kb == null || !kb.escapeKey.wasPressedThisFrame) return;
-            if (_settings.gameObject.activeSelf) ShowSettings(false);
-            else if (_scene.Photo && _scene.Photo.IsOpen) _scene.Photo.Close();
-            else if (!TitleVisible) SetPause(!Paused);
+            _scaler.matchWidthOrHeight = Screen.width > Screen.height * 1.5f ? 1f : 0f;
+            var kb = Keyboard.current; var pad = Gamepad.current;
+            bool esc = kb != null && kb.escapeKey.wasPressedThisFrame;
+            if (!Open)
+            {
+                if (!esc && !(pad != null && pad.startButton.wasPressedThisFrame)) return;
+                if (_scene.Photo && _scene.Photo.IsOpen) _scene.Photo.Close(); else SetPause(true);
+                return;
+            }
+            Animate();
+            if (_busy) return;
+            if (_title && Wake(kb, pad)) return;
+
+            bool P(Key k) => kb != null && kb[k].wasPressedThisFrame;
+            if (P(Key.H) && _title) { _asleep = true; return; }
+            if (P(Key.Q) || pad != null && pad.leftShoulder.wasPressedThisFrame) { SelectTab((_tab + Tabs.Length - 1) % Tabs.Length); return; }
+            if (P(Key.E) || pad != null && pad.rightShoulder.wasPressedThisFrame) { SelectTab((_tab + 1) % Tabs.Length); return; }
+            if (esc || pad != null && pad.buttonEast.wasPressedThisFrame) { Back(); return; }
+            int dy = (P(Key.DownArrow) || P(Key.S) || pad != null && pad.dpad.down.wasPressedThisFrame ? 1 : 0) - (P(Key.UpArrow) || P(Key.W) || pad != null && pad.dpad.up.wasPressedThisFrame ? 1 : 0);
+            int dx = (P(Key.RightArrow) || P(Key.D) || pad != null && pad.dpad.right.wasPressedThisFrame ? 1 : 0) - (P(Key.LeftArrow) || P(Key.A) || pad != null && pad.dpad.left.wasPressedThisFrame ? 1 : 0);
+            bool ok = P(Key.Enter) || P(Key.NumpadEnter) || P(Key.Space) || pad != null && pad.buttonSouth.wasPressedThisFrame;
+            if (dy != 0) Move(dy);
+            else if (dx != 0) Side(dx);
+            else if (ok) Submit();
+        }
+
+        /// <summary>Долго не трогают — меню уходит, остаётся живой купол; первое же движение его возвращает (и больше ничего не делает).</summary>
+        bool Wake(Keyboard kb, Gamepad pad)
+        {
+            bool any = kb != null && kb.anyKey.wasPressedThisFrame
+                       || Mouse.current is { } ms && (ms.delta.ReadValue().sqrMagnitude > 4f || ms.leftButton.wasPressedThisFrame || ms.scroll.ReadValue().y != 0f)
+                       || Touchscreen.current is { } ts && ts.primaryTouch.press.wasPressedThisFrame
+                       || pad != null && (pad.buttonSouth.wasPressedThisFrame || pad.buttonEast.wasPressedThisFrame || pad.dpad.ReadValue() != Vector2.zero);
+            _idle = any ? 0f : _idle + Time.unscaledDeltaTime;
+            if (_idle > IdleHide) _asleep = true;
+            if (!_asleep) return false;
+            if (any && _group.alpha < 0.6f) _asleep = false;
+            return true;
+        }
+
+        void Back()
+        {
+            if (_row >= 0) { FocusRow(-1); return; }
+            if (_tab != TabPlay) { SelectTab(TabPlay); return; }
+            if (Paused) SetPause(false);
         }
 
         void LateUpdate()
         {
-            if (!TitleVisible) return;
-            if (_brain && _brain.enabled) TakeCamera(true);        // транспорт при старте сцены включает камеру игрока обратно
-            _t += Time.unscaledDeltaTime;
-            _pattern.uvRect = new Rect(_t * 0.006f, _t * 0.004f, 4, 5.6f);
-            // облёт северной площади: купол в правой половине кадра, снизу — базар
-            float a = Mathf.Sin(_t * 0.05f) * 26f;
-            var pos = Quaternion.Euler(0, a, 0) * new Vector3(6f, 0, 96f) + Vector3.up * (7.5f + Mathf.Sin(_t * 0.07f) * 1.5f);
-            _cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(new Vector3(10f, 9f, 0) - pos));
+            _veil.color = new Color(0.02f, 0.02f, 0.03f, _veilA);
+            _veil.raycastTarget = _veilA > 0.4f;
+            if (_veil.enabled != _veilA > 0.001f) _veil.enabled = _veilA > 0.001f;
+            if (!_title) return;
+            if (++_titleFrames is 3 or 12) HideNew();                             // экраны, которые собрались уже после меню
+            if (_brain && _brain.enabled) TakeCamera(true);                       // транспорт при старте сцены включает камеру игрока обратно
+            _dark.color = new Color(0.02f, 0.02f, 0.03f, _back.Dark);
+            var look = Vector2.zero;
+            if (!TouchUi.Enabled && Mouse.current is { } ms && Application.isFocused)
+            {
+                var p = ms.position.ReadValue();
+                look = new Vector2(Mathf.Clamp(p.x / Screen.width * 2f - 1f, -1f, 1f), Mathf.Clamp(p.y / Screen.height * 2f - 1f, -1f, 1f));
+            }
+            _back.Aim(look);
         }
     }
 }

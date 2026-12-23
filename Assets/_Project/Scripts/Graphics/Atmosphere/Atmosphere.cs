@@ -115,9 +115,9 @@ namespace Posht.Graphics
             if (_motes) _motes.SetTier(t);
             if (_rain) _rain.SetTier(t);
             // лучи: на телефоне в MEDIUM выключены (не мерили), объёмный свет — только ULTRA
-            SunShaftsFeature.RuntimeEnabled = t >= 2 || (t == 1 && !mobile);
+            SunShaftsFeature.RuntimeEnabled = GraphicsTweaks.On(GraphicsTweak.SunShafts, t >= 2 || (t == 1 && !mobile));
             _shaftTier = new[] { 0f, 0.8f, 1f, 1f }[t];
-            VolumetricLightFeature.RuntimeEnabled = t >= 3;
+            VolumetricLightFeature.RuntimeEnabled = GraphicsTweaks.On(GraphicsTweak.Volumetric, t >= 3);
             if (day) day.VolumetricDensity = 1f;
             _nextCull = 0f;
         }

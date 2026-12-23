@@ -83,6 +83,54 @@ namespace Posht.UI
             return c;
         });
 
+        static Sprite _frame, _plate, _star, _fade, _fadeUp;
+        /// <summary>Рамка меню: прозрачный тёмный лак, тонкая золотая линия, утолщённые уголки со звёздочкой.</summary>
+        public static Sprite Frame => _frame ? _frame : _frame = Bake(128, 40, (x, y) =>
+        {
+            float ax = Mathf.Abs(x), ay = Mathf.Abs(y), d = Mathf.Max(ax, ay) - 58f;
+            var c = new Color(0.05f, 0.065f, 0.10f, 0.86f * AA(d));
+            c = Over(c, new Color(Gold.r, Gold.g, Gold.b, 0.55f), AA(Mathf.Abs(d) - 0.7f));
+            bool corner = ax > 34f && ay > 34f;
+            if (corner) c = Over(c, Gold, AA(Mathf.Abs(d) - 1.9f));
+            c = Over(c, Gold, AA(Star(ax - 57f, ay - 57f, 4.2f)));
+            return c;
+        });
+
+        /// <summary>Плашка выбранного пункта: светлая глазурь с двойной каймой.</summary>
+        public static Sprite Plate => _plate ? _plate : _plate = Bake(96, 24, (x, y) =>
+        {
+            float d = Mathf.Max(Mathf.Abs(x), Mathf.Abs(y)) - 46f;
+            float k = 0.94f + 0.06f * Mathf.InverseLerp(-46f, 46f, y);
+            var c = new Color(Cream.r * k, Cream.g * k, Cream.b * k, AA(d));
+            c = Over(c, new Color(0.72f, 0.5f, 0.16f), AA(Mathf.Abs(d + 1.5f) - 1.5f));
+            c = Over(c, new Color(Teal.r, Teal.g, Teal.b, 0.8f), AA(Mathf.Abs(d + 6f) - 0.7f));
+            return c;
+        });
+
+        /// <summary>Восьмиконечная звезда — метка выбранного.</summary>
+        public static Sprite StarMark => _star ? _star : _star = Bake(64, 0, (x, y) =>
+        {
+            float s = Star(x, y, 19f);
+            var c = new Color(1, 1, 1, AA(Mathf.Abs(s) - 2f));
+            c.a = Mathf.Max(c.a, AA(Star(x, y, 9f)));
+            return c;
+        });
+
+        /// <summary>Мягкая тень: слева плотно, вправо сходит на нет.</summary>
+        public static Sprite Fade => _fade ? _fade : _fade = Gradient(256, 1);
+        /// <summary>То же снизу вверх.</summary>
+        public static Sprite FadeUp => _fadeUp ? _fadeUp : _fadeUp = Gradient(1, 256);
+
+        static Sprite Gradient(int w, int h)
+        {
+            var t = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+            int n = Mathf.Max(w, h);
+            for (int i = 0; i < n; i++) { float k = 1f - i / (n - 1f); t.SetPixel(w > 1 ? i : 0, w > 1 ? 0 : i, new Color(1, 1, 1, k * k * (3f - 2f * k))); }
+            t.Apply();
+            var s = Sprite.Create(t, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f)); s.hideFlags = HideFlags.HideAndDontSave;
+            return s;
+        }
+
         /// <summary>Бесшовный узор «звезда и крест» — фон меню.</summary>
         static Texture2D MakeGirih()
         {

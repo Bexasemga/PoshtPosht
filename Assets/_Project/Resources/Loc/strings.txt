@@ -20,6 +20,142 @@
 ПОЛЗУНКИ ОЩУЩЕНИЙ | SEZGI SOZLAGICHLARI | FEEL SLIDERS
 ПОЛИГОН | SINOV MAYDONI | TEST TRACK
 ГОТОВО | TAYYOR | DONE
+# --- главное меню (24.12)
+ИГРА | O'YIN | GAME
+КОЛЛЕКЦИЯ | KOLLEKSIYA | COLLECTION
+НАЧАТЬ | BOSHLASH | START
+В ГЛАВНОЕ МЕНЮ | BOSH MENYUGA | MAIN MENU
+ПОЛИГОН ЕЗДЫ | HAYDASH MAYDONI | RIDING RANGE
+ЛЮБОВАТЬСЯ КУПОЛОМ | GUMBAZNI TOMOSHA QILISH | ENJOY THE DOME
+ВЫХОД | CHIQISH | QUIT
+НАХОДКИ | TOPILMALAR | FINDS
+МОЁ ХОЗЯЙСТВО | XO'JALIGIM | MY BUSINESS
+ГРАФИКА | GRAFIKA | GRAPHICS
+ЗВУК | OVOZ | SOUND
+УПРАВЛЕНИЕ | BOSHQARUV | CONTROLS
+ДЛЯ РАЗРАБОТЧИКА | DASTURCHI UCHUN | FOR DEVELOPERS
+Базар ждёт тебя на том же месте. | Bozor seni o'sha joyda kutmoqda. | The bazaar is waiting right where you left it.
+Мир замирает: выбери ракурс и сними кадр. | Olam to'xtaydi: rakurs tanla va suratga ol. | The world freezes: pick an angle and take a shot.
+Вернуться под купол. Заказ подождёт. | Gumbaz ostiga qaytish. Buyurtma kutib turadi. | Back under the dome. Your order will wait.
+Тачка на месте, заказы ждут. | Arava joyida, buyurtmalar kutmoqda. | Your cart is in place and orders are waiting.
+Ишак и машина на учебной трассе, без заказов и спешки. | Eshak va mashina o'quv yo'lida, buyurtmasiz va shoshilmay. | Donkey and van on a practice track, no orders, no rush.
+Меню уходит, остаются лучи, дождь и музыка. | Menyu ketadi, nurlar, yomg'ir va musiqa qoladi. | The menu steps aside; rays, rain and music remain.
+Рахмат! Приходи ещё. | Rahmat! Yana kel. | Rahmat! Come again.
+Редкости с блошиного рынка. | Bit bozoridagi noyob buyumlar. | Rarities from the flea market.
+За каждый удачный кадр платят один раз. | Har bir yaxshi surat uchun bir marta to'lanadi. | Each good shot pays once.
+Лавка, транспорт и заработок. | Do'kon, transport va daromad. | Your stall, transport and earnings.
+Качество целиком или каждый пункт отдельно. | Sifat to'liq yoki har bir band alohida. | Overall quality or every option on its own.
+Общая громкость и музыка. | Umumiy ovoz va musiqa. | Master volume and music.
+Стик, руль и клавиши. | Stik, rul va tugmalar. | Stick, steering and keys.
+Тонкие ползунки ощущений. | Sezgilarning nozik sozlagichlari. | Fine-grained feel sliders.
+выбор | tanlash | select
+открыть | ochish | open
+назад | orqaga | back
+спрятать меню | menyuni yashirish | hide menu
+МОЙ ПУТЬ | MENING YO'LIM | MY JOURNEY
+СЕГОДНЯ НА БАЗАРЕ | BUGUN BOZORDA | TODAY AT THE BAZAAR
+СОВЕТ | MASLAHAT | TIP
+Уровень {#0} | {0}-daraja | Level {0}
+Заказов: {#0} | Buyurtmalar: {0} | Orders: {0}
+Уважение: {#0} | Hurmat: {0} | Respect: {0}
+На площади общий плов | Maydonda umumiy osh | Shared plov on the square
+На площади свадьба | Maydonda to'y | A wedding on the square
+На площади пока тихо | Maydon hozircha tinch | The square is quiet for now
+Дальше: музыканты в 11:00 | Keyin: 11:00 da sozandalar | Next: musicians at 11:00
+Дальше: общий плов в 16:00 | Keyin: 16:00 da umumiy osh | Next: shared plov at 16:00
+Дальше: свадьба в 18:30 | Keyin: 18:30 da to'y | Next: a wedding at 18:30
+Завтра утром: сумаляк | Ertaga ertalab: sumalak | Tomorrow morning: sumalak
+Поворачивай плавно: на бордюре и в резком повороте груз слетает первым. | Ohista buril: bordyur va keskin burilishda yuk birinchi tushadi. | Turn gently: curbs and sharp corners throw the cargo first.
+Крикни «Пошт!» — люди впереди расступятся. | «Posht!» deb qichqir — oldingdagilar yo'l beradi. | Shout "Posht!" and people ahead will step aside.
+На блошином рынке постой у подстилки: вдруг найдётся редкость. | Bit bozorida to'shama yonida tur: balki noyob narsa topilar. | Linger by a blanket at the flea market: you may find a rarity.
+Не соглашайся на первую цену: торгуйся, пока у продавца есть терпение. | Birinchi narxga ko'nma: sotuvchining sabri bor ekan, savdolash. | Don't take the first price: haggle while the seller has patience.
+После обеда бывает ливень. Зайди под купол и посмотри на круглое окно. | Tushdan keyin jala quyadi. Gumbaz ostiga kir va dumaloq oynaga qara. | Afternoons bring a downpour. Step under the dome and look at the round window.
+Опоздаешь — Ойбек довезёт раньше тебя. | Kechiksang, Oybek sendan oldin yetkazadi. | Be late and Oybek will deliver before you.
+нет в этом качестве | bu sifatda yo'q | not at this quality
+да | ha | yes
+нет | yo'q | no
+СВОЯ | O'ZIMNIKI | CUSTOM
+ПРЕДЕЛ | ENG YUQORI | MAXIMUM
+без предела | cheklovsiz | unlimited
+Качество | Sifat | Quality
+Готовый набор. Свои поправки при выборе сбрасываются. | Tayyor to'plam. Tanlanganda o'z sozlamalaring bekor bo'ladi. | A ready preset. Choosing one clears your own changes.
+Полный экран | To'liq ekran | Fullscreen
+Игра на весь экран или в окне. | O'yin to'liq ekranda yoki oynada. | Play fullscreen or in a window.
+Размер картинки | Tasvir o'lchami | Resolution
+Меньше — быстрее, больше — чётче. | Kichik — tezroq, katta — tiniqroq. | Smaller is faster, larger is sharper.
+Вертикальная синхронизация | Vertikal sinxronlash | Vertical sync
+Убирает разрывы картинки при быстрых поворотах. | Tez burilishda tasvir uzilishini yo'qotadi. | Removes tearing on fast turns.
+Кадров в секунду | Soniyada kadrlar | Frames per second
+Предел частоты: меньше — тише и прохладнее. | Kadr chegarasi: kamroq — jimroq va salqinroq. | Frame cap: lower is quieter and cooler.
+Чёткость | Tiniqlik | Render scale
+Размер внутренней картинки: выше 100% — глаже края, но тяжелее. | Ichki tasvir o'lchami: 100% dan yuqori — silliqroq, lekin og'irroq. | Internal resolution: above 100% is smoother but heavier.
+Сглаживание | Silliqlash | Anti-aliasing
+Убирает лесенки на краях предметов. | Buyumlar chetidagi zinapoyalarni yo'qotadi. | Removes jagged edges.
+Чёткость теней | Soyalar tiniqligi | Shadow quality
+Насколько ровные края у теней. | Soya chetlari qanchalik tekis. | How clean shadow edges are.
+Дальность теней | Soyalar masofasi | Shadow distance
+До какого расстояния предметы дают тень. | Buyumlar qaysi masofagacha soya beradi. | How far objects cast shadows.
+Детали вдали | Uzoqdagi tafsilotlar | Distant detail
+Как далеко видны подробные модели. | Batafsil modellar qancha uzoqdan ko'rinadi. | How far detailed models are drawn.
+Толпа | Olomon | Crowd
+Сколько прохожих вокруг тебя. | Atrofingda qancha o'tkinchi bor. | How many passers-by surround you.
+Тени в углах | Burchaklardagi soyalar | Ambient occlusion
+Мягкое затенение там, где предметы касаются друг друга. | Buyumlar tegib turgan joyda yumshoq soya. | Soft shading where objects meet.
+Лучи солнца | Quyosh nurlari | Sun shafts
+Лучи между деревьями и навесами на улице. | Ko'chada daraxt va soyabonlar orasidagi nurlar. | Rays between trees and awnings outdoors.
+Объёмный свет | Hajmli yorug'lik | Volumetric light
+Свет виден в пыльном воздухе. Самый тяжёлый пункт. | Yorug'lik changli havoda ko'rinadi. Eng og'ir band. | Light shows in dusty air. The heaviest option.
+Сияние | Jilo | Bloom
+Мягкий ореол у ламп, солнца и бликов. | Chiroq, quyosh va yaltirashlar atrofida yumshoq nur. | A soft glow around lamps, sun and highlights.
+Затемнение краёв | Chetlarni qoraytirish | Vignette
+Углы кадра чуть темнее, как в кино. | Kadr burchaklari biroz qoraroq, kinodagidek. | Slightly darker corners, as in films.
+Все звуки игры. | O'yindagi barcha tovushlar. | Every sound in the game.
+Меню, музыканты на площади, праздники. | Menyu, maydondagi sozandalar, bayramlar. | Menu, square musicians, festivals.
+Стик под пальцем | Barmoq ostidagi stik | Floating stick
+Кольцо появляется там, где коснулся экрана. | Halqa ekranga tekkan joyingda paydo bo'ladi. | The ring appears where you touch the screen.
+Руль стрелками | Strelkali rul | Arrow steering
+В машине на экране: стрелки вместо стика. | Mashinada ekranda: stik o'rniga strelkalar. | On-screen in the van: arrows instead of a stick.
+Кнопка дрифта | Drift tugmasi | Drift button
+Отдельная кнопка; без неё — тормоз в повороте при газе. | Alohida tugma; usiz — burilishda gaz bilan tormoz. | A separate button; without it, brake in a turn on throttle.
+Газ сам | Avtomatik gaz | Auto throttle
+Машина едет сама, тормоз — назад. | Mashina o'zi yuradi, tormoz — orqaga. | The van drives itself; brake reverses.
+идти, ехать | yurish, haydash | walk, drive
+Правая кнопка мыши | Sichqonchaning o'ng tugmasi | Right mouse button
+смотреть вокруг | atrofga qarash | look around
+E / F / Пробел | E / F / Probel | E / F / Space
+главное действие | asosiy harakat | main action
+крикнуть «Пошт!», гудок | «Posht!» deb qichqirish, signal | shout "Posht!", horn
+взяться за тачку | aravani ushlash | grab the cart
+вид от первого лица | birinchi shaxs ko'rinishi | first-person view
+фоторежим | surat rejimi | photo mode
+пауза | pauza | pause
+Ползунки ощущений | Sezgi sozlagichlari | Feel sliders
+Панель откроется поверх игры. Там же — F1. | Panel o'yin ustida ochiladi. F1 ham ochadi. | The panel opens over the game. F1 opens it too.
+ещё не найдено | hali topilmagan | not found yet
+Блошиный рынок — на юго-западе, за базаром. Постой у подстилки полторы секунды. | Bit bozori — janubi-g'arbda, bozor ortida. To'shama yonida bir yarim soniya tur. | The flea market is south-west, past the bazaar. Stand by a blanket for a second and a half.
+снято | olingan | done
+Кошелёк | Hamyon | Wallet
+Выполнено заказов | Bajarilgan buyurtmalar | Orders completed
+Уровень | Daraja | Level
+Ишак | Eshak | Donkey
+Арава | Arava | Donkey cart
+Микровэн | Mikroven | Microvan
+есть | bor | owned
+ещё не куплен | hali olinmagan | not bought yet
+Своя лавка | O'z do'konim | My stall
+уровень {#0} из 3 | 3 dan {0}-daraja | level {0} of 3
+ещё не открыта | hali ochilmagan | not open yet
+Продано в лавке | Do'konda sotilgan | Sold at the stall
+пиала с золотой рыбкой | oltin baliqli piyola | teacup with a goldfish
+медный кумган с чеканкой | naqshinkor mis qumg'on | chased copper ewer
+радиола, которая ещё поёт | hali ham kuylaydigan radiola | a radiogram that still sings
+пластинка с дойрой | doira yozilgan plastinka | a doira record
+книга про Насреддина | Nasriddin haqida kitob | a book about Nasreddin
+значок с ласточкой | qaldirg'ochli nishon | a swallow badge
+ключ от старых ворот | eski darvoza kaliti | key to the old gates
+керосиновая лампа, почти волшебная | kerosin chiroq, deyarli sehrli | an oil lamp, almost magical
+лоскут старинного сюзане | qadimiy so'zana parchasi | a scrap of antique suzani
+коврик-малютка | kichkina gilamcha | a tiny rug
 # --- фото
 ФОТОЗАДАНИЯ | SURAT TOPSHIRIQLARI | PHOTO TASKS
 СНЯТЬ | OLISH | SHOOT

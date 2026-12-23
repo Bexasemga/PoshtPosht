@@ -97,7 +97,7 @@ namespace Posht.App
             o._riding = riding;
             o._crowd = crowd;
             o._metro = cartCtl.transform.position;
-            bool smoke = Environment.GetCommandLineArgs().Any(a => a.Trim().ToLowerInvariant() is "-smoketest" or "-v4shots");
+            bool smoke = Environment.GetCommandLineArgs().Any(a => a.Trim().ToLowerInvariant() is "-smoketest" or "-v4shots" or "-menushots");
             o.SavePrefix = smoke ? "posht.smoke." : "posht.";
             o.Progress = new PlayerProgress(new PlayerPrefsStore(), o.SavePrefix);
             if (smoke) o.Progress.ResetAll();

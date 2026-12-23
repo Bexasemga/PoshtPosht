@@ -57,6 +57,8 @@ namespace Posht.Graphics
         [NonSerialized] public float probes = 0.48f;
         /// <summary>Доля света неба в пробах: больше — фон холоднее.</summary>
         [NonSerialized] public float probesSky = 1.3f;
+        /// <summary>Переливы лучей из окон 0..1: каждый луч дышит сам по себе и чуть золотится (заставка меню; в игре 0).</summary>
+        [NonSerialized] public float shimmer;
         /// <summary>Во сколько раз фон темнее в ливень.</summary>
         [NonSerialized] public float storm = 0.6f;
 
@@ -81,7 +83,7 @@ namespace Posht.Graphics
         static readonly int LitId = Shader.PropertyToID("_Lit");
         static readonly int IndoorId = Shader.PropertyToID("_PoshtIndoor");
         static readonly Vector3 BaseLocal = new Vector3(0f, -1f, -0.55f).normalized;   // направление веера в местных осях окна (радиус = +Z)
-        static readonly Color MoonTint = new(0.62f, 0.74f, 1f), SunTint = new(0.93f, 0.97f, 1f), RainTint = new(0.66f, 0.82f, 1f), LampTint = new(1f, 0.76f, 0.48f);
+        static readonly Color GoldTint = new(1f, 0.8f, 0.46f), MoonTint = new(0.62f, 0.74f, 1f), SunTint = new(0.93f, 0.97f, 1f), RainTint = new(0.66f, 0.82f, 1f), LampTint = new(1f, 0.76f, 0.48f);
 
         MaterialPropertyBlock _mpb;
         float _next;
@@ -129,7 +131,7 @@ namespace Posht.Graphics
         void Refresh()
         {
             if (Time.unscaledTime < _next) return;
-            _next = Time.unscaledTime + 0.08f;
+            _next = shimmer > 0f ? 0f : Time.unscaledTime + 0.08f;       // переливы — каждый кадр, иначе видны ступеньки
             _mpb ??= new MaterialPropertyBlock();
             var sd = Shader.GetGlobalVector(SunDirId);
             var sc = Shader.GetGlobalVector(SunColId);
@@ -160,14 +162,21 @@ namespace Posht.Graphics
                 var w = wins[k];
                 float face = Mathf.Clamp01(Vector3.Dot((w.radial * 0.55f + Vector3.up).normalized, toSrc) * 1.25f);   // как свет падает на это окно
                 float vis = 1.4f * fans * brightDay * sunUp * face + 0.34f * moonK * (0.12f + 0.88f * face);
+                var beam = tint;
+                if (shimmer > 0f)
+                {
+                    float n = Mathf.PerlinNoise(Time.unscaledTime * 0.16f, k * 7.31f), g = Mathf.PerlinNoise(k * 3.7f, Time.unscaledTime * 0.11f);
+                    vis *= Mathf.Lerp(1f, Mathf.Lerp(0.25f, 1.9f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.2f, 0.8f, n))), shimmer);
+                    beam = Color.Lerp(tint, GoldTint, shimmer * sunUp * Mathf.Clamp01(g * 1.4f - 0.2f));
+                }
                 float gain = Mathf.Min(vis / lf, 8f);
                 var yaw = Quaternion.Euler(0, w.yawDeg, 0);
                 if (w.fan)
                 {
                     w.fan.SetPositionAndRotation(w.origin, Quaternion.FromToRotation(yaw * BaseLocal, d) * yaw);
-                    Set(w.fanR, lit, gain, tint);
+                    Set(w.fanR, lit, gain, beam);
                 }
-                if (w.glow) Set(w.glowR, lit, Mathf.Min(gain * (0.5f + 0.7f * face), 8f), tint);
+                if (w.glow) Set(w.glowR, lit, Mathf.Min(gain * (0.5f + 0.7f * face), 8f), beam);
                 if (w.patch)
                 {
                     float t = (w.origin.y - 0.07f) / -d.y;

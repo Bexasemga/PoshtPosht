@@ -5,6 +5,8 @@
                        "UnityEngine.TestRunner",
                        "UnityEditor.TestRunner",
                        "Posht.Core",
+                       "Posht.App",
+                       "Unity.Cinemachine",
                        "Posht.Gameplay.Player",
                        "Posht.Gameplay.Cart",
                        "Posht.Gameplay.Items",

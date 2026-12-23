@@ -60,6 +60,9 @@ namespace Posht.App
 
         string Key(int i) => (_orders ? _orders.SavePrefix : "posht.") + "find." + i;
 
+        /// <summary>Найдена ли вещь (страница «Находки» в меню).</summary>
+        public bool HasFind(int i) => PlayerPrefs.GetInt(Key(i), 0) == 1;
+
         void Collect(Material smoke)
         {
             foreach (Transform place in transform)
