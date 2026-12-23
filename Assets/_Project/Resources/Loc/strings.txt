@@ -521,3 +521,4 @@ E / F / Пробел | E / F / Probel | E / F / Space
 {#0} ящика кураги | {0} yashik turshak | {0} crates of dried apricots
 {#0} ящик кураги | {0} yashik turshak | {0} crate of dried apricots
 {#0} мешка риса | {0} qop guruch | {0} sacks of rice
+Станция «Чорсу». Подожди поезд — он приходит каждые полминуты | «Chorsu» bekati. Poyezdni kut — har yarim daqiqada keladi | Chorsu station. Wait for the train — it comes every half a minute

@@ -1107,6 +1107,20 @@
    "emission": 4.0
   },
   {
+   "key": "MetroGlow",
+   "hex": "#FFE6BE",
+   "roughness": 0.5,
+   "metallic": 0.0,
+   "emission": 3.0
+  },
+  {
+   "key": "TrainGlow",
+   "hex": "#FFE9C4",
+   "roughness": 0.3,
+   "metallic": 0.0,
+   "emission": 1.1
+  },
+  {
    "key": "MeatRed",
    "hex": "#8C2F2B",
    "roughness": 0.42,

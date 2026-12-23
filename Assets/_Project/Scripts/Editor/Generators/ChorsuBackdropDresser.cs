@@ -143,17 +143,21 @@ namespace Posht.EditorTools.Generators
         static Mesh GroundWithHole(float scale, float cut)
         {
             const string path = "Assets/_Project/Scenes/Chorsu/Backdrop_Ground_Cut.asset";
-            float h = cut / scale;
-            var line = new System.Collections.Generic.List<float>();
-            for (int i = -5; i <= 5; i++) if (Mathf.Abs(i) > h) line.Add(i);
-            line.Add(-h); line.Add(h); line.Sort();
-            int w = line.Count;
+            // вырезы: квадрат под залом и лестница метро
+            var metro = ChorsuMetroBuilder.Hole(ChorsuGreyboxBuilder.MetroPavilion);
+            var holes = new[] { new Rect(-cut / scale, -cut / scale, 2 * cut / scale, 2 * cut / scale), new Rect(metro.x / scale, metro.y / scale, metro.width / scale, metro.height / scale) };
+            var xs = new System.Collections.Generic.SortedSet<float>(); var zs = new System.Collections.Generic.SortedSet<float>();
+            for (int i = -5; i <= 5; i++) { xs.Add(i); zs.Add(i); }
+            foreach (var h in holes) { xs.Add(h.xMin); xs.Add(h.xMax); zs.Add(h.yMin); zs.Add(h.yMax); }
+            var X = xs.ToList(); var Z = zs.ToList();
+            int w = X.Count;
             var v = new System.Collections.Generic.List<Vector3>(); var uv = new System.Collections.Generic.List<Vector2>(); var t = new System.Collections.Generic.List<int>();
-            foreach (float z in line) foreach (float x in line) { v.Add(new Vector3(x, 0f, z)); uv.Add(new Vector2(0.5f - x / 10f, 0.5f - z / 10f)); }
-            for (int j = 0; j + 1 < w; j++)
+            foreach (float z in Z) foreach (float x in X) { v.Add(new Vector3(x, 0f, z)); uv.Add(new Vector2(0.5f - x / 10f, 0.5f - z / 10f)); }
+            for (int j = 0; j + 1 < Z.Count; j++)
                 for (int i = 0; i + 1 < w; i++)
                 {
-                    if (line[i] >= -h && line[i + 1] <= h && line[j] >= -h && line[j + 1] <= h) continue;
+                    var mid = new Vector2((X[i] + X[i + 1]) / 2f, (Z[j] + Z[j + 1]) / 2f);
+                    if (holes.Any(h => h.Contains(mid))) continue;
                     int a = j * w + i, b = a + 1, c = a + w, d = c + 1;
                     t.AddRange(new[] { a, c, b, b, c, d });
                 }

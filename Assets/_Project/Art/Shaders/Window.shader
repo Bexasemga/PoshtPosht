@@ -124,6 +124,9 @@ Shader "Posht/Window"
                 half3 lampC = _EmissionColor.rgb;
                 // вечером свет зажигают в разных комнатах: у каждой свой час и свой оттенок (лампа, люстра, белая, телевизор)
                 float who = H21(cell * 3.17 + plane * 5.9), hue = H21(cell.yx * 4.3 + plane * 1.7);
+                // решётки базара, медресе и мечети — только тёплый свет: телевизора за ними нет
+                float mono = max(step(length(P.xz), 48.0), max(step(abs(P.x), 46.0) * step(abs(P.z + 120.0), 30.0), step(length(P.xz - float2(70, -122)), 34.0)));
+                hue = lerp(hue, hue * 0.77, mono);
                 half lit = saturate((_PoshtNight - lerp(0.25, 0.95, who * 2.2)) * 8.0) * step(who, 0.42);
                 half3 bulb = hue < 0.5 ? half3(1.0, 0.62, 0.28) : hue < 0.78 ? half3(1.0, 0.76, 0.46) : hue < 0.93 ? half3(0.86, 0.93, 1.0) : half3(0.42, 0.6, 1.0);
                 lampC = max(lampC, bulb * lit * lerp(1.1, 2.2, frac(who * 17.0)));

@@ -125,9 +125,9 @@ namespace Posht.EditorTools.Art
             var c = ChorsuArtDresser.MetroCenter;
             var probe = Probe(ChorsuArtDresser.MetroModel, c);
             if (probe == null) return;
-            // вход с юга: коридор 6.6 м между стенами, 2 м высоты, до блока спуска
+            // вход с юга: проход 4.2 м между парапетами, 2 м высоты, над верхними ступенями
             var center = c + new Vector3(0, 1.05f, -3.2f);
-            var half = new Vector3(3.3f, 0.95f, 1.8f);
+            var half = new Vector3(2.1f, 0.95f, 1.8f);
             if (Physics.CheckBox(center, half, Quaternion.identity, 1 << ProbeLayer, QueryTriggerInteraction.Ignore))
                 Fails.Add("метро: вход перекрыт видимой моделью (колонны/знак?)");
             if (Physics.CheckBox(center, half, Quaternion.identity, 1 << ProjectLayers.Environment, QueryTriggerInteraction.Ignore))

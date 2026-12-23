@@ -73,10 +73,12 @@ namespace Posht.EditorTools.Generators
 
         // ---- спуски в подвал (20.12): два прямоугольных проёма в земле, те же числа в BlenderScripts/generate_hall.py
         public const float StairHalfWidth = 1.5f, StairZ0 = 9.0f, StairZ1 = 14.2f;
+        public static readonly Vector3 MetroPavilion = new(25f, 0f, 105f);
         public static readonly Rect[] StairHoles =
         {
             new Rect(-StairHalfWidth, StairZ0, 2 * StairHalfWidth, StairZ1 - StairZ0),
             new Rect(-StairHalfWidth, -StairZ1, 2 * StairHalfWidth, StairZ1 - StairZ0),
+            ChorsuMetroBuilder.Hole(MetroPavilion),                 // лестница станции метро
         };
 
         /// <summary>Единичный куб земли (UV верха 0..1 по всей площади — тайлинг материала прежний) с прямоугольными дырами:
@@ -280,12 +282,12 @@ namespace Posht.EditorTools.Generators
         Transform BuildMetro(Transform g)
         {
             // Наземный павильон входа на станцию «Чорсу», открыт на юг (к куполу)
-            var c = new Vector3(25, 0, 105);
+            var c = MetroPavilion;
             Box(g, "Pavilion_Back", c + new Vector3(0, 2f, 4.6f), new Vector3(8, 4, 0.4f), _p.WallAccent);
             Box(g, "Pavilion_L", c + new Vector3(-3.8f, 2f, 0), new Vector3(0.4f, 4, 9.6f), _p.WallAccent);
             Box(g, "Pavilion_R", c + new Vector3(3.8f, 2f, 0), new Vector3(0.4f, 4, 9.6f), _p.WallAccent);
             Box(g, "Pavilion_Roof", c + new Vector3(0, 4.2f, 0), new Vector3(9, 0.4f, 10.5f), _p.LandmarkDome, collider: false);
-            Box(g, "Stairs_Down_Block", c + new Vector3(0, 0.3f, 2.5f), new Vector3(5, 0.6f, 4f), _p.Wall);
+            ChorsuMetroBuilder.Colliders((n, at, size) => Box(g, n, at, size, _p.Wall), c);   // станция под землёй
             Box(g, "Metro_Sign_M", c + new Vector3(0, 5.5f, -5f), new Vector3(1.6f, 1.6f, 0.2f), _p.Ruler, collider: false);
 
             var spawn = new GameObject("PlayerSpawn", typeof(PlayerSpawnPoint));

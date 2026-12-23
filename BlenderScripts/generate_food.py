@@ -188,10 +188,10 @@ def b_bakery_oven(d):
     d.tb(c + ax * 0.4, c + ax * 0.43, 0.365, n, "Clay", r1=0.29, cap=False)
     # нутро: тёмные стенки, лепёшки на них, угли
     d.tb(c - ax * 0.22, c + ax * 0.43, 0.47, n, "SootDark", r1=0.29, cap=False)
-    d.tb(c - ax * 0.22, c - ax * 0.21, 0.47, n, "Ember")
-    for i in range((26, 10, 4)[lod]):
-        q, k = i * 2.4, math.sqrt(i / 26) * 0.36
-        d.bl(c - ax * 0.17 + Vector((math.cos(q) * k, -0.12 + math.sin(q) * k * 0.5, 0)), 0.05, ("BulbAmber", "SootDark", "Ember")[i % 3], sub=0, jit=0.3)
+    d.tb(c - ax * 0.22, c - ax * 0.21, 0.47, n, "SootDark")
+    for i in range((40, 16, 5)[lod]):
+        q, k = i * 2.4, math.sqrt(i / 40) * 0.38
+        d.bl(c - ax * 0.17 + Vector((math.cos(q) * k, -0.12 + math.sin(q) * k * 0.5, 0)), 0.055, ("Ember", "SootDark", "ClayDark")[i % 3], sub=0, jit=0.3)
     if lod < 2:
         U = Vector((1, 0, 0)); V = ax.cross(U)
         for k in range(7):
@@ -408,14 +408,24 @@ def b_small_dome(d):
                 for s in (-1, 1):
                     PL.star8(d, (s * w * 0.74, 3.86, 0.206), 0.2, "Gold")
     n = (32, 16, 8)[lod]
-    d.cyl_y((0, y_top, 0), R + 0.32, 0.16, n, "Travertine")
-    d.cyl_y((0, y_top + 0.16, 0), R + 0.02, y_drum - y_top - 0.16, n, "CobaltMaj")
+    def ring(y, r1, h, key, r0=R * 0.96):
+        """Кольцо, а не диск: диск закрывал бы роспись плоским потолком."""
+        for i in range(n):
+            a, b = PI2 * i / n, PI2 * (i + 1) / n
+            c = Vector((math.sin((a + b) / 2), 0, math.cos((a + b) / 2)))
+            P_ = lambda q, r, yy: Vector((r * math.sin(q), yy, r * math.cos(q)))
+            d.face([P_(a, r1, y), P_(b, r1, y), P_(b, r1, y + h), P_(a, r1, y + h)], d.k(key), out=c)
+            d.face([P_(a, r0, y), P_(b, r0, y), P_(b, r0, y + h), P_(a, r0, y + h)], d.k("Cream"), out=-c)
+            for yy, o in ((y, -1), (y + h, 1)):
+                d.face([P_(a, r0, yy), P_(b, r0, yy), P_(b, r1, yy), P_(a, r1, yy)], d.k(key), out=(0, o, 0))
+    ring(y_top, R + 0.32, 0.16, "Travertine")
+    ring(y_top + 0.16, R + 0.02, y_drum - y_top - 0.16, "CobaltMaj")
     if lod < 2:
         for i in range(n):
             q = math.degrees(PI2 * (i + 0.5) / n)
             with d.at((0, 0, 0), q):
                 d.bx((0, (y_top + y_drum) / 2 + 0.08, (R + 0.02) * math.cos(math.pi / n) + 0.02), (0.6 if lod == 0 else 1.2, 0.5, 0.03), "~majol")
-    d.cyl_y((0, y_drum, 0), R + 0.22, 0.12, n, "Gold")
+    ring(y_drum, R + 0.22, 0.12, "Gold")
     # купол: рёбра-гофры
     ribs, sub, rows = 24, (4, 2, 1)[lod], (12, 7, 4)[lod]
     y0, H = y_drum + 0.12, 4.0
@@ -437,13 +447,19 @@ def b_small_dome(d):
             if lod < 2 and j in (1, 2) and rib % 2 == 0:
                 key = "Cobalt"
             d.face(f, d.k(key), out=mid - Vector((0, y0 - 1, 0)))
-    # изнанка купола — светлый шатёр
+    # изнанка купола — расписной шатёр: бирюзовые и кремовые клинья, золотые рёбра, пояс майолики, звезда в зените
+    def inner(q, t):
+        r = R * 0.97 * math.cos(t * math.pi / 2) ** 0.8 if t < 1 else 0.0
+        return Vector((r * math.sin(q), y_top + 0.05 + 4.2 * math.sin(t * math.pi / 2), r * math.cos(q)))
+    J = (6, 4, 2)[lod]
     for i in range(16):
         a, b = PI2 * i / 16, PI2 * (i + 1) / 16
-        lo = lambda q: Vector((R * 0.97 * math.sin(q), y_top, R * 0.97 * math.cos(q)))
-        hi = lambda q: Vector((R * 0.6 * math.sin(q), y_top + 2.6, R * 0.6 * math.cos(q)))
-        d.face([lo(a), lo(b), hi(b), hi(a)], d.k("Cream"), out=-(lo(a) + lo(b)) * 0.5 + Vector((0, 2, 0)))
-        d.face([hi(a), hi(b), Vector((0, y_top + 3.7, 0))], d.k("Turquoise"), out=(0, -1, 0))
+        for j in range(J):
+            f = [inner(a, j / J), inner(b, j / J), inner(b, (j + 1) / J), inner(a, (j + 1) / J)][:3 if j == J - 1 else 4]
+            d.face(f, d.k("Cobalt" if j == 1 and lod < 2 else ("Cream", "Turquoise")[i % 2]), out=Vector((0, y_top - 1, 0)) - sum(f, Vector()) / len(f))
+            if lod == 0:
+                d.beam(inner(a, j / J) * 0.995, inner(a, (j + 1) / J) * 0.995, 0.06, 0.05, "Gold")
+    d.cyl_y((0, y_top + 4.0, 0), 0.5, 0.12, 12, "Gold")
     yt = y0 + H
     d.cyl_y((0, yt - 0.05, 0), 0.34, 0.16, 12, "Gold", r1=0.16)
     d.sp((0, yt + 0.32, 0), 0.24, "Gold", segs=12, rings=8)

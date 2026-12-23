@@ -35,6 +35,41 @@ namespace Posht.Tests
         }
 
         [UnityTest]
+        public IEnumerator Metro_PlayerGoesDownToPlatformAndBack()
+        {
+            yield return SceneManager.LoadSceneAsync(SceneNames.Chorsu, LoadSceneMode.Single);
+            yield return new WaitForSeconds(0.5f);
+            var motor = Object.FindAnyObjectByType<PlayerMotor>();
+            var body = motor.GetComponent<Rigidbody>();
+            var input = new FakeInput();
+            motor.Init(input, null);
+            body.position = motor.transform.position = new Vector3(25.72f, 0.05f, 99.5f);     // напротив прохода между турникетами
+            body.linearVelocity = Vector3.zero;
+            Physics.SyncTransforms();
+            var cam = Camera.main;
+            IEnumerator Go(float dir, System.Func<Vector3, bool> done)
+            {
+                input.Move = new Vector2(0f, dir);
+                for (float t = 0; t < 14f && !done(motor.transform.position); t += Time.deltaTime) yield return null;
+                input.Move = Vector2.zero;
+            }
+            yield return Go(1f, p => p.z > 122f);
+            var low = motor.transform.position;
+            Assert.Greater(low.z, 121f, $"до платформы не дошёл: {low}");
+            Assert.AreEqual(-6.12f, low.y, 0.15f, "стоит на полу платформы");
+            yield return new WaitForSeconds(1f);
+            Assert.Less(cam.transform.position.y, -0.8f, $"камера осталась над землёй: {cam.transform.position}");
+            Assert.AreEqual(1f, Posht.App.MetroStation.Current.Depth, 0.4f, "внизу — свет станции");
+            input.Move = new Vector2(1f, 0f);                                                   // к краю: на пути не падает
+            yield return new WaitForSeconds(2.5f);
+            Assert.Greater(motor.transform.position.y, -6.4f, "упал на пути");
+            input.Move = new Vector2(-1f, 0f);
+            for (float t = 0; t < 5f && motor.transform.position.x > 25.75f; t += Time.deltaTime) yield return null;
+            yield return Go(-1f, p => p.z < 99.5f);
+            Assert.AreEqual(0f, motor.transform.position.y, 0.2f, $"поднялся на площадь: {motor.transform.position}");
+        }
+
+        [UnityTest]
         public IEnumerator Chorsu_PlayerRunsToDome_CameraFollows()
         {
             yield return SceneManager.LoadSceneAsync(SceneNames.Chorsu, LoadSceneMode.Single);

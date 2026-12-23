@@ -182,6 +182,7 @@ namespace Posht.App
             Menu = GameMenu.Install(this, playerInput, mainCamera);
             Festival = Festival.Install(hud, events, playerMotor.transform);
             Places = StreetPlaces.Install(hud, events, playerMotor.transform, mainCamera, Orders, atmosphere ? atmosphere.smokeMat : null);
+            MetroStation.Install(mainCamera, events, playerMotor.transform);
             LiveReflections.Install(mainCamera);
             HeatHaze.Install(mainCamera);
 

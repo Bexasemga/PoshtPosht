@@ -57,9 +57,10 @@ namespace Posht.EditorTools.Generators
             DressHall(art, rep);
 
             // --- метро
+            ChorsuMetroBuilder.Dress(art, rep);
             if (Place(MetroModel, art, MetroCenter, 0, rep) != null)
                 rep.Hidden += HideRenderers(greyboxRoot, "Metro_Chorsu",
-                    n => n.StartsWith("Pavilion_") || n == "Stairs_Down_Block" || n == "Metro_Sign_M");
+                    n => n.StartsWith("Pavilion_") || n == "Metro_Sign_M");
 
             // --- площадь и земля: материалы палитры (геометрия greybox та же)
             Recolor(greyboxRoot, "Ground/Plaza_Dome", "PaveLight");

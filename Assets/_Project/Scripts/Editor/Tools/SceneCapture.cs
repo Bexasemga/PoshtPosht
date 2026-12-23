@@ -210,6 +210,7 @@ namespace Posht.EditorTools.Tools
                 ("house2", new Vector3(40f, 1.7f, 130f), new Vector3(34f, 4f, 139f)),
             };
             var custom = System.Environment.GetEnvironmentVariable("POSHT_VIEWS");
+            var metro = Posht.App.MetroStation.Install(cam, null, null);      // станция под павильоном: лампы и поезд ставит игра
             foreach (var (name, pos, tgt) in string.IsNullOrEmpty(custom) ? look : ParseViews(custom).ToArray())
             {
                 go.transform.position = pos; go.transform.LookAt(tgt);
@@ -219,6 +220,7 @@ namespace Posht.EditorTools.Tools
                 foreach (var h in Object.FindObjectsByType<Posht.Graphics.HallLighting>(FindObjectsInactive.Include)) Call(h, "Update");
                 foreach (var pb in Object.FindObjectsByType<Posht.Graphics.ProbeScenarioBlend>(FindObjectsInactive.Include)) pb.Apply(Shader.GetGlobalVector("_PoshtSunColor"), Shader.GetGlobalFloat("_PoshtNight"));
                 foreach (var ps in Object.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Include)) if (ps.name == "FX_OculusRain") { ps.Simulate(2.4f, true, true); }
+                if (metro) { metro.Preview(8f); }
                 for (int rr = 0; rr < 5; rr++) cam.Render();   // смесь сценариев проб подтягивается за несколько кадров
                 RenderTexture.active = rt;
                 tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); tex.Apply();
