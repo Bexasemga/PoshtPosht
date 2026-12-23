@@ -56,8 +56,11 @@ struct CutShot: Codable {
     var bars: [[Double]]?       // [[доля 0…1, поля 0…1], …]: 1 — 2.39:1, 0 — на весь экран
     var zoom: [Double]?         // наезд в монтаже: масштаб в начале и в конце
     var flip: Bool?             // зеркало
+    var dy: Double?             // сдвиг кадра вниз (доля высоты): поля прячут сверху и снизу по 13 %, запас можно отдать голове
+    var gradeTo: Grade?         // цвет к концу плана…
+    var gradeSpan: [Double]?    // …и на какой доле плана он меняется
 }
-struct Words: Codable { var at: Double; var to: Double; var style: String; var text: String; var sub: String?; var y: Double?; var gap: Double? }
+struct Words: Codable { var at: Double; var to: Double; var style: String; var text: String; var sub: String?; var y: Double?; var x: Double?; var gap: Double? }
 struct Hit: Codable { var at: Double; var punch: Double?; var flash: Double?; var shake: Double? }
 struct Cut: Codable {
     var bpm: Double; var look: Grade; var shots: [CutShot]; var words: [Words]?; var hits: [Hit]?; var tail: Double?
@@ -95,6 +98,7 @@ struct U {
     float bloom, halation, streak, grain;
     float ca, rays, flare, bars;
     float2 sun; float sunVis; float hasText;
+    float dyA, dyB, pad0, pad1;
 };
 constexpr sampler Sm(filter::linear, address::mirrored_repeat);
 constexpr sampler Sc(filter::linear, address::clamp_to_edge);
@@ -116,8 +120,8 @@ static float ein(float x) { x = saturate(x); return x * x * x; }
 static float eout(float x) { x = 1 - saturate(x); return 1 - x * x * x; }
 
 static float2 place(float2 uv, float z, float flip) { if (flip > 0.5) uv.x = 1 - uv.x; return (uv - 0.5) / max(z, 0.01) + 0.5; }
-static float3 A(texture2d<float> t, float2 uv, constant U& u) { return t.sample(Sm, place(uv, u.zoomA, u.flipA)).rgb; }
-static float3 B(texture2d<float> t, float2 uv, constant U& u) { return t.sample(Sm, place(uv, u.zoomB, u.flipB)).rgb; }
+static float3 A(texture2d<float> t, float2 uv, constant U& u) { return t.sample(Sm, place(uv, u.zoomA, u.flipA) - float2(0, u.dyA)).rgb; }
+static float3 B(texture2d<float> t, float2 uv, constant U& u) { return t.sample(Sm, place(uv, u.zoomB, u.flipB) - float2(0, u.dyB)).rgb; }
 
 // ------- узор «звезда и крест»: восьмиконечная звезда — объединение двух квадратов, касаются остриями
 static float star(float2 p, float a) { p = abs(p); return min(max(p.x, p.y) - a, (p.x + p.y) * 0.70711 - a); }
@@ -362,11 +366,12 @@ kernel void compose(texture2d<float> ta [[texture(0)]], texture2d<float> tb [[te
     o.write(float4(max(c, 0), 1), g);
 }
 
-kernel void bright(texture2d<float> i [[texture(0)]], texture2d<float, access::write> o [[texture(1)]], uint2 g [[thread_position_in_grid]]) {
+kernel void bright(texture2d<float> i [[texture(0)]], texture2d<float, access::write> o [[texture(1)]], texture2d<float> txt [[texture(2)]], constant U& u [[buffer(0)]], uint2 g [[thread_position_in_grid]]) {
     float2 r = float2(o.get_width(), o.get_height()), uv = (float2(g) + 0.5) / r, e = 0.5 / r;
     float3 c = 0;
     for (int k = 0; k < 4; k++) c += min(i.sample(Sc, uv + e * float2(k & 1 ? 1 : -1, k & 2 ? 1 : -1)).rgb, 6.0);
     c *= 0.25; float l = luma(c);
+    if (u.hasText > 0.5) c *= 1 - 0.88 * txt.sample(Sc, uv).a;          // белые буквы не дают полосы и ореола
     o.write(float4(c * smoothstep(0.42, 1.05, l), 1), g);
 }
 kernel void streakx(texture2d<float> i [[texture(0)]], texture2d<float, access::write> o [[texture(1)]], constant float& step_ [[buffer(0)]], uint2 g [[thread_position_in_grid]]) {
@@ -464,6 +469,7 @@ struct U {
     var bloom: Float = 0, halation: Float = 0, streak: Float = 0, grain: Float = 0
     var ca: Float = 0, rays: Float = 0, flare: Float = 0, bars: Float = 0
     var sun = SIMD2<Float>(0.5, 0.5); var sunVis: Float = 0, hasText: Float = 0
+    var dyA: Float = 0, dyB: Float = 0, pad0: Float = 0, pad1: Float = 0
     mutating func set(_ g: Grade) {
         func f(_ v: Double?, _ d: Float) -> Float { v.map { Float($0) } ?? d }
         ev = f(g.ev, 0); contrast = f(g.contrast, 1); sat = f(g.sat, 1); temp = f(g.temp, 0); tint = f(g.tint, 0); split = f(g.split, 0); lift = f(g.lift, 0)
@@ -539,7 +545,7 @@ final class Rig {
         var u = u0; u.res = SIMD2(Float(w), Float(h))
         let cb = queue.makeCommandBuffer()!
         run(kCompose, cb, [a, b, mix, text], &u, mix)
-        run(kBright, cb, [mix, half], &u, half)
+        run(kBright, cb, [mix, half, text], &u, half)
         blurS.encode(commandBuffer: cb, sourceTexture: half, destinationTexture: soft)
         down.encode(commandBuffer: cb, sourceTexture: half, destinationTexture: quarter)
         blurW.encode(commandBuffer: cb, sourceTexture: quarter, destinationTexture: wide)
@@ -675,7 +681,7 @@ func letters(_ cg: CGContext, _ text: String, _ f: NSFont, _ color: NSColor, x c
     for (i, l) in ls.enumerated() {
         let e = outCubic((t - stagger * Double(i)) / 0.55), a = e * smooth((len - t) / 0.35)
         if a > 0.003 && l != " " {
-            let sh = NSShadow(); sh.shadowColor = NSColor(white: 0, alpha: 0.6 * a); sh.shadowBlurRadius = 16 * W / 1920; sh.shadowOffset = NSSize(width: 0, height: -2)
+            let sh = NSShadow(); sh.shadowColor = NSColor(white: 0, alpha: 0.75 * a); sh.shadowBlurRadius = 16 * W / 1920; sh.shadowOffset = NSSize(width: 0, height: -2)
             NSAttributedString(string: l, attributes: [.font: f, .foregroundColor: color.withAlphaComponent(a), .shadow: sh]).draw(at: NSPoint(x: x, y: y - (1 - e) * rise - f.ascender * 0.36 + f.descender * 0.5))
         }
         x += sizes[i] + k
@@ -714,19 +720,20 @@ func drawWords(_ cg: CGContext, _ sec: Double, _ W: Double, _ H: Double) -> Bool
         switch w.style {
         case "title":
             let a = smooth((len - t) / 0.7)
-            rosette(cg, CGPoint(x: W / 2, y: H * 0.5), 392 * k, t / 2.6, a * smooth(t / 0.4) * 0.9, t * 0.035)
-            letters(cg, w.text, font(["AvenirNext-Heavy", "AvenirNext-Bold"], 150 * k), ivory, x: W / 2, y: H * 0.52, kern: 7 * k, t: t - 0.10, len: len - 0.10, stagger: 0.045, rise: 60 * k, W: W)
+            let ty = 1 - (w.y ?? 0.48)
+            rosette(cg, CGPoint(x: W / 2, y: H * ty), 392 * k, t / 1.6, a * smooth(t / 0.4) * 0.9 * (1 - 0.88 * smooth((t - 1.5) / 1.3)), t * 0.035)
+            letters(cg, w.text, font(["AvenirNext-Heavy", "AvenirNext-Bold"], 150 * k), ivory, x: W / 2, y: H * ty, kern: 7 * k, t: t - 0.10, len: len - 0.10, stagger: 0.045, rise: 60 * k, W: W)
             let lw = 420 * k * outCubic((t - 0.75) / 0.9)
-            cg.setLineDash(phase: 0, lengths: []); cg.setFillColor(gold.withAlphaComponent(a).cgColor); cg.fill(CGRect(x: (W - lw) / 2, y: H * 0.52 - 96 * k, width: lw, height: 2.5 * k))
-            if let s = w.sub { letters(cg, s, font(["AvenirNext-DemiBold"], 34 * k), gold, x: W / 2, y: H * 0.52 - 140 * k, kern: 13 * k, t: t - 1.0, len: len - 1.0, stagger: 0.03, rise: 18 * k, W: W) }
+            cg.setLineDash(phase: 0, lengths: []); cg.setFillColor(gold.withAlphaComponent(a).cgColor); cg.fill(CGRect(x: (W - lw) / 2, y: H * ty - 96 * k, width: lw, height: 2.5 * k))
+            if let s = w.sub { letters(cg, s, font(["AvenirNext-Bold"], 40 * k), ivory, x: W / 2, y: H * ty - 146 * k, kern: 13 * k, t: t - 1.0, len: len - 1.0, stagger: 0.03, rise: 18 * k, W: W) }
         case "split":                                                  // слова по обе стороны лица: «ТЫСЯЧА | ЛИЦ»
-            let f = font(["AvenirNext-Heavy", "AvenirNext-Bold"], 100 * k), kern = 14 * k, half = (w.gap ?? 0.30) * W / 2
+            let f = font(["AvenirNext-Heavy", "AvenirNext-Bold"], 100 * k), kern = 14 * k, half = (w.gap ?? 0.30) * W / 2, mid = (w.x ?? 0.5) * W
             for (i, part) in w.text.split(separator: "|").map({ $0.trimmingCharacters(in: .whitespaces) }).enumerated() {
                 let width = part.map { Double(NSAttributedString(string: String($0), attributes: [.font: f]).size().width) + kern }.reduce(0, +) - kern
-                let x = W / 2 + (i == 0 ? -(half + width / 2) : half + width / 2), tt = t - 0.12 * Double(i)
+                let x = mid + (i == 0 ? -(half + width / 2) : half + width / 2), tt = t - 0.12 * Double(i)
                 letters(cg, part, f, ivory, x: x, y: y, kern: kern, t: tt, len: len - 0.12 * Double(i), stagger: 0.030, rise: 44 * k, W: W)
                 let a = smooth((len - t) / 0.35), lw = 90 * k * outCubic((tt - 0.25) / 0.6)
-                cg.setFillColor(gold.withAlphaComponent(a).cgColor); cg.fill(CGRect(x: i == 0 ? W / 2 - half - lw : W / 2 + half, y: y - 72 * k, width: lw, height: 3 * k))
+                cg.setFillColor(gold.withAlphaComponent(a).cgColor); cg.fill(CGRect(x: i == 0 ? mid - half - lw : mid + half, y: y - 72 * k, width: lw, height: 3 * k))
             }
         case "word":                                                   // одно крупное слово-мысль
             letters(cg, w.text, font(["AvenirNext-Heavy", "AvenirNext-Bold"], 104 * k), ivory, x: W / 2, y: y, kern: 16 * k, t: t, len: len, stagger: 0.028, rise: 44 * k, W: W)
@@ -758,9 +765,15 @@ func renderFrame(_ f: Int, to out: MTLTexture) {
     let (ci, pi) = at(f); let c = clips[ci], local = f - c.at, sec = Double(f) / Double(fps)
     func tex(_ c: Clip, _ l: Int) -> MTLTexture { path(c, l).flatMap { store.get($0) } ?? blackTex }
     func zoom(_ c: Clip, _ l: Int) -> Float { guard let z = c.s.zoom, z.count == 2 else { return 1 }; let t = min(1.3, Double(l) / Double(max(1, c.body))); return Float(z[0] + (z[1] - z[0]) * t) }
+    func grade(_ c: Clip, _ l: Int) -> Grade {
+        guard let to = c.s.gradeTo else { return c.grade }
+        let k = c.s.gradeSpan ?? [0, 1], t = Double(l) / Double(max(1, c.body))
+        return blend(c.grade, to.over(c.grade), smooth((t - k[0]) / max(1e-6, k[1] - k[0])))
+    }
+    func dy(_ c: Clip, _ b: Double) -> Float { Float((c.s.dy ?? 0) * b) }
     var u = U(), a = tex(c, local), b = blackTex
     u.time = Float(sec); u.zoomA = zoom(c, local); u.flipA = c.s.flip == true ? 1 : 0; u.seed = Float(ci)
-    var g = c.grade, bars = curve(c.s.bars, Double(local) / Double(max(1, c.body)), 1), sunClip = c, sunL = local
+    var g = grade(c, local), bars = curve(c.s.bars, Double(local) / Double(max(1, c.body)), 1), sunClip = c, sunL = local
     if let pi {
         let p = clips[pi], pl = f - p.at, t = (Double(local) + 0.5) / Double(max(1, c.tr.frames))
         b = a; a = tex(p, pl); u.zoomB = u.zoomA; u.flipB = u.flipA; u.zoomA = zoom(p, pl); u.flipA = p.s.flip == true ? 1 : 0
@@ -768,13 +781,14 @@ func renderFrame(_ f: Int, to out: MTLTexture) {
         if let d = c.tr.dir, d.count == 2 { u.dir = SIMD2(Float(d[0]), Float(d[1])) }
         if let d = c.tr.center, d.count == 2 { u.center = SIMD2(Float(d[0]), Float(d[1])) }
         u.r0 = Float(c.tr.r0 ?? 0.1); u.amount = Float(c.tr.amount ?? 0)
-        g = blend(p.grade, c.grade, smooth(t)); bars = curve(p.s.bars, 1, 1) + (bars - curve(p.s.bars, 1, 1)) * smooth(t)
+        g = blend(grade(p, pl), grade(c, local), smooth(t)); bars = curve(p.s.bars, 1, 1) + (bars - curve(p.s.bars, 1, 1)) * smooth(t)
         if t < 0.5 { sunClip = p; sunL = pl }
     }
     u.set(g); u.bars = Float(bars)
+    if let pi { u.dyA = dy(clips[pi], bars); u.dyB = dy(c, bars) } else { u.dyA = dy(c, bars) }
     if !sunClip.sun.isEmpty && (u.rays > 0 || u.flare > 0) {
         let k = min(sunClip.map[min(sunL, sunClip.map.count - 1)], sunClip.sun.count - 1), s = sunClip.sun[k]
-        u.sun = SIMD2(sunClip.s.flip == true ? 1 - s.0 : s.0, 1 - s.1); u.sunVis = s.2
+        u.sun = SIMD2(sunClip.s.flip == true ? 1 - s.0 : s.0, 1 - s.1 + dy(sunClip, bars)); u.sunVis = s.2
         if pi != nil { u.sunVis *= Float(abs(Double(u.p) * 2 - 1)) }
     }
     // удары: рывок масштаба, вспышка и дрожь, гаснут за треть секунды

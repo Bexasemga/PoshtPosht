@@ -72,11 +72,14 @@ namespace Posht.App
 
             // ================================================================ 1. Рассвет, одним куском: от лепестка до окна купола
             {
-                // крона рядом — только мягкие пятна; к тому времени, когда фокус уходит на купол, камера уже выше деревьев
+                // первый кадр — цветок урюка против восходящего солнца; потом ветка уходит вниз, а фокус — на купол
+                Vector3 eye = V(-15.0f, 3.7f, 70.6f), aim = V(-9.0f, 4.7f, 69.6f);
                 var r = new Rig { Bank = 0.45f, BankMax = 9f }
-                    .K(0.0f, V(-15.0f, 3.7f, 70.6f), V(-9.0f, 4.7f, 69.6f), 24f)
-                    .K(1.9f, V(-15.7f, 4.8f, 68.0f), V(-9.0f, 6.0f, 65.4f), 28f)
-                    .K(3.6f, V(-14.8f, 8.3f, 62.8f), V(-4.6f, 8.9f, 42f), 41f)
+                    .K(0.0f, eye, aim, 24f)
+                    .K(1.3f, eye + V(0.02f, 0.03f, -0.05f), aim + V(0f, 0.02f, -0.10f), 25f)
+                    .K(2.2f, eye + V(-0.05f, 0.30f, -0.34f), aim + V(0f, 0.32f, -1.1f), 27f)
+                    .K(3.2f, V(-15.2f, 5.4f, 68.0f), V(-8.6f, 6.4f, 61.0f), 34f)
+                    .K(4.3f, V(-14.0f, 8.3f, 61.8f), V(-4.0f, 8.8f, 38f), 43f)
                     .K(5.8f, V(-11.0f, 10.2f, 57.0f), V(-0.9f, 9.8f, 12f), 51f)
                     .K(8.4f, V(-5.6f, 8.2f, 50.6f), V(0f, 8.6f, 10f), 54f)
                     .K(10.6f, V(-1.2f, 4.3f, 43.6f), V(0f, 5.2f, 18f), 58f)
@@ -88,12 +91,14 @@ namespace Posht.App
                 var s = Add("dawn", 17.4f, T("dawn.min", 356f), r.At, 0.5f);
                 s.MinutesEnd = 374f; s.Hud = 405f; s.Hall = true; s.Stand = V(0f, 0f, 58f); s.Warm = 2.4f;
                 s.Clear = new ClearRule { Near = 0.9f, Walkers = 1.2f, Margin = 6f };          // камера выше голов: никого убирать не надо
-                s.DofAt = t => t < 5.0f ? Mathf.Lerp(1.5f, 13f, Lerp01(2.3f, 5.0f, t)) : 0f;
-                s.Focus = () => Ahead(Mathf.Lerp(2.7f, 42f, Lerp01(2.2f, 3.9f, Sec)));
-                bool up = false; List<Renderer> blank = null;
+                s.DofAt = t => t < 5.2f ? Mathf.Lerp(T("bloom.dof", 5.6f), 14f, Lerp01(3.0f, 5.2f, t)) : 0f;
+                s.Focus = () => Ahead(Mathf.Exp(Mathf.Lerp(Mathf.Log(T("bloom.focus", 0.585f)), Mathf.Log(42f), Lerp01(2.1f, 3.4f, Sec))));
+                bool up = false; List<Renderer> blank = null, tree = null;
                 s.Setup = () =>
                 {
                     up = false;
+                    tree = HideWhere(x => x.GetComponentInParent<LODGroup>() is { } g && g.name.StartsWith("SM_Flora_Apricot") && (g.transform.position - V(-10f, 0f, 66f)).sqrMagnitude < 81f);
+                    BlossomSpray(eye, Mathf.Atan2(aim.x - eye.x, aim.z - eye.z) * Mathf.Rad2Deg, 9.3f); Mountains(T("dawn.mount", 0.8f), 0.35f);
                     Petals(V(-13f, 5.6f, 65f), V(16f, 7f, 16f), 120f, V(-0.35f, 0f, -0.45f), 0.05f, 0.3f);
                     Petals(V(-6f, 7.5f, 51f), V(20f, 8f, 16f), 60f, V(-0.3f, 0f, -0.5f), 0.055f, 0.3f);
                     // пустые спинки прилавков галереи над входом закрывают вид в зал
@@ -114,7 +119,7 @@ namespace Posht.App
                         s.Cue(sec + 0.15f, (au, at, g) => au.Wings(at, g, -0.2f, 12), 0.8f);
                     }
                 };
-                s.Cleanup = () => Show(blank);
+                s.Cleanup = () => { Show(blank); Show(tree); };
             }
 
             // ================================================================ 2. Круги: казан, дойра, колесо, фонтан, купол
@@ -257,7 +262,8 @@ namespace Posht.App
                 var go = Ramp(3.2f, (0f, 0.80f), (0.35f, 1.55f), (0.8f, 1.40f), (1f, 0.9f));
                 var s = Add("dive", 3.5f, 9 * H + 50, t => r.At(go(t)), 0.7f);
                 s.Stand = V(74f, 0f, 39f); s.Clear = new ClearRule { Near = 0.8f, Walkers = 3f, Margin = 6f, Ahead = true };
-                s.Setup = () => Extras(18, Towards);
+                List<Renderer> wires = null; s.Setup = () => { Extras(18, Towards); wires = SmoothGarlands(s.Cam, 3.5f, 0.55f); };
+                s.Cleanup = () => Show(wires);
                 s.Tick = (sec, i) => ExtrasTick(1f / Fps);
             }
 
@@ -274,7 +280,7 @@ namespace Posht.App
             // керамика: ляганы, чайники и пиалы на светлом льне, за ними — синие полки мастерской
             Table("g_ceramic", 1.1f, 10 * H, V(71.8f, 0f, -42.6f), V(0.50f, 0.36f, 0.90f), V(-0.20f, 0.29f, 0.97f), V(0.12f, 0.165f, -0.08f), V(-0.04f, 0.170f, -0.08f), 37f, 34f, 2.6f, -2, tb =>
             {
-                CeramicTable(tb); Vector3 P(float x, float y, float z) => tb.TransformPoint(x, y, z);
+                ShelfPlates(); CeramicTable(tb); Vector3 P(float x, float y, float z) => tb.TransformPoint(x, y, z);
                 Lamp(P(-1.3f, 1.25f, 0.65f), P(0f, 0.12f, 0f), new Color(1f, 0.88f, 0.74f), T("cer.key", 5f), 5f, 60f, true); Lamp(P(1.3f, 0.9f, -0.7f), P(0f, 0.14f, 0f), new Color(0.80f, 0.92f, 1f), 5f, 4f, 65f);
                 Motes(P(0f, 0.35f, 0.2f), V(2.2f, 0.9f, 1.4f), 70f, new Color(1f, 0.90f, 0.72f, 0.6f), 2f, 0.006f, 0.05f, 4f);
             }).Ev = -0.35f;
@@ -313,7 +319,7 @@ namespace Posht.App
             // лепёшки: румяное золото на фоне синей керамики
             Table("g_non", 1.1f, 10 * H, V(71.8f, 0f, -42.6f), V(0.52f, 0.40f, 0.84f), V(-0.24f, 0.33f, 0.90f), V(0.12f, 0.10f, -0.02f), V(-0.06f, 0.11f, -0.03f), 37f, 34f, 2.4f, (int)T("non.cloth", 2f), tb =>
             {
-                BreadTable(tb); Vector3 P(float x, float y, float z) => tb.TransformPoint(x, y, z);
+                ShelfPlates(); BreadTable(tb); Vector3 P(float x, float y, float z) => tb.TransformPoint(x, y, z);
                 Lamp(P(-1.3f, 1.25f, 0.55f), P(0f, 0.1f, 0f), new Color(1f, 0.86f, 0.70f), T("non.key", 5f), 5f, 60f, true); Lamp(P(1.3f, 0.8f, -0.8f), P(0f, 0.12f, 0f), new Color(1f, 0.92f, 0.80f), 5f, 4f, 65f);
                 Steam(P(0f, 0.16f, -0.24f), 0.42f, 12f, 0.42f, 0.42f, new Color(1f, 0.96f, 0.90f), 0.08f, 1.8f);
                 Motes(P(0f, 0.35f, 0.2f), V(2.2f, 0.9f, 1.4f), 90f, new Color(1f, 0.88f, 0.66f, 0.6f), 2.2f, 0.007f, 0.05f, 4f);
@@ -418,7 +424,7 @@ namespace Posht.App
                 Face("f_girl", 10 * H, 2.2f, () => { if (!made) { var p = V(72.05f, 0f, -43.95f); p.y = Ground(p); made = Artist("Raqqosa2", p, 28f, null)?.T; } return made; }, 1.75f, -42f, -16f, 0.03f, 24f, -0.11f,
                     (h, f) =>
                     {
-                        KeyRim(h, f);
+                        KeyRim(h, f); ShelfPlates();
                         Lamp(V(74.0f, 2.7f, -42.9f), V(71.9f, 1.4f, -45.3f), Warm, 20f, 7f, 60f); Lamp(V(70.2f, 1.7f, -43.4f), V(71.9f, 1.4f, -45.3f), Teal, 9f, 5f, 60f);
                     }, 1.15f, (b, l) => { Gesture(b, true, KHeart, 0.15f, 0.7f); l.Nod = t => 7f * Pulse(t, 0.95f, 0.26f); }, 0.0f);
             }
@@ -639,7 +645,7 @@ namespace Posht.App
                 s.Setup = () =>
                 {
                     // кадка с бархатцами стоит между камерой и чашей, а игровая капель против солнца похожа на снег
-                    away = HideWhere(x => HauzDrip(x) || (x.transform.position - V(-20f, 0f, 71f)).sqrMagnitude < 9f && x.GetComponentInParent<LODGroup>() is { } g && (g.name.StartsWith("SM_Pot") || g.name.StartsWith("SM_Planter")));
+                    away = HideWhere(x => HauzDrip(x) || x.GetComponentInParent<LODGroup>() is { } c && c.name.StartsWith("SM_Cafe_Juice") || (x.transform.position - V(-20f, 0f, 71f)).sqrMagnitude < 9f && x.GetComponentInParent<LODGroup>() is { } g && (g.name.StartsWith("SM_Pot") || g.name.StartsWith("SM_Planter")));
                     Petals(V(-21f, 2.5f, 72f), V(9f, 4f, 9f), 26f, V(0.3f, 0f, 0.2f), 0.04f, 0.22f);
                     water = new[] { Jets(V(-24f, 1.60f, 72f), 1.3f), Curtain(V(-24f, 1.32f, 72f), 0.97f, 1f), Splash(V(-24f, 0.44f, 72f), 1.02f) };
                     Rings(V(-24f, 0.44f, 72f), 1.6f, 1.2f, 30f, 1.3f, 0.7f);
@@ -700,7 +706,7 @@ namespace Posht.App
                     Vector3 bell = hold.TransformPoint(0f, 0f, len), ax = hold.forward; float k = 1f - Lerp01(0.7f, 1.7f, sec);
                     core.transform.position = bell - ax * 0.62f; core.intensity = T("bell.core", 0.16f) * k; lip.transform.position = bell + ax * 0.32f; lip.intensity = T("bell.lip", 0.10f) * k;
                 };
-                s.Setup = () => { Find(); core = Lamp(Vector3.zero, Vector3.zero, Amber, 0f, 2.5f); lip = Lamp(Vector3.zero, Vector3.zero, Warm, 0f, 1.6f); Stage(F(-1.35f, 0f, -1.35f), 0, new[] { 214f, 232f, 300f }, 3.4f); Confetti(F(-2f, 4.2f, -0.6f), V(9f, 2.4f, 7f), 130f, 0.8f, 0.045f); FestiveLights(); };
+                s.Setup = () => { Find(); Mountains(0.6f, 0.2f); core = Lamp(Vector3.zero, Vector3.zero, Amber, 0f, 2.5f); lip = Lamp(Vector3.zero, Vector3.zero, Warm, 0f, 1.6f); Stage(F(-1.35f, 0f, -1.35f), 0, new[] { 214f, 232f, 300f }, 3.4f); Confetti(F(-2f, 4.2f, -0.6f), V(9f, 2.4f, 7f), 130f, 0.8f, 0.045f); FestiveLights(); };
                 s.Clear = new ClearRule { Near = 1.2f, Walkers = 7f, Margin = 8f };
             }
             {
@@ -808,9 +814,10 @@ namespace Posht.App
                     .K(0f, V(52.0f, 3.25f, 39.7f), V(82f, 1.7f, 38.8f), 50f)
                     .K(1.8f, V(59.5f, 2.75f, 38.7f), V(92f, 1.75f, 39.1f), 52f)
                     .K(3.6f, V(69.5f, 2.35f, 39.2f), V(100f, 2.1f, 39f), 54f);
-                var s = Add("lamps", 3.6f, 19 * H + 8, r.At, 0.5f);
+                var s = Add("lamps", 3.6f, 19 * H + 42, r.At, 0.5f);
                 s.MinutesEnd = 20 * H + 46; s.Hud = 19 * H + 18; s.Slow = 1.25f; s.Stand = V(74f, 0f, 39f); s.Warm = 2f;
-                s.Setup = () => { RowsOpenNow(); Extras(20, Alley); };
+                List<Renderer> wires = null; s.Setup = () => { RowsOpenNow(); Extras(20, Alley); wires = SmoothGarlands(s.Cam, 3.6f, 0.55f); };
+                s.Cleanup = () => Show(wires);
                 s.Tick = (sec, i) => ExtrasTick(1.25f / Fps);
                 s.Clear = new ClearRule { Near = 1.2f, Walkers = 3f, Margin = 6f };
             }
@@ -875,7 +882,7 @@ namespace Posht.App
                 }
                 s.Setup = () =>
                 {
-                    DomeUplights();
+                    DomeUplights(); Mountains(T("sky.mount", 0.8f), 0.12f);
                     Lanterns(fromDome + fromSquare, T("sky.lantern", 1.0f), 6, 40f, 20f);
                     _bursts.Clear();
                     Color gold = new(1f, 0.70f, 0.26f), red = new(1f, 0.22f, 0.20f), teal = new(0.16f, 0.95f, 0.82f), blue = new(0.30f, 0.45f, 1f), white = new(1f, 0.92f, 0.80f), violet = new(0.80f, 0.36f, 1f);

@@ -215,6 +215,7 @@ namespace Posht.App
             for (int k = 0; k < 70; k++) yield return null;           // часы базара проверяются раз в секунду: праздник и огни успевают смениться
             if (s.Stand.HasValue) StandAt(s.Stand.Value);
             _events.Clear(); _frame = -pre;
+            WingsInAir();
             s.Setup?.Invoke();
             RefreshPeople(); HideUi();
             if (s.Clear != null) ClearBegin();

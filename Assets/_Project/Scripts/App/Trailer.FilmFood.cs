@@ -182,6 +182,13 @@ namespace Posht.App
                 _spawned.Add(Piece("WheelWood", Lathe("Film_WheelWood", Band(0.421f, 0.507f, 0.046f, 0.006f), 96), Walnut(), r.transform, Vector3.zero, q));
                 _spawned.Add(Piece("WheelIron", Lathe("Film_WheelIron", Band(0.500f, 0.531f, 0.040f, 0.005f), 96), Iron(), r.transform, Vector3.zero, q));
             }
+            // колесо стоит на камнях, а не в них: кузов приподнимаем на недостающее
+            var w = cart.GetComponentsInChildren<MeshRenderer>().FirstOrDefault(x => x.name.StartsWith("wheel_")); if (w)
+            {
+                float sunk = cart.position.y + 0.531f * w.transform.lossyScale.y - w.transform.position.y; var top = w.transform; while (top.parent != cart) top = top.parent;
+                if (sunk > 0f && sunk < 0.2f) top.localPosition += Vector3.up * sunk / cart.lossyScale.y;
+                _log.AppendLine($"  колесо утоплено на {sunk:0.000} м, поднят узел {top.name}");
+            }
             _log.AppendLine($"  гладких колёс: {n}");
         }
 

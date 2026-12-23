@@ -285,3 +285,9 @@ HEVC ~8 Мбит/с, лежат в `Builds/trailer_parts` (не в git); реж�
   на время плана вернуть `_Clear` = 0 или взять ракурс ниже.
 - **Сборка** `Builds/macOS/PoshtPosht_Chorsu.app` — настоящая сборка Unity 07:19, после неё три DLL (`Posht.Graphics`,
   `Posht.Gameplay.NPC`, `Posht.App`) заменены на собранные из закоммиченного кода. Следующая сборка Unity даст то же самое сама.
+
+## 24.12 — фильм «Один день Чорсу»
+Код `App/Trailer.Film*.cs`, монтаж `Tools/film_{edit,sound}.swift` + `film_cut.json`, как пользоваться — абзац «Фильм-трейлер» в `CLAUDE.md`. Готовое видео — `Docs/trailer/PoshtPosht_film.mp4`.
+Кадры съёмки — `<persistentDataPath>/trailer_film` (3,5 ГБ, можно переснять командой `-trailer film`).
+Осталось перенести в игру: руки танцовщиц и сумка у невесты на празднике (генератор `ChorsuFeastBuilder`), гладкая посуда и гирлянды.
+В `Builds/macOS` сборка 22.12: игра та же, но режим `-trailer film` в ней без ветки урюка и гор — появятся со следующей сборкой Unity.

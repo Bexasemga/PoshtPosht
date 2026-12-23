@@ -4,13 +4,13 @@
   "look": { "lift": 0.04, "ev": 0.12, "contrast": 1.06, "sat": 1.08, "temp": 0.02, "split": 0.35, "vignette": 0.28, "bloom": 0.30, "halation": 0.22, "grain": 0.22, "ca": 0.25, "rays": 0.35, "flare": 0.35 },
   "shots": [
     { "name": "black", "beats": 1 },
-    { "name": "dawn", "beats": 27, "tr": { "type": "dissolve", "frames": 50 }, "bars": [[0, 1], [0.72, 1], [0.94, 0]], "fx": 0.9 },
+    { "name": "dawn", "beats": 27, "tr": { "type": "dissolve", "frames": 50 }, "bars": [[0, 1], [0.72, 1], [0.94, 0]], "fx": 0.9, "grade": { "ev": -0.06, "contrast": 1.16, "rays": 0.18, "flare": 0.16 }, "gradeTo": { "ev": 0.12, "rays": 0.35, "temp": -0.55, "split": 0.8, "contrast": 1.10, "sat": 1.02 }, "gradeSpan": [0.62, 0.76] },
 
     { "name": "kazan", "beats": 3, "tr": { "type": "light", "frames": 26, "center": [0.5, 0.5] } },
     { "name": "doira", "beats": 2, "tr": { "type": "cut" } },
     { "name": "wheel", "beats": 3, "tr": { "type": "cut" } },
     { "name": "hauz", "beats": 2, "tr": { "type": "cut" } },
-    { "name": "wheel_of_bazaar", "beats": 6, "tr": { "type": "iris", "frames": 16, "center": [0.5, 0.5], "r0": 0.30 } },
+    { "name": "wheel_of_bazaar", "beats": 6, "tr": { "type": "iris", "frames": 16, "center": [0.5, 0.5], "r0": 0.30 }, "grade": { "ev": 0.04, "contrast": 1.10 } },
 
     { "name": "covers", "beats": 7, "tr": { "type": "girih", "frames": 34 } },
     { "name": "sun", "beats": 4, "tr": { "type": "dissolve", "frames": 22 } },
@@ -25,36 +25,36 @@
 
     { "name": "f_elder", "beats": 3, "tr": { "type": "leak", "frames": 22 } },
     { "name": "f_girl", "beats": 2, "tr": { "type": "cut" } },
-    { "name": "f_boy", "beats": 2, "tr": { "type": "cut" } },
+    { "name": "f_boy", "beats": 2, "tr": { "type": "cut" }, "dy": -0.05 },
     { "name": "f_granny", "beats": 2, "tr": { "type": "cut" } },
 
-    { "name": "donkey", "beats": 2, "tr": { "type": "whip", "frames": 12, "dir": [1, 0] } },
-    { "name": "run", "beats": 3, "tr": { "type": "cut" } },
-    { "name": "smash", "beats": 3, "tr": { "type": "cut" }, "start": 42 },
+    { "name": "donkey", "beats": 2, "tr": { "type": "whip", "frames": 12, "dir": [1, 0] }, "grade": { "ev": 0.0, "contrast": 1.14, "rays": 0.18, "flare": 0.25 }, "dy": 0.06 },
+    { "name": "run", "beats": 3, "tr": { "type": "cut" }, "grade": { "ev": -0.03, "contrast": 1.16, "rays": 0.2, "flare": 0.3 } },
+    { "name": "smash", "beats": 3, "tr": { "type": "cut" }, "start": 42, "grade": { "rays": 0.2, "contrast": 1.10 } },
 
     { "name": "puddle", "beats": 5, "tr": { "type": "ripple", "frames": 40, "center": [0.5, 0.6] } },
     { "name": "lantern", "beats": 3, "tr": { "type": "dissolve", "frames": 24 } },
     { "name": "oculus_rain", "beats": 4, "tr": { "type": "dissolve", "frames": 24 } },
-    { "name": "fountain", "beats": 4, "tr": { "type": "light", "frames": 34, "center": [0.5, 0.35] } },
+    { "name": "fountain", "beats": 4, "tr": { "type": "light", "frames": 34, "center": [0.5, 0.35] }, "grade": { "ev": 0.08, "contrast": 1.14, "rays": 0.25 } },
 
-    { "name": "karnay", "beats": 4, "tr": { "type": "iris", "frames": 14, "center": [0.5, 0.5], "r0": 0.0 } },
+    { "name": "karnay", "beats": 4, "tr": { "type": "iris", "frames": 14, "center": [0.5, 0.5], "r0": 0.0 }, "grade": { "ev": 0.0, "contrast": 1.15, "rays": 0.18, "flare": 0.22 } },
     { "name": "arch", "beats": 5, "tr": { "type": "leak", "frames": 24 } },
     { "name": "dance", "beats": 5, "tr": { "type": "cut" } },
     { "name": "couple", "beats": 2, "tr": { "type": "dissolve", "frames": 14 } },
 
-    { "name": "doira2", "beats": 2, "tr": { "type": "zoom", "frames": 14 } },
+    { "name": "doira2", "beats": 2, "tr": { "type": "zoom", "frames": 14 }, "dy": 0.11 },
     { "name": "plov", "beats": 3, "tr": { "type": "whip", "frames": 12, "dir": [-1, 0] } },
     { "name": "lamps", "beats": 5, "tr": { "type": "smoke", "frames": 30 } },
     { "name": "spiral", "beats": 6, "tr": { "type": "zoom", "frames": 16 } },
 
-    { "name": "sky", "beats": 16, "tr": { "type": "light", "frames": 26, "center": [0.5, 0.5] }, "bars": [[0, 0], [0.3, 1]] }
+    { "name": "sky", "beats": 16, "tr": { "type": "light", "frames": 26, "center": [0.5, 0.5] }, "bars": [[0, 0], [0.3, 1]], "dy": 0.05 }
   ],
   "words": [
     { "at": 9, "to": 13.5, "style": "word", "text": "ОДИН КУПОЛ" },
     { "at": 51.2, "to": 54.9, "style": "word", "text": "ОДИН ДЕНЬ" },
-    { "at": 66.4, "to": 75.6, "style": "split", "text": "ТЫСЯЧА | ЛИЦ", "gap": 0.32, "y": 0.52 },
+    { "at": 66.4, "to": 75.6, "style": "split", "text": "ТЫСЯЧА | ЛИЦ", "x": 0.512, "gap": 0.40, "y": 0.52 },
     { "at": 104.4, "to": 108.8, "style": "word", "text": "И ОДИН ПРАЗДНИК" },
-    { "at": 138, "to": 151, "style": "title", "text": "POSHT-POSHT!", "sub": "ЧОРСУ · СКОРО" }
+    { "at": 138, "to": 151, "style": "title", "text": "POSHT-POSHT!", "sub": "ЧОРСУ · СКОРО", "y": 0.42 }
   ],
   "hits": [
     { "at": 28, "punch": 0.05, "flash": 0.0, "shake": 0.3 },
