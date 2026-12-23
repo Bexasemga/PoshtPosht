@@ -142,6 +142,21 @@ namespace Posht.EditorTools.Tools
         static void Call(object o, string method) =>
             o.GetType().GetMethod(method, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)?.Invoke(o, null);
 
+        /// <summary>POSHT_VIEWS="имя:x,y,z>x,y,z;…" — свои точки съёмки вместо обычного набора.</summary>
+        static System.Collections.Generic.List<(string, Vector3, Vector3)> ParseViews(string custom)
+        {
+            var views = new System.Collections.Generic.List<(string, Vector3, Vector3)>();
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            Vector3 V(string t) { var f = t.Split(','); return new Vector3(float.Parse(f[0], inv), float.Parse(f[1], inv), float.Parse(f[2], inv)); }
+            foreach (var item in custom.Split(';'))
+            {
+                var head = item.Split(':'); if (head.Length != 2) continue;
+                var pp = head[1].Split('>');
+                views.Add((head[0].Trim(), V(pp[0]), V(pp[1])));
+            }
+            return views;
+        }
+
         static string ArgAfter(string key)
         {
             return System.Environment.GetEnvironmentVariable("POSHT_" + key.TrimStart('-').ToUpperInvariant());   // -nightTag → POSHT_NIGHTTAG
@@ -194,7 +209,8 @@ namespace Posht.EditorTools.Tools
                 ("house1", new Vector3(-20f, 1.7f, 128f), new Vector3(-20f, 4f, 139f)),
                 ("house2", new Vector3(40f, 1.7f, 130f), new Vector3(34f, 4f, 139f)),
             };
-            foreach (var (name, pos, tgt) in look)
+            var custom = System.Environment.GetEnvironmentVariable("POSHT_VIEWS");
+            foreach (var (name, pos, tgt) in string.IsNullOrEmpty(custom) ? look : ParseViews(custom).ToArray())
             {
                 go.transform.position = pos; go.transform.LookAt(tgt);
                 if (day) day.Apply();
@@ -321,14 +337,7 @@ namespace Posht.EditorTools.Tools
             var custom = System.Environment.GetEnvironmentVariable("POSHT_VIEWS");
             if (!string.IsNullOrEmpty(custom))
             {
-                views.Clear();
-                foreach (var item in custom.Split(';'))
-                {
-                    var head = item.Split(':'); if (head.Length != 2) continue;
-                    var pp = head[1].Split('>');
-                    Vector3 V(string t) { var f = t.Split(','); return new Vector3(float.Parse(f[0], System.Globalization.CultureInfo.InvariantCulture), float.Parse(f[1], System.Globalization.CultureInfo.InvariantCulture), float.Parse(f[2], System.Globalization.CultureInfo.InvariantCulture)); }
-                    views.Add((head[0].Trim(), V(pp[0]), V(pp[1])));
-                }
+                views = ParseViews(custom);
             }
             foreach (var (name, pos, look) in views)
             {

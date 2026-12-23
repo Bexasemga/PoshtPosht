@@ -498,3 +498,26 @@ E / F / Пробел | E / F / Probel | E / F / Space
 Медленный ты! | Sekin ekansan! | You're slow!
 {#0} сум | {0} so'm | {0} soums
 Чорсу, Ташкент | Chorsu, Toshkent | Chorsu, Tashkent
+Нонвойхона: лепёшки прямо из тандыра. Утром здесь дают заказы | Nonvoyxona: tandirdan issiq non. Ertalab bu yerda buyurtma beriladi | Bakery: bread straight from the tandoor. Orders in the morning
+Ряд еды: плов, шашлык, самса и лагман | Ovqat qatori: osh, shashlik, somsa va lag'mon | Food row: plov, shashlik, samsa and lagman
+Малые купола: сухофрукты и сладости в тени | Kichik gumbazlar: soyada quruq meva va shirinliklar | Small domes: dried fruit and sweets in the shade
+Медресе Кукельдаш. Здесь тихо: шагом, пожалуйста | Ko'kaldosh madrasasi. Bu yer sokin: sekin yuring | Kukeldash Madrasa. It is quiet here: walk, please
+Рис для ошпаза | Oshpazga guruch | Rice for the cook
+В ряду еды казан уже греется, а рис кончился! Пять мешков девзиры — ошпазу. | Ovqat qatorida qozon qizib turibdi, guruch esa tugadi! Besh qop devzira — oshpazga. | The cauldron is hot in the food row, but the rice is gone! Five sacks of devzira for the cook.
+Девзира! Теперь плов будет как надо. Рахмат! | Devzira! Endi osh joyida bo'ladi. Rahmat! | Devzira! Now the plov will be right. Thank you!
+Курага под купол | Gumbazga turshak | Apricots for the dome
+Под малыми куполами ждут курагу. Шесть ящиков — не рассыпь по дороге! | Kichik gumbazlarda turshak kutishyapti. Olti yashik — yo'lda to'kib yuborma! | They are waiting for dried apricots under the small domes. Six crates — don't spill them!
+Сладкая, как мёд! Рахмат, болам. | Asaldek shirin! Rahmat, bolam. | Sweet as honey! Thank you, child.
+Утренние лепёшки | Ertalabki nonlar | Morning bread
+Первая партия из тандыра! Вези в ряд еды, пока народ завтракать не сел. | Tandirdan birinchi uzilgan non! Odamlar nonushtaga o'tirmasdan ovqat qatoriga olib bor. | First batch from the tandoor! Take it to the food row before people sit down to breakfast.
+Горячие, хрустят! Рахмат, ука! | Issiq, qarsillaydi! Rahmat, uka! | Hot and crisp! Thanks, uka!
+Мука для нонвойхоны | Nonvoyxonaga un | Flour for the bakery
+У Шерзода тесто на исходе, а печи горячие. Шесть мешков муки — в нонвойхону! | Sherzodning xamiri tugayapti, tandirlar esa issiq. Olti qop un — nonvoyxonaga! | Sherzod is running out of dough and the ovens are hot. Six sacks of flour to the bakery!
+Успел до второй закладки! Держи лепёшку в дорогу. | Ikkinchi yopishga ulgurding! Yo'lga bitta non ol. | Just in time for the second batch! Take a loaf for the road.
+{#0} мешков муки | {0} qop un | {0} sacks of flour
+{#0} мешка муки | {0} qop un | {0} sacks of flour
+{#0} мешок муки | {0} qop un | {0} sack of flour
+{#0} ящиков кураги | {0} yashik turshak | {0} crates of dried apricots
+{#0} ящика кураги | {0} yashik turshak | {0} crates of dried apricots
+{#0} ящик кураги | {0} yashik turshak | {0} crate of dried apricots
+{#0} мешка риса | {0} qop guruch | {0} sacks of rice

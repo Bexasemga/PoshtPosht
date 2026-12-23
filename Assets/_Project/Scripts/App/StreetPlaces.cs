@@ -72,6 +72,10 @@ namespace Posht.App
                     "Dorvoz" => "Канатоходцы! Посмотри наверх",
                     "Crafts" => "Ряд мастеров: кузнец, гончар, резчик и бешикчи",
                     "Flea" => "Блошиный рынок. Постой у подстилки — вдруг найдёшь редкость",
+                    "Bakery" => "Нонвойхона: лепёшки прямо из тандыра. Утром здесь дают заказы",
+                    "Food" => "Ряд еды: плов, шашлык, самса и лагман",
+                    "Domes" => "Малые купола: сухофрукты и сладости в тени",
+                    "Madrasa" => "Медресе Кукельдаш. Здесь тихо: шагом, пожалуйста",
                     _ => "Двор махалли: чай, нарды и горячие лепёшки",
                 }));
                 var (icon, tint) = place.name switch
@@ -79,6 +83,10 @@ namespace Posht.App
                     "Dorvoz" => (GameIcon.MapRope, new Color(0.74f, 0.2f, 0.2f)),
                     "Crafts" => (GameIcon.MapAnvil, new Color(0.52f, 0.33f, 0.17f)),
                     "Flea" => (GameIcon.MapSamovar, new Color(0.43f, 0.28f, 0.56f)),
+                    "Bakery" => (GameIcon.MapBread, new Color(0.78f, 0.48f, 0.16f)),
+                    "Food" => (GameIcon.MapKazan, new Color(0.72f, 0.28f, 0.14f)),
+                    "Domes" => (GameIcon.MapDome, new Color(0.1f, 0.5f, 0.56f)),
+                    "Madrasa" => (GameIcon.MapDome, new Color(0.2f, 0.34f, 0.6f)),
                     _ => (GameIcon.MapHouse, new Color(0.22f, 0.48f, 0.33f)),
                 };
                 if (_hud) _hud.AddMapPlace(place.position, icon, tint);
@@ -98,6 +106,7 @@ namespace Posht.App
                     if (hero && lamp) PlaceGlow.Follow(lamp, hero, smoke);
                 }
                 if (place.name == "Crafts" && place.Find("People_Craft_Smith/Hearth") is { } hearth) PlaceGlow.Forge(hearth);
+                if (place.name == "Bakery" && place.Find("Glow") is { } ovens) PlaceGlow.Forge(ovens);
                 foreach (var game in place.GetComponentsInChildren<BallGame>(true)) game.Player = _player;
                 if (place.name != "Flea") continue;
                 var seen = new Dictionary<string, int>();

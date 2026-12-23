@@ -34,6 +34,9 @@ namespace Posht.App
             [OrderTable.Spots.Kukeldash] = new Vector3(0f, 0f, -93f),
             [OrderTable.Spots.VanStreet] = ChorsuRiding.VanPos,
             [OrderTable.Spots.Crafts] = new Vector3(90.5f, 0f, -4.5f),      // перед навесами мастеров (ChorsuPlacesBuilder)
+            [OrderTable.Spots.Bakery] = new Vector3(62f, 0f, -30.6f),       // перед витринами нонвойхоны (ChorsuFoodBuilder)
+            [OrderTable.Spots.FoodRow] = new Vector3(93f, 0f, -31.9f),      // между прилавками и столами
+            [OrderTable.Spots.Domes] = new Vector3(-72f, 0f, -34.2f),
             [OrderTable.Spots.Mahalla] = new Vector3(-41f, 0f, 97.5f),      // перед мостиком к воротам двора
         };
 

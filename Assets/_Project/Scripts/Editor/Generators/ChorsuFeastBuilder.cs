@@ -21,7 +21,7 @@ namespace Posht.EditorTools.Generators
 
         static GameObject Prop(string name, Transform parent, Vector3 local, float yaw, bool solid = true)
         {
-            var path = name.StartsWith("Stall_") ? $"{StallsDir}/SM_{name}.fbx" : $"{PropsDir}/SM_{name}.fbx";
+            var path = name.StartsWith("Stall_") ? $"{StallsDir}/SM_{name}.fbx" : name.StartsWith("Flora_") ? $"{ChorsuArtDresser.EnvFolder}/Flora/SM_{name}.fbx" : $"{PropsDir}/SM_{name}.fbx";
             var go = ChorsuArtDresser.Place(path, parent, Ground(parent.TransformPoint(new Vector3(local.x, 0, local.z))) + Vector3.up * local.y, parent.eulerAngles.y + yaw, _feastRep);
             if (!go) return null;
             if (solid) { ChorsuPropsDresser.AddBoundsCollider(go); go.layer = ProjectLayers.Environment; }

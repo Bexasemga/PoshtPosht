@@ -132,7 +132,7 @@ TYPES = {
                          [("atlas", "Atlas"), ("atlas", "Atlas"), ("atlas", "Atlas")],
                          [("atlas_crate", "Atlas"), ("atlas_crate", "Atlas")], [], 16),
     "Bread": StallType("Bread", ("ClothOrange", "ClothWhite"),
-                       [("stack", "Non"), ("stack", "Non"), ("stack", "Non"), ("tray", "Kurt")],
+                       [("lean", "Non"), ("stack", "Non"), ("lean", "Non"), ("stack", "Non")],
                        [("basket", "Non"), ("sack", "Zira")], ["Kurt", "Kurt", "Kurt"], 15),
 }
 
@@ -359,14 +359,32 @@ def display(st, col, kind, goods, c, w, d, rnd, lod, tilt_deg=12):
         for s in range(n_st):
             x = (s - (n_st - 1) / 2) * 0.28
             st.obox(c + Vector((x, 0.01, 0)), (0.3, 0.02, 0.3), "ClothWhite")
-            for k in range(5 if lod == 0 else 1):
+            for k in range(4 if lod == 0 else 3):
+                px, pz = x + rnd.uniform(-0.02, 0.02), rnd.uniform(-0.02, 0.02)
                 if lod == 0:
-                    ob = P.BUILDERS["Non"](col, rnd.randint(0, 1), 2 if k < 4 else 0)  # видна только верхняя
-                    ob.location = L.U(*(c + Vector((x + rnd.uniform(-0.01, 0.01), 0.02 + 0.016 + k * 0.03, rnd.uniform(-0.01, 0.01)))))
-                    ob.rotation_euler = (0, 0, rnd.uniform(0, 6.28))
+                    ob = P.BUILDERS["Non"](col, rnd.randint(0, 1), 1 if k < 3 else 0)
+                    ob.location = L.U(*(c + Vector((px, 0.02 + 0.016 + k * 0.034, pz))))
+                    ob.rotation_euler = (rnd.uniform(-0.05, 0.05), rnd.uniform(-0.05, 0.05), rnd.uniform(0, 6.28))
                     objs.append(ob)
                 else:
-                    st.m.cyl(c + Vector((x, 0.02, 0)), 0.13, 0.15, 8, st.k("NonCrust"))
+                    st.m.cyl(c + Vector((px, 0.02 + k * 0.045, pz)), 0.125, 0.036, 8, st.k("NonCrust"), top_radius=0.115)
+            if lod:
+                st.m.cyl(c + Vector((x, 0.02 + 0.127, 0)), 0.085, 0.004, 8, st.k("NonCenter"))
+    elif kind == "lean":  # лепёшки на ребре: наклонная доска, лица к покупателю
+        R = Matrix.Rotation(math.radians(58), 3, "X")               # +Y доски смотрит вперёд-вверх
+        n_x = max(1, int(w / 0.28))
+        o = c + Vector((0, 0.13, 0.02))
+        st.obox(o - R @ Vector((0, 0.02, 0)), (w, 0.02, 0.3), "WoodMid", R)
+        st.obox(c + Vector((0, 0.02, 0.12)), (w, 0.04, 0.03), "WoodDark")
+        for i in range(n_x):
+            p = o + R @ Vector(((i + 0.5) * w / n_x - w / 2, 0.018, 0.0))
+            if lod < 2:
+                ob = P.BUILDERS["Non"](col, i % 2, lod)
+                ob.location = L.U(*p)
+                ob.rotation_euler = (math.radians(58), 0, 0)
+                objs.append(ob)
+            else:
+                st.obox(p, (0.22, 0.03, 0.22), "NonCenter", R)
     elif kind in ("atlas", "atlas_crate"):  # стопки сложенного атласа (икат)
         if kind == "atlas_crate":
             crate(st, c, (w, 0.2, d), Matrix.Identity(3), wood="WoodMid", lod=min(lod, 1))
@@ -498,11 +516,13 @@ def build_stall(col, t: StallType, width=2.2, lod=0):
             st.m.face([p - Vector((0, 0, 0.01)) for p in tri], st.k(key), out=(0, 0, -1))
     # --- вывеска над задней стойкой и лампочка
     if lod < 2:
-        st.obox((0, 2.98, back_z), (min(W - 0.2, 1.6), 0.34, 0.04), "Cream")
+        # «ATLAS» — на передней кромке: сзади половину букв закрывал навес соседнего ряда
+        sy, sz = (a_front[0] + 0.2, a_front[1] + 0.02) if t.name == "Textile" else (2.98, back_z)
+        st.obox((0, sy, sz), (min(W - 0.2, 1.6), 0.34, 0.04), "Cream")
         sw = min(W - 0.2, 1.6)
         board = t.cloth[0] if t.cloth[0] != "ClothYellow" else "ClothGreen"
-        st.obox((0, 2.98, back_z + 0.022), (sw - 0.06, 0.28, 0.01), board)
-        TX.put(st.m.face, TX.STALLS[t.name], (0, 2.98, back_z + 0.031), 0.17, sw - 0.2, st.k("ClothWhite"))
+        st.obox((0, sy, sz + 0.022), (sw - 0.06, 0.28, 0.01), board)
+        TX.put(st.m.face, TX.STALLS[t.name], (0, sy, sz + 0.031), 0.17, sw - 0.2, st.k("ClothWhite"))
         for x in (-0.5, 0.5):
             st.obox((x * min(W - 0.2, 1.6), 2.86, back_z), (0.03, 0.2, 0.03), "WoodDark")
     if lod == 0:

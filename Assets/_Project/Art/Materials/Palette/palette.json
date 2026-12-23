@@ -1105,6 +1105,27 @@
    "roughness": 0.7,
    "metallic": 0.0,
    "emission": 4.0
+  },
+  {
+   "key": "MeatRed",
+   "hex": "#8C2F2B",
+   "roughness": 0.42,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "MeatPink",
+   "hex": "#B96A5C",
+   "roughness": 0.5,
+   "metallic": 0.0,
+   "emission": 0.0
+  },
+  {
+   "key": "MeatFat",
+   "hex": "#E9D3BC",
+   "roughness": 0.55,
+   "metallic": 0.0,
+   "emission": 0.0
   }
  ]
 }

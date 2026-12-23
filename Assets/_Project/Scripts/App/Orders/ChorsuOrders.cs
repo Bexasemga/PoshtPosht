@@ -143,7 +143,8 @@ namespace Posht.App
 
         public void ShowOffer(int index)
         {
-            Order = OrderTable.Get(index, Progress.Owns(OwnedTransport.Donkey), Progress.Owns(OwnedTransport.Arava), Progress.Owns(OwnedTransport.Van));
+            Order = OrderTable.Get(index, Progress.Owns(OwnedTransport.Donkey), Progress.Owns(OwnedTransport.Arava), Progress.Owns(OwnedTransport.Van),
+                                   _hud && _hud.GameMinutes is > 5 * 60 and < 10 * 60);
             State = Phase.Offer;
             PriceMultiplier = 1f;
             _ui.HideResult();

@@ -124,7 +124,7 @@ TREES = {"Mulberry": mulberry, "Chinar": chinar, "Apricot": apricot, "Willow": w
          "Pomegranate": pomegranate, "Judas": judas, "Poplar": poplar}
 
 
-def patch(d, n, kinds, rad, stem_h, head_r, head_flat=1.0, stem_key="LeafBright", base=("Leaf", "LeafDeep")):
+def patch(d, n, kinds, rad, stem_h, head_r, head_flat=1.0, stem_key="LeafBright", base=("Leaf", "LeafDeep"), form="ball", eye="Marigold"):
     """Цветочное пятно: подушка зелени и n стеблей с головками."""
     d.bl((0, 0.12, 0), rad * 0.95, base[0], sub=0, sc=(1, 0.28, 1), jit=0.2)
     if d.lod == 0:
@@ -137,13 +137,13 @@ def patch(d, n, kinds, rad, stem_h, head_r, head_flat=1.0, stem_key="LeafBright"
         x, z = math.cos(a) * rr, math.sin(a) * rr
         if d.lod == 0:
             d.bx((x, h / 2, z), (0.02, h, 0.02), stem_key)
-        d.bl((x, h, z), head_r * d.r.uniform(0.8, 1.2), d.r.choice(kinds), sub=0, sc=(1, head_flat, 1), jit=0.15)
+        d.bloom((x, h, z), head_r * d.r.uniform(0.8, 1.2), d.r.choice(kinds), form, eye)
 
 
 FLOWERS = {
-    "Tulips": lambda d: patch(d, 22, ("RoseRed", "FlowerYellow", "Marigold", "RosePink"), 0.6, 0.45, 0.08, 1.5),
-    "Iris": lambda d: patch(d, 16, ("FlowerPurple", "Lavender", "FlowerPurple"), 0.6, 0.65, 0.09, 1.2),
-    "Poppies": lambda d: patch(d, 22, ("PoppyRed", "PoppyRed", "RoseRed"), 0.65, 0.5, 0.09, 0.7),
+    "Tulips": lambda d: patch(d, 22, ("RoseRed", "FlowerYellow", "Marigold", "RosePink"), 0.6, 0.45, 0.075, 1.5, form="tulip"),
+    "Iris": lambda d: patch(d, 16, ("FlowerPurple", "Lavender", "FlowerPurple"), 0.6, 0.65, 0.08, 1.2, form="tulip"),
+    "Poppies": lambda d: patch(d, 22, ("PoppyRed", "PoppyRed", "RoseRed"), 0.65, 0.5, 0.085, 0.7, form="star", eye="DoppiBlack"),
     "Hollyhock": lambda d: patch(d, 8, ("RosePink", "Cream", "AdrasPink", "RoseRed"), 0.4, 1.5, 0.1, 1.0, stem_key="Leaf"),
     "Chrysanthemum": lambda d: patch(d, 26, ("FlowerYellow", "Cream", "Marigold"), 0.65, 0.34, 0.11, 0.8),
     "RoseBush": lambda d: patch(d, 22, ("RosePink", "RoseRed", "Cream"), 0.7, 0.7, 0.09, 1.0, stem_key="LeafDeep"),

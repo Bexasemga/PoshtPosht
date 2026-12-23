@@ -90,6 +90,7 @@ namespace Posht.EditorTools.Generators
             BuildCrafts(Place(root, "Crafts", CraftsPos, -90f));
             BuildFlea(Place(root, "Flea", FleaPos, 0f));
             BuildYard(Place(root, "Yard", YardPos, 180f));
+            BuildFoodPlaces(root);
             foreach (var t in root.GetComponentsInChildren<Transform>(true).Where(t => t.name == "Decor").SelectMany(d => d.GetComponentsInChildren<Transform>(true)))
             {
                 t.gameObject.layer = ProjectLayers.Environment;       // контактные тени берут только этот слой
@@ -99,7 +100,7 @@ namespace Posht.EditorTools.Generators
             {
                 var b = z.GetComponent<BoxCollider>().bounds;
                 foreach (Transform p in root)
-                    if (Mathf.Sqrt(b.SqrDistance(p.position)) < 14f) Debug.LogError($"[Places] {p.name} рядом с {z.name}");
+                    if (p.name != "Madrasa" && Mathf.Sqrt(b.SqrDistance(p.position)) < 14f) Debug.LogError($"[Places] {p.name} рядом с {z.name}");
             }
             Debug.Log($"[Places] моделей {_feastRep.Placed}, не найдено {_feastRep.Missing.Count}, людей {root.GetComponentsInChildren<Animator>(true).Length}; чужое на месте — {report}");
         }

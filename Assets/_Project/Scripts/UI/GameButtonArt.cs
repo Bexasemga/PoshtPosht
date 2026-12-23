@@ -8,7 +8,7 @@ namespace Posht.UI
     {
         None, Take, Place, Release, Mount, Cart, Shout, Urge, Gas, Brake, Drift, View, Exit, ArrowLeft, ArrowRight, Action,
         /// <summary>Значки мест на мини-карте: мелкие, поэтому сплошные, а не линейные.</summary>
-        MapRope, MapAnvil, MapSamovar, MapHouse
+        MapRope, MapAnvil, MapSamovar, MapHouse, MapBread, MapKazan, MapDome
     }
 
     /// <summary>
@@ -241,6 +241,16 @@ namespace Posht.UI
                     return p => Mathf.Max(
                         Union(Convex(p, V(-0.9f, 0.08f), V(0f, 0.82f), V(0.9f, 0.08f)), Box(p, V(0f, -0.32f), V(0.62f, 0.44f), 0.03f)),
                         -Union(Box(p, V(0f, -0.56f), V(0.2f, 0.32f), 0f), Circle(p, V(0f, -0.24f), 0.2f)));
+                case GameIcon.MapBread: // лепёшка: круг, кольцо и наколы посередине
+                    return p => Mathf.Max(Circle(p, V(0f, 0f), 0.86f), -Union(RingD(p, V(0f, 0f), 0.52f, 0.05f),
+                        Circle(p, V(0f, 0.2f), 0.075f), Circle(p, V(0.19f, -0.1f), 0.075f), Circle(p, V(-0.19f, -0.1f), 0.075f)));
+                case GameIcon.MapKazan: // казан с паром
+                    return p => Union(Mathf.Max(Circle(p, V(0f, 0.1f), 0.76f), p.y - 0.02f), Box(p, V(0f, 0.06f), V(0.92f, 0.075f), 0.05f),
+                        Poly(p, 0.06f, V(-0.3f, 0.26f), V(-0.2f, 0.46f), V(-0.32f, 0.64f), V(-0.22f, 0.84f)),
+                        Poly(p, 0.06f, V(0.24f, 0.26f), V(0.34f, 0.46f), V(0.22f, 0.64f), V(0.32f, 0.84f)));
+                case GameIcon.MapDome: // купол на барабане
+                    return p => Union(Mathf.Max(Circle(p, V(0f, -0.02f), 0.66f), -(p.y + 0.02f)), Box(p, V(0f, -0.2f), V(0.74f, 0.1f), 0.02f),
+                        Box(p, V(-0.52f, -0.55f), V(0.1f, 0.28f), 0f), Box(p, V(0.52f, -0.55f), V(0.1f, 0.28f), 0f), Box(p, V(0f, -0.55f), V(0.1f, 0.28f), 0f), Box(p, V(0f, 0.76f), V(0.05f, 0.18f), 0f));
                 case GameIcon.ArrowLeft:
                     return p => Poly(p, L * 1.3f, V(0.25f, 0.55f), V(-0.3f, 0f), V(0.25f, -0.55f));
                 case GameIcon.ArrowRight:

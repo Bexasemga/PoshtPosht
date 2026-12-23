@@ -138,6 +138,49 @@ class D(MB):
         bmesh.ops.create_icosphere(t, subdivisions=sub + 1, radius=1.0)  # в bmesh 1 = голый икосаэдр (20)
         self._place(t, c, r, sc, jit, floor, key)
 
+    def bloom(self, c, r, key, kind="ball", eye="Marigold"):
+        """Головка цветка: ball — шапка мелких цветков (герань, роза), tulip — бокал из лепестков, star — раскрытый цветок. Вдали — комочек."""
+        c = Vector(c)
+        if self.lod:
+            t = bmesh.new()
+            bmesh.ops.create_icosphere(t, subdivisions=1, radius=1.0)
+            self._place(t, c, r, (1, 1.35, 1) if kind == "tulip" else (1, 0.85, 1), 0.08, None, key)
+            return
+        q0 = self.r.uniform(0, 6.28)
+        mi = self.k(key)
+        if kind == "tulip":
+            for row, (n, rr) in enumerate(((3, 0.78), (3, 0.95))):
+                for i in range(n):
+                    a = q0 + 2 * math.pi * (i + 0.5 * row) / n
+                    d, s = Vector((math.cos(a), 0, math.sin(a))), Vector((-math.sin(a), 0, math.cos(a)))
+                    rows = [(0.0, 0.15, 0.2), (0.75, 0.62, rr), (1.5, 0.5, rr * 0.92), (2.1, 0.02, rr * 0.75)]   # высота, полуширина, вылет
+                    P = [(c + Vector((0, (h - 0.9) * r, 0)) + d * (o * r) - s * (w * r), c + Vector((0, (h - 0.9) * r, 0)) + d * ((o + 0.12) * r) , c + Vector((0, (h - 0.9) * r, 0)) + d * (o * r) + s * (w * r)) for h, w, o in rows]
+                    for A, B in zip(P, P[1:]):
+                        for k in (0, 1):
+                            f = [A[k], A[k + 1], B[k + 1], B[k]]
+                            self.face(f, mi, out=d)
+                            self.face([p - d * (0.05 * r) for p in f], mi, out=-d)
+            return
+        m = 9 if kind == "ball" else 1
+        for j in range(m):
+            t = (j + 0.5) / m
+            y = 1 - 1.25 * t if m > 1 else 1.0
+            a = q0 + j * 2.4
+            N = Vector((math.sqrt(max(0.0, 1 - y * y)) * math.cos(a), y, math.sqrt(max(0.0, 1 - y * y)) * math.sin(a))) if m > 1 else Vector((0.25 * math.cos(q0), 1, 0.25 * math.sin(q0))).normalized()
+            U = N.cross(Vector((0.3, 0.2, 0.9))).normalized(); V = U.cross(N)
+            o, pr = c + N * (r * (0.72 if m > 1 else 0.1)), r * (0.62 if m > 1 else 1.15)
+            for i in range(5):
+                b0 = q0 * j + 2 * math.pi * i / 5
+                e = lambda q, k, up: o + (U * math.cos(q) + V * math.sin(q)) * (pr * k) + N * (pr * up)
+                f = [o, e(b0 - 0.5, 0.68, 0.18), e(b0, 1.0, 0.3), e(b0 + 0.5, 0.68, 0.18)]
+                self.face(f, mi, out=N)
+                self.face([p - N * (0.03 * r) for p in f], mi, out=-N)
+            self.face([o + N * (0.05 * pr) + (U * math.cos(q) + V * math.sin(q)) * (0.2 * pr) for q in (0, 1.26, 2.51, 3.77, 5.03)], self.k(eye if m == 1 else "FlowerYellow"), out=N)
+        if m > 1:
+            t = bmesh.new()
+            bmesh.ops.create_icosphere(t, subdivisions=1, radius=1.0)
+            self._place(t, c, r * 0.7, (1, 0.9, 1), 0.05, None, key)
+
     def sp(self, c, r, key, segs=8, rings=5, sc=(1, 1, 1), jit=0.0, floor=None, ceil=None):
         t = bmesh.new()
         bmesh.ops.create_uvsphere(t, u_segments=segs, v_segments=rings, radius=1.0)
@@ -302,7 +345,7 @@ def b_flowerbed(d):
         for j in range((3, 2)[lod]):
             a = j * 2.2 + i
             p = (x + math.cos(a) * r * 0.7, h + 0.2 + r * 0.62 + 0.03 * (j % 2), z + math.sin(a) * r * 0.7)
-            d.bl(p, 0.06, roses[(i + j) % 5], sub=0, sc=(1, 0.8, 1), jit=0.1)
+            d.bloom(p, 0.06, roses[(i + j) % 5])
 
 
 def _pot_flowers(d, top, spread, colors, n_fl, sub):
@@ -315,8 +358,7 @@ def _pot_flowers(d, top, spread, colors, n_fl, sub):
         rr = spread * (0.55 if i % 2 else 0.2)
         d.tb((rr * 0.5 * math.cos(a), top + 0.12, rr * 0.5 * math.sin(a)),
              (rr * math.cos(a), top + 0.24, rr * math.sin(a)), 0.008, 3, "Stem") if d.lod == 0 else None
-        d.bl((rr * math.cos(a), top + spread * 0.55 + 0.08, rr * math.sin(a)), 0.065, colors[i % len(colors)],
-             sub=0, sc=(1, 0.85, 1), jit=0.12)
+        d.bloom((rr * math.cos(a), top + spread * 0.55 + 0.08, rr * math.sin(a)), 0.068, colors[i % len(colors)])
 
 
 def b_pot_a(d):
@@ -486,7 +528,7 @@ def b_planter_long(d):
         hang = i % 4 == 0 and lod == 0
         z = side * (Dp / 2 + 0.02) if hang else d.r.uniform(-0.17, 0.17)
         y = H - 0.08 if hang else H + 0.24 + d.r.uniform(-0.02, 0.04)
-        d.bl((x, y, z), 0.075, cols[i % len(cols)], sub=0, sc=(1, 0.7, 1), jit=0.1)
+        d.bloom((x, y, z), 0.075, cols[i % len(cols)])
 
 
 def b_fountain_big(d):

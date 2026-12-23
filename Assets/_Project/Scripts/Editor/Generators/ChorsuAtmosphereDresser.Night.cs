@@ -53,6 +53,11 @@ namespace Posht.EditorTools.Generators
             Spec("Foot_Light", LightType.Spot, 3000f, 5.5f, 6.5f, new Vector3(0, 0.24f, 0.08f), new Vector3(0, 0.72f, 0.69f), 112f, 60f, pool: 0f),   // рампа у задника арены
             Spec("Kerosene_Lamp", LightType.Point, 1900f, 1.3f, 4.2f, new Vector3(0, 0.6f, 0), pool: 0.3f),     // выше стекла: иначе под фонарём белое пятно
             Spec("Yard_Tandir", LightType.Point, 1900f, 1.7f, 4.5f, new Vector3(0, 1.3f, 0), pool: 0.3f),      // отсвет углей
+            // нонвойхона и ряд еды (generate_food.py): жар тандыров, угли мангала и очагов
+            Spec("Bakery_Oven", LightType.Point, 1900f, 2.2f, 5f, new Vector3(0, 0.95f, 1.25f), pool: 0.3f),
+            Spec("Food_Plov", LightType.Point, 1900f, 1.6f, 4f, new Vector3(-1.35f, 0.5f, 1.7f), pool: 0.3f),
+            Spec("Food_Shashlik", LightType.Point, 1900f, 2f, 4.5f, new Vector3(-0.9f, 1.25f, 1f), pool: 0.3f),
+            Spec("Food_Lagmon", LightType.Point, 1900f, 1.6f, 4f, new Vector3(-1.35f, 0.5f, 1.7f), pool: 0.3f),
             Spec("Gate_Lamp", LightType.Point, 2300f, 2.6f, 5.5f, new Vector3(0, -0.24f, 0.34f), pool: 0.5f),
         };
 

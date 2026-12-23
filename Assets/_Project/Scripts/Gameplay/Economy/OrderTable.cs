@@ -64,9 +64,12 @@ namespace Posht.Gameplay.Economy
             public const string Kukeldash = "kukeldash";    // площадь у медресе (юг)
             public const string Crafts = "crafts";          // ряд ремесленников (восток)
             public const string Mahalla = "mahalla";        // ворота двора махалли (север)
+            public const string Bakery = "bakery";          // нонвойхона (восток, за хлебными рядами)
+            public const string FoodRow = "food";           // ряд уличной еды (юго-восток)
+            public const string Domes = "domes";            // малые купола (запад)
         }
 
-        public static OrderDef Get(int index, bool ownsDonkey = false, bool ownsArava = false, bool ownsVan = false)
+        public static OrderDef Get(int index, bool ownsDonkey = false, bool ownsArava = false, bool ownsVan = false, bool morning = false)
         {
             switch (index)
             {
@@ -98,7 +101,7 @@ namespace Posht.Gameplay.Economy
                         Thanks = "Вовремя, ука! Зира пахнет — значит, плов будет.",
                     };
             }
-            return Generated(index, ownsDonkey, ownsArava, ownsVan);
+            return Generated(index, ownsDonkey, ownsArava, ownsVan, morning);
         }
 
         static readonly (string spot, string customer)[] CartTargets =
@@ -121,6 +124,19 @@ namespace Posht.Gameplay.Economy
              "Ковры на свадьбу — самые красивые, хивинские. Не урони в пыль!", "Вот это ковры! Теперь и свадьба — свадьба."),
             ("Лёд тает!", "Карим-ака", "Нигора-хола", Spots.FruitRows, "кусок льда", "куска льда", "кусков льда", 8, 6_000, OrderKind.Urgent, true,
              "Лёд для шербета! Солнце не ждёт: чем дольше едешь, тем меньше привезёшь.", "Холодненький! Успел, ука."),
+            ("Рис для ошпаза", "Карим-ака", "Ҳасан-бобо", Spots.FoodRow, "мешок риса", "мешка риса", "мешков риса", 5, 15_000, OrderKind.Normal, false,
+             "В ряду еды казан уже греется, а рис кончился! Пять мешков девзиры — ошпазу.", "Девзира! Теперь плов будет как надо. Рахмат!"),
+            ("Курага под купол", "Карим-ака", "Нигора-хола", Spots.Domes, "ящик кураги", "ящика кураги", "ящиков кураги", 6, 20_000, OrderKind.Normal, false,
+             "Под малыми куполами ждут курагу. Шесть ящиков — не рассыпь по дороге!", "Сладкая, как мёд! Рахмат, болам."),
+        };
+
+        /// <summary>Утренние заказы нонвойхоны (до 10:00): хлеб развозят, пока горячий, муку везут к печам.</summary>
+        static readonly (string title, string giver, string customer, string spot, string one, string few, string many, int units, int price, OrderKind kind, bool melts, string intro, string thanks)[] Morning =
+        {
+            ("Утренние лепёшки", "Шерзод-тандирчи", "Ҳасан-бобо", Spots.FoodRow, "лепёшка", "лепёшки", "лепёшек", 40, 4_000, OrderKind.Urgent, false,
+             "Первая партия из тандыра! Вези в ряд еды, пока народ завтракать не сел.", "Горячие, хрустят! Рахмат, ука!"),
+            ("Мука для нонвойхоны", "Карим-ака", "Шерзод-тандирчи", Spots.Bakery, "мешок муки", "мешка муки", "мешков муки", 6, 9_000, OrderKind.Normal, false,
+             "У Шерзода тесто на исходе, а печи горячие. Шесть мешков муки — в нонвойхону!", "Успел до второй закладки! Держи лепёшку в дорогу."),
         };
 
         static readonly (string spot, string customer)[] DonkeyTargets =
@@ -132,7 +148,7 @@ namespace Posht.Gameplay.Economy
         /// Повторяемые заказы после обучения: каждый третий — на машине (если куплена), каждый второй — на ишаке (если есть),
         /// иначе тачка. Чем дальше — тем чаще хрупкое и срочное.
         /// </summary>
-        static OrderDef Generated(int index, bool ownsDonkey, bool ownsArava, bool ownsVan)
+        static OrderDef Generated(int index, bool ownsDonkey, bool ownsArava, bool ownsVan, bool morning)
         {
             int k = index - TutorialCount;
             var kind = (k % 4) switch { 1 => OrderKind.Fragile, 3 => OrderKind.Urgent, _ => OrderKind.Normal };
@@ -148,7 +164,7 @@ namespace Posht.Gameplay.Economy
             // особый груз на ишаке: каждый четвёртый заказ — хлеб, блюда, ковры, лёд (ишака дают, если своего нет)
             if (k % 4 == 2)
             {
-                var c4 = Cargo[(k / 4) % Cargo.Length];
+                var c4 = morning ? Morning[(k / 4) % Morning.Length] : Cargo[(k / 4) % Cargo.Length];
                 return new OrderDef
                 {
                     Index = index, Title = $"Заказ {index + 1} · {c4.title}", Giver = c4.giver, Customer = c4.customer,

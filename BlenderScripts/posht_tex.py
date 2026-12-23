@@ -708,7 +708,7 @@ def non_top(n, seed):
     px = 1.0 / n
     blis = fbm(n, 24, 24, seed, 3)
     mid = mix(hexc("#EBD3A0"), hexc("#E0BF84"), sstep(0.3, 0.8, blis))
-    crust = mix(hexc("#C27A35"), hexc("#8E4B1D"), sstep(0.38, 0.5, r) * 0.7 + (blis - 0.5) * 0.6)
+    crust = mix(hexc("#DDA251"), hexc("#B8732F"), sstep(0.4, 0.5, r) * 0.55 + (blis - 0.5) * 0.7)
     rim = sstep(0.3, 0.36, r)
     col = mix(mid, crust, rim)
     h = rim * 0.5 + blis * 0.08

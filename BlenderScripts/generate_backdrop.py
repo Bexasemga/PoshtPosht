@@ -181,6 +181,38 @@ def b_tower(d):
         d.bx((0, 47.6, 0), (6.0, 2.5, 6.0), "Concrete")                    # машинное отделение лифта
 
 
+def b_tv_tower(d):
+    """Телебашня на горизонте (образ, не копия): ствол, три наклонные опоры, площадки-«тарелки», красно-белая антенна. Высота 130 м."""
+    n = (16, 10, 6)[d.lod]
+    def shaft(y0, y1, r0, r1, key):
+        d.cyl_y((0, y0, 0), r0, y1 - y0, n, key, r1=r1)
+    d.cyl_y((0, 0, 0), 15.0, 1.6, n, "Concrete", r1=14.0)
+    d.cyl_y((0, 1.6, 0), 9.0, 5.0, n, "GlassClear" if d.lod == 0 else "TealDeep", r1=8.4)
+    d.cyl_y((0, 6.6, 0), 9.6, 0.8, n, "Concrete")
+    shaft(7.0, 74.0, 3.4, 2.2, "Concrete")
+    for k in range(3):
+        a = math.radians(30 + 120 * k)
+        p0, p1 = (math.sin(a) * 24, 0, math.cos(a) * 24), (math.sin(a) * 1.8, 50, math.cos(a) * 1.8)
+        d.tb(p0, p1, 1.7, max(6, n // 2), "Concrete", r1=1.0)
+        d.bx((p0[0], 0.6, p0[2]), (5.0, 1.2, 5.0), "Concrete", math.degrees(a))
+        if d.lod == 0:                                              # распорки опоры к стволу
+            for t in (0.35, 0.65):
+                q = [p0[i] + (p1[i] - p0[i]) * t for i in range(3)]
+                d.tb(q, (0, q[1], 0), 0.45, 5, "Metal")
+    for y, r in ((38.0, 5.2), (43.5, 7.4), (47.5, 6.0), (72.0, 4.6)):      # площадки
+        d.cyl_y((0, y - 1.2, 0), r * 0.72, 1.2, n, "Concrete", r1=r)
+        d.cyl_y((0, y, 0), r, 1.7, n, "WindowLitWhite", r1=r)
+        d.cyl_y((0, y + 1.7, 0), r + 0.3, 0.5, n, "TealDeep", r1=r * 0.8)
+    y, r = 74.0, 1.9
+    for i in range(8):                                             # антенна: красно-белые пояса
+        h = 7.0
+        shaft(y, y + h, r, r * 0.8, "ClothRed" if i % 2 == 0 else "Porcelain")
+        y, r = y + h, r * 0.8
+    if d.lod < 2:
+        for yy in (74.5, 102.0, y):
+            d.bl((0, yy, 0), 0.9, "Ember", sub=1)                    # заградительные огни
+
+
 def b_alley_gate(d):
     """Ворота в тупике проулка 3 м: кирпичная стена, железная калитка, виноград сверху."""
     lod = d.lod
@@ -207,6 +239,7 @@ ASSETS = {
     "Backdrop_Panel9B": (b_panel9b, 3),
     "Backdrop_Panel5": (b_panel5, 3),
     "Backdrop_Panel5B": (b_panel5b, 3),
+    "Backdrop_TvTower": (b_tv_tower, 3),
     "Backdrop_Tower": (b_tower, 3),
     "Alley_Gate": (b_alley_gate, 2),
 }

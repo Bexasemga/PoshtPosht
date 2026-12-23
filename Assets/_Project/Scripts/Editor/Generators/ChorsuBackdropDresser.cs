@@ -100,8 +100,27 @@ namespace Posht.EditorTools.Generators
                 }
             }
 
+            // --- третий ряд (2026-12-24): спальный район — девятиэтажки с мозаикой на торцах и башни; дымка делает их силуэтом.
+            // На юге его нет: купол со стороны спауна стоит на чистом небе. Телебашня — на северо-востоке, ориентир с площади.
+            var row3 = new GameObject("Backdrop_Row3").transform;
+            row3.SetParent(root, false);
+            string[] panels = { "Panel9", "Tower", "Panel5B", "Panel9B", "Panel9", "Panel5", "Tower" };
+            float[] widths = { 36f, 18f, 30f, 36f, 36f, 40f, 18f };
+            foreach (int side in new[] { 0, 2, 3 })
+            {
+                float t = -Half - 20f + side * 9f;
+                for (int i = side; t < Half + 40f; i++)
+                {
+                    int k = i % panels.Length;
+                    var (pos, yaw) = OnSide(side, t + widths[k] / 2f, Half + 66f + (float)rng.NextDouble() * 34f);
+                    if (ChorsuArtDresser.Place($"{Folder}/SM_Backdrop_{panels[k]}.fbx", row3, pos, yaw + (float)(rng.NextDouble() * 24 - 12), rep) != null) rep.Backdrop++;
+                    t += widths[k] + 14f + (float)rng.NextDouble() * 16f;
+                }
+            }
+            if (ChorsuArtDresser.Place($"{Folder}/SM_Backdrop_TvTower.fbx", row3, new Vector3(152f, 0f, 262f), 20f, rep) != null) rep.Backdrop++;
+
             // дальний план без теней: дешевле, и тень от 9-этажки не ложится на базар
-            foreach (var row in new[] { row1, row2 })
+            foreach (var row in new[] { row1, row2, row3 })
                 foreach (var r in row.GetComponentsInChildren<Renderer>(true))
                     r.shadowCastingMode = ShadowCastingMode.Off;
         }

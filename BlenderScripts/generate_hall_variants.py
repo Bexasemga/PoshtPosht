@@ -99,17 +99,45 @@ def hook_rail(c, w, y, z, step, drop=0.3):
 
 # ------------------------------------------------------------------ товары
 def carcass(c, x, ytop, z, s=1.0):
-    """Подвешенная туша барана: торс, полоса жира, задние ноги."""
-    h = 0.75 * s
-    c.cyl((x, ytop - h, z), 0.1 * s, h, 6, "Pomegranate", top=0.14 * s, cap=False)
-    c.box((x, ytop - h * 0.55, z + 0.1 * s), (0.09 * s, h * 0.5, 0.02), "Cream")
+    """Подвешенная туша барана: гладкий торс с талией, рёбра, полоса жира, окорока и ножки."""
+    h = 0.78 * s
+    n = 10 if c.f else 6
+    prof = ((0.0, 0.055), (0.1, 0.105), (0.32, 0.135), (0.55, 0.105), (0.74, 0.125), (0.9, 0.085), (1.0, 0.03))
+    for (t0, r0), (t1, r1) in zip(prof, prof[1:]):
+        c.cyl((x, ytop - h + t0 * h, z), r0 * s, (t1 - t0) * h, n, "MeatRed" if 0.05 < t0 < 0.7 else "MeatPink", top=r1 * s, cap=t0 == 0.0)
+    if c.f:
+        for k in range(5):                                           # рёбра
+            y = ytop - h * (0.92 - 0.1 * k)
+            r = (0.1, 0.118, 0.136, 0.132, 0.12)[k] * s
+            for a in (-55, -28, 28, 55):
+                q = math.radians(a)
+                c.box((x + math.sin(q) * r, y, z + math.cos(q) * r), (0.05 * s, 0.009, 0.008), "MeatFat", a)
+        c.box((x, ytop - h * 0.55, z + 0.112 * s), (0.02 * s, h * 0.7, 0.03), "MeatFat")
     for sx in (-1, 1):
-        c.box((x + sx * 0.05 * s, ytop - 0.1 * s, z), (0.035 * s, 0.2 * s, 0.035 * s), "RosePink")
+        c.cyl((x + sx * 0.055 * s, ytop - 0.24 * s, z), 0.062 * s, 0.16 * s, n - 2, "MeatPink", top=0.028 * s)
+        c.cyl((x + sx * 0.055 * s, ytop - 0.09 * s, z), 0.02 * s, 0.12 * s, 5, "MeatFat", top=0.016 * s)
 
 
 def cut(c, x, y, z, k="Bordo", yaw=0.0, s=(0.14, 0.05, 0.1)):
-    c.box((x, y + s[1] / 2, z), s, k, yaw)
-    c.box((x, y + s[1] + 0.006, z), (s[0] * 0.9, 0.012, s[2] * 0.7), "Cream", yaw)
+    """Ломоть: неровный овал с кромкой жира и косточкой."""
+    q0 = x * 37.0 + z * 53.0 + math.radians(yaw)
+    n, h = 9, s[1] * 0.8
+
+    def loop(f, yy):
+        out = []
+        for i in range(n):
+            a = 2 * math.pi * i / n
+            r = f * (1 + 0.16 * math.sin(2 * a + q0) + 0.07 * math.sin(3 * a + q0 * 2))
+            u, v = math.cos(a) * s[0] * 0.56 * r, math.sin(a) * s[2] * 0.6 * r
+            out.append((x + u * math.cos(q0) - v * math.sin(q0), yy, z + u * math.sin(q0) + v * math.cos(q0)))
+        return out
+    rings = (loop(0.94, y), loop(1.04, y + h * 0.5), loop(0.95, y + h), loop(0.8, y + h * 1.08))
+    for a, b, kk in zip(rings, rings[1:], (k, "MeatFat", "MeatFat")):
+        for i in range(n):
+            j = (i + 1) % n
+            c.m.face([a[i], a[j], b[j], b[i]], key(kk), out=((a[i][0] + a[j][0]) / 2 - x, 0.02, (a[i][2] + a[j][2]) / 2 - z))
+    c.m.face(rings[-1], key(k), out=(0, 1, 0))
+    c.cyl((x + s[0] * 0.16 * math.cos(q0), y + h * 1.08, z + s[0] * 0.16 * math.sin(q0)), 0.014, 0.005, 6, "MeatFat")
 
 
 def tray(c, x, z, w, d, k="Silver"):
@@ -169,7 +197,7 @@ def meat(c, w):
             tray(c, -w / 2 + 0.55 + i * 0.95, -0.55, 0.8, 0.6)
             for j in range(3):
                 cut(c, -w / 2 + 0.3 + i * 0.95 + j * 0.25, TOP + 0.04, -0.45 - (j % 2) * 0.2,
-                    k=("Bordo", "Pomegranate", "RosePink")[(i + j) % 3])
+                    k=("Bordo", "MeatRed", "MeatPink")[(i + j) % 3])
         c.cyl((w / 2 - 0.3, TOP, -0.7), 0.2, 0.25, 9, "WoodMid")
         c.box((w / 2 - 0.3, TOP + 0.3, -0.7), (0.2, 0.12, 0.015), "Silver", 20)
         c.box((0, TOP + 0.05, -0.12), (0.8, 0.1, 0.05), "Metal")
@@ -183,20 +211,20 @@ def butcher(c, w):
     if not c.f:
         return
     for x in (-0.9, 0.0, 0.9):
-        c.cyl((x, 2.15 - 1.1, -D + 0.2), 0.17, 1.1, 7, "Pomegranate", top=0.22, cap=False)
-        c.box((x, 1.5, -D + 0.38), (0.12, 0.8, 0.02), "Cream")
+        carcass(c, x, 2.15, -D + 0.2, 1.4)
     for x in (-w / 4, w / 4):
         c.cyl((x, TOP, -0.55), 0.3, 0.38, 10, "WoodMid")
         c.cyl((x, TOP + 0.38, -0.55), 0.29, 0.015, 10, "WoodLight")
     for j in range(5):
-        cut(c, -w / 4 - 0.12 + (j % 3) * 0.1, TOP + 0.4, -0.55 + (j // 3) * 0.12, k=("Bordo", "Pomegranate")[j % 2])
+        cut(c, -w / 4 - 0.12 + (j % 3) * 0.1, TOP + 0.4, -0.55 + (j // 3) * 0.12, k=("Bordo", "MeatRed")[j % 2])
     for j in range(4):
-        cut(c, w / 4 - 0.12 + (j % 2) * 0.12, TOP + 0.4 + (j // 2) * 0.06, -0.55, k=("RosePink", "Bordo")[j % 2])
+        cut(c, w / 4 - 0.12 + (j % 2) * 0.12, TOP + 0.4 + (j // 2) * 0.06, -0.55, k=("MeatPink", "Bordo")[j % 2])
     c.box((0, 1.62, -D + 0.02), (w * 0.5, 0.4, 0.03), "WoodLight")
     for j in range(6):
         c.box((-0.55 + j * 0.22, 1.64, -D + 0.04), (0.035, 0.3, 0.01), "Silver")
     for j in range(4):
-        c.box((-w / 2 + 0.2 + j * 0.2, 1.9, -0.28), (0.08, 0.16, 0.05), ("Bordo", "Pomegranate")[j % 2])
+        c.cyl((-w / 2 + 0.2 + j * 0.2, 1.82, -0.28), 0.03, 0.09, 7, ("Bordo", "MeatRed")[j % 2], top=0.05)
+        c.cyl((-w / 2 + 0.2 + j * 0.2, 1.91, -0.28), 0.05, 0.08, 7, "MeatPink", top=0.02)
 
 
 def sausage(c, w):
@@ -506,7 +534,8 @@ def tubs(c, w):
         mound(c, x, 1.12, -0.62, 0.2, 0.09, kinds[k], 8)
         mound(c, x, 1.24, -0.88, 0.17, 0.08, kinds[(k + 2) % 5], 8)
         c.box((x, 1.2, -0.37), (0.45, 0.06, 0.02), "WoodLight")
-        c.box((-w / 2 + 0.3 + k * 0.55, 1.78, -D + 0.2), (0.1, 0.2, 0.06), ("Bordo", "Pomegranate")[k % 2])
+        c.cyl((-w / 2 + 0.3 + k * 0.55, 1.68, -D + 0.2), 0.045, 0.1, 8, ("Bordo", "Pomegranate")[k % 2], top=0.06)
+        c.cyl((-w / 2 + 0.3 + k * 0.55, 1.78, -D + 0.2), 0.06, 0.1, 8, "Cream", top=0.025)
 
 
 TYPES = {"Meat": meat, "Butcher": butcher, "Sausage": sausage, "Poultry": poultry, "Fish": fish_t, "MilkFridge": milk_fridge,

@@ -18,7 +18,8 @@ import bpy  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
 import generate_market as M  # noqa: E402
-import posht_lib as L  # noqa: E402
+import posht_lib as L
+import posht_text as TX  # noqa: E402
 import posht_tex as T  # noqa: E402
 from posht_tex import TB, enc, slice_of  # noqa: E402
 
@@ -214,6 +215,12 @@ def build_suzani_tex(col, W=2.2, lod=0):
                 return (x, fy0 - 0.2 * sc * j / 2, fzz + 0.004 * j)
             tb.grid(snx, 2, fpos, lambda i, j, xa=xa: ((xa + sw * i / snx) / IKAT_TILE[0], 3 - j * 0.11),
                     CLOTH, IKAT[(s_ + 1) % 3], out=(0, 0, 1), wind=lambda i, j: 1.0, thick=0.005)
+    if lod < 2:                                                    # вывеска на передней кромке навеса
+        tb.box((0, 2.42, 0.67), (1.5, 0.34, 0.04), "Cream", 0)
+        tb.box((0, 2.42, 0.692), (1.44, 0.28, 0.01), "TealDeep", 0)
+        for x in (-0.6, 0.6):
+            tb.box((x, 2.24, 0.66), (0.03, 0.12, 0.03), "WoodDark", 0)
+        TX.put(lambda pts, mi, out=None: tb.face(pts, mi, [(0, 0)] * len(pts), out=out), TX.STALLS["Suzani"], (0, 2.42, 0.699), 0.17, 1.3, "ClothWhite")
     return tb.finish(f"SM_Stall_Suzani_W{int(round(W * 10))}_LOD{lod}", col, smooth_angle=35)
 
 

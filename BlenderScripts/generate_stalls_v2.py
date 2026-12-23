@@ -689,7 +689,7 @@ def ikat_cut(st, top, w, h, lod, pal, R=I3, off=0.0):
 def b_adras(st, col, W, lod, rnd):
     posts(st, W, lod)
     canopy(st, W, ("AdrasPink", "Cream"), lod)
-    sign(st, W, lod, "AdrasPurple")
+    sign(st, W, lod, "AdrasPurple", y=2.4, z=FZ + 0.47)      # на передней кромке: за навесом половину букв закрывала ткань
     # верёвки с перекинутыми отрезами у задних стоек
     for y, z in ((2.1, BZ + 0.06), (1.6, BZ + 0.3)):
         rod(st, V(-W / 2 + 0.04, y, z), V(W / 2 - 0.04, y, z), 0.008, 4, "Rope")
@@ -1271,27 +1271,27 @@ def b_melonpile(st, col, W, lod, rnd):
     mw, md = W - 0.5, 1.15
     mh = 0.34
     base = V(0, 0.012, -0.25)
-    M.mound_rect(st, base, I3, mw, md, mh, "MelonYellow", 0.12, rnd, nx=6 if lod < 2 else 3, nz=5 if lod < 2 else 2)
+    M.mound_rect(st, base, I3, mw, md, mh, "MelonYellow", 0.05, rnd, nx=6 if lod < 2 else 3, nz=5 if lod < 2 else 2, pile=M.pile_of("Melon"))
 
     def hgt(u, v):
         return mh * max(0.0, 1 - 0.55 * u * u - 0.55 * v * v)
     if lod == 0:
         spots = []
-        for j in range(3):
-            for i in range(5 if W < 2.6 else 6):
-                u = -0.75 + 1.5 * i / ((5 if W < 2.6 else 6) - 1) + rnd.uniform(-0.08, 0.08)
-                v = -0.65 + 0.65 * j + rnd.uniform(-0.1, 0.1)
-                spots.append((u, v))
+        nm = 6 if W < 2.6 else 8
+        for j in range(4):
+            for i in range(nm - j % 2):
+                u = -0.9 + 1.8 * (i + 0.5 * (j % 2)) / (nm - 1) + rnd.uniform(-0.03, 0.03)
+                spots.append((u, -0.82 + 0.55 * j + rnd.uniform(-0.05, 0.05)))
         for k, (u, v) in enumerate(spots):
-            kind = "Watermelon" if k % 4 == 1 else "Melon"
+            kind = "Watermelon" if k % 5 == 1 else "Melon"
             ob = P.BUILDERS[kind](col, k % 2, 1)
             rr = 0.15 if kind == "Watermelon" else 0.12
-            ob.location = L.U(u * mw / 2, base.y + hgt(u, v) + rr * 0.7, base.z + v * md / 2)
+            ob.location = L.U(u * mw / 2, base.y + hgt(u, v) + rr * 0.55, base.z + v * md / 2)
             ob.rotation_euler = (rnd.uniform(-0.2, 0.2), rnd.uniform(-0.2, 0.2), rnd.uniform(0, 6.28))
             objs.append(ob)
-        for k in range(2):  # верх горы
+        for k in range(4):  # верх горы
             ob = P.BUILDERS["Melon"](col, k, 1)
-            ob.location = L.U((k - 0.5) * 0.3, base.y + mh + 0.2, base.z)
+            ob.location = L.U((k - 1.5) * 0.3, base.y + mh + 0.2, base.z + 0.05 * (k % 2))
             ob.rotation_euler = (0.1, 0, rnd.uniform(0, 6.28))
             objs.append(ob)
     # тыквы по краю

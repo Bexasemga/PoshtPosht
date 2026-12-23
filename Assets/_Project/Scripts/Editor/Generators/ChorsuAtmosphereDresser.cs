@@ -140,6 +140,12 @@ namespace Posht.EditorTools.Generators
                 if (!t.gameObject.activeInHierarchy) continue;
                 if (n == "SM_Craft_Smith") Put(t, new Vector3(1.75f, 4.2f, -1.07f), AtmosEmitter.Kind.Smoke, 0.25f);
                 else if (n == "SM_Yard_Tandir") Put(t, new Vector3(0f, 1.2f, 0f), AtmosEmitter.Kind.Tandoor, 0.35f);
+                else if (n == "SM_Bakery_Oven") Put(t, new Vector3(0f, 1.15f, 0.85f), AtmosEmitter.Kind.Tandoor, 0.4f);
+                else if (n == "SM_Bakery") Put(t, new Vector3(4.5f, 5.15f, -2.06f), AtmosEmitter.Kind.Smoke, 0.4f);
+                else if (n == "SM_Food_Plov") Put(t, new Vector3(-1.35f, 0.75f, 0.55f), AtmosEmitter.Kind.Steam, 1f);
+                else if (n == "SM_Food_Shashlik") Put(t, new Vector3(-0.9f, 1.05f, 1f), AtmosEmitter.Kind.Smoke, 2.2f);
+                else if (n == "SM_Food_Somsa") Put(t, new Vector3(-1.4f, 1.25f, 0.35f), AtmosEmitter.Kind.Tandoor, 0.5f);
+                else if (n == "SM_Food_Lagmon") foreach (float x in new[] { -2f, -0.75f }) Put(t, new Vector3(x, 0.7f, 0.6f), AtmosEmitter.Kind.Steam, 0.7f);
                 else if (n.StartsWith("SM_Stall_Plov_"))
                 {
                     float w = n.EndsWith("W30") ? 3f : 2.2f;
@@ -525,7 +531,7 @@ namespace Posht.EditorTools.Generators
             {
                 float c = SlabCrack(p);
                 top -= c > 0 ? 0.08f : 0f;                           // одна половина ушла ниже
-                top = Mathf.Lerp(top, 0.2f, Mathf.Clamp01(1f - (Mathf.Abs(c) - 0.004f) * 140f));
+                top = Mathf.Lerp(top, 0.2f, Mathf.Clamp01(1f - (Mathf.Abs(c) - 0.002f) * 230f));
             }
             top = Mathf.Lerp(top, top - 0.3f - Value(u, v, 128, 89) * 0.1f, Chip(p, u, v));
             float seam = 0.12f + Fbm(u, v, 128, 2, 91) * 0.08f;     // песок в шве
@@ -560,8 +566,8 @@ namespace Posht.EditorTools.Generators
             c = Color.Lerp(baseC * 0.62f, c * Mathf.Lerp(1.06f, 1f, wear), grout);
             if (p.broken)
             {
-                float k = Mathf.Clamp01(1f - (Mathf.Abs(SlabCrack(p)) - 0.004f) * 140f);
-                c = Color.Lerp(c, baseC * 0.35f, k);
+                float k = Mathf.Clamp01(1f - (Mathf.Abs(SlabCrack(p)) - 0.002f) * 230f);
+                c = Color.Lerp(c, baseC * 0.55f, k);
             }
             float chip = Chip(p, u, v);
             c = Color.Lerp(c, baseC * Mathf.Lerp(0.7f, 0.82f, grain), chip);         // скол: свежий излом темнее
