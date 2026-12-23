@@ -113,6 +113,7 @@ namespace Posht.EditorTools.Generators
                     _ => Mathf.Lerp(0.45f, 0.8f, R()),
                 };
 
+                if (!Flat(hit.point, size * 0.45f)) continue;        // пятно не свисает с бортика арыка, мостика и бордюра
                 Add(hit, kind, size);
                 placed++;
             }

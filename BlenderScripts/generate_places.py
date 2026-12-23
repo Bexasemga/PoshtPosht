@@ -79,13 +79,15 @@ SOFT = {
 class DT(D):
     """Построитель generate_props с текстурами: ключи «~…», плюс tgrid — гнутая поверхность с точной раскладкой рисунка."""
 
+    tex, soft = TEX, SOFT                    # таблицы рисунков; у домов востока — свои (generate_east.DE)
+
     def __init__(self, lod=0, seed=0):
         super().__init__(lod=lod, seed=seed)
         self.quads = []
 
     def k(self, key):
         if key.startswith("~"):
-            if key not in SOFT:
+            if key not in self.soft:
                 raise KeyError(key)
             if key not in self.keys:
                 self.keys.append(key)
@@ -111,12 +113,12 @@ class DT(D):
     def finish_obj(self, name, col):
         tb = T.TB()
         if self.lod < 2:
-            rules = {k: SOFT[k][0] if k.startswith("~") else TEX.get(k) for k in self.keys}
+            rules = {k: self.soft[k][0] if k.startswith("~") else self.tex.get(k) for k in self.keys}
             GA.convert_faces(self, self.keys, tb, {k: v for k, v in rules.items() if v})
-            for pts, (group, layer), uvs, w, o in self.quads:
+            for pts, (group, layer, *mat), uvs, w, o in self.quads:
                 sl = T.slice_of(group, layer)
-                tb.face(pts, "TEX_" + group, [T.enc(u, v, sl, q) for (u, v), q in zip(uvs, w)], out=o)
-        ob = self.finish(name, col, [SOFT[k][1] if k.startswith("~") else k for k in self.keys])
+                tb.face(pts, "TEX_" + (mat[0] if mat else group), [T.enc(u, v, sl, q) for (u, v), q in zip(uvs, w)], out=o)
+        ob = self.finish(name, col, [self.soft[k][1] if k.startswith("~") else k for k in self.keys])
         if tb.faces:
             ob = GA.join([ob, tb.finish(name + "_tex", col, smooth_angle=46)], name)
         return FO.attach(ob, self.fol) if self.fol else ob
@@ -791,13 +793,20 @@ def b_craft_carver(d):
     if lod < 2:
         for x in (-2.3, -1.9, -1.5):
             d.bx((x, 0.42, 1.158), (0.3, 0.46, 0.016), "~carveS")
-            d.obox((x, 0.42, 1.17), ((0.09, 0.09, 0), (-0.09, 0.09, 0), (0, 0, 0.008)), "Gold")
+            for s_ in (-1, 1):                                         # рамка филёнки
+                d.bx((x + s_ * 0.15, 0.42, 1.165), (0.022, 0.48, 0.022), "WoodDark")
+                d.bx((x, 0.42 + s_ * 0.235, 1.165), (0.32, 0.022, 0.022), "WoodDark")
         d.bx((-2.1, 0.87, 0.85), (0.3, 0.1, 0.2), "Bordo")
         d.bx((-1.7, 0.89, 0.8), (0.24, 0.14, 0.18), "WoodLight")
         for i in range((34, 10)[lod]):                                 # стружка
             a, r = d.r.uniform(0, PI2), d.r.uniform(0.2, 1.1)
             p = (0.1 + r * math.cos(a), 0.115, 1.15 + r * 0.55 * math.sin(a))
-            d.bx(p, (0.09, 0.02, 0.03), "WoodLight" if i % 3 else "Honey", yaw=d.r.uniform(0, 180))
+            q, rr = d.r.uniform(0, PI2), d.r.uniform(0.014, 0.026)       # завиток: лента, скрученная на 3/4 оборота
+            u = Vector((math.cos(q), 0, math.sin(q)))
+            w = Vector((-u.z, 0, u.x)) * d.r.uniform(0.008, 0.014)
+            pt = [Vector((p[0], 0.102 + rr, p[2])) + (u * math.sin(g) - Vector((0, math.cos(g), 0))) * rr for g in (0.0, 1.2, 2.4, 3.6, 4.7)]
+            for g0, g1 in zip(pt, pt[1:]):
+                d.card([g0 - w, g0 + w, g1 + w, g1 - w], "WoodLight" if i % 3 else "Honey", th=0.001)
         for i in range((7, 3)[lod]):                                   # инструмент в нишах
             d.bx((-0.98 + i * 0.075, 1.98, zb + 0.16), (0.022, 0.32, 0.02), "Silver" if i % 2 else "WoodDark")
             d.bx((-0.98 + i * 0.075, 1.8, zb + 0.165), (0.034, 0.14, 0.034), "Honey")
@@ -986,7 +995,15 @@ def b_flea_radio(d):
     p = lambda t: (x + 0.12 - t * 0.35, y + 0.5 + t * 0.62, z - 0.12 + t * 0.7)
     for (t0, r0), (t1, r1) in zip(pr, pr[1:]):
         d.tb(p(t0), p(t1), r0, d.seg(14), "Gold", r1=r1, cap=False)
-        d.tb(p(t1), p(t0), r1 - 0.006, d.seg(14), "Bordo", r1=max(0.004, r0 - 0.006), cap=False)
+        ax = (Vector(p(1.0)) - Vector(p(0.0))).normalized()               # нутро раструба: грани смотрят к оси
+        e1 = ax.cross(Vector((0, 1, 0))).normalized()
+        e2 = ax.cross(e1)
+        m = d.seg(14)
+        ri = lambda r, q: (e1 * math.cos(q) + e2 * math.sin(q)) * max(0.004, r - 0.005)
+        for q in range(m):
+            q0, q1 = PI2 * q / m, PI2 * (q + 1) / m
+            c0, c1 = Vector(p(t0)), Vector(p(t1))
+            d.face([c0 + ri(r0, q0), c0 + ri(r0, q1), c1 + ri(r1, q1), c1 + ri(r1, q0)], d.k("Bordo"), out=tuple(-ri(1.0, (q0 + q1) / 2)))
     # телефон
     d.bx((-0.45, y + 0.05, 0.3), (0.22, 0.1, 0.2), "DoppiBlack")
     d.cyl_y((-0.45, y + 0.1, 0.33), 0.065, 0.014, d.seg(14), "Cream")
@@ -1168,7 +1185,7 @@ def b_duval(d):
             for s_ in (-1, 1):
                 for r in range(3):
                     for j in range(2 + (r + int(x * 3)) % 2):
-                        d.bx((x + (j - 0.6) * 0.145 + 0.07 * (r % 2), y0 + r * 0.082, s_ * (0.188 - 0.008 * r)), (0.132, 0.068, 0.022), "Terracotta" if (r + j) % 3 else "SamsaCrust", yaw=0)
+                        d.bx((x + (j - 0.6) * 0.145 + 0.07 * (r % 2), y0 + r * 0.082, s_ * (0.188 - 0.008 * r)), (0.132, 0.068, 0.022), "ClayDark" if (r + j) % 3 else "Clay", yaw=0)
         for i in range(7):                                             # былинки на гребне
             x = d.r.uniform(-1.9, 1.9)
             t = top(x) + 0.1

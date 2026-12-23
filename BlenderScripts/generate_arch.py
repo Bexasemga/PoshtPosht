@@ -22,10 +22,11 @@ class Spec:
     jitter  — случайный сдвиг узора на каждой грани (доски, ткань: соседи разные). False — общая мировая сетка
               у всех граней одной плоскости: плитка, мрамор, майолика на полу из клиньев 5–10° без швов узора."""
 
-    __slots__ = ("group", "layer", "tile", "long_u", "centered", "wind", "jitter")
+    __slots__ = ("group", "layer", "tile", "long_u", "centered", "wind", "jitter", "mat")
 
-    def __init__(self, group, layer, tile, long_u=False, centered=False, wind=None, jitter=True):
+    def __init__(self, group, layer, tile, long_u=False, centered=False, wind=None, jitter=True, mat=None):
         self.group, self.layer, self.tile = group, layer, tile
+        self.mat = mat or group      # материал группы или её тонированный вариант (posht_tex.VARIANTS)
         self.long_u, self.centered, self.wind, self.jitter = long_u, centered, wind, jitter
 
 
@@ -56,7 +57,7 @@ def face_uvs(pts, nrm, spec):
 
 def project_face(tb, pts, nrm, spec):
     """Грань (точки Unity, нормаль Unity) -> TB: плоская проекция по доминирующей оси нормали."""
-    tb.face(pts, "TEX_" + spec.group, face_uvs(pts, nrm, spec), out=nrm)
+    tb.face(pts, "TEX_" + spec.mat, face_uvs(pts, nrm, spec), out=nrm)
 
 
 def texture_in_place(ob, rules, group="Wood"):

@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &503863930
+--- !u!1 &569691335
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,8 +127,196 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 503863932}
-  - component: {fileID: 503863931}
+  - component: {fileID: 569691338}
+  - component: {fileID: 569691337}
+  - component: {fileID: 569691336}
+  m_Layer: 0
+  m_Name: '[RidingLab]'
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &569691336
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 569691335}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 54bc2d6217f974c1ba04cc0478bc8bc2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Posht.Riding::Posht.Riding.CarLabSpawner
+  Model: {fileID: 919132149155446097, guid: 3d6f8e63b25e74a4ab5656333652a61f, type: 3}
+  Rig: {fileID: 4900000, guid: 4ea1a9d53df8a40c4acc1f7fa4b56f27, type: 3}
+  Glass: {fileID: 2100000, guid: 8e7cc649173f846968263cd6544961e4, type: 2}
+  Position: {x: -2.4, y: 0.05, z: 4}
+  Yaw: 0
+  ExtraModels:
+  - {fileID: 919132149155446097, guid: b47ccb175c1d1465bbbf06ad044450b7, type: 3}
+  - {fileID: 919132149155446097, guid: 7cc7e3be7d5a343e88bfb3def1bdd108, type: 3}
+  ExtraRigs:
+  - {fileID: 4900000, guid: a4e0f21b2b23546ff80a84dd13cd8980, type: 3}
+  - {fileID: 4900000, guid: 883e125df0b5247de8b480f18a807b3d, type: 3}
+  ExtraPositions:
+  - {x: -2.4, y: 0.05, z: -2}
+  - {x: -2.4, y: 0.05, z: 10.5}
+--- !u!114 &569691337
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 569691335}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 219b5f8d2429a4ff5abca52d4f9e2d8d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Posht.Riding::Posht.Riding.RidingLab
+  PlayerPrefab: {fileID: 8497811334121854333, guid: 8b290eb56028c8948b3f67dceed10253, type: 3}
+  DonkeyModel: {fileID: 919132149155446097, guid: 6877f7bb7c5954e1e9fbfe52803c6997, type: 3}
+  PeoplePrefabs:
+  - {fileID: 8429575846642843634, guid: 8c07fc14e5b2443cabf64e7aef418e43, type: 3}
+  - {fileID: 3506161230045484345, guid: a883d6a1f83ae42c1b111e6711657fe0, type: 3}
+  - {fileID: 8618019843715938766, guid: 4e1e9e307a59c4066b8c43ef763ec66a, type: 3}
+  - {fileID: 5498169556825905725, guid: 3e2bc0869c3b14a97bc467e0a1d232b7, type: 3}
+  - {fileID: 2758777151497409861, guid: 2ed2aff2bb58b4877ba9a44fc24dd8ef, type: 3}
+  - {fileID: 4488613970609053781, guid: 84d1d5ba924004479a8fdcdb2044cb9b, type: 3}
+  - {fileID: 3118081684615300406, guid: 87ebf41a230be43269b7c2e5f29fc983, type: 3}
+  - {fileID: 1517237997234192297, guid: 60994ad7ccb4f4ffd809158905ba3ab6, type: 3}
+  - {fileID: 1298323964040395640, guid: 2e7c038bbb8ef484e8697c65bd8e707e, type: 3}
+  StallModels:
+  - {fileID: 919132149155446097, guid: 21755d16340a2417f9738394a08f0ffd, type: 3}
+  - {fileID: 919132149155446097, guid: aba9a5df450c743b39404f01ba4e4acc, type: 3}
+  - {fileID: 919132149155446097, guid: 8b3c31d61a152462784fb93e1dddd92f, type: 3}
+  - {fileID: 919132149155446097, guid: 6ec4dc25079004f448e0239d5ea5b049, type: 3}
+  - {fileID: 919132149155446097, guid: f0407cca57b29473aa827a021fb9358c, type: 3}
+  - {fileID: 919132149155446097, guid: cba880c5e4051450899209deb558d409, type: 3}
+  Ground: {fileID: 2100000, guid: a5672d3da083eb9418cf7e8f5fb8d869, type: 2}
+  Paving: {fileID: 2100000, guid: 1d30228caaaf68f48b5c95aaacf350a7, type: 2}
+  Wall: {fileID: 2100000, guid: abadd28aae00f1847888ebefc96f66df, type: 2}
+  Accent: {fileID: 2100000, guid: 6ef5ef3cb2b66b946978177bd5b4a03b, type: 2}
+  Kerb: {fileID: 2100000, guid: 8145dcd8ad044a24fbcbb09ea3df00df, type: 2}
+  Stall: {fileID: 2100000, guid: 92f2e69257dbba141a0be7bec11b9eee, type: 2}
+--- !u!4 &569691338
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 569691335}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1523213875
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1523213878}
+  - component: {fileID: 1523213877}
+  - component: {fileID: 1523213876}
+  m_Layer: 0
+  m_Name: Main Camera
+  m_TagString: MainCamera
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!81 &1523213876
+AudioListener:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1523213875}
+  m_Enabled: 1
+--- !u!20 &1523213877
+Camera:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1523213875}
+  m_Enabled: 1
+  serializedVersion: 2
+  m_ClearFlags: 1
+  m_BackGroundColor: {r: 0.19215687, g: 0.3019608, b: 0.4745098, a: 0}
+  m_projectionMatrixMode: 1
+  m_GateFitMode: 2
+  m_FOVAxisMode: 0
+  m_Iso: 200
+  m_ShutterSpeed: 0.005
+  m_Aperture: 16
+  m_FocusDistance: 10
+  m_FocalLength: 50
+  m_BladeCount: 5
+  m_Curvature: {x: 2, y: 11}
+  m_BarrelClipping: 0.25
+  m_Anamorphism: 0
+  m_SensorSize: {x: 36, y: 24}
+  m_LensShift: {x: 0, y: 0}
+  m_NormalizedViewPortRect:
+    serializedVersion: 2
+    x: 0
+    y: 0
+    width: 1
+    height: 1
+  near clip plane: 0.3
+  far clip plane: 450
+  field of view: 60
+  orthographic: 0
+  orthographic size: 5
+  m_Depth: -1
+  m_CullingMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_RenderingPath: -1
+  m_TargetTexture: {fileID: 0}
+  m_TargetDisplay: 0
+  m_TargetEye: 3
+  m_HDR: 1
+  m_AllowMSAA: 1
+  m_AllowDynamicResolution: 0
+  m_ForceIntoRT: 0
+  m_OcclusionCulling: 1
+  m_StereoConvergence: 10
+  m_StereoSeparation: 0.022
+--- !u!4 &1523213878
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1523213875}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.104528464, y: 0, z: 0, w: 0.9945219}
+  m_LocalPosition: {x: 0, y: 3, z: -12}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1646424335
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1646424337}
+  - component: {fileID: 1646424336}
   m_Layer: 0
   m_Name: Directional Light
   m_TagString: Untagged
@@ -136,13 +324,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!108 &503863931
+--- !u!108 &1646424336
 Light:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 503863930}
+  m_GameObject: {fileID: 1646424335}
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 1
@@ -201,13 +389,13 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
---- !u!4 &503863932
+--- !u!4 &1646424337
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 503863930}
+  m_GameObject: {fileID: 1646424335}
   serializedVersion: 2
   m_LocalRotation: {x: 0.34178162, y: -0.28073305, z: 0.10776333, w: 0.8903715}
   m_LocalPosition: {x: 0, y: 3, z: 0}
@@ -216,198 +404,10 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 50, y: -30, z: 0}
---- !u!1 &564385421
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 564385424}
-  - component: {fileID: 564385423}
-  - component: {fileID: 564385422}
-  m_Layer: 0
-  m_Name: '[RidingLab]'
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &564385422
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 564385421}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 54bc2d6217f974c1ba04cc0478bc8bc2, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Posht.Riding::Posht.Riding.CarLabSpawner
-  Model: {fileID: 919132149155446097, guid: 3d6f8e63b25e74a4ab5656333652a61f, type: 3}
-  Rig: {fileID: 4900000, guid: 4ea1a9d53df8a40c4acc1f7fa4b56f27, type: 3}
-  Glass: {fileID: 2100000, guid: 8e7cc649173f846968263cd6544961e4, type: 2}
-  Position: {x: -2.4, y: 0.05, z: 4}
-  Yaw: 0
-  ExtraModels:
-  - {fileID: 919132149155446097, guid: b47ccb175c1d1465bbbf06ad044450b7, type: 3}
-  - {fileID: 919132149155446097, guid: 7cc7e3be7d5a343e88bfb3def1bdd108, type: 3}
-  ExtraRigs:
-  - {fileID: 4900000, guid: a4e0f21b2b23546ff80a84dd13cd8980, type: 3}
-  - {fileID: 4900000, guid: 883e125df0b5247de8b480f18a807b3d, type: 3}
-  ExtraPositions:
-  - {x: -2.4, y: 0.05, z: -2}
-  - {x: -2.4, y: 0.05, z: 10.5}
---- !u!114 &564385423
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 564385421}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 219b5f8d2429a4ff5abca52d4f9e2d8d, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Posht.Riding::Posht.Riding.RidingLab
-  PlayerPrefab: {fileID: 8497811334121854333, guid: 8b290eb56028c8948b3f67dceed10253, type: 3}
-  DonkeyModel: {fileID: 919132149155446097, guid: 6877f7bb7c5954e1e9fbfe52803c6997, type: 3}
-  PeoplePrefabs:
-  - {fileID: 8429575846642843634, guid: 8c07fc14e5b2443cabf64e7aef418e43, type: 3}
-  - {fileID: 3506161230045484345, guid: a883d6a1f83ae42c1b111e6711657fe0, type: 3}
-  - {fileID: 8618019843715938766, guid: 4e1e9e307a59c4066b8c43ef763ec66a, type: 3}
-  - {fileID: 5498169556825905725, guid: 3e2bc0869c3b14a97bc467e0a1d232b7, type: 3}
-  - {fileID: 2758777151497409861, guid: 2ed2aff2bb58b4877ba9a44fc24dd8ef, type: 3}
-  - {fileID: 4488613970609053781, guid: 84d1d5ba924004479a8fdcdb2044cb9b, type: 3}
-  - {fileID: 3118081684615300406, guid: 87ebf41a230be43269b7c2e5f29fc983, type: 3}
-  - {fileID: 1517237997234192297, guid: 60994ad7ccb4f4ffd809158905ba3ab6, type: 3}
-  - {fileID: 1298323964040395640, guid: 2e7c038bbb8ef484e8697c65bd8e707e, type: 3}
-  StallModels:
-  - {fileID: 919132149155446097, guid: 21755d16340a2417f9738394a08f0ffd, type: 3}
-  - {fileID: 919132149155446097, guid: aba9a5df450c743b39404f01ba4e4acc, type: 3}
-  - {fileID: 919132149155446097, guid: 8b3c31d61a152462784fb93e1dddd92f, type: 3}
-  - {fileID: 919132149155446097, guid: 6ec4dc25079004f448e0239d5ea5b049, type: 3}
-  - {fileID: 919132149155446097, guid: f0407cca57b29473aa827a021fb9358c, type: 3}
-  - {fileID: 919132149155446097, guid: cba880c5e4051450899209deb558d409, type: 3}
-  Ground: {fileID: 2100000, guid: a5672d3da083eb9418cf7e8f5fb8d869, type: 2}
-  Paving: {fileID: 2100000, guid: 1d30228caaaf68f48b5c95aaacf350a7, type: 2}
-  Wall: {fileID: 2100000, guid: abadd28aae00f1847888ebefc96f66df, type: 2}
-  Accent: {fileID: 2100000, guid: 6ef5ef3cb2b66b946978177bd5b4a03b, type: 2}
-  Kerb: {fileID: 2100000, guid: 8145dcd8ad044a24fbcbb09ea3df00df, type: 2}
-  Stall: {fileID: 2100000, guid: 92f2e69257dbba141a0be7bec11b9eee, type: 2}
---- !u!4 &564385424
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 564385421}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &2060657669
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 2060657672}
-  - component: {fileID: 2060657671}
-  - component: {fileID: 2060657670}
-  m_Layer: 0
-  m_Name: Main Camera
-  m_TagString: MainCamera
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!81 &2060657670
-AudioListener:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2060657669}
-  m_Enabled: 1
---- !u!20 &2060657671
-Camera:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2060657669}
-  m_Enabled: 1
-  serializedVersion: 2
-  m_ClearFlags: 1
-  m_BackGroundColor: {r: 0.19215687, g: 0.3019608, b: 0.4745098, a: 0}
-  m_projectionMatrixMode: 1
-  m_GateFitMode: 2
-  m_FOVAxisMode: 0
-  m_Iso: 200
-  m_ShutterSpeed: 0.005
-  m_Aperture: 16
-  m_FocusDistance: 10
-  m_FocalLength: 50
-  m_BladeCount: 5
-  m_Curvature: {x: 2, y: 11}
-  m_BarrelClipping: 0.25
-  m_Anamorphism: 0
-  m_SensorSize: {x: 36, y: 24}
-  m_LensShift: {x: 0, y: 0}
-  m_NormalizedViewPortRect:
-    serializedVersion: 2
-    x: 0
-    y: 0
-    width: 1
-    height: 1
-  near clip plane: 0.3
-  far clip plane: 450
-  field of view: 60
-  orthographic: 0
-  orthographic size: 5
-  m_Depth: -1
-  m_CullingMask:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_RenderingPath: -1
-  m_TargetTexture: {fileID: 0}
-  m_TargetDisplay: 0
-  m_TargetEye: 3
-  m_HDR: 1
-  m_AllowMSAA: 1
-  m_AllowDynamicResolution: 0
-  m_ForceIntoRT: 0
-  m_OcclusionCulling: 1
-  m_StereoConvergence: 10
-  m_StereoSeparation: 0.022
---- !u!4 &2060657672
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2060657669}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0.104528464, y: 0, z: 0, w: 0.9945219}
-  m_LocalPosition: {x: 0, y: 3, z: -12}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 2060657672}
-  - {fileID: 503863932}
-  - {fileID: 564385424}
+  - {fileID: 1523213878}
+  - {fileID: 1646424337}
+  - {fileID: 569691338}

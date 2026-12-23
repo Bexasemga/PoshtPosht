@@ -864,6 +864,10 @@ def bake_group(group, n=None):
 
 
 # ======================================================================== материал Blender (превью + имя для Unity)
+# Тонированные варианты группы: те же массивы текстур, другой _BaseColor (в Unity — TexturedMaterials.Variants, менять вместе).
+VARIANTS = {"ArchOchre": ("Arch", (0.92, 0.80, 0.62)), "ArchRose": ("Arch", (0.90, 0.72, 0.64))}
+
+
 def tex_mat(group):
     """Материал TEX_<группа>: для рендера раскодирует слой из UV и берёт клетку из PNG-строки."""
     name = "TEX_" + group
@@ -875,6 +879,7 @@ def tex_mat(group):
     nt = m.node_tree
     nd, ln = nt.nodes, nt.links
     bsdf = nd.get("Principled BSDF")
+    group, tint = VARIANTS.get(group, (group, None))
     nslices = len(GROUPS[group])
     uvn = nd.new("ShaderNodeUVMap")
     uvn.uv_map = "UVMap"  # после join у слоя сброшен active_render — без имени превью читало бы пустоту
@@ -919,6 +924,13 @@ def tex_mat(group):
     mul.inputs[0].default_value = 1.0
     ln.new(ta.outputs[0], mul.inputs[6])
     ln.new(sepm.outputs[0], mul.inputs[7])
+    if tint:
+        tn_ = nd.new("ShaderNodeMix")
+        tn_.data_type, tn_.blend_type = "RGBA", "MULTIPLY"
+        tn_.inputs[0].default_value = 1.0
+        tn_.inputs[7].default_value = (*[c ** 2.2 for c in tint], 1.0)
+        ln.new(mul.outputs[2], tn_.inputs[6])
+        mul = tn_
     ln.new(mul.outputs[2], bsdf.inputs["Base Color"])
     ln.new(op("SUBTRACT", 1.0, sepm.outputs[1]), bsdf.inputs["Roughness"])
     ln.new(sepm.outputs[2], bsdf.inputs["Metallic"])

@@ -94,6 +94,8 @@ namespace Posht.EditorTools.Generators
             int grass = DressGrass(go.transform);
             var water = Mat("M_Water", "Water.shader");
             water.SetTexture("_Noise", noise);
+            water.SetColor("_Shallow", new Color(0.17f, 0.36f, 0.32f, 0.85f));   // горная вода арыка: зеленоватая, не бассейн
+            water.SetColor("_Deep", new Color(0.05f, 0.19f, 0.20f, 0.95f));
             int waters = BuildWater(root, go.transform, water);
             int lods = LodCrossFade(root);
             int puddles = BuildPuddles(root, go.transform, puddle);
@@ -173,6 +175,14 @@ namespace Posht.EditorTools.Generators
             var disc = SaveMesh(DiscMesh(), "Assets/_Project/Art/Generated/M_PuddleDisc.asset");
             var rng = new System.Random(42);
             int n = 0;
+            Physics.SyncTransforms();
+            // ровно ли под лужей: края не висят на бортике арыка, мостике или ступеньке
+            bool Even(Vector3 p, Vector3 a, Vector3 b)
+            {
+                foreach (var o in new[] { Vector3.zero, a, -a, b, -b, (a + b) * 0.7f, (a - b) * 0.7f, (b - a) * 0.7f, (a + b) * -0.7f })
+                    if (Physics.Raycast(p + o + Vector3.up * 3f, Vector3.down, out var h, 5f, 1 << 12, QueryTriggerInteraction.Ignore) && Mathf.Abs(h.point.y - p.y) > 0.05f) return false;
+                return true;
+            }
             void Put(Vector3 p, float r, float stretch, float yaw)
             {
                 if (ChorsuGroundPlan.Lawn(p.x, p.z) > 0.2f) return;      // на газоне вода уходит в землю
@@ -211,7 +221,12 @@ namespace Posht.EditorTools.Generators
                 else if (n0.StartsWith("SM_Stall_") && !n0.Contains("_LOD") && t.GetComponent<LODGroup>() && t.gameObject.activeInHierarchy && rng.NextDouble() < 0.12)
                     Put(t.TransformPoint(new Vector3(R(-0.6f, 0.6f), 0, -1.6f)), R(0.6f, 0.9f), R(1.6f, 2.4f), t.eulerAngles.y + 90f); // политая водой земля у прилавка
                 else if (n0.StartsWith("SM_Aryq") && t.gameObject.activeInHierarchy && rng.NextDouble() < 0.6)
-                    Put(t.TransformPoint(new Vector3(R(-1.5f, 1.5f), 0, 0.9f)), R(0.6f, 1.0f), R(1.4f, 2.2f), t.eulerAngles.y);
+                {
+                    // модуль лежит вдоль своей Z, стенка — в 0.45 м от оси: лужа тянется вдоль арыка и не залезает на бортик
+                    float r = R(0.35f, 0.6f), len = R(1.4f, 2.2f), along = R(-1.5f, 1.5f), side = rng.NextDouble() < 0.5 ? -1f : 1f;
+                    var p = t.TransformPoint(new Vector3(side * (0.5f + r), 0, along));
+                    if (Even(p, t.right * r, t.forward * r * len)) Put(p, r, len, t.eulerAngles.y + 90f);
+                }
             }
             return n;
         }

@@ -368,9 +368,10 @@ def attach(ob, fol):
     mats = list(me.materials)
     slot = len(mats)
     corners_uv, corners_c, corners_n = [], [], []
+    uv0 = me.uv_layers.get("UVMap")                       # у моделей с текстурами рисунок уже разложен — не терять
     for p, nn in zip(me.polygons, base_n):
         for k in range(len(p.vertices)):
-            corners_uv.append((0.0, 0.0))
+            corners_uv.append(tuple(uv0.data[p.loop_indices[k]].uv) if uv0 else (0.0, 0.0))
             corners_c.append((1.0, 1.0, 1.0, 1.0))
             corners_n.append(nn[k])
     for pts, uvs, nrm, cols in fol:

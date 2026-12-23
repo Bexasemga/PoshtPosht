@@ -530,8 +530,8 @@ def b_aryq(d):
         d.bx((s * xw, ARYQ_H / 2, 0), (ARYQ_WALL, ARYQ_H, Lh), "Concrete")
     d.bx((0, 0.03, 0), (ARYQ_W - 2 * ARYQ_WALL + 0.002, 0.06, Lh), "ConcreteDark")
     xi = ARYQ_W / 2 - ARYQ_WALL
-    d.face([(-xi, WATER_Y, -Lh / 2), (xi, WATER_Y, -Lh / 2), (xi, WATER_Y, Lh / 2), (-xi, WATER_Y, Lh / 2)],
-           d.k("AryqWater"), out=(0, 1, 0))
+    # Зеркало воды ставит Unity (ChorsuAtmosphereDresser.BuildWater, y 0.207). Своей плоскости под ним быть не должно:
+    # шейдер считает глубину до неё (7 мм) и заливает арык пеной.
     if lod == 0:
         for s in (-1, 1):  # мокрая полоса над водой
             x = s * (xi - 0.002)
@@ -539,9 +539,13 @@ def b_aryq(d):
                    d.k("ConcreteDark"), out=(-s, 0, 0))
             d.bx((s * xw, ARYQ_H + 0.002, 0), (ARYQ_WALL + 0.004, 0.004, 0.03), "ConcreteDark")  # деформационный шов
         for i, (x, z) in enumerate(((-0.5, -1.4), (0.52, -0.3), (-0.5, 0.9), (0.5, 1.6), (-0.52, 0.1))):
-            d.tb((x, 0.012, z), (x + 0.03 * (i % 2), 0.16, z), 0.06, 4, "LeafBright" if i % 2 else "Leaf", r1=0.0)
-        d.card([(0.1, WATER_Y + 0.003, -0.8), (0.18, WATER_Y + 0.003, -0.75), (0.12, WATER_Y + 0.003, -0.68)], "Gold")
-        d.card([(-0.15, WATER_Y + 0.003, 0.9), (-0.06, WATER_Y + 0.003, 0.95), (-0.12, WATER_Y + 0.003, 1.02)], "Olive")
+            for j in range(9):                                             # пучок травы у стенки: узкие гнутые травинки
+                a = j * 2.4 + i
+                bx, bz = x + 0.035 * math.cos(a) * (j / 9), z + 0.09 * math.sin(a)
+                h, lean = d.r.uniform(0.1, 0.24), d.r.uniform(0.03, 0.1)
+                tip = (bx + lean * math.cos(a), h, bz + lean * math.sin(a))
+                wx, wz = -0.008 * math.sin(a), 0.008 * math.cos(a)
+                d.card([(bx - wx, 0.0, bz - wz), (bx + wx, 0.0, bz + wz), tip], ("LeafBright", "Leaf", "Olive")[j % 3], th=0.001)
 
 
 def b_aryq_bridge(d):

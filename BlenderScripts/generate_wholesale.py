@@ -107,6 +107,23 @@ def b_dock(d):
             d.bx((x, H / 2, hz + 0.005), (0.04, H - 0.1, 0.01), "ConcreteDark")
 
 
+def b_dockramp(d):
+    """Пандус платформы: бетонный клин 8.8 x 1.2 x 4 м (верх у x = 0, спуск к +X), борозды от скольжения, уголок по краям."""
+    lod = d.lod
+    L_, H, hz = 8.8, 1.2, 2.0
+    y = lambda x: H * (1 - x / L_)
+    k = d.k("Concrete")
+    d.face([(0, H, -hz), (0, H, hz), (L_, 0, hz), (L_, 0, -hz)], k, out=(0, 1, 0))
+    for s in (-1, 1):
+        d.face([(0, 0, s * hz), (L_, 0, s * hz), (0, H, s * hz)], k, out=(0, 0, s))
+        d.beam((0.3, y(0.3) + 0.03, s * (hz - 0.06)), (L_ - 0.1, y(L_ - 0.1) + 0.03, s * (hz - 0.06)), 0.12, 0.06, "ConcreteDark")
+    d.face([(0, 0, -hz), (0, 0, hz), (0, H, hz), (0, H, -hz)], k, out=(-1, 0, 0))
+    if lod < 2:
+        for i in range((26, 9)[lod]):
+            x = 0.55 + i * (L_ - 0.9) / (26, 9)[lod]
+            d.beam((x, y(x) + 0.002, -hz + 0.2), (x, y(x) + 0.002, hz - 0.2), 0.035, 0.008, "ConcreteDark")
+
+
 # ===================================================================== «Дамас» 1.5 × 1.9 × 3.5
 def b_damas(d, body="ClothWhite"):
     """Микроавтобус-«Дамас» (без марки): короткий капот, высокая крыша, сдвижная дверь, багажник на крыше."""
@@ -306,6 +323,7 @@ ASSETS = {
     # имя: (строитель, число LOD, группа превью)
     "Wholesale_Warehouse": (b_warehouse, 3, "big"),
     "Wholesale_Dock": (b_dock, 3, "big"),
+    "Wholesale_DockRamp": (b_dockramp, 3, "big"),
     "Damas_A": (b_damas_a, 3, "vehicles"),
     "Damas_B": (b_damas_b, 3, "vehicles"),
     "Truck_Cargo": (b_truck_cargo, 3, "vehicles"),

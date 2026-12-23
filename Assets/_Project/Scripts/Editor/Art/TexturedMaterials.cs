@@ -15,6 +15,13 @@ namespace Posht.EditorTools.Art
         public const string TexRoot = "Assets/_Project/Art/Textures/Tex/";
         public static readonly string[] Groups = { "Wood", "Cloth", "Goods", "Arch" };
 
+        /// <summary>Тонированные варианты: те же массивы, другой цвет (posht_tex.VARIANTS — менять вместе).</summary>
+        static readonly (string name, string group, Color tint)[] Variants =
+        {
+            ("ArchOchre", "Arch", new Color(0.92f, 0.80f, 0.62f)),
+            ("ArchRose", "Arch", new Color(0.90f, 0.72f, 0.64f)),
+        };
+
         public static string PathFor(string group) => $"{PaletteMaterials.Folder}/M_TEX_{group}.mat";
         static string ArrayPath(string group, string suffix) => $"{TexRoot}T_TEX_{group}_{suffix}.png";
 
@@ -52,6 +59,21 @@ namespace Posht.EditorTools.Art
                 m.SetFloat("_OcclusionStrength", 1f);
                 m.enableInstancing = true;
                 if (created) AssetDatabase.CreateAsset(m, path);
+                else EditorUtility.SetDirty(m);
+                n++;
+            }
+            foreach (var (name, group, tint) in Variants)
+            {
+                var src = AssetDatabase.LoadAssetAtPath<Material>(PathFor(group));
+                if (!src) continue;
+                var m = AssetDatabase.LoadAssetAtPath<Material>(PathFor(name));
+                bool created = m == null;
+                if (created) m = new Material(src);
+                else { m.shader = src.shader; m.CopyPropertiesFromMaterial(src); }
+                m.name = "M_TEX_" + name;
+                m.enableInstancing = true;
+                m.SetColor("_BaseColor", tint);
+                if (created) AssetDatabase.CreateAsset(m, PathFor(name));
                 else EditorUtility.SetDirty(m);
                 n++;
             }

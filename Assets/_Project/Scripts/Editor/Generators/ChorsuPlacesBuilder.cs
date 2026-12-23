@@ -250,13 +250,13 @@ namespace Posht.EditorTools.Generators
             sm.tool = Tool("Smith_Hammer", smith, new Vector3(0.3f, 1.2f, 0.7f));
             Spot(smith, "Hearth", new Vector3(1.75f, 1.35f, -0.6f));      // свет углей (App/PlaceGlow)
             Aim(sm, smith, new Vector3(0.02f, 0.83f, 1.0f));
-            // резчик
-            var cv = Master("Uncle", 2, new Vector3(0, 0, 0.32f), 0, Craftsman.Work.Carve, false, 0.46f);
+            // резчик (у «дяди» и «бабушки» в модели впечены пакет и корзина — мастерам такие не годятся)
+            var cv = Master("SpiceSeller", 2, new Vector3(0, 0, 0.32f), 0, Craftsman.Work.Carve, false, 0.46f);
             var carver = p.Find("People_Craft_Carver");
             cv.tool = Tool("Carver_Mallet", carver, new Vector3(0.3f, 1.1f, 0.7f));
             Aim(cv, carver, new Vector3(0.05f, 0.88f, 0.92f));
             // бешикчи: качает колыбель
-            var bk = Master("Granny", 3, new Vector3(0.05f, -0.02f, 0.62f), 0, Craftsman.Work.Rock, true, 1f);
+            var bk = Master("Vendor2", 3, new Vector3(0.05f, -0.02f, 0.62f), 0, Craftsman.Work.Rock, true, 1f);
             var beshik = p.Find("People_Craft_Beshik");
             var cradle = Spot(beshik, "Cradle", new Vector3(0.1f, floor, 1.32f));
             Tool("Beshik", cradle, Vector3.zero);

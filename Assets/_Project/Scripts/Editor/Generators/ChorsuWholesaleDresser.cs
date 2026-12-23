@@ -33,8 +33,10 @@ namespace Posht.EditorTools.Generators
                 else if (n.StartsWith("SupplierBooth_")) { model = "SupplierBooth"; yaw = -90f; } // окном во двор (на запад)
                 else if (n == "LoadingDock_Ramp")
                 {
-                    if (t.TryGetComponent<MeshRenderer>(out var rr))
-                        rr.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(PaletteMaterials.PathFor("Concrete"));
+                    // клин из Blender: у коробки greybox нет развёртки под фактуру бетона. Верхний край — на 0.3 м внутри платформы
+                    var dock = g.Find("LoadingDock");
+                    var ramp = ChorsuArtDresser.Place($"{Folder}/SM_Wholesale_DockRamp.fbx", parent, dock.position + new Vector3(14.7f, -0.6f, 0), 0f, rep);
+                    if (ramp && t.TryGetComponent<MeshRenderer>(out var rr)) { rr.enabled = false; rep.Hidden++; }
                     continue;
                 }
                 if (model == null) continue;
