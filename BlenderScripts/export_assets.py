@@ -112,6 +112,15 @@ def characters():
         export([rig] + bodies, f"Characters/SK_{name}.fbx")
 
 
+def cast():
+    """Праздничный состав (танцовщицы, жених, невеста) — отдельно от прохожих: SK_<Имя>.fbx."""
+    for name, spec in Ch.CAST.items():
+        col = fresh_col("Characters")
+        root, rig, bodies = Ch.build_character(col, spec, lods=(0.6, 0.34))
+        rig.parent = None
+        export([rig] + bodies, f"Characters/SK_{name}.fbx")
+
+
 def anims():
     """Этап 4: 9 базовых клипов на скелете героя -> Characters/Anims/A_<Clip>.fbx."""
     import generate_anims as A
@@ -247,6 +256,8 @@ def probe():
 if __name__ == "__main__":
     steps = (palette_json, axis_test, bake_arch, bake_cloth, bake_wood, products, cart, stalls, characters, anims, transport, dome, chorsu, facades, hall, interior2, basement, market, probe)
     only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []  # напр.: -- palette_json chorsu
+    if "cast" in only:                                                          # только по имени: в общий прогон не входит
+        cast()
     for step in steps:
         if not only or step.__name__ in only:
             step()

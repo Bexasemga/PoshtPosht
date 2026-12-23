@@ -232,6 +232,9 @@ Shader "Posht/Surface"
             // стрельчатая арка фестона: высота кромки (метры по меридиану) над низом купола, uu ∈ [-0.5, 0.5]
             float FestoonY(float uu) { return 4.2 + 3.6 * pow(saturate(1 - abs(uu) * 2), 0.75); }
 
+            // съёмка фильма (Trailer.Film): 1 — купол свежевыложенный, без крупных осыпей; в игре всегда 0
+            float _PoshtPristine;
+
             Pat DomePattern(float3 P, float det, float px)
             {
                 Pat o;
@@ -327,8 +330,8 @@ Shader "Posht/Surface"
 
                 // --- износ: гнёзда выпавшей смальты (кучками, ~4%), выгоревший верх, потёки под кромкой
                 float cl = VN(m * 0.32 + seg * 13.1) * 0.6 + VN(m * 1.6 + 4.0) * 0.4;
-                float miss = step(0.79, cl) * step(0.35, H21(tid + 5.5));
-                float patch = smoothstep(0.89, 0.91, VN(m * 0.12 + seg * 3.7 + 20.0)) * step(0.3, v); // крупная осыпь, редко
+                float miss = step(0.79 + 0.14 * _PoshtPristine, cl) * step(0.35, H21(tid + 5.5));
+                float patch = smoothstep(0.89, 0.91, VN(m * 0.12 + seg * 3.7 + 20.0)) * step(0.3, v) * (1 - _PoshtPristine); // крупная осыпь, редко
                 miss = max(miss, patch * step(0.15, H21(tid + 9.1)));
                 float fade = saturate(v * 0.55 + (VN(m * 0.07 + seg) - 0.5) * 0.9) * 0.55;
                 float lum = dot(c, float3(0.3, 0.59, 0.11));

@@ -1093,12 +1093,12 @@ class Figure:
         if long_ and self.fem:
             ln = lambda aa: lerp(lerp(1.704, 1.665, sm(0, .8, abs(aa))), 1.555, sm(.95, 1.5, abs(aa)))
             self.hair_shell(k, ln, lambda aa, t: .012 + .004 * math.cos(aa * 2) - .010 * math.exp(-(aa / .09) ** 2) * sm(.1, .5, t), tuft=.0016)
-            braids = sp.name in ("Girl", "YoungWoman", "BuyerF")
+            braids = sp.braids or sp.name in ("Girl", "YoungWoman", "BuyerF")
             if braids:                                                       # узбекские косы
-                n_ = 2 if sp.name != "YoungWoman" else 4
+                n_ = sp.braids or (2 if sp.name != "YoungWoman" else 4)
                 for i in range(n_):
                     sx = lerp(-1, 1, i / (n_ - 1))
-                    ln_ = .34 if not self.child else .30
+                    ln_ = (.46 if sp.braids else .34) if not self.child else .30
                     pts, rad, ws = [], [], []
                     beads = b.n(11, 6)
                     for j in range(beads * 2 + 1):

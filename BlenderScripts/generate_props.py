@@ -112,6 +112,13 @@ class D(MB):
         """Труба/конус p0->p1 (радиус r у p0, r1 у p1)."""
         L.bm_cyl(self.bm, L.U(*self.P(p0)), L.U(*self.P(p1)), r, segs, self.k(key), radius1=r1, cap=cap)
 
+    def tb_in(self, p0, p1, r, segs, key, r1=None):
+        """Внутренняя стенка трубы: грани смотрят внутрь (у tb они всегда наружу — раструб изнутри был бы прозрачным)."""
+        n = len(self.bm.faces)
+        self.tb(p0, p1, r, segs, key, r1=r1, cap=False)
+        self.bm.faces.ensure_lookup_table()
+        bmesh.ops.reverse_faces(self.bm, faces=[self.bm.faces[i] for i in range(n, len(self.bm.faces))])
+
     def cyl_y(self, base, r, h, segs, key, r1=None, cap=True):
         b = Vector(base)
         self.tb(b, b + Vector((0, h, 0)), r, segs, key, r1=r1, cap=cap)
@@ -1776,7 +1783,7 @@ def b_karnay(d):
     prof = [(1.55, 0.026), (1.72, 0.036), (1.86, 0.058), (1.97, 0.095), (2.05, 0.15), (2.09, 0.2)]
     for (z0, r0), (z1, r1) in zip(prof, prof[1:]):
         d.tb((0, 0, z0), (0, 0, z1), r0, s + 4, "Copper", r1=r1, cap=False)
-        d.tb((0, 0, z1), (0, 0, z0), r1 - 0.004, s + 4, "Bordo", r1=r0 - 0.004, cap=False)
+        d.tb_in((0, 0, z0), (0, 0, z1), r0 - 0.004, s + 4, "Gold", r1=r1 - 0.004)
     if d.lod == 0:
         d.ring((0, 0, 2.09), 0.2, 0.008, 20, "Gold", sides=5, axis="z")
 
@@ -1794,7 +1801,7 @@ def b_doira(d):
     """Дойра: обечайка, кожа и кольца внутри. Pivot — центр, кожа смотрит в +Z."""
     n = d.seg(28)
     d.tb((0, 0, -0.03), (0, 0, 0.03), 0.225, n, "WoodDark", cap=False)
-    d.tb((0, 0, 0.03), (0, 0, -0.03), 0.213, n, "WoodMid", cap=False)
+    d.tb_in((0, 0, -0.03), (0, 0, 0.03), 0.213, n, "WoodMid")
     d.tb((0, 0, 0.026), (0, 0, 0.032), 0.222, n, "Cream")
     d.ring((0, 0, 0.03), 0.222, 0.007, n, "Bordo", sides=4, axis="z")
     if d.lod == 0:

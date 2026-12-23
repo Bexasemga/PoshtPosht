@@ -28,7 +28,8 @@ namespace Posht.App
     /// </summary>
     public sealed partial class Trailer : MonoBehaviour
     {
-        const int Fps = 30, Preroll = 30;
+        static int Fps = 30;                            // фильм (-trailer film) — 60
+        const int Preroll = 30;
         const float Aspect = 2.39f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -43,6 +44,7 @@ namespace Posht.App
             var tr = go.AddComponent<Trailer>();
             tr._preview = args.Skip(i + 1).Take(2).Contains("preview");
             tr._dome = args.Skip(i + 1).Take(2).Contains("dome");
+            tr.FilmArgs(args.Skip(i + 1).ToArray());
         }
 
         bool _preview, _dome;
@@ -90,6 +92,15 @@ namespace Posht.App
             public Func<Vector3> Focus;
             public float Shake = 1f;
             public float Hud = -1f;
+            // фильм (Trailer.Film): поза камеры по секундам, диафрагма по секундам, замедление мира, где «стоит» игрок (вокруг него толпа),
+            // прогрев, снимать ли в доведённом зале, рисовать ли кадр чаще (для ускоренной съёмки)
+            public Func<float, Pose> Cam;
+            public Func<float, float> DofAt;
+            public float Slow = 1f, Warm = 1.6f;
+            // экспозиция плана на съёмке (кадр пишется в 8 бит: пересвет монтаж уже не вернёт), насыщенность, свечение
+            public float Ev, Sat, Bloom = 1f;
+            public Vector3? Stand;
+            public bool Hall;
             public bool IsCard => Card != null;
             public int Body => Mathf.RoundToInt(Seconds * Fps);
             // звук: фоны по кадрам и разовые события (сек от начала тела)
@@ -277,10 +288,12 @@ namespace Posht.App
                 if (n.StartsWith("SM_Tree_") || n.StartsWith("SM_Aivan") || n.StartsWith("SM_Bush_Lilac")) _treeSpots.Add(r.bounds.center);
             }
             RefreshPeople();
+            if (_film) { yield return Film(); yield break; }
             if (_dome)
             {
                 _ov = LoadOverrides();
                 ParkPlayer();
+                DropTalkFocus();
                 TrailerLook.Setup(_cam, _preview ? T("preview.scale", 1f) : _ov.renderScale, _ov.lodBias);
                 _hud = _installer.Hud;
                 _nd = FindAnyObjectByType<NpcDirector>();

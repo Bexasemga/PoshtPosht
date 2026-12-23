@@ -55,6 +55,7 @@ class CharacterSpec:
     camera: bool = False         # фотоаппарат на шее (турист)
     build: float = 1.0           # ширина торса (носильщик крепче)
     bag: str = None              # покупки в правой руке: avoska (сетка с овощами) | plastic (пакет) | basket (корзинка с зеленью)
+    braids: int = 0              # узбекские косы: сколько (0 — по старому списку имён)
 
 
 # --- суставы (м, для роста 1.75; масштабируются по height). Blender: X — вправо от зрителя, -Y — вперёд, Z — вверх
@@ -218,6 +219,23 @@ ROSTER = {
                              beard="HairBrown", glasses=True, pants="Denim", skin="SkinLight", rolled_sleeves=True, backpack="ClothGreen"),
     "Vendor2": CharacterSpec(name="Vendor2", height=1.66, female=True, dress="ClothRed", dress_trim="Gold", scarf="ClothYellow",
                              apron="Cream", vest=None, hat="none", pants="Bordo", belly=0.7, skin="Skin", rolled_sleeves=False),
+}
+
+# Праздничный состав (22.12.2026): танцовщицы в адрасе и тюбетейках с косами, жених и невеста — руки свободны, без покупок.
+# В ростер прохожих не входят: export_assets.py -- cast; в сборку их кладёт TrailerBuild (Resources/Trailer).
+CAST = {
+    "Raqqosa1": CharacterSpec(name="Raqqosa1", height=1.67, female=True, dress="AdrasPink", dress_trim="Gold", hair_style="long", hair="Hair",
+                              vest=None, hat="doppi", hat_color="DoppiBlack", pants="Turquoise", skin="Skin", rolled_sleeves=False, braids=8),
+    "Raqqosa2": CharacterSpec(name="Raqqosa2", height=1.65, female=True, dress="MarketBlue", dress_trim="Gold", hair_style="long", hair="Hair",
+                              vest=None, hat="doppi", hat_color="DoppiBlack", pants="Bordo", skin="SkinLight", rolled_sleeves=False, braids=8),
+    "Raqqosa3": CharacterSpec(name="Raqqosa3", height=1.69, female=True, dress="ClothRed", dress_trim="Gold", hair_style="long", hair="HairBrown",
+                              vest=None, hat="doppi", hat_color="DoppiBlack", pants="Gold", skin="Skin", rolled_sleeves=False, braids=8),
+    "Yigit1": CharacterSpec(name="Yigit1", height=1.77, shirt="ClothWhite", vest=None, chapan="ClothGreen", sash="ClothRed", hat="doppi",
+                            hat_color="DoppiBlack", mustache=True, pants="WoodDark", skin="SkinDark", rolled_sleeves=False),
+    "KelinOq": CharacterSpec(name="KelinOq", height=1.64, female=True, dress="ClothWhite", dress_trim="Gold", scarf="ClothWhite", vest=None,
+                             hat="none", hair_style="long", pants="ClothWhite", skin="SkinLight", rolled_sleeves=False),
+    "Kuyov": CharacterSpec(name="Kuyov", height=1.78, shirt="ClothWhite", vest=None, chapan="MarketBlue", sash="Gold", hat="doppi",
+                           hat_color="DoppiBlack", pants="WoodDark", skin="Skin", rolled_sleeves=False),
 }
 
 
