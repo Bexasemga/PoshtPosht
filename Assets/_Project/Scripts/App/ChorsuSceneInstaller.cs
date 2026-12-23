@@ -176,7 +176,8 @@ namespace Posht.App
             }
             Photo = PhotoMode.Install(this, events, mainCamera, playerMotor.transform);
             Menu = GameMenu.Install(this, playerInput, mainCamera);
-            Festival = Festival.Install(hud, events, playerMotor.transform);
+            Festival = Festival.Install(hud, events, playerMotor.transform, mainCamera, atmosphere);
+            FineProps.Install(mainCamera, atmosphere);
             LiveReflections.Install(mainCamera);
             HeatHaze.Install(mainCamera);
 

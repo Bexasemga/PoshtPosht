@@ -167,19 +167,11 @@ namespace Posht.App
             src.enabled = false; return new List<Renderer> { src };
         }
 
-        /// <summary>Гладкие расписные ляганы поверх гранёных на полках гончарной лавки.</summary>
+        /// <summary>Гладкие ляганы на полках той гончарной лавки, перед которой стоит съёмочный стол.</summary>
         void ShelfPlates()
         {
             var st = FindObjectsByType<LODGroup>(FindObjectsSortMode.None).Where(g => g.name.StartsWith("SM_Stall_Ceramics_W22")).OrderBy(g => (g.transform.position - V(71.9f, 0f, -45.3f)).sqrMagnitude).FirstOrDefault()?.transform; if (!st) return;
-            const float L = 14f * Mathf.Deg2Rad;
-            foreach (var (y, z, k) in new[] { (1.22f, -0.78f, 2), (1.62f, -1.05f, 3) })
-                for (int i = 0; i < 5; i++)
-                {
-                    float R = (i + k) % 2 == 0 ? 0.19f : 0.16f;
-                    Lagan(st, V(-0.83f + i * 0.415f, y + 0.02f + R * Mathf.Cos(L) + 0.008f, z - 0.04f - R * Mathf.Sin(L) + 0.03f), Facing(14f), R * 1.04f, Glaze((i * 2 + k) % 4));
-                    _spawned.Add(st.GetChild(st.childCount - 1).gameObject);
-                }
-            _log.AppendLine($"  полки: {st.position:0.00}");
+            _spawned.AddRange(ShelfPlates(st)); _log.AppendLine($"  полки: {st.position:0.00}");
         }
 
         /// <summary>Птицы, летящие с прошлых планов, — тоже с расправленными крыльями.</summary>

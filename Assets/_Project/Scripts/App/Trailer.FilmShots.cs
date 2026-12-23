@@ -19,8 +19,6 @@ namespace Posht.App
     /// </summary>
     public sealed partial class Trailer
     {
-        static Vector3 V(float x, float y, float z) => new(x, y, z);
-        static float Lerp01(float a, float b, float t) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a, b, t));
 
         Transform Fest(string path) => _festival ? _festival.Find(path) : null;
         Vector3 _homePos; Quaternion _homeRot; bool _homeSaved;

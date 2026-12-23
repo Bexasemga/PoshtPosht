@@ -6,14 +6,13 @@ using UnityEngine;
 namespace Posht.App
 {
     /// <summary>
-    /// Фильм-трейлер: ремёсла крупно. Посуда на прилавках игры сделана из 8–10 граней — для прохожего хватает, для макросъёмки нет,
-    /// поэтому риштанские ляганы, чайники и чеканная медь здесь — тела вращения с расписанной кодом глазурью.
+    /// Ремёсла крупно. Посуда в моделях прилавков сделана из 8–10 граней — вблизи видны углы, поэтому риштанские ляганы, чайники и чеканная медь здесь — тела вращения с расписанной кодом глазурью.
     /// </summary>
-    public sealed partial class Trailer
+    public abstract partial class StageKit
     {
         // ------------------------------------------------------------------ формы
         /// <summary>Плавная линия через точки (Катмулл — Ром).</summary>
-        static Vector3[] Spline(IReadOnlyList<Vector3> c, int seg)
+        private protected static Vector3[] Spline(IReadOnlyList<Vector3> c, int seg)
         {
             var p = new List<Vector3>();
             for (int i = 0; i < c.Count - 1; i++)
@@ -25,7 +24,7 @@ namespace Posht.App
         }
 
         /// <summary>Посуда на гончарном круге: профиль снизу вверх и обратно внутрь. planar — роспись ложится сверху, как на тарелку, иначе вокруг стенки.</summary>
-        static Mesh Thrown(string name, float planar, params float[] ry)
+        private protected static Mesh Thrown(string name, float planar, params float[] ry)
         {
             var c = new List<Vector3>(); for (int i = 0; i < ry.Length; i += 2) c.Add(new Vector3(ry[i], ry[i + 1], 0f));
             var prof = Spline(c, 6).Select(p => new Vector2(Mathf.Max(0.0004f, p.x), p.y)).ToArray(); const int Seg = 128;
@@ -36,9 +35,12 @@ namespace Posht.App
         }
 
         /// <summary>Ручка, носик: труба вдоль плавной линии, rad — радиус по длине (0..1).</summary>
-        static Mesh Tube(string name, Func<float, float> rad, params Vector3[] line)
+        private protected static Mesh Tube(string name, Func<float, float> rad, params Vector3[] line) => TubeOf(name, rad, 18, 12, line);
+
+        /// <summary>То же с числом граней Sides и шагов seg на участок.</summary>
+        private protected static Mesh TubeOf(string name, Func<float, float> rad, int Sides, int seg, params Vector3[] line)
         {
-            const int Sides = 18; var p = Spline(line, 12); var v = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>(); var u = Vector3.forward;
+            var p = Spline(line, seg); var v = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>(); var u = Vector3.forward;
             for (int i = 0; i < p.Length; i++)
             {
                 var d = (p[Mathf.Min(i + 1, p.Length - 1)] - p[Mathf.Max(i - 1, 0)]).normalized; u = Vector3.ProjectOnPlane(u, d).normalized; var w = Vector3.Cross(d, u); float k = i / (float)(p.Length - 1), r = rad(k);
@@ -51,18 +53,18 @@ namespace Posht.App
         }
 
         // ------------------------------------------------------------------ роспись
-        static readonly Color GWhite = new(0.90f, 0.90f, 0.86f), GCobalt = new(0.025f, 0.075f, 0.36f), GTurq = new(0.02f, 0.38f, 0.44f), GSky = new(0.22f, 0.62f, 0.68f), GOchre = new(0.76f, 0.42f, 0.09f), GNavy = new(0.012f, 0.026f, 0.11f), GRust = new(0.50f, 0.13f, 0.05f);
+        private protected static readonly Color GWhite = new(0.90f, 0.90f, 0.86f), GCobalt = new(0.025f, 0.075f, 0.36f), GTurq = new(0.02f, 0.38f, 0.44f), GSky = new(0.22f, 0.62f, 0.68f), GOchre = new(0.76f, 0.42f, 0.09f), GNavy = new(0.012f, 0.026f, 0.11f), GRust = new(0.50f, 0.13f, 0.05f);
 
         /// <summary>Сколько из n прямых на расстоянии d от центра точка не перешла: чётность и номер дают мозаику «звезда в звезде».</summary>
-        static int Facets(float x, float y, float d, int n, float turn, ref float edge)
+        private protected static int Facets(float x, float y, float d, int n, float turn, ref float edge)
         {
             int c = 0; for (int k = 0; k < n; k++) { float a = (k + turn) * Mathf.PI * 2f / n, q = d - (x * Mathf.Sin(a) + y * Mathf.Cos(a)); if (q > 0f) c++; edge = Mathf.Min(edge, Mathf.Abs(q)); }
             return n - c;
         }
 
-        readonly Dictionary<int, Texture2D> _lagan = new();
+        private protected readonly Dictionary<int, Texture2D> _lagan = new();
         /// <summary>Роспись лягана: 0 и 2 — лепестки и розетка, 1 и 3 — гирих из пересекающихся прямых.</summary>
-        Texture2D LaganTex(int kind)
+        private protected Texture2D LaganTex(int kind)
         {
             if (_lagan.TryGetValue(kind, out var have) && have) return have;
             bool star = kind % 2 == 1; int nRim = star ? 48 : 40, nBig = kind == 2 ? 12 : 16, nRose = kind == 2 ? 8 : 12;
@@ -106,9 +108,9 @@ namespace Posht.App
             });
         }
 
-        readonly Dictionary<int, Texture2D> _band = new();
+        private protected readonly Dictionary<int, Texture2D> _band = new();
         /// <summary>Роспись стенки кувшина и чайника: пояса лепестков, ромбов и полос. 0 — кобальт, 1 — бирюза, 2 — чеканка по меди.</summary>
-        Texture2D BandTex(int kind)
+        private protected Texture2D BandTex(int kind)
         {
             if (_band.TryGetValue(kind, out var have) && have) return have;
             Color hi = new(1f, 0.60f, 0.40f), lo = new(0.34f, 0.15f, 0.08f), mid = new(0.90f, 0.50f, 0.32f); bool cu = kind == 2;
@@ -128,12 +130,12 @@ namespace Posht.App
             });
         }
 
-        Texture2D _txTray, _txBrass;
-        Material Glaze(int kind) => LitMat("glaze" + kind, LaganTex(kind), Color.white, 0.90f);
-        Material GlazeBand(int kind) => LitMat("glazeband" + kind, BandTex(kind), Color.white, 0.90f);
-        Material Chased() { var m = LitMat("chased", BandTex(2), Color.white, 0.76f); m.SetFloat("_Metallic", 1f); return m; }
-        Material Brass() { var m = LitMat("brass", _txBrass ??= Tex(256, (x, y) => Color.Lerp(new Color(0.78f, 0.54f, 0.20f), new Color(1f, 0.80f, 0.40f), Fbm(x * 9f + 5f, y * 5f + 5f))), Color.white, 0.78f); m.SetFloat("_Metallic", 1f); return m; }
-        Material Tray()
+        private protected Texture2D _txTray, _txBrass;
+        private protected Material Glaze(int kind) => LitMat("glaze" + kind, LaganTex(kind), Color.white, 0.90f);
+        private protected Material GlazeBand(int kind) => LitMat("glazeband" + kind, BandTex(kind), Color.white, 0.90f);
+        private protected Material Chased() { var m = LitMat("chased", BandTex(2), Color.white, 0.76f); m.SetFloat("_Metallic", 1f); return m; }
+        private protected Material Brass() { var m = LitMat("brass", _txBrass ??= Tex(256, (x, y) => Color.Lerp(new Color(0.78f, 0.54f, 0.20f), new Color(1f, 0.80f, 0.40f), Fbm(x * 9f + 5f, y * 5f + 5f))), Color.white, 0.78f); m.SetFloat("_Metallic", 1f); return m; }
+        private protected Material Tray()
         {
             var m = LitMat("tray", _txTray ??= Tex(1024, (x, y) =>
             {
@@ -146,17 +148,17 @@ namespace Posht.App
         }
 
         // ------------------------------------------------------------------ предметы
-        Mesh _mPlate, _mJug, _mJugHandle, _mJugSpout, _mJugLid, _mPot, _mPotLid, _mPotSpout, _mPotHandle, _mPiala, _mMortar, _mPestle;
+        private protected Mesh _mPlate, _mJug, _mJugHandle, _mJugSpout, _mJugLid, _mPot, _mPotLid, _mPotSpout, _mPotHandle, _mPiala, _mMortar, _mPestle;
 
         /// <summary>Ляган радиуса R: q — как стоит (Euler(90 − наклон, …) — лицом к камере).</summary>
-        void Lagan(Transform parent, Vector3 at, Quaternion q, float R, Material m)
+        private protected void Lagan(Transform parent, Vector3 at, Quaternion q, float R, Material m)
         {
             _mPlate ??= Thrown("Film_Lagan", 1f, 0f, 0f, 0.42f, 0f, 0.50f, 0.012f, 0.72f, 0.060f, 0.94f, 0.170f, 1.0f, 0.205f, 0.985f, 0.222f, 0.93f, 0.200f, 0.72f, 0.100f, 0.50f, 0.052f, 0.25f, 0.040f, 0f, 0.038f);
             Piece("Lagan", _mPlate, m, parent, at, q).transform.localScale = Vector3.one * R;
         }
 
         /// <summary>Кувшин с ручкой и носиком (офтоба): ручка — влево от носика.</summary>
-        void Jug(Transform parent, Vector3 at, float yaw, float scale, Material body, Material trim)
+        private protected void Jug(Transform parent, Vector3 at, float yaw, float scale, Material body, Material trim)
         {
             var root = new GameObject("Film_Jug").transform; root.SetParent(parent, false); root.localPosition = at; root.localRotation = Quaternion.Euler(0f, yaw, 0f); root.localScale = Vector3.one * scale;
             _mJug ??= Thrown("Film_JugBody", 0f, 0f, 0f, 0.048f, 0f, 0.052f, 0.006f, 0.038f, 0.022f, 0.050f, 0.050f, 0.076f, 0.092f, 0.077f, 0.122f, 0.056f, 0.168f, 0.030f, 0.208f, 0.0225f, 0.240f, 0.026f, 0.264f, 0.036f, 0.280f, 0.0335f, 0.284f, 0.022f, 0.262f, 0.018f, 0.235f);
@@ -168,7 +170,7 @@ namespace Posht.App
         }
 
         /// <summary>Чайник.</summary>
-        void Teapot(Transform parent, Vector3 at, float yaw, float scale, Material body, Material trim)
+        private protected void Teapot(Transform parent, Vector3 at, float yaw, float scale, Material body, Material trim)
         {
             var root = new GameObject("Film_Teapot").transform; root.SetParent(parent, false); root.localPosition = at; root.localRotation = Quaternion.Euler(0f, yaw, 0f); root.localScale = Vector3.one * scale;
             _mPot ??= Thrown("Film_PotBody", 0f, 0f, 0f, 0.044f, 0f, 0.047f, 0.006f, 0.064f, 0.022f, 0.083f, 0.054f, 0.080f, 0.084f, 0.058f, 0.108f, 0.041f, 0.116f, 0.039f, 0.121f, 0.034f, 0.117f);
@@ -179,16 +181,30 @@ namespace Posht.App
             Piece("PotSpout", _mPotSpout, trim, root, Vector3.zero, Quaternion.identity); Piece("PotHandle", _mPotHandle, trim, root, Vector3.zero, Quaternion.identity);
         }
 
-        void Piala(Transform parent, Vector3 at, float scale, Material m)
+        private protected void Piala(Transform parent, Vector3 at, float scale, Material m)
         {
             _mPiala ??= Thrown("Film_Piala", 0f, 0f, 0f, 0.023f, 0f, 0.025f, 0.008f, 0.041f, 0.022f, 0.055f, 0.044f, 0.0605f, 0.061f, 0.0585f, 0.0625f, 0.052f, 0.045f, 0.036f, 0.022f, 0f, 0.014f);
             Piece("Piala", _mPiala, m, parent, at, Quaternion.identity).transform.localScale = Vector3.one * scale;
         }
 
-        static Quaternion Facing(float lean, float yaw = 0f) => Quaternion.Euler(0f, yaw, 0f) * Quaternion.Euler(90f - lean, 0f, 0f);
+        private protected static Quaternion Facing(float lean, float yaw = 0f) => Quaternion.Euler(0f, yaw, 0f) * Quaternion.Euler(90f - lean, 0f, 0f);
+
+        /// <summary>Гладкие расписные ляганы поверх гранёных на полках гончарной лавки SM_Stall_Ceramics_W22.</summary>
+        private protected List<GameObject> ShelfPlates(Transform stall)
+        {
+            const float L = 14f * Mathf.Deg2Rad; var made = new List<GameObject>();
+            foreach (var (y, z, k) in new[] { (1.22f, -0.78f, 2), (1.62f, -1.05f, 3) })
+                for (int i = 0; i < 5; i++)
+                {
+                    float R = (i + k) % 2 == 0 ? 0.19f : 0.16f;
+                    Lagan(stall, V(-0.83f + i * 0.415f, y + 0.02f + R * Mathf.Cos(L) + 0.008f, z - 0.04f - R * Mathf.Sin(L) + 0.03f), Facing(14f), R * 1.04f, Glaze((i * 2 + k) % 4));
+                    made.Add(stall.GetChild(stall.childCount - 1).gameObject);
+                }
+            return made;
+        }
 
         /// <summary>Риштанская керамика: ряд ляганов на ступеньке, перед ними чайники, кувшин и пиалы.</summary>
-        void CeramicTable(Transform table)
+        private protected void CeramicTable(Transform table)
         {
             Step(table, 2.1f, 0.09f, 0.26f, -0.23f);
             for (int i = -2; i <= 2; i++) { float R = i % 2 == 0 ? 0.188f : 0.170f; Lagan(table, new Vector3(i * 0.375f, 0.092f + R * 0.96f, -0.20f), Facing(15f, -i * 3f), R, Glaze((i + 4) % 4)); }
@@ -199,7 +215,7 @@ namespace Posht.App
         }
 
         /// <summary>Медный ряд: чеканный поднос, офтоба, ступка с пестом, чайник.</summary>
-        void CopperTable(Transform table)
+        private protected void CopperTable(Transform table)
         {
             Step(table, 2.1f, 0.08f, 0.26f, -0.23f);
             for (int i = -1; i <= 1; i++) { float R = i == 0 ? 0.235f : 0.195f; Lagan(table, new Vector3(i * 0.50f, 0.082f + R * 0.96f, -0.20f), Facing(14f, -i * 4f), R, Tray()); }

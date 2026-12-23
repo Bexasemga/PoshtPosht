@@ -14,8 +14,7 @@ namespace Posht.App
     /// </summary>
     public sealed partial class Trailer
     {
-        Texture2D _txDot, _txPetal, _txChip, _txPuff, _txDrop;
-        readonly Dictionary<string, Material> _fxMats = new();
+        Texture2D _txDot, _txPetal, _txChip, _txDrop;
 
         void FxInit()
         {
@@ -50,68 +49,7 @@ namespace Posht.App
             });
         }
 
-        static Texture2D Tex(int n, Func<float, float, Color> f)
-        {
-            var t = new Texture2D(n, n, TextureFormat.RGBA32, true, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear };
-            var px = new Color[n * n];
-            for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) px[y * n + x] = f((x + 0.5f) / n * 2f - 1f, (y + 0.5f) / n * 2f - 1f);
-            t.SetPixels(px); t.Apply(true, true);
-            return t;
-        }
 
-        /// <summary>Материал частиц: add — сложение (огонь, салют), gain — яркость (выше 1 светится), lit — сколько берёт от солнца.</summary>
-        Material FxMat(string key, Texture2D tex, bool add, float gain, float lit)
-        {
-            if (_fxMats.TryGetValue(key, out var m) && m) { m.SetFloat("_Gain", gain); return m; }
-            var sh = Shader.Find("Posht/SoftParticle");
-            m = sh ? new Material(sh) : _atm && _atm.smokeMat ? new Material(_atm.smokeMat) : new Material(Shader.Find("Sprites/Default"));
-            m.name = "Film_" + key;
-            m.SetTexture("_MainTex", tex);
-            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-            m.SetFloat("_DstBlend", (float)(add ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
-            m.SetFloat("_SunBoost", 0f); m.SetFloat("_Lit", lit); m.SetFloat("_Gain", gain); m.SetColor("_Tint", Color.white);
-            m.renderQueue = add ? 3050 : 3010;
-            if (lit <= 0f) _fxGlow.Add(m);
-            return _fxMats[key] = m;
-        }
-
-        readonly List<Material> _fxGlow = new();
-        static readonly int TintId = Shader.PropertyToID("_Tint");
-
-        /// <summary>Шейдер красит частицы цветом горизонта — ночью огонь стал бы синим и тусклым. Самосветящимся возвращаем свой цвет.</summary>
-        void FxLight()
-        {
-            var h = Shader.GetGlobalVector(HorizonId);
-            var k = new Vector4(1f / Mathf.Max(0.06f, h.x * 0.9f + 0.1f), 1f / Mathf.Max(0.06f, h.y * 0.9f + 0.1f), 1f / Mathf.Max(0.06f, h.z * 0.9f + 0.1f), 1f);
-            foreach (var m in _fxGlow) if (m) m.SetVector(TintId, k);
-        }
-
-        ParticleSystem Fx(string name, Material mat, int max, ParticleSystemRenderMode mode = ParticleSystemRenderMode.Billboard)
-        {
-            var go = new GameObject("Film_" + name, typeof(ParticleSystem));
-            _spawned.Add(go);
-            var ps = go.GetComponent<ParticleSystem>();
-            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            var main = ps.main;
-            main.playOnAwake = false; main.loop = true; main.maxParticles = max; main.simulationSpace = ParticleSystemSimulationSpace.World;
-            var em = ps.emission; em.rateOverTime = 0f;
-            var sh = ps.shape; sh.enabled = false;
-            var r = go.GetComponent<ParticleSystemRenderer>();
-            r.renderMode = mode; r.sharedMaterial = mat; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
-            if (mode == ParticleSystemRenderMode.Mesh) { r.mesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx"); r.alignment = ParticleSystemRenderSpace.World; }
-            r.maxParticleSize = 4f;
-            return ps;
-        }
-
-        static ParticleSystem.MinMaxCurve Rnd(float a, float b) => new(a, b);
-        static Gradient Grad(params (float t, Color c)[] k)
-        {
-            var g = new Gradient();
-            var c = new GradientColorKey[k.Length]; var a = new GradientAlphaKey[k.Length];
-            for (int i = 0; i < k.Length; i++) { c[i] = new GradientColorKey(k[i].c, k[i].t); a[i] = new GradientAlphaKey(k[i].c.a, k[i].t); }
-            g.SetKeys(c, a);
-            return g;
-        }
 
         /// <summary>Лепестки урюка в воздухе: объём size вокруг center, ветер wind; уже в полёте к началу плана.</summary>
         ParticleSystem Petals(Vector3 center, Vector3 size, float rate, Vector3 wind, float scale = 0.055f, float fall = 0.35f, float life = 9f)
@@ -171,24 +109,6 @@ namespace Posht.App
             return ps;
         }
 
-        /// <summary>Клубы пара или дыма: warm — оттенок, dens — плотность.</summary>
-        ParticleSystem Steam(Vector3 at, float radius, float rate, float rise, float size, Color tint, float dens = 0.22f, float life = 3f)
-        {
-            var ps = Fx("Steam", FxMat("puff", _txPuff, false, 1f, 0.7f), 900);
-            ps.transform.position = at;
-            var main = ps.main;
-            main.startLifetime = Rnd(life * 0.7f, life * 1.2f); main.startSpeed = 0f; main.startSize = Rnd(size * 0.6f, size); main.startRotation = Rnd(0f, 6.28f);
-            tint.a = dens; main.startColor = tint;
-            var sh = ps.shape; sh.enabled = true; sh.shapeType = ParticleSystemShapeType.Sphere; sh.radius = radius;
-            var v = ps.velocityOverLifetime; v.enabled = true; v.space = ParticleSystemSimulationSpace.World; v.x = Rnd(-0.06f, 0.14f); v.y = Rnd(rise * 0.7f, rise * 1.3f); v.z = Rnd(-0.08f, 0.08f);
-            var ns = ps.noise; ns.enabled = true; ns.strength = 0.18f; ns.frequency = 0.5f; ns.scrollSpeed = 0.3f;
-            var s = ps.sizeOverLifetime; s.enabled = true; s.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0, 0.45f), new Keyframe(1, 2.1f)));
-            var c = ps.colorOverLifetime; c.enabled = true; c.color = Grad((0f, new Color(1, 1, 1, 0)), (0.22f, Color.white), (1f, new Color(1, 1, 1, 0)));
-            var rt = ps.rotationOverLifetime; rt.enabled = true; rt.z = Rnd(-0.5f, 0.5f);
-            var em = ps.emission; em.rateOverTime = rate;
-            main.prewarm = true; ps.Play();
-            return ps;
-        }
 
         // ------------------------------------------------------------------ фонтан
         static bool HauzNear(Renderer x) { var d = x.transform.position - new Vector3(-24f, 1f, 72f); d.y = 0f; return d.sqrMagnitude < 4f; }

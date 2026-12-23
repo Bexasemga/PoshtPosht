@@ -12,8 +12,6 @@ namespace Posht.App
 
         [Tooltip("Медовый прилавок зала (SM_HallCounter_Honey_W30): генератор не поставил ни одного")]
         public GameObject honeyCounter;
-        [Tooltip("Праздничный состав фильма (SK_Raqqosa1…, SK_KelinOq, SK_Kuyov): танцуют без покупок в руках")]
-        public GameObject[] cast;
 
         public static TrailerProps Load() => Resources.Load<TrailerProps>(ResourcePath);
     }

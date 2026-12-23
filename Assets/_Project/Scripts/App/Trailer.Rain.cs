@@ -19,7 +19,6 @@ namespace Posht.App
         const float RainFloor = OculusRain.FloorY, RainIn = OculusRain.InnerR, RainOut = OculusRain.OuterR, OculusY = OculusRain.TopY, CapitalY = OculusRain.CapitalY;
 
         static readonly int GainId = Shader.PropertyToID("_Gain");
-        static readonly int HorizonId = Shader.PropertyToID("_PoshtHorizon");
 
         sealed class RainStage
         {

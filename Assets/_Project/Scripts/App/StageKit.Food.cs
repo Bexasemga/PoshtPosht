@@ -8,15 +8,15 @@ using UnityEngine.Rendering;
 namespace Posht.App
 {
     /// <summary>
-    /// Фильм: еда и птицы крупным планом. В игре рис — это диск с кубиками, специя — усечённый конус: издали хорошо, вблизи нет.
-    /// Для съёмки они строятся заново: плов по зёрнышку, горки пряностей в медных чашах, лепёшки с узором чекича, расправленные крылья.
-    /// Всё — из формул, живёт один план.
+    /// Еда и птицы крупным планом. В моделях рис — это диск с кубиками, специя — усечённый конус: издали хорошо, вблизи нет.
+    /// Здесь они строятся заново: плов по зёрнышку, горки пряностей в медных чашах, лепёшки с узором чекича, расправленные крылья.
+    /// Всё — из формул.
     /// </summary>
-    public sealed partial class Trailer
+    public abstract partial class StageKit
     {
         // ------------------------------------------------------------------ палитра еды
-        enum Food { Rice, Carrot, Meat, Pea, Raisin, Garlic, GreenChilli, Barberry, Cumin, Pepper, Coriander, Sesame, Nigella, Cinnamon, RedChilli, Straw }
-        static readonly (Color dark, Color light)[] FoodCol =
+        private protected enum Food { Rice, Carrot, Meat, Pea, Raisin, Garlic, GreenChilli, Barberry, Cumin, Pepper, Coriander, Sesame, Nigella, Cinnamon, RedChilli, Straw }
+        private protected static readonly (Color dark, Color light)[] FoodCol =
         {
             (new(0.70f, 0.47f, 0.20f), new(0.97f, 0.86f, 0.62f)), (new(0.76f, 0.27f, 0.03f), new(0.94f, 0.48f, 0.09f)), (new(0.20f, 0.09f, 0.045f), new(0.47f, 0.25f, 0.13f)),
             (new(0.78f, 0.58f, 0.28f), new(0.96f, 0.82f, 0.52f)), (new(0.14f, 0.04f, 0.03f), new(0.36f, 0.12f, 0.08f)), (new(0.80f, 0.66f, 0.46f), new(0.98f, 0.93f, 0.82f)),
@@ -26,11 +26,11 @@ namespace Posht.App
             (new(0.70f, 0.55f, 0.25f), new(0.92f, 0.80f, 0.50f)),
         };
         /// <summary>Все вершины одного зёрнышка берут одну точку этой текстуры: столбец — что это, высота — тон.</summary>
-        Material FoodMat(float smooth) => LitMat("food" + smooth, _txFood ??= Tex(256, (x, y) => { var c = FoodCol[Mathf.Clamp((int)((x * 0.5f + 0.5f) * 16f), 0, 15)]; return Color.Lerp(c.dark, c.light, y * 0.5f + 0.5f); }), Color.white, smooth);
-        Texture2D _txFood;
+        private protected Material FoodMat(float smooth) => LitMat("food" + smooth, _txFood ??= Tex(256, (x, y) => { var c = FoodCol[Mathf.Clamp((int)((x * 0.5f + 0.5f) * 16f), 0, 15)]; return Color.Lerp(c.dark, c.light, y * 0.5f + 0.5f); }), Color.white, smooth);
+        private protected Texture2D _txFood;
 
         /// <summary>Сетка из множества мелких тел.</summary>
-        sealed class Heap
+        private protected sealed class Heap
         {
             public readonly List<Vector3> P = new(), N = new(); public readonly List<Vector2> U = new(); public readonly List<int> T = new();
             static float S(float x, float e) => Mathf.Sign(x) * Mathf.Pow(Mathf.Abs(x), e);
@@ -70,7 +70,7 @@ namespace Posht.App
             }
         }
 
-        GameObject Piece(string name, Mesh mesh, Material mat, Transform parent, Vector3 at, Quaternion q, bool shadow = true)
+        private protected GameObject Piece(string name, Mesh mesh, Material mat, Transform parent, Vector3 at, Quaternion q, bool shadow = true)
         {
             var g = new GameObject("Film_" + name, typeof(MeshFilter), typeof(MeshRenderer)); if (!parent) _spawned.Add(g);
             g.transform.SetParent(parent, false); g.transform.localPosition = at; g.transform.localRotation = q;
@@ -79,7 +79,7 @@ namespace Posht.App
         }
 
         /// <summary>Тело вращения: профиль (радиус, высота) снаружи внутрь, гладкие нормали.</summary>
-        static Mesh Lathe(string name, Vector2[] prof, int seg)
+        private protected static Mesh Lathe(string name, Vector2[] prof, int seg)
         {
             var v = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>(); int n = prof.Length;
             for (int i = 0; i <= seg; i++) for (int j = 0; j < n; j++) { float a = i * Mathf.PI * 2f / seg; v.Add(new Vector3(Mathf.Sin(a) * prof[j].x, prof[j].y, Mathf.Cos(a) * prof[j].x)); uv.Add(new Vector2((float)i / seg, (float)j / (n - 1))); }
@@ -89,7 +89,7 @@ namespace Posht.App
         }
 
         /// <summary>Горка: круг радиуса R, высота h(доля радиуса, угол); текстура ложится сверху.</summary>
-        static Mesh Mound(string name, float R, Func<float, float, float> h, int seg = 96, int rings = 40)
+        private protected static Mesh Mound(string name, float R, Func<float, float, float> h, int seg = 96, int rings = 40)
         {
             var v = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>();
             for (int j = 0; j <= rings; j++) for (int i = 0; i <= seg; i++)
@@ -102,11 +102,11 @@ namespace Posht.App
             var n = m.normals; for (int j = 0; j <= rings; j++) { int a = j * (seg + 1); n[a] = n[a + seg] = (n[a] + n[a + seg]).normalized; } for (int i = 0; i <= seg; i++) n[i] = Vector3.up; m.normals = n; m.RecalculateBounds(); return m;
         }
 
-        static float Fbm(float x, float y) { float s = 0f, a = 0.5f; for (int i = 0; i < 4; i++) { s += a * Mathf.PerlinNoise(x + 31.7f * i, y + 17.3f * i); x *= 2.03f; y *= 2.03f; a *= 0.5f; } return s / 0.9375f; }
+        private protected static float Fbm(float x, float y) { float s = 0f, a = 0.5f; for (int i = 0; i < 4; i++) { s += a * Mathf.PerlinNoise(x + 31.7f * i, y + 17.3f * i); x *= 2.03f; y *= 2.03f; a *= 0.5f; } return s / 0.9375f; }
 
         // ------------------------------------------------------------------ плов
         /// <summary>Рис горкой: тысячи зёрен вдоль поверхности, полоски моркови, нут, изюм, барбарис, мясо и головка чеснока сверху. rim — чугунный борт, он закрывает гранёный.</summary>
-        void PlovHeap(Vector3 at, float R, float H, float pow, int grains, float size, float rimR, float rimY)
+        private protected Transform PlovHeap(Vector3 at, float R, float H, float pow, int grains, float size, float rimR, float rimY)
         {
             var rnd = new System.Random(11); float R01() => (float)rnd.NextDouble(); float Rn(float a, float b) => a + (b - a) * R01();
             float Hh(float k, float a) => H * (1f - Mathf.Pow(Mathf.Clamp01(k), pow)) + 0.030f * R * (Fbm(Mathf.Sin(a) * k * 4f + 20f, Mathf.Cos(a) * k * 4f + 20f) - 0.5f);
@@ -149,12 +149,13 @@ namespace Posht.App
             Piece("PlovTop", top.Build("Film_PlovTop"), FoodMat(0.62f), root, Vector3.zero, Quaternion.identity);
 
             IronRim(root, R, rimR, rimY);
+            return root;
         }
 
-        Material Iron() { var m = LitMat("iron", null, new Color(0.055f, 0.050f, 0.048f), 0.58f); m.SetFloat("_Metallic", 0.55f); return m; }
+        private protected Material Iron() { var m = LitMat("iron", null, new Color(0.055f, 0.050f, 0.048f), 0.58f); m.SetFloat("_Metallic", 0.55f); return m; }
 
         /// <summary>Гладкий чугунный борт поверх гранёного и стенка вниз до еды (R — радиус её края).</summary>
-        void IronRim(Transform root, float R, float rimR, float rimY)
+        private protected void IronRim(Transform root, float R, float rimR, float rimY)
         {
             var pr = new List<Vector2>(); for (int i = 0; i <= 14; i++) { float a = Mathf.Lerp(-70f, 200f, i / 14f) * Mathf.Deg2Rad; pr.Add(new Vector2(rimR + Mathf.Cos(a) * 0.027f, rimY + Mathf.Sin(a) * 0.027f)); }
             pr.Add(new Vector2(Mathf.Max(R * 1.005f, rimR - 0.045f), -0.02f));
@@ -164,7 +165,7 @@ namespace Posht.App
 
         // ------------------------------------------------------------------ круглое — круглым: модели сделаны из 12–24 граней, крупно видны углы
         /// <summary>Сечение обруча: прямоугольник с фаской, обход против часовой — лицом наружу.</summary>
-        static Vector2[] Band(float r0, float r1, float half, float bevel)
+        private protected static Vector2[] Band(float r0, float r1, float half, float bevel)
         {
             var c = new[] { new Vector2(r0, -half), new Vector2(r1, -half), new Vector2(r1, half), new Vector2(r0, half) }; var p = new List<Vector2>();
             for (int i = 0; i < 4; i++) { Vector2 a = c[i], b = c[(i + 1) % 4], d = (b - a).normalized * bevel; p.Add(a + d); p.Add(a + d * 1.6f); p.Add(b - d * 1.6f); p.Add(b - d); }
@@ -172,7 +173,7 @@ namespace Posht.App
         }
 
         /// <summary>Колёса повозки: деревянный обод и железная шина, гладкие. Крутятся вместе с колесом.</summary>
-        void SmoothWheels(Transform cart)
+        private protected void SmoothWheels(Transform cart)
         {
             int n = 0;
             foreach (var r in cart.GetComponentsInChildren<MeshRenderer>())
@@ -193,15 +194,15 @@ namespace Posht.App
         }
 
         /// <summary>Золотой пояс у шатра-фонаря на макушке купола (сверху он — центр круга).</summary>
-        void LanternBand()
+        private protected void LanternBand()
         {
             var g = LitMat("goldband", null, new Color(1f, 0.70f, 0.20f), 0.66f); g.SetFloat("_Metallic", 0.72f);
             Piece("LanternBand", Lathe("Film_LanternBand", Band(5.15f, 5.56f, 0.205f, 0.05f), 160), g, null, new Vector3(0f, 30.59f, 0f), Quaternion.identity);
         }
 
-        Texture2D _txSumalak;
+        private protected Texture2D _txSumalak;
         /// <summary>Сумаляк: густая медовая гладь, закрученная веслом. Возвращает поверхность — её можно медленно крутить.</summary>
-        Transform Sumalak(Transform pot)
+        private protected Transform Sumalak(Transform pot)
         {
             var root = new GameObject("Film_Sumalak").transform; root.SetPositionAndRotation(pot.TransformPoint(0f, 0.684f, 0f), pot.rotation); _spawned.Add(root.gameObject);
             float Fold(float k, float a) => Mathf.Sin(a * 2f + k * 21f + 1.6f * Mathf.Sin(a + 0.7f)) * Mathf.Clamp01(k * 5f) * Mathf.Clamp01((1f - k) * 4f);
@@ -215,9 +216,9 @@ namespace Posht.App
         }
 
         // ------------------------------------------------------------------ стол под скатертью
-        Texture2D _txLinen;
+        private protected Texture2D _txLinen;
         /// <summary>Стол для съёмки: скатерть лежит сверху и волнами спадает вперёд (+Z). Возвращает середину столешницы.</summary>
-        Transform ClothTable(Vector3 at, float yaw, float w, float d, int cloth, float scale = 1.25f)
+        private protected Transform ClothTable(Vector3 at, float yaw, float w, float d, int cloth, float scale = 1.25f)
         {
             at.y = Ground(at) + 0.86f;
             var root = new GameObject("Film_Table").transform; _spawned.Add(root.gameObject); root.SetPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f));
@@ -238,14 +239,14 @@ namespace Posht.App
         }
 
         // ------------------------------------------------------------------ пряности
-        static readonly (string key, Color col, Food seed, int n)[] SpiceKind =
+        private protected static readonly (string key, Color col, Food seed, int n)[] SpiceKind =
         {
             ("turmeric", new(0.95f, 0.60f, 0.05f), Food.Straw, 0), ("paprika", new(0.74f, 0.10f, 0.03f), Food.RedChilli, 260), ("cumin", new(0.46f, 0.30f, 0.13f), Food.Cumin, 2600), ("sumac", new(0.40f, 0.04f, 0.09f), Food.Barberry, 420),
             ("coriander", new(0.66f, 0.50f, 0.25f), Food.Coriander, 1500), ("mint", new(0.32f, 0.42f, 0.14f), Food.GreenChilli, 700), ("saffron", new(0.86f, 0.26f, 0.03f), Food.Carrot, 380), ("pepper", new(0.12f, 0.10f, 0.08f), Food.Pepper, 1700), ("ginger", new(0.93f, 0.80f, 0.55f), Food.Sesame, 200),
         };
 
         /// <summary>Чаша с горкой пряности. Возвращает вершину горки.</summary>
-        Vector3 SpiceBowl(Transform table, Vector3 at, int kind, float scale = 1f)
+        private protected Vector3 SpiceBowl(Transform table, Vector3 at, int kind, float scale = 1f)
         {
             var (key, col, seed, count) = SpiceKind[kind]; var rnd = new System.Random(100 + kind); float Rn(float a, float b) => a + (b - a) * (float)rnd.NextDouble();
             var root = new GameObject("Film_Spice").transform; root.SetParent(table, false); root.localPosition = at; root.localScale = Vector3.one * scale; root.localRotation = Quaternion.Euler(0f, kind * 47f, 0f);
@@ -276,19 +277,19 @@ namespace Posht.App
             }
             return root.TransformPoint(0f, y0 + H, 0f);
         }
-        Mesh _bowl, _crumb; Texture2D _txHammer;
-        static float Hash01(float x, float y) { float h = Mathf.Sin(x * 1271.7f + y * 3117.3f) * 43758.5453f; return h - Mathf.Floor(h); }
+        private protected Mesh _bowl, _crumb; Texture2D _txHammer;
+        private protected static float Hash01(float x, float y) { float h = Mathf.Sin(x * 1271.7f + y * 3117.3f) * 43758.5453f; return h - Mathf.Floor(h); }
 
-        Texture2D _txWood;
-        void Step(Transform table, float w, float h, float d, float z)
+        private protected Texture2D _txWood;
+        private protected void Step(Transform table, float w, float h, float d, float z)
         {
             var g = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(g.GetComponent<Collider>()); g.transform.SetParent(table, false); g.transform.localPosition = new Vector3(0f, h * 0.5f, z); g.transform.localScale = new Vector3(w, h, d);
             g.GetComponent<MeshRenderer>().sharedMaterial = Walnut();
         }
-        Material Walnut() => LitMat("walnut", _txWood ??= Tex(256, (x, y) => Color.Lerp(new Color(0.20f, 0.10f, 0.05f), new Color(0.42f, 0.23f, 0.11f), Fbm(x * 2f + 9f, y * 26f + 9f))), Color.white, 0.42f);
+        private protected Material Walnut() => LitMat("walnut", _txWood ??= Tex(256, (x, y) => Color.Lerp(new Color(0.20f, 0.10f, 0.05f), new Color(0.42f, 0.23f, 0.11f), Fbm(x * 2f + 9f, y * 26f + 9f))), Color.white, 0.42f);
 
         /// <summary>Девять чаш в два ряда, палочки корицы и стручки между ними. Возвращает вершину горки, на которую сыплют.</summary>
-        Vector3 SpiceTable(Transform table)
+        private protected Vector3 SpiceTable(Transform table)
         {
             Step(table, 1.5f, 0.07f, 0.29f, -0.25f);
             var tip = Vector3.zero; int[] front = { 3, 2, 1, 0 }, back = { 5, 8, 6, 7, 4 };
@@ -302,7 +303,7 @@ namespace Posht.App
         }
 
         /// <summary>Щепоть сыплется тонкой струйкой на вершину горки; вокруг встаёт лёгкая пыль.</summary>
-        void SpicePour(Vector3 tip, Color col, float height)
+        private protected void SpicePour(Vector3 tip, Color col, float height)
         {
             // непрозрачные крупинки пишут глубину: струйка остаётся в фокусе, а не мылится вместе с фоном
             if (!_crumb) { var h = new Heap(); h.Add(Food.RedChilli, 0.6f, Vector3.zero, Quaternion.identity, new Vector3(0.62f, 0.42f, 0.46f), 6, 3); _crumb = h.Build("Film_Crumb"); }
@@ -319,11 +320,11 @@ namespace Posht.App
         }
 
         // ------------------------------------------------------------------ лепёшки
-        Texture2D _txBread; readonly Mesh[] _bread = new Mesh[3]; readonly Mesh[] _breadSeeds = new Mesh[3];
-        static float BreadDots(float k, float a) { float d = 1f; void Ring(float r, int n, float off) { float da = Mathf.Repeat(a / (Mathf.PI * 2f) * n + off, 1f) - 0.5f; d = Mathf.Min(d, Mathf.Sqrt((k - r) * (k - r) + Mathf.Pow(da * Mathf.PI * 2f * r / n, 2f))); } d = k; Ring(0.10f, 7, 0f); Ring(0.19f, 13, 0.5f); Ring(0.28f, 19, 0f); Ring(0.37f, 26, 0.5f); return d; }
+        private protected Texture2D _txBread; readonly Mesh[] _bread = new Mesh[3]; readonly Mesh[] _breadSeeds = new Mesh[3];
+        private protected static float BreadDots(float k, float a) { float d = 1f; void Ring(float r, int n, float off) { float da = Mathf.Repeat(a / (Mathf.PI * 2f) * n + off, 1f) - 0.5f; d = Mathf.Min(d, Mathf.Sqrt((k - r) * (k - r) + Mathf.Pow(da * Mathf.PI * 2f * r / n, 2f))); } d = k; Ring(0.10f, 7, 0f); Ring(0.19f, 13, 0.5f); Ring(0.28f, 19, 0f); Ring(0.37f, 26, 0.5f); return d; }
 
         /// <summary>Ташкентская лепёшка: пышный румяный борт, продавленная середина с узором чекича, кунжут и седана.</summary>
-        void Bread(Transform parent, Vector3 at, Quaternion q, int kind, float scale = 1f)
+        private protected void Bread(Transform parent, Vector3 at, Quaternion q, int kind, float scale = 1f)
         {
             const float R = 0.142f; kind %= 3; float sd = 40f + kind * 9.1f;
             float Edge(float a) => 1f + 0.018f * Mathf.Sin(a * 3f + sd) + 0.012f * Mathf.Sin(a * 7f + sd * 2f);
@@ -359,10 +360,10 @@ namespace Posht.App
             // спинка, чтобы стоящая лепёшка не просвечивала сзади
             Piece("BreadBack", _breadBack ??= Mound("Film_BreadBack", R * 0.99f, (k, a) => 0f, 64, 4), LitMat("breadback", null, new Color(0.80f, 0.58f, 0.30f), 0.12f), g.transform, Vector3.zero, Quaternion.Euler(180f, 0f, 0f));
         }
-        Mesh _breadBack;
+        private protected Mesh _breadBack;
 
         /// <summary>Лепёшки веером в два ряда, как в колясках на Чорсу.</summary>
-        void BreadTable(Transform table)
+        private protected void BreadTable(Transform table)
         {
             Step(table, 1.45f, 0.085f, 0.24f, -0.225f);
             for (int i = 0; i < 6; i++) Bread(table, new Vector3(-0.52f + 0.205f * i, 0.205f + 0.004f * (i % 2), -0.205f + 0.010f * i), Quaternion.Euler(0f, 5f - 2f * i, 0f) * Quaternion.Euler(58f, 0f, 0f) * Quaternion.Euler(0f, 50f * i, 0f), i, 1.02f);
@@ -371,16 +372,16 @@ namespace Posht.App
         }
 
         // ------------------------------------------------------------------ крылья
-        Mesh _wingArm, _wingHand; readonly List<Renderer> _foldedOff = new();
+        private protected Mesh _wingArm, _wingHand; private protected readonly List<Renderer> _foldedOff = new();
 
-        static Mesh TwoSided(string name, List<Vector3> v, List<Vector2> uv, List<int> t)
+        private protected static Mesh TwoSided(string name, List<Vector3> v, List<Vector2> uv, List<int> t)
         {
             int n = v.Count, k = t.Count; for (int i = 0; i < n; i++) { v.Add(v[i]); uv.Add(uv[i]); } for (int i = 0; i < k; i += 3) { t.Add(t[i] + n); t.Add(t[i + 2] + n); t.Add(t[i + 1] + n); }
             var m = new Mesh { name = name }; m.SetVertices(v); m.SetUVs(0, uv); m.SetTriangles(t, 0); m.RecalculateNormals(); m.RecalculateBounds(); return m;
         }
 
         /// <summary>В модели голубя крылья сложены, в полёте размаха не видно. Как только птица оторвалась от земли, у неё расправленные крылья: плечо машет, кисть с перьями отстаёт.</summary>
-        void OpenWings(PigeonFlock flock)
+        private protected void OpenWings(PigeonFlock flock)
         {
             if (!flock) return;
             if (!_wingArm)
@@ -426,6 +427,6 @@ namespace Posht.App
                 });
             }
         }
-        Texture2D _txWing;
+        private protected Texture2D _txWing;
     }
 }
