@@ -150,7 +150,14 @@ namespace Posht.App
             for (int i = 0; i < 2; i++) yield return View(menu, cam, "25_navruz_dance" + i, P(-1.6f, 1.8f, -6.2f), P(-1.7f, 1.0f, -2.4f));
             yield return View(menu, cam, "26_sumalak", P(-1.3f, 2.0f, -1.5f), P(-1.3f, 0.75f, 0f));
             yield return Go(17.2f); yield return View(menu, cam, "27_plov", P(-3.0f, 1.75f, 0.1f), P(-3.6f, 0.85f, 1.4f));
-            yield return Go(10f);
+            Transform Stall(string p) => FindObjectsByType<LODGroup>().Where(x => x.name.StartsWith(p)).Select(x => x.transform).FirstOrDefault();
+            var plov = Stall("SM_Stall_Plov_W22"); var clay = Stall("SM_Stall_Ceramics_W22");
+            foreach (var (hour, tag) in new[] { (20.5f, "closed"), (10f, "open") })
+            {
+                yield return Go(hour); for (float t = 0; t < 8f; t += Time.unscaledDeltaTime) yield return null;     // брезент ложится волной
+                foreach (var (st, n) in new[] { (plov, "plov"), (clay, "clay") })
+                    if (st) yield return View(menu, cam, $"32_{n}_{tag}", st.TransformPoint(new Vector3(-0.4f, 1.65f, 1.7f)), st.TransformPoint(new Vector3(-0.4f, 0.8f, -0.5f)));
+            }
             var fine = FindAnyObjectByType<FineProps>(); Log(fine ? "мелочи: готово " + fine.Ready + "\n" + fine.Report : "НЕТ FineProps");
             yield return View(menu, cam, "28_garlands", new Vector3(56f, 1.75f, 30.5f), new Vector3(58.5f, 2.3f, 34.5f));
             yield return View(menu, cam, "29_plates", new Vector3(71.9f, 1.6f, -43.2f), new Vector3(71.9f, 1.35f, -46.2f));

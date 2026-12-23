@@ -75,6 +75,13 @@ namespace Posht.App
             return root;
         }
 
+        /// <summary>Прохожие обходят: помеха на навигации (у людей сцены она была своя).</summary>
+        void Obstacle(Transform parent, Vector3 at, float radius, bool carve = false)
+        {
+            var o = new GameObject("Obstacle").AddComponent<NavMeshObstacle>(); o.transform.SetParent(parent, false); o.transform.position = at;
+            o.shape = NavMeshObstacleShape.Capsule; o.radius = radius; o.height = 2f; o.center = Vector3.up; o.carving = carve; o.carveOnlyStationary = true;
+        }
+
         Dancer Wake(Group g, Transform root)
         {
             var an = root ? root.GetComponentInChildren<Animator>() : null; if (!an || !an.isHuman) return null;
@@ -112,7 +119,7 @@ namespace Posht.App
                         d.SpinAt = 3.4f;
                         d.Way = t => (c + transform.rotation * V(Mathf.Sin(_walk * 0.8f) * 0.14f, 0f, Mathf.Cos(_walk * 1.1f) * 0.10f), yaw0 + 180f + 38f * Mathf.Sin(_walk * 0.45f));
                         if (d.Face != null) { d.Face.Look = Notice(d, () => d.T.position + d.T.forward * 5f + Vector3.up * 1.6f, 9f); d.Face.Weight = _ => 0.85f; d.Face.Smile = _ => 1.05f; }
-                        Silk(gr, d, true, 5, 0.95f); Silk(gr, d, false, 0, 0.95f);
+                        Silk(gr, d, true, 5, 0.70f); Silk(gr, d, false, 0, 0.70f);
                         continue;
                     }
                     int k = i++; float a0 = yaw0 + k * 360f / Ring.Length + 12f;
@@ -126,6 +133,7 @@ namespace Posht.App
             {
                 Hide(g, _ => true);
                 Put(g, "Raqqosa1", DanceAt, 180f);
+                Obstacle(g.Root, transform.TransformPoint(DanceAt), RingR + 0.4f, true);
                 for (int i = 0; i < Ring.Length; i++) { float a = i * 360f / Ring.Length + 12f, r = a * Mathf.Deg2Rad; Put(g, Ring[i], DanceAt + V(Mathf.Sin(r), 0f, Mathf.Cos(r)) * RingR, a + 126f); }
             }
 
@@ -147,7 +155,7 @@ namespace Posht.App
                 Hide(g, _ => true);
                 if (g.Root.TryGetComponent<MarketScene>(out var talk)) talk.enabled = false;          // «беседа» разворачивала бы их и махала руками
                 Put(g, "Kuyov", V(-0.36f, 0f, 3.45f), 168f); Put(g, "KelinOq", V(0.36f, 0f, 3.45f), 192f);
-                foreach (var n in new[] { "Kuyov", "KelinOq" }) if (g.Root.Find(n) is { } t) { var o = t.gameObject.AddComponent<NavMeshObstacle>(); o.shape = NavMeshObstacleShape.Capsule; o.radius = 0.3f; o.center = Vector3.up * 0.85f; }
+                foreach (var n in new[] { "Kuyov", "KelinOq" }) if (g.Root.Find(n) is { } t) Obstacle(t, t.position, 0.35f);
             }
 
             // у мальчика руки свободны — хлопает в такт; у старших в руках гостинцы
@@ -176,6 +184,7 @@ namespace Posht.App
             if (g == null) return;
             Hide(g, c => c.name != "Girl");
             Put(g, "Raqqosa3", V(-3.3f, 0f, -2.2f), 150f); Put(g, "Raqqosa1", V(-1.5f, 0f, -2.8f), 200f);
+            foreach (var n in new[] { "Raqqosa3", "Raqqosa1" }) if (g.Root.Find(n) is { } t) Obstacle(t, t.position, 0.45f);
             var girl = g.Root.Find("Girl"); if (girl) girl.position = transform.TransformPoint(V(0.2f, girl.localPosition.y, -2.7f));
         }
 
