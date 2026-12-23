@@ -177,3 +177,5 @@ cd "$P/BlenderScripts" && $B -b -P render_previews.py -- scene  # превью (
 - Снимки мест: собранная игра с `-batchmode -hallshots places place`; вид с `Track` следит за движущимся героем.
 - Дома востока (`generate_east.py`) без повторных моделей: 94 → 24 МБ; `FacadeCombiner` и `Art/Generated/Facades` удалены (79 МБ), дома собраны в самих FBX.
 - `AC_Character.controller` в git старый (не коммитим): сборщики зовут `CharacterAnimatorBuilder.EnsureFresh()`, иначе в сборке из чистой копии люди не садятся и не танцуют.
+- Дома востока — `generate_east.py`; тонированные варианты текстур (`TEX_ArchOchre`, `TEX_ArchRose`) описаны дважды: `posht_tex.VARIANTS` и `TexturedMaterials.Variants` — менять вместе. Новый вариант: сначала `TexturedMaterials.Build` со старыми FBX, потом класть новые — материал нужен в момент импорта.
+- `posht_foliage.attach` пересобирает меш: всё, что лежит в UV до него, он обязан перенести (24.12 терялась развёртка фактур).

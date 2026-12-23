@@ -32,9 +32,9 @@ Material:
     - _DepthMeters: 0.14
     - _WaveHeight: 0.006
     m_Colors:
-    - _Deep: {r: 0.059999965, g: 0.29999998, b: 0.35999998, a: 1}
+    - _Deep: {r: 0.05, g: 0.19, b: 0.2, a: 0.95}
     - _Flow: {r: 0, g: 0.35, b: 0, a: 0}
     - _Foam: {r: 0.92, g: 0.96, b: 0.94, a: 1}
-    - _Shallow: {r: 0.29999998, g: 0.7, b: 0.65999997, a: 1}
+    - _Shallow: {r: 0.17, g: 0.36, b: 0.32, a: 0.85}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

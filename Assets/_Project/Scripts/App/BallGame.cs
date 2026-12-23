@@ -16,6 +16,7 @@ namespace Posht.App
 
         AudioSource _src;
         float _free;
+        bool _toPlayer;
 
         public int Kicks { get; private set; }
         /// <summary>Игрок: оказался у мяча — отбивает его тому, кто перед ним.</summary>
@@ -51,9 +52,23 @@ namespace Posht.App
             return best;
         }
 
-        void Fly(Vector3 from, bool high)
+        /// <summary>Игрок вошёл в круг: дети принимают его в игру. По сторонам круга мяч до середины сам не долетает.</summary>
+        bool PlayerInside()
         {
-            _a = from; _b = Spot(_to); _t = 0f;
+            if (!Player) return false;
+            var mid = Vector3.zero;
+            foreach (var k in kids) mid += k.transform.position / kids.Length;
+            float ring = 0f;
+            foreach (var k in kids) ring = Mathf.Max(ring, Vector3.Distance(k.transform.position, mid));
+            var d = Player.position - mid;
+            return Mathf.Abs(d.y) < 1f && d.x * d.x + d.z * d.z < ring * ring;
+        }
+
+        void Fly(Vector3 from, bool high, bool toPlayer = false)
+        {
+            _a = from; _t = 0f; _toPlayer = toPlayer;
+            _b = Spot(_to);
+            if (toPlayer) _b = new Vector3(Player.position.x, from.y, Player.position.z);
             _apex = high ? 1.1f : 0.12f;
             _time = high ? 1.15f : 0.95f + (float)_rng.NextDouble() * 0.4f;
             if (!_src) return;
@@ -66,13 +81,16 @@ namespace Posht.App
             if (!ball || kids == null || kids.Length < 2) return;
             float dt = Time.deltaTime;
             _t += dt / _time;
-            if (_t >= 1f)
+            if (_t >= 1f && _toPlayer)
+                Fly(_b, false);                              // игрок отошёл — мяч катится дальше, к ребёнку
+            else if (_t >= 1f)
             {
                 _from = _to;
                 _to = (_from + 1 + _rng.Next(kids.Length - 1)) % kids.Length;
                 Kicks++;
                 kids[_from].Swing = 1f;
-                Fly(Spot(_from), _rng.NextDouble() < 0.4);
+                bool invite = Time.time > _free && PlayerInside() && _rng.NextDouble() < 0.5;
+                Fly(Spot(_from), !invite && _rng.NextDouble() < 0.4, invite);
             }
             else if (Player && Time.time > _free && AtFeet(ball.position))
             {
