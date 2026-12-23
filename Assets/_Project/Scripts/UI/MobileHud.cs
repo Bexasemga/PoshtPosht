@@ -277,7 +277,14 @@ namespace Posht.UI
         {
             if (!bubble) return;
             bubbleText.text = text;
-            bubble.gameObject.SetActive(true);
+            bubble.gameObject.SetActive(true);                                     // ширину текста считаем уже на включённом холсте
+            // фон — по тексту: «Пошт-пошт!» и длинная фраза прохожему раньше делили одну ширину 300, и фраза вылезала за край
+            const float max = 640f;
+            bubbleText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            float w = bubbleText.preferredWidth;
+            bubbleText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            int lines = Mathf.CeilToInt(w / max);
+            bubble.sizeDelta = new Vector2(Mathf.Max(300f, Mathf.Min(w, max) + 64f), 90f + (lines - 1) * 46f);
             _bubbleUntil = Time.unscaledTime + seconds;
         }
     }

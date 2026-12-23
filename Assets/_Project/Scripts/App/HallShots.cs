@@ -147,6 +147,7 @@ namespace Posht.App
                         Draw();
                         yield return null;
                     }
+                    log.AppendLine($"  {name}: небо {RenderSettings.ambientSkyColor}, режим {RenderSettings.ambientMode}, проба L0 {RenderSettings.ambientProbe[0, 0]:0.000}, шейдеру {Shader.GetGlobalVector("unity_SHAr").w:0.000}");
                     Save(v.Name + "__" + name);
                     foreach (var u in undo) u();
                 }
@@ -185,6 +186,27 @@ namespace Posht.App
                 if (!go) { log.AppendLine($"вариант: нет объекта {path}"); return; }
                 go.SetActive(value > 0.5f);
                 undo.Add(() => { if (go) go.SetActive(true); });
+                return;
+            }
+            if (path == "apv")                                                     // 0 — «Default» без смеси сценариев, 1 — как в игре
+            {
+                var v = UnityEngine.Rendering.ProbeReferenceVolume.instance;
+                var tex = Shader.GetGlobalTexture("_SkyOcclusionTexL0L1");
+                log.AppendLine($"  пробы: небо {v.skyOcclusion}, сценарий {v.lightingScenario}+{v.otherScenario} {v.scenarioBlendingFactor:0.00}, текстура {(tex ? tex.name + " " + tex.width + "×" + tex.height + " " + tex.graphicsFormat : "нет")}, веса {Shader.GetGlobalVector("_FrameIndex_Weights")}");
+                foreach (var b in FindObjectsByType<Posht.Graphics.ProbeScenarioBlend>(FindObjectsSortMode.None)) { b.enabled = value > 0.5f; undo.Add(() => b.enabled = true); }
+                if (value < 0.5f) v.BlendLightingScenario("Default", 0f);
+                return;
+            }
+            if (path == "crowd")                                                   // своё число прохожих (без Boost зала)
+            {
+                foreach (var d in FindObjectsByType<Posht.Gameplay.NPC.NpcDirector>(FindObjectsSortMode.None))
+                { d.GrowPool((int)(value * 2)); d.ApplyBudget((int)(value * 2), (int)value, d.activeRadius, d.nearLogicRadius, d.farLogicHz, d.animatorDistance); }
+                return;
+            }
+            if (path == "ssao")
+            {
+                Posht.Riding.SsaoGuard.SetUserOff(value < 0.5f);
+                undo.Add(() => Posht.Riding.SsaoGuard.SetUserOff(false));
                 return;
             }
             var p = path.Split('.');
@@ -247,6 +269,24 @@ namespace Posht.App
 
             yield return P("walk_out", noon, new Vector3(0f, 0.1f, 43f), 0f, from: new Vector3(0f, 0.1f, 24f));
             yield return P("walk_in", noon, new Vector3(0f, 0.1f, 30f), 180f, from: new Vector3(0f, 0.1f, 58f));
+
+            // открытые ряды: -hallshots rows row
+            View? Stall(string name, string kind, Vector3 near, float m)
+            {
+                var g = FindObjectsByType<LODGroup>(FindObjectsSortMode.None).Where(x => x.name.StartsWith("SM_Stall_" + kind)).OrderBy(x => (x.transform.position - near).sqrMagnitude).FirstOrDefault();
+                return g ? F(name, m, g.transform.TransformPoint(-0.9f, 1.6f, 2.4f), g.transform.TransformPoint(0.15f, 0.95f, -0.3f)) : null;
+            }
+            yield return F("row_fruit", noon, new Vector3(56f, 1.75f, 32.5f), new Vector3(72f, 1.2f, 33.2f));
+            yield return P("row_fruit_walk", noon, new Vector3(66f, 0.2f, 39f), 90f);
+            yield return F("row_bread", noon, new Vector3(56f, 1.75f, -12.6f), new Vector3(70f, 1.2f, -12f));
+            yield return F("row_dishes", noon, new Vector3(50f, 1.75f, -56f), new Vector3(64f, 1.2f, -55.5f));
+            yield return F("row_textiles", noon, new Vector3(-94f, 1.75f, -9.6f), new Vector3(-78f, 1.2f, -9f));
+            foreach (var (nm, kind, near) in new[] { ("fruit", "Fruit", new Vector3(75f, 0f, 45f)), ("bread", "Bread", new Vector3(65f, 0f, -8f)), ("copper", "Copper", new Vector3(65f, 0f, -55f)),
+                                                      ("suzani", "Suzani", new Vector3(-75f, 0f, -5f)), ("melon", "MelonPile", new Vector3(75f, 0f, 45f)), ("adras", "Adras", new Vector3(-75f, 0f, -5f)) })
+                if (Stall("row_at_" + nm, kind, near, noon) is { } q) yield return q;
+            yield return F("row_square", noon, new Vector3(6f, 1.8f, 74f), new Vector3(0f, 3f, 36f));
+            yield return F("row_fruit_eve", evening, new Vector3(56f, 1.75f, 32.5f), new Vector3(72f, 1.2f, 33.2f));
+            yield return F("row_fruit_night", night, new Vector3(56f, 1.75f, 32.5f), new Vector3(72f, 1.2f, 33.2f));
 
             // новые места на улице (StreetPlaces): -hallshots places place
             yield return F("place_dorvoz", noon, new Vector3(-64f, 2.2f, 40f), new Vector3(-64f, 4f, 54.5f));

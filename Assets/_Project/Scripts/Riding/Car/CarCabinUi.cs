@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
+using Posht.UI;
 
 namespace Posht.Riding
 {
@@ -38,18 +39,18 @@ namespace Posht.Riding
             scaler.matchWidthOrHeight = 1f;
             gameObject.AddComponent<GraphicRaycaster>();
 
-            // два ряда внизу по центру: между стиком (слева) и кнопками езды (справа)
-            float x = -315f;
-            _headLabel = Button("ФАРЫ", ref x, 104f, new Color(0.85f, 0.8f, 0.45f), c => c.CycleHead());
-            Button("<", ref x, 104f, new Color(0.9f, 0.6f, 0.15f), c => c.SetBlinker(CarCabin.Blink.Left), 70f);
-            Button("АВАР.", ref x, 104f, new Color(0.85f, 0.25f, 0.2f), c => c.SetBlinker(CarCabin.Blink.Hazard), 96f);
-            Button(">", ref x, 104f, new Color(0.9f, 0.6f, 0.15f), c => c.SetBlinker(CarCabin.Blink.Right), 70f);
-            Button("ДВОРН.", ref x, 104f, new Color(0.4f, 0.4f, 0.5f), c => c.ToggleWipers());
-            Button("ПЛАФОН", ref x, 104f, new Color(0.4f, 0.4f, 0.5f), c => c.ToggleDome());
-            x = -185f;
-            _radioLabel = Button("РАДИО", ref x, 30f, new Color(0.3f, 0.55f, 0.6f), c => c.ToggleRadio());
-            Button("СТАНЦ.", ref x, 30f, new Color(0.3f, 0.55f, 0.6f), c => c.NextStation());
-            Button("ГРОМК.", ref x, 30f, new Color(0.3f, 0.55f, 0.6f), c => c.CycleVolume());
+            // один низкий ряд у нижнего края, между стиком и кнопками езды: приборы, руль и дорога остаются открытыми
+            float x = -377f;
+            var amber = new Color(0.9f, 0.6f, 0.15f); var grey = new Color(0.55f, 0.57f, 0.68f); var teal = new Color(0.3f, 0.65f, 0.7f);
+            _headLabel = Button("ФАРЫ", ref x, new Color(0.9f, 0.84f, 0.5f), c => c.CycleHead());
+            Button("<", ref x, amber, c => c.SetBlinker(CarCabin.Blink.Left), 50f);
+            Button("АВАР.", ref x, new Color(0.9f, 0.3f, 0.24f), c => c.SetBlinker(CarCabin.Blink.Hazard));
+            Button(">", ref x, amber, c => c.SetBlinker(CarCabin.Blink.Right), 50f);
+            Button("ДВОРН.", ref x, grey, c => c.ToggleWipers());
+            Button("ПЛАФОН", ref x, grey, c => c.ToggleDome(), 96f);
+            _radioLabel = Button("РАДИО", ref x, teal, c => c.ToggleRadio());
+            Button("СТАНЦ.", ref x, teal, c => c.NextStation());
+            Button("ГРОМК.", ref x, teal, c => c.CycleVolume());
         }
 
         void Update()
@@ -60,26 +61,27 @@ namespace Posht.Riding
             _radioLabel.text = c.RadioOn ? CarSounds.Stations[c.Station].Freq : "РАДИО";
         }
 
-        Text Button(string text, ref float x, float y, Color color, System.Action<CarCabin> act, float w = 118f)
+        Text Button(string text, ref float x, Color color, System.Action<CarCabin> act, float w = 84f)
         {
             var go = new GameObject(text, typeof(RectTransform), typeof(Image), typeof(UnityEngine.UI.Button));
             go.transform.SetParent(transform, false);
             var rt = (RectTransform)go.transform;
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0f);
             rt.pivot = new Vector2(0, 0);
-            rt.anchoredPosition = new Vector2(x, y);
-            rt.sizeDelta = new Vector2(w, 64f);
-            x += w + 8f;
+            rt.anchoredPosition = new Vector2(x, 12f);
+            rt.sizeDelta = new Vector2(w, 50f);
+            x += w + 6f;
             var img = go.GetComponent<Image>();
-            img.color = new Color(color.r, color.g, color.b, 0.82f);
+            var fill = Color.Lerp(UiSkin.Ink, color, 0.3f); fill.a = 0.8f;
+            UiSkin.DressButton(img, fill);
             go.GetComponent<UnityEngine.UI.Button>().onClick.AddListener(() => { if (CarCabin.Active) act(CarCabin.Active); });
             var lg = new GameObject("Label", typeof(RectTransform), typeof(Text));
             lg.transform.SetParent(go.transform, false);
             var lrt = (RectTransform)lg.transform;
             lrt.anchorMin = Vector2.zero; lrt.anchorMax = Vector2.one; lrt.offsetMin = lrt.offsetMax = Vector2.zero;
             var t = lg.GetComponent<Text>();
-            t.font = _font; t.fontSize = 24; t.fontStyle = FontStyle.Bold; t.alignment = TextAnchor.MiddleCenter;
-            t.color = Color.white; t.text = text; t.raycastTarget = false;
+            t.font = _font; t.fontSize = 18; t.fontStyle = FontStyle.Bold; t.alignment = TextAnchor.MiddleCenter;
+            t.color = Color.Lerp(UiSkin.Cream, color, 0.35f); t.text = text; t.raycastTarget = false;
             return t;
         }
     }

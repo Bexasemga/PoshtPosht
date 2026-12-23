@@ -160,6 +160,7 @@ namespace Posht.App
             FirstMinuteTutorial.Install(events, hud, playerMotor.transform, Orders);
             Life = BazaarLife.Install(events, hud, mainCamera, npcDirector, playerMotor.transform, cartController, Orders);
             HallDressing.Install(mainCamera, playerMotor.transform, npcDirector, atmosphere ? atmosphere.smokeMat : null);
+            RowLife.Install(mainCamera, npcDirector, () => hud.GameMinutes, atmosphere ? atmosphere.blobs : null);
             LodFadeFix.Apply();
             HallLife.Install(events, hud, mainCamera, playerMotor.transform);
             FaceDirector.Install(mainCamera, playerMotor.transform, playerHead);

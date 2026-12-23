@@ -75,6 +75,9 @@ namespace Posht.Graphics
         [Tooltip("Сила лунного света ночью")]
         [SerializeField] float moonIntensity = 0.32f;
 
+        /// <summary>Съёмка: во сколько раз усилить рассеянный свет неба (поиск причин тёмных мест).</summary>
+        [NonSerialized] public float ambientGain = 1f;
+
         static Color C(float r, float g, float b) => new(r, g, b, 1f);
 
         public void Init(Light sunLight, Func<float> minutes)
@@ -145,7 +148,7 @@ namespace Posht.Graphics
             var grey = new Color(0.5f, 0.54f, 0.58f);
             Color zen = Color.Lerp(Eval(ZenC, el), grey * 0.85f, ov), hor = Color.Lerp(Eval(HorC, el), grey * 1.15f, ov);
             // в пасмурь рассеянный свет ровнее и чуть ярче (облака светят сами), в ливень — темнее: тучи плотные
-            float dim = Mathf.Lerp(1f, 0.8f, Rain);
+            float dim = Mathf.Lerp(1f, 0.8f, Rain) * ambientGain;
             RenderSettings.ambientSkyColor = Color.Lerp(Eval(AmbSky, el), new Color(0.5f, 0.53f, 0.58f), ov) * dim;
             RenderSettings.ambientEquatorColor = Color.Lerp(Eval(AmbEq, el), new Color(0.46f, 0.48f, 0.5f), ov) * dim;
             RenderSettings.ambientGroundColor = Eval(AmbGr, el);

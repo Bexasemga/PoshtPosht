@@ -20,8 +20,8 @@ MonoBehaviour:
   bloom: 1
   vignette: 1
   targetFrameRate: 0
-  npcPoolSize: 24
-  npcMaxActive: 22
+  npcPoolSize: 42
+  npcMaxActive: 40
   npcActiveRadius: 55
   npcNearLogicRadius: 30
   npcFarLogicHz: 6

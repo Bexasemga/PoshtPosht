@@ -22,6 +22,13 @@ namespace Posht.Graphics
         string _other;
         float _alpha = -1f;
 
+        // Unity 6.6: если смешивать сценарии с первого кадра, окклюзия неба в текстуры проб не попадает (UpdateSharedData копирует
+        // только validity) — рассеянного света неба нет ни в зале, ни в рядах. Сначала даём ячейкам загрузиться без смеси.
+        const int WarmFrames = 24;
+        int _warm;
+
+        void OnEnable() { _warm = 0; _other = null; _alpha = -1f; }
+
         void LateUpdate() => Apply(Shader.GetGlobalVector(SunColId), Shader.GetGlobalFloat(NightId));
 
         /// <summary>Выставить смесь сценариев (вызывается и из кадров-съёмок в редакторе).</summary>
@@ -31,6 +38,11 @@ namespace Posht.Graphics
             if (prv.currentBakingSet == null) return;
             prv.numberOfCellsBlendedPerFrame = 4000;   // зал целиком — несколько кадров, а не секунды
             if (prv.lightingScenario != baseScenario) { prv.lightingScenario = baseScenario; _alpha = -1f; }
+            if (Application.isPlaying && _warm < WarmFrames)
+            {
+                if (_warm++ == 0) prv.BlendLightingScenario(null, 0f);
+                return;
+            }
             float dayK = Mathf.Clamp01(Mathf.Max(sunCol.x, sunCol.y, sunCol.z) / Mathf.Max(0.01f, dayRef)) * (1f - Mathf.Clamp01(night));
             float nightK = Mathf.Clamp01(night);
             bool day = dayK >= nightK;

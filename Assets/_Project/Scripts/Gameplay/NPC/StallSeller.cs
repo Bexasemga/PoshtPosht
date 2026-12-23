@@ -29,6 +29,18 @@ namespace Posht.Gameplay.NPC
             _next = Time.time + (float)_rng.NextDouble() * 4f;
         }
 
+        /// <summary>Поставить на место (продавцы рядов переходят от прилавка к прилавку из общего запаса).</summary>
+        public void Stand(Vector3 pos, Quaternion rot)
+        {
+            transform.SetPositionAndRotation(pos, rot);
+            _rest = rot;
+            _buyers = 0; _buyer = null; _sellUntil = 0f;
+            _next = Time.time + (float)_rng.NextDouble() * 5f;
+        }
+
+        /// <summary>Кто сейчас у прилавка (null — никого).</summary>
+        public void Attend(Transform buyer) { _buyer = buyer; _buyers = buyer ? 1 : 0; }
+
         public void Engage(Transform buyer)
         {
             _buyers++;

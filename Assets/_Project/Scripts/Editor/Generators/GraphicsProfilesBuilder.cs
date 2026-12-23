@@ -37,18 +37,18 @@ namespace Posht.EditorTools.Generators
             new() { tier = GraphicsTier.Medium, srcAsset = "Assets/Settings/Mobile_RPAsset.asset", srcRenderer = "Assets/Settings/Mobile_Renderer.asset",
                 shadowDistance = 50, cascades = 2, shadowRes = 1024, softShadows = true, msaa = 2, renderScale = 0.9f, hdr = true, ssao = 0, renderingMode = 0, // SSAO выкл: дорогой на телефоне (Фаза 1)
                 lodBias = 0.8f, far = 450, fogEnd = 420, bloom = true, vignette = true, fps = 0,
-                npcPool = 18, npcMax = 16, npcRadius = 45, npcNear = 25, npcFarHz = 4, npcAnim = 40 },
+                npcPool = 26, npcMax = 24, npcRadius = 45, npcNear = 25, npcFarHz = 4, npcAnim = 40 },
             new() { tier = GraphicsTier.High, srcAsset = "Assets/Settings/PC_RPAsset.asset", srcRenderer = "Assets/Settings/PC_Renderer.asset",
                 // ночь Ф9: 4 каскада → 2 и 80 → 60 м — проход теней был больше половины draw calls HIGH (2270)
                 // графика по ТЗ: 60 → 70 м, каскады те же (2), карта 2048
                 shadowDistance = 70, cascades = 2, shadowRes = 2048, softShadows = true, msaa = 4, renderScale = 1f, hdr = true, ssao = 2, renderingMode = 2,
                 lodBias = 1.5f, far = 800, fogEnd = 560, bloom = true, vignette = true, fps = 0,
-                npcPool = 24, npcMax = 22, npcRadius = 55, npcNear = 30, npcFarHz = 6, npcAnim = 999 },
+                npcPool = 42, npcMax = 40, npcRadius = 55, npcNear = 30, npcFarHz = 6, npcAnim = 999 },
             // ULTRA — только ПК (на Android/iOS уровень исключён): 4 каскада 4096 до 110 м, объёмный свет, дальние LOD
             new() { tier = GraphicsTier.Ultra, srcAsset = "Assets/Settings/PC_RPAsset.asset", srcRenderer = "Assets/Settings/PC_Renderer.asset",
                 shadowDistance = 110, cascades = 4, shadowRes = 4096, softShadows = true, msaa = 4, renderScale = 1f, hdr = true, ssao = 2, renderingMode = 2,
                 lodBias = 2.2f, far = 1000, fogEnd = 640, bloom = true, vignette = true, fps = 0,
-                npcPool = 28, npcMax = 26, npcRadius = 65, npcNear = 34, npcFarHz = 8, npcAnim = 999 },
+                npcPool = 62, npcMax = 60, npcRadius = 65, npcNear = 34, npcFarHz = 8, npcAnim = 999 },
         };
 
         [MenuItem("Tools/Posht/Build Graphics Profiles")]
