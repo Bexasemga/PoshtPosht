@@ -32,6 +32,7 @@ Shader "Posht/Water"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+            #include "PoshtCloudShadow.hlsl"
 
             TEXTURE2D(_Noise); SAMPLER(sampler_Noise);
             CBUFFER_START(UnityPerMaterial)
@@ -91,7 +92,7 @@ Shader "Posht/Water"
                 half3 body = lerp(_Shallow.rgb, _Deep.rgb, deep);
 
                 // свет: солнце с тенью + рассеянный
-                Light sun = GetMainLight(TransformWorldToShadowCoord(i.w));
+                Light sun = GetMainLight(TransformWorldToShadowCoord(i.w)); sun.color *= PoshtCloudShadow(i.w);
                 half sh = sun.shadowAttenuation;
                 half3 ambient = SampleSH(N);
                 half3 lit = body * (ambient + sun.color * (0.35 + 0.65 * sh) * saturate(dot(N, sun.direction) * 0.5 + 0.5));

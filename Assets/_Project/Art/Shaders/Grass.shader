@@ -32,6 +32,7 @@ Shader "Posht/Grass"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "PoshtSeason.hlsl"
+            #include "PoshtCloudShadow.hlsl"
             CBUFFER_START(UnityPerMaterial) half4 _Root, _Tip, _Dry; float _Wind, _UsePlan, _PlanSize; float4 _PlanCenter; CBUFFER_END
             TEXTURE2D(_Plan); SAMPLER(sampler_Plan);
             struct A { float4 pos : POSITION; half4 col : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
@@ -86,7 +87,7 @@ Shader "Posht/Grass"
                     col = tip * lerp(0.8, 1.0, n);
                 }
                 half3 N = half3(0, 1, 0);
-                Light sun = GetMainLight(TransformWorldToShadowCoord(i.w));
+                Light sun = GetMainLight(TransformWorldToShadowCoord(i.w)); sun.color *= PoshtCloudShadow(i.w);
                 half sh = sun.shadowAttenuation;
                 half3 light = sun.color * sh * (0.6 + 0.4 * saturate(dot(N, sun.direction))) + SampleSH(N);
                 // просвет кончиков против солнца

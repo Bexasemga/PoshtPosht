@@ -20,9 +20,18 @@ namespace Posht.Graphics
         [SerializeField] float maxElevation = 64f;
         [Tooltip("Азимут восхода и заката (° от севера по часовой)")]
         [SerializeField] float azimuthRise = 78f, azimuthSet = 282f;
-        [Tooltip("Ветер облаков, м/с (тени облаков бегут по рынку)")]
-        [SerializeField] Vector2 wind = new(2.2f, 0.9f);
-        [SerializeField] float cookieSize = 150f;
+        /// <summary>Объёмные облака и их тени.</summary>
+        public CloudSky Clouds { get; } = new();
+        /// <summary>Какое небо, во сколько раз быстрее ветер, откуда смотрим (ставит Atmosphere).</summary>
+        public SkyLook Sky { get; set; } = new(0.42f, 0.5f, 0.3f);
+        public float CloudWind { get; set; } = 1f;
+        public Vector3 Eye { get; set; } = new(0f, 2f, 0f);
+        /// <summary>Подбор вида (variants.txt): скорость облаков, м/с; густота, 1/м; размер клубов, м; сила тени на земле.</summary>
+        [NonSerialized] public float cloudSpeed = 5f, cloudThick = 0.05f, cloudSize = 760f, cloudShade = 0.62f;
+        /// <summary>≥ 0 — облачность и тип заданы вручную (съёмка).</summary>
+        [NonSerialized] public float cloudCover = -1f, cloudType = -1f;
+        /// <summary>Съёмка: сдвинуть облака по ветру, м (поставить тень на нужное место).</summary>
+        [NonSerialized] public float cloudAhead;
 
         public Func<float> Minutes;
         public float Elevation { get; private set; }
@@ -56,7 +65,7 @@ namespace Posht.Graphics
         public float Sunset => S(SetAt, sunset);
 
         UniversalAdditionalLightData _sunData;
-        Vector2 _cloudOffset, _cookieMeters;
+        Vector2 _cloudOffset;
         float _cover = 0.45f;
 
         static readonly int SkyOn = Shader.PropertyToID("_PoshtSkyOn");
@@ -112,7 +121,7 @@ namespace Posht.Graphics
             if (sun) _sunData = sun.GetUniversalAdditionalLightData();
         }
 
-        void OnDisable() => Shader.SetGlobalFloat(SkyOn, 0f);
+        void OnDisable() { Shader.SetGlobalFloat(SkyOn, 0f); Clouds.Release(); }
 
         void LateUpdate() => Apply();
 
@@ -216,9 +225,12 @@ namespace Posht.Graphics
 
             // облака: ветер и медленно меняющаяся облачность
             float t = Time.time;
-            _cloudOffset += wind * (Time.deltaTime / 900f);
-            _cookieMeters += wind * Time.deltaTime;
-            _cover = Mathf.Lerp(Mathf.Lerp(0.32f, 0.55f, Mathf.PerlinNoise(t * 0.004f, 3.7f)), 0.95f, ov);
+            var look = Sky;
+            look.Cover = Mathf.Clamp(look.Cover + (Mathf.PerlinNoise(t * 0.004f, 3.7f) - 0.5f) * 0.10f * (1f - ov), 0f, 1.1f);
+            if (cloudCover >= 0f) look.Cover = cloudCover;
+            if (cloudType >= 0f) look.Type = cloudType;
+            _cover = look.Cover;
+            _cloudOffset += new Vector2(WindField.Dir.x, WindField.Dir.z) * (0.0026f * CloudWind * Time.deltaTime);   // запасное плоское небо
             var sunLin = (Vector4)(sc * (si * 0.85f));
             Shader.SetGlobalFloat(SkyOn, 1f);
             Shader.SetGlobalVector(SunDir, toSun);
@@ -232,12 +244,8 @@ namespace Posht.Graphics
             Shader.SetGlobalVector(CloudShade, Color.Lerp(Color.Lerp(zen, hor, 0.45f) * 0.72f, grey * 0.62f, ov) * Mathf.Lerp(1f, 0.35f, Night));
             Shader.SetGlobalVector(Cloud, new Vector4(_cloudOffset.x, _cloudOffset.y, _cover, t));
 
-            // тени облаков: cookie солнца плывёт с той же скоростью, что и облака на небе (в метрах)
-            if (_sunData && sun.cookie)
-            {
-                _sunData.lightCookieSize = new Vector2(cookieSize, cookieSize);
-                _sunData.lightCookieOffset = _cookieMeters;
-            }
+            // объёмные облака и их тень; в пасмурь солнце уже приглушено выше — второй раз тенью не гасим
+            Clouds.Tick(this, _sunData, look, Eye, Now, cloudShade * Mathf.Lerp(1f, 0.12f, ov) * Mathf.InverseLerp(2f, 9f, sun ? -sun.transform.forward.y * 57.3f : 0f));
 
             // объёмный свет: гуще утром и вечером
             float haze = EvalF(Haze, el) * (1f + 0.25f * sw.y + 0.35f * sw.z) * VolumetricDensity * (1f + ov);

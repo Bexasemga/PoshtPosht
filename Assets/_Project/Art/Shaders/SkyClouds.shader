@@ -1,5 +1,5 @@
-// Небо Чорсу: градиент зенит → горизонт, солнечный диск с ореолом, два слоя плывущих облаков
-// (запечённый шум T_CloudNoise, подсветка краёв со стороны солнца, тёмные днища), дымка у горизонта.
+// Небо Чорсу: градиент зенит → горизонт, солнечный диск с ореолом, высокие перистые облака и объёмные кучевые из карты CloudSky,
+// дымка у горизонта. Пока карты нет (видеокарта не умеет, материал сам по себе) — прежние плоские облака из шума T_CloudNoise.
 // Цвета и солнце задаёт DayCycle глобальными переменными _Posht* (без DayCycle — значения материала).
 Shader "Posht/SkyClouds"
 {
@@ -28,6 +28,7 @@ Shader "Posht/SkyClouds"
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
+            #include "PoshtClouds.hlsl"
             TEXTURE2D(_CloudNoise); SAMPLER(sampler_CloudNoise);
             CBUFFER_START(UnityPerMaterial)
                 float4 _CloudNoise_ST;
@@ -42,6 +43,12 @@ Shader "Posht/SkyClouds"
             float4 _PoshtCloud; // xy — смещение облаков, z — облачность, w — время
             float _PoshtNight;   // 0 день … 1 ночь (DayCycle)
             float4 _PoshtMoonDir;
+
+            // карты облаков (CloudSky): прошлая и свежая, между ними плавный переход
+            TEXTURE2D(_PoshtCloudMapA); TEXTURE2D(_PoshtCloudMapB); SAMPLER(sampler_PoshtCloudMapB);
+            float4 _PoshtCloudShiftA, _PoshtCloudShiftB;   // xyz — насколько уплыли глаз и ветер с момента съёмки карты
+            float4 _PoshtCloudMix;                         // x — доля свежей карты, y — 1: карты готовы, z — перистые облака, w — снос перистых
+            float4 _PoshtCloudLight;                       // откуда светит солнце или луна
 
             float4 _PoshtRainbow;  // xyz — точка против солнца, w — сила
 
@@ -100,6 +107,28 @@ Shader "Posht/SkyClouds"
                 return saturate((n - (1.0 - cover)) * 2.6);
             }
 
+            float4 CloudMap(TEXTURE2D_PARAM(m, sm), float3 d, float3 shift)
+            {
+                float3 q = d * CloudHit(d, _PoshtCloudLayer.x + _PoshtCloudLayer.y * 0.22 - _PoshtCloudEye.y) + shift;
+                q.y = max(q.y, 1.0);
+                return SAMPLE_TEXTURE2D_LOD(m, sm, CloudEncode(q), 0);
+            }
+
+            // перистые: тонкие волокна высоко, вытянуты по ветру
+            float Cirrus(float3 d)
+            {
+                float2 w = _PoshtCloudWind.zw, p = d.xz / (d.y + 0.16);
+                float2 q = float2(dot(p, w), dot(p, float2(-w.y, w.x)));
+                float o = _PoshtCloudMix.w;
+                float bend = SAMPLE_TEXTURE2D_LOD(_CloudNoise, sampler_CloudNoise, q * 0.09 + o * 0.6, 0).r - 0.5;
+                q.y += bend * 0.9;
+                float a = SAMPLE_TEXTURE2D_LOD(_CloudNoise, sampler_CloudNoise, q * float2(0.10, 0.62) + float2(-o, 0), 0).r;
+                float b = SAMPLE_TEXTURE2D_LOD(_CloudNoise, sampler_CloudNoise, q * float2(0.22, 1.9) + float2(-o * 1.7, bend * 0.3), 0).g;
+                float c = SAMPLE_TEXTURE2D_LOD(_CloudNoise, sampler_CloudNoise, q * 0.13 + float2(-o * 0.8, 0.37), 0).r;
+                float v = saturate((a * 0.62 + b * 0.38 - 0.36) * 1.9) * smoothstep(0.32, 0.72, c);
+                return v * smoothstep(0.03, 0.30, d.y) * _PoshtCloudMix.z;
+            }
+
             half4 frag(V i) : SV_Target
             {
                 bool g = _PoshtSkyOn > 0.5;
@@ -152,6 +181,29 @@ Shader "Posht/SkyClouds"
                     sky += Stars(d, tt) * smoothstep(0.04, 0.3, up) * starMask * night * (1.0 - cover * 0.6) * half3(0.9, 0.95, 1.0);
                 }
 
+                if (_PoshtCloudMix.y > 0.5)
+                {
+                    if (up > 0.0)
+                    {
+                        float ml = dot(d, _PoshtCloudLight.xyz);
+                        float ci = Cirrus(d);
+                        sky = lerp(sky, lerp(shade, lit, 0.8) * (1.0 + 1.1 * pow(saturate(ml), 10.0)), ci * 0.62);
+                        // объёмные: свет из карты, цвет и ореол — здесь
+                        float4 c = lerp(CloudMap(TEXTURE2D_ARGS(_PoshtCloudMapA, sampler_PoshtCloudMapB), d, _PoshtCloudShiftA.xyz),
+                                        CloudMap(TEXTURE2D_ARGS(_PoshtCloudMapB, sampler_PoshtCloudMapB), d, _PoshtCloudShiftB.xyz), _PoshtCloudMix.x);
+                        float back = saturate(ml);
+                        float phase = 1.14 + 0.30 * ml * ml + (1.2 * pow(back, 4.0) + 2.4 * pow(back, 18.0)) * (1.0 - 0.6 * c.a);   // серебряная кайма у солнца
+                        float3 cc = lit * c.r * phase + shade * c.g * 0.92;
+                        // против низкого солнца облако просвечивает его цветом, а не буреет; ночью край серебрит луна
+                        cc += lit * c.g * pow(back, 3.0) * 0.22 * saturate(1.2 - _PoshtCloudLight.y * 1.6);
+                        cc += half3(0.55, 0.66, 0.95) * c.r * night * (0.05 + 0.55 * pow(back, 10.0));
+                        float far = c.a > 0.002 ? saturate(c.b / c.a * 1.25) : 0;
+                        float haze = 1.0 - exp(-far * far * 2.6 - far * 0.5);
+                        cc = lerp(cc, hor * c.a, haze);
+                        sky = sky * (1.0 - c.a) + cc;
+                    }
+                }
+                else
                 // облака: проекция на купол; два слоя шума, подсветка со стороны солнца
                 if (up > 0.0)
                 {

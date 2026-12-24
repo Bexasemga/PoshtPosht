@@ -231,3 +231,11 @@ cd "$P/BlenderScripts" && $B -b -P render_previews.py -- scene  # превью (
 - **Одежда** — `generate_wear.py -- export` → `Art/Models/Wear/WN_<Кто>.fbx` (те же кольца и веса `Figure`, что у тела), `WearAssets.Ensure` собирает `Resources/Wear/SeasonWearSet`, надевает `App/SeasonWear` (кости — по именам). Новый человек в ростере = строка в `generate_wear.py`.
 - **Кожа людей**: тело — один материал `M_PAL_Atlas_People` (шейдер `Posht/Skin`, ключ `_PEOPLE_ATLAS`, маска кожи `T_PAL_Atlas_Skin`), назначает `ArtImportPostprocessor` моделям `Characters/SK_*`. До 24.12 `palettize` сводил кожу в общий атлас, и шейдер кожи на людях не работал.
 - **Проверка без сборки**: `Unity -batchmode -projectPath . -executeMethod Posht.EditorTools.Tools.PlayShots.Run -mute -hallshots папка year_,wear_`; снимки с интерфейсом и общий прогон — то же без `-batchmode`: `-v4shots year`, `-smoketest`. Все БЕЗ `-quit`. Прогон закрывает редактор сам (`AutoRun.Quit`).
+
+## Объёмные облака (25.12.2026, ветка `sky-clouds`)
+- `Graphics/Atmosphere/CloudSky` (ведёт `DayCycle`) рисует облака не на экран, а в карту всего неба, 1/16 за кадр; цвет, ореол и снос ветром добавляет `Posht/SkyClouds`. Плотность одна — `Art/Shaders/PoshtClouds.hlsl`: её берут и небо, и тень, менять только там.
+  Шум 128³ и карты считает `Resources/Shaders/CloudMap.shader`, в проекте их нет. Не умеет видеокарта или `-nographics` — остаются прежние плоские облака.
+- Какое небо — `Weather.Sky` (`SkyLook`: облачность, тип, перистые) по `DayWeather`; `Overcast` по-прежнему только про осадки.
+- Тень — «печенье» солнца вокруг камеры (только в игре; в редакторе вне игры солнце не трогаем). Свой шейдер с `UniversalFragmentPBR` обязан иметь `_LIGHT_COOKIES`; с голым `GetMainLight(shadowCoord)` — умножить на `PoshtCloudShadow(posWS)`.
+- Подбор без пересборки — `variants.txt`: `DayCycle.cloudCover/cloudType/cloudThick/cloudSize/cloudSpeed/cloudShade/cloudAhead`. Снимки — `-hallshots папка sky_`; из редактора они ложатся в `~/Library/Application Support/Posht/POSHT-POSHT! Chorsu/hall_shots`.
+- Сезон, выбранный в меню: погода по дням внутри сезона (`YearCycle.DayWithin`); у `AutoRun.FixedSeason` — всегда короткий ливень.

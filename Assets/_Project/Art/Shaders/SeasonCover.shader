@@ -20,6 +20,7 @@ Shader "Hidden/Posht/SeasonCover"
             #pragma multi_compile _ _ADDITIONAL_LIGHTS
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
+            #pragma multi_compile_fragment _ _LIGHT_COOKIES
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fragment _ FOG_LINEAR FOG_EXP FOG_EXP2
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/ProbeVolumeVariants.hlsl"
@@ -28,6 +29,7 @@ Shader "Hidden/Posht/SeasonCover"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareNormalsTexture.hlsl"
             #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
+            #include "PoshtCloudShadow.hlsl"
 
             TEXTURE2D(_PoshtRoof);  SAMPLER(sampler_PoshtRoof);      // высота верхней поверхности, м
             TEXTURE2D(_PoshtTrees); SAMPLER(sampler_PoshtTrees);     // густота деревьев 0..1
@@ -231,7 +233,7 @@ Shader "Hidden/Posht/SeasonCover"
                 half4 c = UniversalFragmentPBR(d, s);
                 half cl = dot(c.rgb, half3(0.2126, 0.7152, 0.0722));
                 c.rgb = lerp(c.rgb, cl * half3(0.985, 1.0, 1.03), 0.5 * sn * (1 - _PoshtNight));      // белое остаётся белым и под низким солнцем
-                Light sun = GetMainLight(d.shadowCoord);
+                Light sun = GetMainLight(d.shadowCoord); sun.color *= PoshtCloudShadow(d.positionWS);
                 c.rgb += extra * sun.color * sun.shadowAttenuation * saturate(sun.direction.y * 3) * 0.6;
                 c.rgb = MixFog(c.rgb, d.fogCoord);
                 return half4(c.rgb, saturate(a));

@@ -156,5 +156,21 @@ namespace Posht.Tests
             }
             finally { Object.DestroyImmediate(root); }
         }
+
+        [Test]
+        public void ChosenSeason_KeepsSeason_ButDaysDiffer()
+        {
+            for (int s = 0; s < 4; s++)
+            {
+                var seen = new System.Collections.Generic.HashSet<DayWeather>();
+                for (int day = 0; day < 40; day++)
+                {
+                    int d = YearCycle.DayWithin((Season)s, day, 3);
+                    Assert.AreEqual((Season)s, YearCycle.SeasonOf(d, 3));
+                    seen.Add(YearCycle.WeatherOf(d, 3));
+                }
+                Assert.Greater(seen.Count, 1, "погода меняется и в выбранном сезоне");
+            }
+        }
     }
 }

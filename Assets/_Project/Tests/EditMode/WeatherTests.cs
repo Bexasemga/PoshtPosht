@@ -51,5 +51,44 @@ namespace Posht.Tests
             w.Snap(true);
             Assert.AreEqual(1f, w.Rain); Assert.AreEqual(1f, w.Wet);
         }
+
+        static SkyLook SkyOf(DayWeather kind, float minutes, (float, float)? rain = null)
+        {
+            var w = new Weather(); w.SetDay(kind, rain); w.Tick(minutes, 0.1f);
+            return w.Sky;
+        }
+
+        [Test]
+        public void Sky_DependsOnDayWeather()
+        {
+            float noon = 13 * 60;
+            Assert.Less(SkyOf(DayWeather.Heat, noon).Cover, SkyOf(DayWeather.Clear, noon).Cover, "в жару небо чище");
+            Assert.Less(SkyOf(DayWeather.Frost, noon).Cover, 0.15f, "мороз — ясно");
+            Assert.Greater(SkyOf(DayWeather.Drizzle, noon).Cover, 0.65f, "морось — сплошная пелена");
+            Assert.Greater(SkyOf(DayWeather.Snowfall, noon).Cover, 0.65f);
+            Assert.Less(SkyOf(DayWeather.Drizzle, noon).Type, 0.3f, "слоистые");
+        }
+
+        [Test]
+        public void Sky_StormGrowsBeforeRain_WithoutOvercast()
+        {
+            var rain = (16f * 60, 17f * 60);
+            SkyLook early = SkyOf(DayWeather.Thunder, 12 * 60, rain), late = SkyOf(DayWeather.Thunder, 15 * 60 + 55, rain);
+            Assert.Greater(late.Cover, early.Cover + 0.1f, "облака растут заранее");
+            Assert.Greater(late.Type, 0.9f, "и вырастают в башни");
+        }
+
+        [Test]
+        public void Sky_IsSmooth_AndSnapJumps()
+        {
+            var w = new Weather(); w.SetDay(DayWeather.Clear, null); w.Tick(600, 0.1f);
+            float was = w.Sky.Cover;
+            w.SetDay(DayWeather.Drizzle, null); w.Tick(600, 0.1f);
+            Assert.AreEqual(was, w.Sky.Cover, 0.02f, "смена погоды не дёргает небо");
+            w.Snap(true); w.Tick(600, 0.1f);
+            Assert.Greater(w.Sky.Cover, 0.9f, "ливень — небо закрыто");
+            w.Snap(false); w.Tick(600, 0.1f);
+            Assert.Greater(w.Sky.Cover, 0.6f, "Snap сразу даёт небо дня");
+        }
     }
 }

@@ -41,7 +41,10 @@ namespace Posht.Graphics
         public static bool ByCalendar => Choice < 0;
         /// <summary>Наступил новый игровой день (номер дня).</summary>
         public static event Action<int> DayChanged;
-        public static DayWeather Today => ByCalendar ? YearCycle.WeatherOf(Day, Length) : DayWeather.Clear;
+        public static DayWeather Today => ByCalendar || !_fixed ? YearCycle.WeatherOf(SkyDay, Length) : DayWeather.Clear;
+        static bool _fixed;
+        /// <summary>По какому дню года смотрим погоду: сезон выбран в меню — дни идут, но всегда внутри этого сезона.</summary>
+        static int SkyDay => ByCalendar ? Day : YearCycle.DayWithin((Season)(Choice & 3), Day, Length);
 
         Weather _weather;
         RoofMap _roofs;
@@ -55,7 +58,7 @@ namespace Posht.Graphics
         {
             var s = new GameObject("Seasons").AddComponent<Seasons>();
             s.transform.SetParent(parent, false);
-            s._weather = weather; s._roofs = roofs;
+            s._weather = weather; s._roofs = roofs; _fixed = fixedTo.HasValue;
             if (plan) Shader.SetGlobalTexture(PlanId, plan);
             foreach (var g in FindObjectsByType<LODGroup>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 for (int k = 0; k < Blooms.Length; k++)
@@ -103,12 +106,15 @@ namespace Posht.Graphics
             Stains();
         }
 
-        /// <summary>Осадки сегодняшнего дня. Без календаря — как раньше: короткий ливень после обеда.</summary>
+        /// <summary>Осадки сегодняшнего дня. Съёмка и автопрогон — всегда короткий ливень после обеда.</summary>
         void Plan()
         {
-            if (!ByCalendar) { _weather.SetDay(DayWeather.Shower, _weather.DefaultShower); return; }
-            _weather.SetDay(Today, YearCycle.RainWindow(Day, Length));
+            if (!ByCalendar && _fixed) { _weather.SetDay(DayWeather.Shower, _weather.DefaultShower); return; }
+            _weather.SetDay(Today, YearCycle.RainWindow(SkyDay, Length));
         }
+
+        /// <summary>Вернуть погоду дня после съёмки.</summary>
+        public void Replan() => Plan();
 
         /// <summary>Наступил новый игровой день: по календарю приходит следующее время года.</summary>
         public void NextDay(bool remember)

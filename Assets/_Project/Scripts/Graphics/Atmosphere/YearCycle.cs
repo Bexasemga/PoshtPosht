@@ -114,6 +114,9 @@ namespace Posht.Graphics
             new[] { (DayWeather.Snowfall, 0.45f), (DayWeather.Frost, 0.35f), (DayWeather.Fog, 0.2f) },
         };
 
+        /// <summary>День с тем же местом внутри сезона, но в сезоне s; каждый круг дней — новый год, поэтому погода не повторяется.</summary>
+        public static int DayWithin(Season s, int day, int daysPerSeason) => (day / daysPerSeason * 4 + (int)s) * daysPerSeason + day % daysPerSeason;
+
         public static DayWeather WeatherOf(int day, int daysPerSeason)
         {
             var s = SeasonOf(day, daysPerSeason);

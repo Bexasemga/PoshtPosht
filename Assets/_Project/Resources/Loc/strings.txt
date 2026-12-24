@@ -651,6 +651,11 @@ E / F / Пробел | E / F / Probel | E / F / Space
 +{#0} сум за помощь у огня | +{0} so‘m, o‘choq boshidagi yordam uchun | +{0} soums for helping at the fire
 # год на Чорсу
 По календарю год идёт сам: природа меняется каждый день. | Taqvim boʻyicha yil oʻzi yuradi: tabiat har kuni oʻzgaradi. | On the calendar the year runs by itself: nature changes every day.
+ВЫБРАНО | TANLANGAN | SELECTED
+Всегда весна: урюк в цвету, грозы и утренний туман. | Doim bahor: oʻrik gullagan, momaqaldiroq va tonggi tuman. | Always spring: apricots in bloom, thunderstorms and morning fog.
+Всегда лето: жара, пыльный ветер, редкая гроза. | Doim yoz: jazirama, changli shamol, ora-sira momaqaldiroq. | Always summer: heat, dusty wind, a rare thunderstorm.
+Всегда осень: золотые деревья, листопад, морось. | Doim kuz: oltin daraxtlar, xazonrezgi, mayda yomgʻir. | Always autumn: golden trees, falling leaves, drizzle.
+Всегда зима: снег, мороз, следы на дорожках. | Doim qish: qor, sovuq, yoʻlaklarda izlar. | Always winter: snow, frost, footprints on the paths.
 Длина сезона | Fasl uzunligi | Season length
 Сколько дней базара длится одно время года. | Bir fasl necha bozor kuni davom etadi. | How many bazaar days one season lasts.
 {#0} ДН. | {0} KUN | {0} DAYS

@@ -87,6 +87,9 @@ namespace Posht.App
             if (it.Do != null) it.Do(); else if (_rows.Count > 0 && !TouchUi.Enabled) FocusRow(0);
         }
 
+        /// <summary>Нажать строку страницы (проверка).</summary>
+        public void PickRow(int i) => StepRow(_rows[i], 1);
+
         void FocusRow(int i)
         {
             _row = i;
@@ -146,6 +149,17 @@ namespace Posht.App
             Arrow("◀", -372, -1); Arrow("▶", -8, 1);
             r.Value = Ui.Label(rt, "", 26, TextAnchor.MiddleCenter, UiSkin.Gold, R, R, new Vector2(-72, 0), new Vector2(300, _rowH - 6), true);
             r.Value.resizeTextForBestFit = true; r.Value.resizeTextMinSize = 15; r.Value.resizeTextMaxSize = 26;
+            Refresh(r);
+        }
+
+        /// <summary>Один вариант из нескольких: нажатие на строку сразу выбирает его.</summary>
+        void Option(string name, string note, Func<bool> on, Action pick)
+        {
+            var r = Line2(name, note); r.Show = () => on() ? "ВЫБРАНО" : ""; r.Step = _ => pick();
+            int k = _rows.IndexOf(r);
+            var hit = Ui.Rect(r.Back.transform, "Pick", L, L, Vector2.zero, new Vector2(1004, _rowH - 4));
+            Hit(hit, () => { FocusRow(k); StepRow(r, 1); }, () => { if (!_asleep) FocusRow(k); });
+            r.Value = Ui.Label(r.Back.transform, "", 26, TextAnchor.MiddleRight, UiSkin.Gold, R, R, new Vector2(-28, 0), new Vector2(300, _rowH - 6), true);
             Refresh(r);
         }
 
@@ -240,14 +254,20 @@ namespace Posht.App
         // ------------------------------------------------------------------ время года
         static readonly string[] SeasonNames = { "ПО КАЛЕНДАРЮ", "ВЕСНА", "ЛЕТО", "ОСЕНЬ", "ЗИМА" };
 
+        static readonly string[] SeasonNotes =
+        {
+            "По календарю год идёт сам: природа меняется каждый день.", "Всегда весна: урюк в цвету, грозы и утренний туман.", "Всегда лето: жара, пыльный ветер, редкая гроза.",
+            "Всегда осень: золотые деревья, листопад, морось.", "Всегда зима: снег, мороз, следы на дорожках.",
+        };
+
         void SeasonPage()
         {
             Sheet("ВРЕМЯ ГОДА", 64f);
-            Choice("Время года", "По календарю год идёт сам: природа меняется каждый день.", () => SeasonNames[Seasons.Choice + 1], d =>
+            for (int i = 0; i < SeasonNames.Length; i++)
             {
-                var s = _scene.Atmosphere ? _scene.Atmosphere.Seasons : null;
-                if (s) s.Choose((Seasons.Choice + 1 + d + 5) % 5 - 1);
-            });
+                int choice = i - 1;
+                Option(SeasonNames[i], SeasonNotes[i], () => Seasons.Choice == choice, () => { var at = _scene.Atmosphere ? _scene.Atmosphere.Seasons : null; if (at) at.Choose(choice); });
+            }
             Choice("Длина сезона", "Сколько дней базара длится одно время года.", () => $"{Seasons.Length} ДН.", d =>
             {
                 var s = _scene.Atmosphere ? _scene.Atmosphere.Seasons : null;

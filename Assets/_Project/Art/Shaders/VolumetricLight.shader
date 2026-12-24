@@ -14,6 +14,7 @@ Shader "Hidden/Posht/VolumetricLight"
         #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+        #include "PoshtCloudShadow.hlsl"
 
         float4 _PoshtVolParams;   // x — плотность, y — высота спада, z — анизотропия g, w — дальность марша
         float4 _PoshtVolColor;    // цвет рассеянного солнца (×интенсивность)
@@ -57,7 +58,7 @@ Shader "Hidden/Posht/VolumetricLight"
                 float4 sc = TransformWorldToShadowCoord(p);
                 half sh = SAMPLE_TEXTURE2D_SHADOW(_MainLightShadowmapTexture, sampler_LinearClampCompare, sc.xyz);
                 sh = (sc.z <= 0 || sc.z >= 1) ? 1 : sh;   // за пределами теней — освещено
-                float3 light = _PoshtVolColor.rgb * sh * phase + _PoshtVolAmbient.rgb;
+                float3 light = _PoshtVolColor.rgb * sh * PoshtCloudShadow(p) * phase + _PoshtVolAmbient.rgb;
                 float ext = dens * stepLen;
                 scatter += trans * light * ext;
                 trans *= exp(-ext);

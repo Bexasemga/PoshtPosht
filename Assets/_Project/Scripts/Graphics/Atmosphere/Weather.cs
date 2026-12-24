@@ -9,6 +9,14 @@ namespace Posht.Graphics
     /// <see cref="Overcast"/> (облака и тусклое солнце), <see cref="Rain"/> (капли), <see cref="Wet"/> (мокрые поверхности).
     /// Старт всегда ясный и сухой — снимки и тесты освещения не зависят от погоды.
     /// </summary>
+    /// <summary>Какое сейчас небо: сколько облаков (0..1), какие (0 — слоистые, 0.5 — кучевые, 1 — грозовые башни) и сколько перистых.</summary>
+    public struct SkyLook
+    {
+        public float Cover, Type, Cirrus;
+        public SkyLook(float cover, float type, float cirrus) { Cover = cover; Type = type; Cirrus = cirrus; }
+        public static SkyLook Lerp(SkyLook a, SkyLook b, float t) => new(Mathf.Lerp(a.Cover, b.Cover, t), Mathf.Lerp(a.Type, b.Type, t), Mathf.Lerp(a.Cirrus, b.Cirrus, t));
+    }
+
     public sealed class Weather
     {
         [Tooltip("Ливень по расписанию, минуты от полуночи")]
@@ -38,7 +46,42 @@ namespace Posht.Graphics
         public float DustPeak { get; set; }
         /// <summary>Съёмка: туман, пыль и радуга заданы вручную.</summary>
         public Vector3? Air { get; set; }
-        float _clock; bool _fresh = true;
+        float _clock; bool _fresh = true, _skyFresh = true;
+
+        /// <summary>Небо прямо сейчас. Перед ливнем и грозой облака растут два игровых часа, после — расходятся.</summary>
+        public SkyLook Sky { get; private set; } = new(0.42f, 0.5f, 0.3f);
+        SkyLook _fair;
+
+        /// <summary>Небо дня без самих осадков.</summary>
+        SkyLook Fair(float minutes)
+        {
+            // к полудню земля прогревается и кучевых больше, утром и вечером они тают
+            float warm = Mathf.InverseLerp(6f * 60f, 13f * 60f, minutes) * (1f - Mathf.InverseLerp(17f * 60f, 21f * 60f, minutes));
+            var s = Kind switch
+            {
+                DayWeather.Heat => new SkyLook(0.10f + 0.12f * warm, 0.35f, 0.35f),
+                DayWeather.Dust => new SkyLook(0.18f, 0.3f, 0.25f),
+                DayWeather.Fog => new SkyLook(0.50f, 0.25f, 0.4f),
+                DayWeather.Drizzle => new SkyLook(0.90f, 0.15f, 0.3f),
+                DayWeather.Snowfall => new SkyLook(0.88f, 0.15f, 0.3f),
+                DayWeather.Frost => new SkyLook(0.08f, 0.2f, 0.7f),
+                DayWeather.Thunder => new SkyLook(0.36f + 0.10f * warm, 0.65f, 0.35f),
+                DayWeather.Shower => new SkyLook(0.36f + 0.12f * warm, 0.55f, 0.3f),
+                _ => new SkyLook(0.30f + 0.14f * warm, 0.45f, 0.45f),
+            };
+            if (!scheduleEnabled || Kind is not (DayWeather.Thunder or DayWeather.Shower)) return s;
+            float near = minutes < showerStart ? Mathf.InverseLerp(showerStart - 120f, showerStart, minutes) : 1f - Mathf.InverseLerp(showerEnd, showerEnd + 80f, minutes);
+            return SkyLook.Lerp(s, Kind == DayWeather.Thunder ? new SkyLook(0.70f, 1f, 0.5f) : new SkyLook(0.62f, 0.75f, 0.3f), near * near);
+        }
+
+        void TickSky(float minutes, float dt)
+        {
+            var goal = Fair(minutes);
+            _fair = _skyFresh ? goal : SkyLook.Lerp(_fair, goal, 1f - Mathf.Exp(-dt / 20f));
+            _skyFresh = false;
+            var storm = new SkyLook(1.06f, Kind == DayWeather.Thunder ? 1f : Cold || Kind == DayWeather.Drizzle ? 0.2f : 0.7f, 0f);
+            Sky = SkyLook.Lerp(_fair, storm, Overcast);
+        }
 
         /// <summary>Какой сегодня день (ставит Seasons): гроза, туман, пыль, жара.</summary>
         public DayWeather Kind { get; private set; } = DayWeather.Shower;
@@ -112,6 +155,7 @@ namespace Posht.Graphics
                 ? Mathf.MoveTowards(Wet, 1f, dt * Rain / wetInSeconds)
                 : Mathf.MoveTowards(Wet, 0f, dt / drySeconds);
             TickAir(gameMinutes, dt, rain);
+            TickSky(gameMinutes, dt);
             TickBolt(dt);
         }
 
@@ -119,7 +163,7 @@ namespace Posht.Graphics
         public (float overcast, float rain, float wet, bool? forced) State
         {
             get => (Overcast, Rain, Wet, Forced);
-            set { Overcast = value.overcast; Rain = value.rain; Wet = value.wet; Forced = value.forced; }
+            set { Overcast = value.overcast; Rain = value.rain; Wet = value.wet; Forced = value.forced; _skyFresh = true; }
         }
 
         /// <summary>Сразу в нужное состояние (снимки, тесты).</summary>
@@ -129,7 +173,7 @@ namespace Posht.Graphics
             Overcast = rain ? 1f : 0f;
             Rain = Wet = rain && !Cold ? 1f : 0f;
             Snow = rain && Cold ? 1f : 0f;
-            _fresh = true;
+            _fresh = _skyFresh = true;
         }
     }
 }

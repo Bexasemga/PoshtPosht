@@ -64,7 +64,7 @@ namespace Posht.App
                 yield return Cost("ночь как есть"); set(false); yield return Wait(0.5f); yield return Cost("  без: " + name); set(true); yield return Wait(0.5f);
             }
             File.WriteAllText(Path.Combine(_dir, "cost.txt"), _log.ToString());
-            Application.Quit();
+            AutoRun.Quit();
         }
 
         IEnumerator Shot(string name, float wait = 0.8f)
@@ -104,6 +104,12 @@ namespace Posht.App
             }
             menu.Background.Go(0); yield return Wait(4f);
             for (int s = 0; s < 4; s++) { menu.Show(2, s); yield return Shot($"1{s}_settings{s}"); }
+            {   // каждое время года выбирается своей строкой
+                var se = g.Atmosphere.Seasons; int was = Seasons.Choice;
+                for (int s = 0; s < 4; s++) { menu.Show(2, 1); menu.PickRow(s + 1); Check(Seasons.Choice == s && (int)Seasons.Now == s, $"выбран сезон {s}"); yield return Shot($"15_season{s}", 2f); }
+                menu.PickRow(0); Check(Seasons.ByCalendar, "снова по календарю");
+                se.Choose(was);
+            }
             GraphicsTweaks.Set(GraphicsTweak.RenderScale, 0.5f); GraphicsTweaks.Set(GraphicsTweak.Ssao, 0f); GraphicsTweaks.Set(GraphicsTweak.Bloom, 0f); GraphicsTweaks.Set(GraphicsTweak.ShadowRes, 1024);
             g.ReapplyGraphics(); menu.Show(2, 0); yield return Shot("14_custom");
             Check(Mathf.Approximately(GraphicsTweaks.Current.renderScale, 0.5f), "поправка чёткости действует");
@@ -139,7 +145,7 @@ namespace Posht.App
             PlayerPrefs.Save();
             _log.AppendLine(_bad == 0 ? "ИТОГ: всё в порядке" : $"ИТОГ: замечаний {_bad}");
             File.WriteAllText(Path.Combine(_dir, "log.txt"), _log.ToString());
-            Application.Quit(_bad == 0 ? 0 : 1);
+            AutoRun.Quit(_bad == 0 ? 0 : 1);
         }
 
     }

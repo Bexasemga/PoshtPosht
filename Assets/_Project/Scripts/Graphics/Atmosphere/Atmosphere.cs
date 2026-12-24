@@ -71,7 +71,7 @@ namespace Posht.Graphics
         public WindField Wind { get; private set; }
         /// <summary>Сезон задан запуском (автопрогон, съёмка); null — выбор игрока или календарь. Ставит App до Init.</summary>
         public static Season? FixedSeason;
-        float _lastMinutes = -1f, _steam = 1f;
+        float _lastMinutes = -1f, _steam = 1f, _flare = -1f;
 
         public void Init(Camera cam, System.Func<float> minutes)
         {
@@ -144,7 +144,7 @@ namespace Posht.Graphics
             SunShaftsFeature.RuntimeEnabled = GraphicsTweaks.On(GraphicsTweak.SunShafts, t >= 2 || (t == 1 && !mobile));
             _shaftTier = new[] { 0f, 0.8f, 1f, 1f }[t];
             VolumetricLightFeature.RuntimeEnabled = GraphicsTweaks.On(GraphicsTweak.Volumetric, t >= 3);
-            if (day) day.VolumetricDensity = 1f;
+            if (day) { day.VolumetricDensity = 1f; day.Clouds.SetTier(t); }
             _nextCull = 0f;
         }
 
@@ -158,8 +158,8 @@ namespace Posht.Graphics
             if (Seasons) Seasons.Tick(minutes);
             Weather.Tick(minutes, Time.deltaTime);
             float rain = Weather.Rain, wet = Weather.Wet, over = Weather.Overcast;
-            if (day) { day.Overcast = over; day.Rain = rain; day.Snow = Weather.Snow; day.Mist = Mathf.Max(Weather.Mist, Weather.Dust * 0.55f); day.Dusty = Weather.Dust; day.Flash = Weather.Flash; day.Indoor = Indoor; }
-            SunShaftsFeature.Strength = _shaftTier * (1f - over) * (1f - (day ? day.Night : 0f));
+            if (day) { day.Overcast = over; day.Rain = rain; day.Snow = Weather.Snow; day.Mist = Mathf.Max(Weather.Mist, Weather.Dust * 0.55f); day.Dusty = Weather.Dust; day.Flash = Weather.Flash; day.Indoor = Indoor; day.Sky = Weather.Sky; day.CloudWind = 1f + Weather.WindGain + 1.2f * Weather.Gust; day.Eye = cam.transform.position; }
+            SunShaftsFeature.Strength = _shaftTier * (day ? Mathf.Lerp(0.35f, 1f, day.Clouds.SunSeen) : 1f) * (1f - over) * (1f - (day ? day.Night : 0f));
             Shader.SetGlobalFloat(WetId, wet);
             Shader.SetGlobalFloat(RainId, rain);
             if (wetGround != null && _mpb != null)
@@ -190,7 +190,12 @@ namespace Posht.Graphics
             if (night) night.DayGlow = Mathf.Lerp(0.12f, 0.75f, Indoor);         // в зале лампы горят и днём
             // ночью солнечный блик, лучи и пыль в лучах не нужны (направленный свет — это луна)
             float nightK = day ? day.Night : 0f;
-            if (sunFlare) sunFlare.enabled = (int)_tier >= 1 && nightK < 0.3f;
+            if (sunFlare)
+            {
+                if (_flare < 0f) _flare = sunFlare.intensity;
+                sunFlare.enabled = (int)_tier >= 1 && nightK < 0.3f;
+                sunFlare.intensity = _flare * (day ? day.Clouds.SunSeen * (1f - day.Overcast) : 1f);          // за облаком солнце не бликует
+            }
             // пыль на солнце: ночью и в дождь её нет (белые точки в ливень читались снегом), в зале светится столб — там своя (HallSun)
             if (_dust) { var dm = _dust.main; dm.startColor = new Color(1f, 1f, 1f, (1f - nightK) * (1f - Weather.Rain) * (1f - Seasons.Weights.w) * Mathf.Lerp(1f, 0.45f, Indoor)); }
             float steam = 1f + 1.6f * Seasons.Weights.w + 0.3f * Seasons.Weights.z;                     // на морозе пар гуще и выше
