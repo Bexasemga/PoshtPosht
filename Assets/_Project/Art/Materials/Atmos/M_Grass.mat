@@ -34,6 +34,7 @@ Material:
     - _Wind: 0.12
     m_Colors:
     - _Dry: {r: 0.65999997, g: 0.62, b: 0.29999998, a: 1}
+    - _PlanCenter: {r: 0, g: 0, b: 0, a: 0}
     - _Root: {r: 0.16999996, g: 0.26999995, b: 0.089999996, a: 1}
     - _Tip: {r: 0.52, g: 0.65999997, b: 0.23999995, a: 1}
   m_BuildTextureStacks: []

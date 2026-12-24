@@ -97,6 +97,7 @@ namespace Posht.EditorTools.Generators
             water.SetColor("_Shallow", new Color(0.17f, 0.36f, 0.32f, 0.85f));   // горная вода арыка: зеленоватая, не бассейн
             water.SetColor("_Deep", new Color(0.05f, 0.19f, 0.20f, 0.95f));
             int waters = BuildWater(root, go.transform, water);
+            waters += DressPark(water);
             int lods = LodCrossFade(root);
             int puddles = BuildPuddles(root, go.transform, puddle);
             int nightLights = DressNight(go.transform, atm);
@@ -132,8 +133,9 @@ namespace Posht.EditorTools.Generators
                 list.Add(e);
             }
 
-            var places = GameObject.Find("[Places]");       // новые места (22.12) стоят отдельным корнем
-            var all = root.GetComponentsInChildren<Transform>(true).Concat(places ? places.GetComponentsInChildren<Transform>(true) : new Transform[0]);
+            var places = GameObject.Find("[Places]"); var anhor = GameObject.Find("[Park]");       // новые места (22.12) стоят отдельным корнем
+            var all = root.GetComponentsInChildren<Transform>(true).Concat(places ? places.GetComponentsInChildren<Transform>(true) : new Transform[0])
+                .Concat(anhor ? anhor.GetComponentsInChildren<Transform>(true) : new Transform[0]);
             foreach (var t in all.OrderBy(x => x.position.x).ThenBy(x => x.position.z))
             {
                 string n = t.name;
@@ -691,6 +693,7 @@ namespace Posht.EditorTools.Generators
                 {
                     Put(t, disc, new Vector3(0f, 0.42f, 0f), new Vector3(4.45f, 1f, 4.45f)); // бассейн (вписанный круг)
                     Put(t, disc, new Vector3(0f, 1.31f, 0f), new Vector3(1.86f, 1f, 1.86f)); // верхняя чаша
+                    Jets(holder, holder.InverseTransformPoint(t.position), true);
                 }
                 else if (t.name.StartsWith("SM_Hauz")) { Put(t, disc, new Vector3(0f, 0.3f, 0f), new Vector3(11.4f, 1f, 11.4f)); hauz = holder.childCount - 1; }
             }

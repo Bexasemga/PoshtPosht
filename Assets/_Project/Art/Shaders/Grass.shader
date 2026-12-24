@@ -12,6 +12,7 @@ Shader "Posht/Grass"
         [NoScaleOffset] _Plan ("План земли (B — газон)", 2D) = "white" {}
         _UsePlan ("Резать по плану", Float) = 0
         _PlanSize ("Размер плана, м", Float) = 320
+        _PlanCenter ("Середина плана", Vector) = (0,0,0,0)
     }
     SubShader
     {
@@ -31,7 +32,7 @@ Shader "Posht/Grass"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "PoshtSeason.hlsl"
-            CBUFFER_START(UnityPerMaterial) half4 _Root, _Tip, _Dry; float _Wind, _UsePlan, _PlanSize; CBUFFER_END
+            CBUFFER_START(UnityPerMaterial) half4 _Root, _Tip, _Dry; float _Wind, _UsePlan, _PlanSize; float4 _PlanCenter; CBUFFER_END
             TEXTURE2D(_Plan); SAMPLER(sampler_Plan);
             struct A { float4 pos : POSITION; half4 col : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct V { float4 pos : SV_POSITION; float3 w : TEXCOORD0; half3 hr : TEXCOORD1; float fog : TEXCOORD2; };
@@ -45,7 +46,7 @@ Shader "Posht/Grass"
                 if (_UsePlan > 0.5)
                 {
                     // газон кончается там же, где на земле: травинки у края ниже, за краем — под землёй
-                    float lawn = SAMPLE_TEXTURE2D_LOD(_Plan, sampler_Plan, w.xz / _PlanSize + 0.5, 0).b;
+                    float lawn = SAMPLE_TEXTURE2D_LOD(_Plan, sampler_Plan, (w.xz - _PlanCenter.xz) / _PlanSize + 0.5, 0).b;
                     float grow = smoothstep(0.42, 0.85, lawn);
                     float path = frac(sin(dot(floor(w.xz * 0.5), float2(127.1, 311.7))) * 43758.5);
                     w.y = lerp(-0.12, w.y * lerp(0.7, 1.15, path), grow);

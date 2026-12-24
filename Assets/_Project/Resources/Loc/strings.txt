@@ -531,3 +531,9 @@ E / F / Пробел | E / F / Probel | E / F / Space
 {#0} ящик кураги | {0} yashik turshak | {0} crate of dried apricots
 {#0} мешка риса | {0} qop guruch | {0} sacks of rice
 Станция «Чорсу». Подожди поезд — он приходит каждые полминуты | «Chorsu» bekati. Poyezdni kut — har yarim daqiqada keladi | Chorsu station. Wait for the train — it comes every half a minute
+Станция «Чорсу». Подожди поезд — он приходит каждые полминуты. Одна остановка до парка «Анхор» | «Chorsu» bekati. Poyezdni kut — har yarim daqiqada keladi. «Anhor» bog‘igacha bir bekat | Chorsu station. Wait for the train — it comes every half a minute. Anhor Park is one stop away
+Станция «Анхор». Наверху парк, канал и колесо обозрения | «Anhor» bekati. Yuqorida bog‘, anhor va charxpalak | Anhor station. The park, the canal and the Ferris wheel are upstairs
+С тачкой и товаром в метро не пускают. Оставь их наверху | Metroga arava va yuk bilan kiritishmaydi. Ularni yuqorida qoldir | No carts or goods in the metro. Leave them upstairs
+Парк «Анхор»: канал, лебеди, чайхана и колесо обозрения. Обратно — на метро | «Anhor» bog‘i: anhor, oqqushlar, choyxona va charxpalak. Qaytish — metroda | Anhor Park: canal, swans, teahouse and a Ferris wheel. Take the metro back
+В ПОЕЗД | POYEZDGA | BOARD
+ПРОКАТИТЬСЯ | UCHISH | RIDE

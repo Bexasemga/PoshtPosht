@@ -1,3 +1,4 @@
+using System.Linq;
 using Posht.Core;
 using Posht.Gameplay.NPC;
 using UnityEngine;
@@ -77,10 +78,11 @@ namespace Posht.EditorTools.Generators
             root.position = ChorsuArtDresser.MetroCenter;
             Transform Sub(Transform p, string n) { var t = new GameObject(n).transform; t.SetParent(p, false); return t; }
             var people = Sub(root, "People");
+            Transform under = root;
             void Scene(string n, MarketScene.Kind kind, bool seated, params (string m, float x, float z, float yaw)[] who)
             {
-                var g = Sub(people, n);
-                foreach (var (m, x, z, yaw) in who) (seated ? sit : stand)(m, g, root.TransformPoint(new Vector3(x, Floor, z)), yaw);
+                var g = Sub(people, n + (under == root ? "" : "_B"));
+                foreach (var (m, x, z, yaw) in who) (seated ? sit : stand)(m, g, under.TransformPoint(new Vector3(x, Floor, z)), yaw);
                 g.gameObject.AddComponent<MarketScene>().kind = kind;
             }
             Scene("Bench0", MarketScene.Kind.Bench, true, ("Granny", 0.12f, 17.0f, 90), ("Student", 0.12f, 18.1f, 90));
@@ -100,8 +102,83 @@ namespace Posht.EditorTools.Generators
                 car.transform.localPosition = new Vector3(0, 0, i == 0 ? 8.5f : -8.5f);
                 foreach (var r in car.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = ShadowCastingMode.Off;
             }
+            // двери: створка 0.65 м, проёмы z ±2, ±6 от середины вагона; «a» уезжает на +Z, «b» — на −Z. Открываются только со стороны платформы (+X)
+            foreach (float c in new[] { -8.5f, 8.5f })
+                foreach (float z in new[] { -6f, -2f, 2f, 6f })
+                    foreach (int side in new[] { -1, 1 })
+                        foreach (int way in new[] { -1, 1 })
+                        {
+                            var d = ChorsuArtDresser.Place($"{Props}/SM_Metro_Door.fbx", train, train.position, way > 0 ? 0f : 180f, rep);
+                            if (!d) continue;
+                            d.name = (side > 0 ? "Door_" : "Shut_") + (way > 0 ? "a" : "b");
+                            d.transform.localPosition = new Vector3(side * 1.33f, 0.98f, c + z + way * 0.335f);
+                            NoShadow(d);
+                        }
+            // пассажиры на диванах вдоль бортов: спиной к окну. Напротив места игрока (−X, z 8.5) — люди, рядом свободно
+            void Ride(string n, params (string m, float x, float z)[] who)
+            {
+                var g = Sub(train, n);
+                foreach (var (m, x, z) in who) sit(m, g, train.TransformPoint(new Vector3(x, 0.98f, z)), x > 0 ? -90f : 90f);
+                g.gameObject.AddComponent<MarketScene>().kind = MarketScene.Kind.Bench;
+            }
+            Ride("Riders0", ("Granny2", 0.92f, 7.9f), ("Boy2", 0.92f, 8.5f));
+            Ride("Riders1", ("Hipster", 0.92f, 12.2f), ("YoungWoman", 0.92f, 12.9f));
+            Ride("Riders2", ("Uncle", -0.92f, 3.9f), ("Kelin", -0.92f, 4.6f), ("Student", 0.92f, 4.4f));
+            Ride("Riders3", ("Elder", -0.92f, 13.1f), ("Worker", 0.92f, -4.4f), ("BuyerF", -0.92f, -8.2f), ("Businessman", 0.92f, -12.6f));
             train.localPosition = new Vector3(TrackX, Rail, (HallEnd + End) / 2);
-            Debug.Log($"[Metro] пассажиров {people.GetComponentsInChildren<Animator>(true).Length}, вагонов {train.childCount}, не найдено {rep.Missing.Count}");
+            Portals(root, rep);
+
+            // --- тоннель между станциями: звенья бегут мимо стоящего вагона (App/MetroRide)
+            if (GameObject.Find("[MetroTunnel]") is { } oldT) Object.DestroyImmediate(oldT);
+            var tunnel = new GameObject("[MetroTunnel]").transform;
+            tunnel.position = new Vector3(0f, -90f, -600f);
+            for (int i = 0; i < 8; i++)
+            {
+                var seg = Sub(tunnel, "Seg" + i);
+                seg.localPosition = new Vector3(0, 0, (i - 3.5f) * 12f);
+                var go = ChorsuArtDresser.Place($"{Props}/SM_Metro_Tunnel.fbx", seg, seg.position, 0f, rep);
+                if (go) NoShadow(go);
+            }
+
+            // --- вторая станция «Анхор» под парком: тот же план, свой облик платформы
+            if (GameObject.Find("[Metro2]") is { } old2) Object.DestroyImmediate(old2);
+            var second = new GameObject("[Metro2]").transform;
+            second.position = SecondCenter;
+            var art = Sub(second, "Art"); people = Sub(second, "People"); under = second;
+            foreach (var n in new[] { "Stairs", "Hall", "PlatformB" })
+                if (ChorsuArtDresser.Place($"{Props}/SM_Metro_{n}.fbx", art, second.position, 0, rep) is { } go) NoShadow(go);
+            Portals(second, rep, art);
+            var solid = Sub(second, "Solid");
+            GameObject Box(string n, Vector3 at, Vector3 size)
+            {
+                var b = new GameObject(n) { layer = ProjectLayers.Environment };
+                b.transform.SetParent(solid, false); b.transform.position = at; b.transform.localScale = size; b.AddComponent<BoxCollider>();
+                return b;
+            }
+            Colliders(Box, second.position);
+            Scene("Bench0", MarketScene.Kind.Bench, true, ("Opa", 0.12f, 17.0f, 90), ("Girl", 0.12f, 18.0f, 90));
+            Scene("Bench1", MarketScene.Kind.Bench, true, ("Youth", -0.12f, 28.6f, -90), ("YoungWoman", -0.12f, 29.4f, -90));
+            Scene("Bench2", MarketScene.Kind.Bench, true, ("SaidAka", 0.12f, 40.6f, 90));
+            Scene("WaitR", MarketScene.Kind.Chat, false, ("Tourist", 3.0f, 23.4f, 75), ("Hipster", 2.9f, 24.5f, 110));
+            Scene("WaitL", MarketScene.Kind.Chat, false, ("Granny", -3.0f, 34.0f, -80), ("Boy", -2.6f, 34.8f, -100));
+            Scene("Cash", MarketScene.Kind.Chat, false, ("Kelin", -2.95f, 8.2f, -90));
+            Debug.Log($"[Metro] пассажиров {root.GetComponentsInChildren<Animator>(true).Length} + {people.GetComponentsInChildren<Animator>(true).Length}, вагонов {train.Cast<Transform>().Count(t => t.name.StartsWith("SM_Metro_Car"))}, не найдено {rep.Missing.Count}");
+        }
+
+        /// <summary>Павильон станции «Анхор» — северный край парка, вход на юг.</summary>
+        public static readonly Vector3 SecondCenter = Posht.App.ParkLife.Origin + new Vector3(0f, 0f, 38f);
+
+        static void NoShadow(GameObject go) { foreach (var r in go.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = ShadowCastingMode.Off; }
+
+        /// <summary>Тоннели за порталами: по четыре звена в каждую сторону — хватает на выезд поезда вместе с камерой.</summary>
+        static void Portals(Transform station, ChorsuArtDresser.Report rep, Transform parent = null)
+        {
+            var p = new GameObject("Portals").transform;
+            p.SetParent(parent ? parent : station.Find("People"), false);
+            foreach (float s in new[] { -1f, 1f })
+                for (int i = 0; i < 4; i++)
+                    foreach (float z in new[] { HallEnd - 6f - i * 12f, End + 6f + i * 12f })
+                        if (ChorsuArtDresser.Place($"{Props}/SM_Metro_Tunnel.fbx", p, station.TransformPoint(new Vector3(s * TrackX, Rail, z)), 0f, rep) is { } go) NoShadow(go);
         }
     }
 }

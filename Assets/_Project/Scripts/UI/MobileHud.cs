@@ -98,6 +98,8 @@ namespace Posht.UI
         public void SetMapTarget(Vector3? world) { if (miniMap) miniMap.SetTarget(world); }
         /// <summary>Значок места на мини-карте (виден, пока место рядом).</summary>
         public void AddMapPlace(Vector3 world, GameIcon icon, Color color) { if (miniMap) miniMap.AddPlace(world, icon, color); }
+        /// <summary>Мини-карта нарисована только для базара: в парке у второй станции её нет.</summary>
+        public void ShowMap(bool on) { if (miniMap) miniMap.gameObject.SetActive(on); }
         public int MapPlacesShown => miniMap ? miniMap.PlacesShown : 0;
 
         public string ActionLabel => actionButton ? actionButton.Caption : null;

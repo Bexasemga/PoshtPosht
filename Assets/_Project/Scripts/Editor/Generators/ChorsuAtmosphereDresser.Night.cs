@@ -58,6 +58,12 @@ namespace Posht.EditorTools.Generators
             Spec("Food_Plov", LightType.Point, 1900f, 1.6f, 4f, new Vector3(-1.35f, 0.5f, 1.7f), pool: 0.3f),
             Spec("Food_Shashlik", LightType.Point, 1900f, 2f, 4.5f, new Vector3(-0.9f, 1.25f, 1f), pool: 0.3f),
             Spec("Food_Lagmon", LightType.Point, 1900f, 1.6f, 4f, new Vector3(-1.35f, 0.5f, 1.7f), pool: 0.3f),
+            // парк «Анхор» (generate_park.py): гирлянда арки, фонарики моста, люстра ротонды, сияние колеса
+            Spec("Park_Gate", LightType.Point, 2700f, 6f, 9f, new Vector3(0, 4.3f, 0), pool: 0.6f),
+            Spec("Park_Bridge", LightType.Point, 2700f, 5f, 9f, new Vector3(0, 2.9f, 0), pool: 0f),
+            Spec("Park_Rotunda", LightType.Point, 2700f, 5f, 8f, new Vector3(0, 3.2f, 0), pool: 0.4f),
+            Spec("Park_WheelBase", LightType.Point, 3000f, 26f, 22f, new Vector3(4.5f, 9f, 0), pool: 0.8f),
+            Spec("Park_Balloons", LightType.Point, 2700f, 2.2f, 5f, new Vector3(0.4f, 2.2f, 0.6f), pool: 0.3f),
             Spec("Gate_Lamp", LightType.Point, 2300f, 2.6f, 5.5f, new Vector3(0, -0.24f, 0.34f), pool: 0.5f),
         };
 

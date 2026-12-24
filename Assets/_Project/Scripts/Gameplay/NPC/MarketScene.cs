@@ -79,6 +79,7 @@ namespace Posht.Gameplay.NPC
             float now = Time.time;
             if (now >= _next) NextTurn(now);
 
+            if (Seated) return;                                      // сидящих возит вагон метро и лодка: мировой поворот им держать нельзя
             // слушатели поворачиваются к говорящему (но не дальше 50° от своей позы)
             for (int i = 0; i < _people.Length; i++)
             {

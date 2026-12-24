@@ -7,6 +7,16 @@ using UnityEngine;
 namespace Posht.App
 {
     /// <summary>
+    /// Действие места: «В ПОЕЗД», «ПРОКАТИТЬСЯ», «ЛЕПИТЬ». Место само решает, предлагать ли его сейчас (см. <see cref="FootContext.Uses"/>).
+    /// Modal — игрок сидит или занят: кнопка принадлежит только этому месту.
+    /// </summary>
+    public readonly struct FootUse
+    {
+        public readonly string Label; public readonly GameIcon Icon; public readonly System.Action Do; public readonly bool Modal, Blocked;
+        public FootUse(string label, GameIcon icon, System.Action act, bool modal = false, bool blocked = false) { Label = label; Icon = icon; Do = act; Modal = modal; Blocked = blocked; }
+    }
+
+    /// <summary>
     /// Контекстная ГЛАВНАЯ кнопка пешком на базаре (E / Пробел / экранная «ДЕЙСТВИЕ»): одна кнопка вместо
     /// «Действие», «Тачка» и «Сесть». Каждый кадр выбирает действие (<see cref="FootContextLogic"/>) и пишет его на кнопку;
     /// по нажатию — делает. Ставит ChorsuSceneInstaller.
@@ -23,6 +33,9 @@ namespace Posht.App
 
         public FootAction Current { get; private set; }
         string _mountText;
+        /// <summary>Места, которые могут занять кнопку: первое, вернувшее действие, и показывается.</summary>
+        public readonly System.Collections.Generic.List<System.Func<FootUse?>> Uses = new();
+        FootUse _use;
 
         public void Init(PlayerCartController cart, MobileHud hud, RideController ride)
         {
@@ -43,12 +56,24 @@ namespace Posht.App
         void Update()
         {
             Current = Evaluate();
-            if (_hud) _hud.SetAction(FootContextLogic.Label(Current, _mountText), IconOf(Current), Current == FootAction.MountBlocked);
+            if (_hud) _hud.SetAction(Current == FootAction.Use ? _use.Label : FootContextLogic.Label(Current, _mountText), Current == FootAction.Use ? _use.Icon : IconOf(Current),
+                                     Current == FootAction.MountBlocked || (Current == FootAction.Use && _use.Blocked));
         }
 
         FootAction Evaluate()
         {
             _mountText = null;
+            FootUse? use = null;
+            foreach (var u in Uses) if ((use = u()) != null) break;
+            if (use is { Modal: true }) { _use = use.Value; return FootAction.Use; }
+            var a = Usual();
+            if (use == null || a is not (FootAction.None or FootAction.Take or FootAction.Harness)) return a;   // руки заняты или рядом транспорт
+            _use = use.Value;
+            return FootAction.Use;
+        }
+
+        FootAction Usual()
+        {
             if (!_cart) return FootAction.None;
             bool vehicleNear = false, canMount = false;
             if (_ride && _ride.Riding == null && _ride.MountCandidate(out canMount, out _mountText) != null) vehicleNear = true;
@@ -79,6 +104,9 @@ namespace Posht.App
                     break;
                 case FootAction.Mount:
                     _ride.TryMountNearest();
+                    break;
+                case FootAction.Use:
+                    if (!_use.Blocked) _use.Do();
                     break;
                 case FootAction.MountBlocked:
                     break; // причина уже написана на кнопке

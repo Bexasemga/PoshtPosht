@@ -40,7 +40,7 @@ Shader "Posht/Water"
                 float4 _Flow;
                 float _DepthMeters, _WaveHeight;
             CBUFFER_END
-            float _PoshtWaterDepth, _PoshtRain;
+            float _PoshtWaterDepth, _PoshtRain, _PoshtNight;
 
             struct A { float4 pos : POSITION; float2 uv : TEXCOORD0; };
             struct V { float4 pos : SV_POSITION; float3 w : TEXCOORD0; float4 scr : TEXCOORD1; float fog : TEXCOORD2; };
@@ -98,6 +98,7 @@ Shader "Posht/Water"
 
                 float3 R = reflect(-Vd, N);
                 half3 env = GlossyEnvironmentReflection(R, i.w, 0.04h, 1.0h);
+                env = lerp(env, SampleSH(R) * 1.2, _PoshtNight);                      // пробы сняты днём: ночью отражается ночное небо
                 half3 col = lerp(lit, env, fres);
 
                 // блик солнца: острый + мягкий ореол, только на свету

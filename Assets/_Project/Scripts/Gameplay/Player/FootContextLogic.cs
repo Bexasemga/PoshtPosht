@@ -1,7 +1,7 @@
 namespace Posht.Gameplay.Player
 {
     /// <summary>Что сделает контекстная ГЛАВНАЯ кнопка пешком.</summary>
-    public enum FootAction { None, Release, Place, Mount, MountBlocked, Harness, Take }
+    public enum FootAction { None, Release, Place, Mount, MountBlocked, Harness, Take, Use }
 
     /// <summary>
     /// Выбор действия контекстной ГЛАВНОЙ пешком (одна кнопка вместо «Действие» + «Тачка» + «Сесть»).

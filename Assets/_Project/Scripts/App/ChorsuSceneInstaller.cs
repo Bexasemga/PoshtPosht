@@ -70,6 +70,10 @@ namespace Posht.App
         public Festival Festival { get; private set; }
         public StreetPlaces Places { get; private set; }
         public RewardFx Reward { get; private set; }
+        /// <summary>Поездка на метро и парк «Анхор» у второй станции.</summary>
+        public SeatView Seat { get; private set; }
+        public MetroRide Metro { get; private set; }
+        public ParkLife Park { get; private set; }
 
         EventBus _events;
         System.IDisposable _pigeonSub;
@@ -182,7 +186,10 @@ namespace Posht.App
             Menu = GameMenu.Install(this, playerInput, mainCamera);
             Festival = Festival.Install(hud, events, playerMotor.transform, mainCamera, atmosphere);
             Places = StreetPlaces.Install(hud, events, playerMotor.transform, mainCamera, Orders, atmosphere ? atmosphere.smokeMat : null);
-            MetroStation.Install(mainCamera, events, playerMotor.transform);
+            if (hud) PlaceSounds.Install(mainCamera, () => hud.GameMinutes, () => Posht.Graphics.Seasons.Now == Posht.Graphics.Season.Summer, () => Shader.GetGlobalFloat("_PoshtRain") > 0.2f);
+            Seat = SeatView.Install(mainCamera, playerInput, playerMotor, playerCamera);
+            Park = ParkLife.Install(playerMotor.transform, Seat, _footContext, events, hud);
+            Metro = MetroRide.Install(MetroStation.Install(mainCamera, events, playerMotor.transform), Seat, _footContext, events, playerMotor.transform, cartController, Park);
             FineProps.Install(mainCamera, atmosphere);
             LiveReflections.Install(mainCamera);
             HeatHaze.Install(mainCamera);

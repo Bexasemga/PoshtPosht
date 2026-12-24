@@ -28,6 +28,7 @@ namespace Posht.App
             public Posht.Graphics.Season? Season;
             public Vector3? Air;           // туман, пыль, радуга — вручную
             public string Face;            // крупный план: ближайший к Pos человек этого облика (SK_<Face>)
+            public int Ride;               // 1 — в вагоне, 2 — в тоннеле, 3 — в кабинке колеса наверху: камеру ведёт SeatView
             public string Track;           // имя объекта: Pos и Look — смещения от него (канатоходец ходит)
         }
 
@@ -112,6 +113,12 @@ namespace Posht.App
                     cam.transform.SetPositionAndRotation(h + fw * 1.0f + Vector3.up * 0.03f, Quaternion.LookRotation(-fw - Vector3.up * 0.03f));
                 }
                 void Wide() => cam.transform.SetPositionAndRotation((hero ? hero.position : Vector3.zero) + v.Pos, Quaternion.LookRotation(v.Look - v.Pos));
+                if (v.Ride > 0) { yield return Aboard(inst, v, log, Draw); Save(v.Name); continue; }
+                if (inst.Seat.Seated)
+                {   // после поездки — снова на ноги, иначе камера остаётся в кабинке
+                    if (inst.Metro.Riding) inst.Metro.Exit(); else { inst.Seat.Stand(new Vector3(25f, 0.1f, 91f), 180f); inst.Park.Abort(); }
+                    for (float t = 0; (t < 1.5f || inst.Seat.Seated) && t < 60f; t += Time.deltaTime) { Draw(); yield return null; }
+                }
                 bool put = v.Player || v.Track == null && v.Pos.y < 3f;
                 var ahead = Vector3.ProjectOnPlane(v.Look - v.Pos, Vector3.up).normalized;
                 var at = v.Player ? v.Pos : new Vector3(v.Pos.x - ahead.x * 3f, 0.1f, v.Pos.z - ahead.z * 3f);   // за спиной камеры
@@ -166,7 +173,7 @@ namespace Posht.App
                     Save(v.Name + "__" + name);
                     foreach (var u in undo) u();
                 }
-                log.AppendLine($"{v.Name}: {(n > 0 ? ms / n : 0f):0.0} мс, прохожих {people}, за стеной {crowd.Across().have}, в кадре {seen}, камера {cam.transform.position}");
+                log.AppendLine($"{v.Name}: {(n > 0 ? ms / n : 0f):0.0} мс, прохожих {people}, за стеной {crowd.Across().have}, в кадре {seen}, звук: петель {PlaceSounds.Current?.LoopsOn}, сыграно {PlaceSounds.Current?.Played}, выкриков {PlaceSounds.Current?.CallsMade}, камера {cam.transform.position}");
             }
             File.WriteAllText(Path.Combine(dir, "log.txt"), log.ToString());
             yield return new WaitForSeconds(0.5f);
@@ -174,6 +181,23 @@ namespace Posht.App
             if (Application.isBatchMode) UnityEditor.EditorApplication.Exit(0);     // съёмка из редактора: Editor/Tools/PlayShots
 #endif
             Application.Quit(0);
+        }
+
+        /// <summary>Поездка как у игрока: сесть, дождаться нужного места, кадр снимет вызвавший.</summary>
+        static IEnumerator Aboard(ChorsuSceneInstaller inst, View v, System.Text.StringBuilder log, System.Action draw)
+        {
+            var body = inst.CartController.GetComponent<Rigidbody>(); float t0 = Time.time;
+            if (v.Ride != 2)
+            {
+                if (inst.Seat.Seated) { inst.Metro.Exit(); while (inst.Metro.Riding && Time.time - t0 < 60f) { draw(); yield return null; } }
+                body.position = v.Pos; body.transform.position = v.Pos; Physics.SyncTransforms();
+                for (float t = 0; t < 4f; t += Time.deltaTime) { Camera.main.transform.SetPositionAndRotation(v.Pos, Quaternion.LookRotation(v.Look - v.Pos)); draw(); yield return null; }
+            }
+            if (v.Ride == 1) inst.Metro.Board(); else if (v.Ride == 3) inst.Park.Ride();
+            var seat = v.Ride == 3 ? 24f : 2.6f;
+            if (v.Ride == 2) { while (!inst.Metro.Tunnel && Time.time - t0 < 60f) { draw(); yield return null; } }
+            for (float t = 0; t < seat; t += Time.deltaTime) { inst.Hud.SetGameMinutes(v.Minutes); draw(); yield return null; }
+            log.AppendLine($"{v.Name}: сидим {inst.Seat.Seated}, в тоннеле {inst.Metro.Tunnel}, камера {Camera.main.transform.position}");
         }
 
         /// <summary>Облик человека — по имени меша: SM_Smith_Body… → Smith.</summary>
@@ -361,6 +385,20 @@ namespace Posht.App
             yield return F("new_dome_in", noon, new Vector3(-84f, 1.6f, -35.5f), new Vector3(-84f, 3.2f, -42f));
             yield return F("new_yard", noon, new Vector3(0f, 2.2f, -108f), new Vector3(0f, 1.6f, -124f));
             yield return F("new_tower", evening, new Vector3(40f, 2f, 40f), new Vector3(150f, 45f, 262f));
+            // парк «Анхор» и поездка: координаты — от середины парка
+            static View K(string name, float m, Vector3 pos, Vector3 look) => new() { Name = name, Minutes = m, Pos = ParkLife.Origin + pos, Look = ParkLife.Origin + look };
+            yield return K("park_gate", 9 * 60, new Vector3(1.8f, 1.8f, 31.6f), new Vector3(0f, 2.4f, 16f));
+            yield return K("park_plaza", 10 * 60, new Vector3(-4.6f, 2.0f, 19.6f), new Vector3(3f, 1.7f, 4f));
+            yield return K("park_canal", 17 * 60, new Vector3(-17f, 2.1f, -4.2f), new Vector3(6f, 0.8f, -11f));
+            yield return K("park_wheel", 11 * 60, new Vector3(6f, 1.8f, -24f), new Vector3(29f, 11f, -36f));
+            yield return K("park_chaikhana", 16 * 60, new Vector3(-17.5f, 2f, -31f), new Vector3(-29f, 0.8f, -41f));
+            yield return K("park_top", 12 * 60, new Vector3(29f, 27f, -33f), new Vector3(-6f, 0f, 4f));
+            yield return K("park_night", 21 * 60, new Vector3(-7f, 2.4f, 2f), new Vector3(16f, 5f, -26f));
+            yield return K("park_night_gate", 20 * 60 + 40, new Vector3(-3f, 1.8f, 5f), new Vector3(0f, 2.4f, 26f));
+            yield return K("park_station", noon, new Vector3(-2f, -4.4f, 51f), new Vector3(5f, -4.8f, 75f));
+            yield return new View { Name = "ride_car", Minutes = noon, Ride = 1, Pos = new Vector3(25f, -4.4f, 134f), Look = new Vector3(31f, -4.4f, 134f) };
+            yield return new View { Name = "ride_tunnel", Minutes = noon, Ride = 2 };
+            yield return new View { Name = "ride_wheel", Minutes = 18 * 60, Ride = 3, Pos = ParkLife.Origin + new Vector3(24f, 1.8f, -36f), Look = ParkLife.Origin + new Vector3(29f, 5f, -36f) };
             // грубые места (24.12): столы праздника, гончарная лавка, повар, стены метро
             yield return F("fine_wedding", 20 * 60, new Vector3(-6.5f, 1.75f, 83.5f), new Vector3(-6.5f, 0.8f, 88.5f));
             yield return F("fine_wedding_near", 20 * 60, Near("Wedding_Table", 1.1f, 1.35f), At("Wedding_Table", 0.85f));

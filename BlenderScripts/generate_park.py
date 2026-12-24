@@ -37,9 +37,14 @@ def b_wheel(d):
             pts = [Vector((sx * .95, math.cos(PI2 * i / n) * R, math.sin(PI2 * i / n) * R)) for i in range(n)]
             for i in range(n):
                 d.tb(tuple(pts[i]), tuple(pts[(i + 1) % n]), r, (8, 6, 4)[lod], key, cap=False)
+        for R, key in ((WHEEL_R - .20, "LedBlue"), (WHEEL_R * .86 - .16, "LedRose"), (WHEEL_R * .34 + .15, "BulbGlow")):
+            for i in range(n):
+                p0, p1 = (Vector((sx * 1.06, math.cos(PI2 * j / n) * R, math.sin(PI2 * j / n) * R)) for j in (i, i + 1))
+                d.tb(tuple(p0), tuple(p1), .045, (6, 4, 3)[lod], key, cap=False)
         for k in range(CABINS):
             a = PI2 * k / CABINS
             u = Vector((0, math.cos(a), math.sin(a)))
+            d.tb(tuple(Vector((sx * .56, 0, 0)) + u * WHEEL_R * .40), tuple(Vector((sx * 1.0, 0, 0)) + u * WHEEL_R * .82), .035, (5, 4, 3)[lod], ("BulbGlow", "LedRose")[k % 2])
             d.tb((sx * .35, 0, 0), tuple(Vector((sx * .95, 0, 0)) + u * WHEEL_R), .05, (6, 5, 3)[lod], "Porcelain" if k % 2 else "Turquoise")
             if lod < 2:
                 for q in (0, 1):                                                # раскосы между кольцами
@@ -49,7 +54,7 @@ def b_wheel(d):
         if lod < 2:
             for i in range(CABINS * 6):
                 a = PI2 * i / (CABINS * 6)
-                d.sp((sx * 1.08, math.cos(a) * WHEEL_R, math.sin(a) * WHEEL_R), .085, ("BulbGlow", "LedRose", "LedBlue")[i // 2 % 3], segs=6, rings=4)
+                d.sp((sx * 1.08, math.cos(a) * WHEEL_R, math.sin(a) * WHEEL_R), .11, ("BulbGlow", "LedRose", "LedBlue")[i // 2 % 3], segs=6, rings=4)
             for k in range(CABINS):
                 a = PI2 * (k + .0) / CABINS
                 for t in (.45, .55, .65, .75):
@@ -260,9 +265,16 @@ def b_swan(d):
                     d.face([a, b, c, e], d.k("ClothWhite" if r % 2 else "Porcelain"), out=Vector((s * sg, .2 * sg, 0)))
     pts = [Vector((0, .42, 1.02)), Vector((0, .78, 1.30)), Vector((0, 1.18, 1.36)), Vector((0, 1.52, 1.22)), Vector((0, 1.78, 1.12)), Vector((0, 1.96, 1.20)), Vector((0, 1.99, 1.36))]
     rad = (.26, .17, .125, .11, .105, .115, .12)
+    P_, R_ = [], []                                                            # шея — плавной кривой
+    for i in range(len(pts) - 1):
+        a, b, c, e = pts[max(0, i - 1)], pts[i], pts[i + 1], pts[min(len(pts) - 1, i + 2)]
+        for q in range((5, 3, 1)[lod]):
+            t = q / (5, 3, 1)[lod]
+            P_.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - e) * t * t + (3 * b - a - 3 * c + e) * t ** 3)); R_.append(rad[i] * (1 - t) + rad[i + 1] * t)
+    pts, rad = P_ + [pts[-1]], R_ + [rad[-1]]
     for (a, b), (r0, r1) in zip(zip(pts, pts[1:]), zip(rad, rad[1:])):
         d.tb(tuple(a), tuple(b), r0, d.seg(14), "ClothWhite", r1=r1, cap=False)
-        d.sp(tuple(b), r1, "ClothWhite", segs=d.seg(14), rings=8)
+        d.sp(tuple(b), r1 * .995, "ClothWhite", segs=d.seg(14), rings=6)
     d.sp((0, 1.98, 1.42), .135, "ClothWhite", segs=d.seg(14), rings=8, sc=(.9, .9, 1.2))
     d.tb((0, 1.955, 1.53), (0, 1.90, 1.80), .060, 8, "Orange", r1=.022); d.sp((0, 2.03, 1.56), .045, "DoppiBlack", segs=8, rings=5)
     for s in (-1, 1):
@@ -385,13 +397,21 @@ def b_ground(d):
         step = .5 if lod == 0 else 2.0
         for (ax, az, bx, bz) in ((x0, z0, x1, z0), (x0, z1, x1, z1), (x0, z0, x0, z1), (x1, z0, x1, z1)):   # бордюр там, где за краем газон
             L_ = math.hypot(bx - ax, bz - az)
-            n = max(1, round(L_ / 2.0))
-            for i in range(n):
-                mx, mz = ax + (bx - ax) * (i + .5) / n, az + (bz - az) * (i + .5) / n
-                ox, oz = (0, math.copysign(.4, mz - (z0 + z1) / 2)) if az == bz else (math.copysign(.4, mx - (x0 + x1) / 2), 0)
-                if inside(mx + ox, mz + oz, q) or inside(mx, mz, q) or abs(mz + oz - CZ) < CW + .5 or (abs(mx) < 2.7 and mz > 33):
-                    continue
-                d.bx((mx + ox * .18, .05, mz + oz * .18), ((L_ / n - .02, .10, .14) if az == bz else (.14, .10, L_ / n - .02)), "Stone")
+            n = max(1, round(L_ / (.25, .5, 1.0)[lod]))
+            start = None
+            for i in range(n + 1):                                             # край ощупывается мелко: у стыков дорожек бордюр кончается ровно
+                ok = False
+                if i < n:
+                    mx, mz = ax + (bx - ax) * (i + .5) / n, az + (bz - az) * (i + .5) / n
+                    ox, oz = (0, math.copysign(.12, mz - (z0 + z1) / 2)) if az == bz else (math.copysign(.12, mx - (x0 + x1) / 2), 0)
+                    ok = not (inside(mx + ox, mz + oz, q) or inside(mx, mz, q) or abs(mz + oz - CZ) < CW + .5 or (abs(mx) < 2.7 and mz > 33))
+                if ok and start is None:
+                    start = i
+                if start is not None and (not ok or i - start >= round(2.0 * n / L_)):
+                    t0, t1 = start / n, i / n
+                    cx_, cz_, w = ax + (bx - ax) * (t0 + t1) / 2 + ox * .6, az + (bz - az) * (t0 + t1) / 2 + oz * .6, L_ * (t1 - t0) - .02
+                    d.bx((cx_, .05, cz_), ((w, .10, .14) if az == bz else (.14, .10, w)), "Stone")
+                    start = i if ok else None
     for (cx, cz, r) in RINGS:
         n = (64, 40, 20)[lod]
         pring(d, cx, cz, .01, r, .032, BRICK, 1.08, "SunBrick", n)
@@ -403,7 +423,7 @@ def b_ground(d):
         for i in range(n):
             a = PI2 * (i + .5) / n
             x, z = cx + math.cos(a) * (r + .07), cz + math.sin(a) * (r + .07)
-            if not inside(cx + math.cos(a) * (r + .3), cz + math.sin(a) * (r + .3), (cx, cz, r)):
+            if not inside(cx + math.cos(a) * (r + .1), cz + math.sin(a) * (r + .1), (cx, cz, r)):
                 with d.at((x, 0, z), math.degrees(-a) + 90):
                     d.bx((0, .05, 0), (PI2 * r / n, .10, .14), "Stone")
     # дно и концы канала

@@ -92,6 +92,7 @@ namespace Posht.EditorTools.Generators
             BuildYard(Place(root, "Yard", YardPos, 180f));
             BuildFoodPlaces(root);
             ChorsuMetroBuilder.Life(Actor, (m, g, at, yaw) => SitBench(m, g, at, yaw));
+            BuildPark();
             foreach (var t in root.GetComponentsInChildren<Transform>(true).Where(t => t.name == "Decor").SelectMany(d => d.GetComponentsInChildren<Transform>(true)))
             {
                 t.gameObject.layer = ProjectLayers.Environment;       // контактные тени берут только этот слой
