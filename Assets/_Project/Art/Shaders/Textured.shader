@@ -57,6 +57,7 @@ Shader "Posht/Textured"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl"
 
+            #include "PoshtSeason.hlsl"
             TEXTURE2D_ARRAY(_AlbedoArr); SAMPLER(sampler_AlbedoArr);
             TEXTURE2D_ARRAY(_NormalArr);
             TEXTURE2D_ARRAY(_MaskArr);
@@ -72,8 +73,11 @@ Shader "Posht/Textured"
                     float ph = w.x * 0.9 + w.z * 0.7;
                     float g = sin(_Time.y * 2.3 + ph) * 0.6 + sin(_Time.y * 3.7 + ph * 1.9) * 0.4;
                     float gust = 0.55 + 0.45 * sin(_Time.y * 0.37 + w.x * 0.05 + w.z * 0.03);
+                    gust *= WindGain();
+                    float push = WindGust(w.xz);
+                    g += push * (1.2 + 1.1 * sin(_Time.y * 9.0 + ph * 3.1));             // порыв надувает полотно и полощет край
                     w.y += g * 0.035 * gust * wind;
-                    w.xz += float2(0.6, 0.3) * g * 0.015 * gust * wind;
+                    w.xz += float2(0.6, 0.3) * (g * 0.015 * gust + push * 0.05) * wind;
                     v.positionOS.xyz = TransformWorldToObject(w);
                 }
                 return LitPassVertex(v);

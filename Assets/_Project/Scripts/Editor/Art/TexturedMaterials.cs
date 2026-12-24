@@ -82,7 +82,7 @@ namespace Posht.EditorTools.Art
             return n;
         }
 
-        public const string FoliageTexture = "Assets/_Project/Art/Textures/Foliage/T_Foliage.png";
+        public const string FoliageTexture = "Assets/_Project/Art/Textures/Foliage/T_Foliage.png", FoliageBare = "Assets/_Project/Art/Textures/Foliage/T_FoliageBare.png";
 
         /// <summary>Листва v4: M_TEX_Foliage (Posht/Foliage) с одной текстурой листьев (posht_foliage.py).</summary>
         static int BuildFoliage()
@@ -96,6 +96,7 @@ namespace Posht.EditorTools.Art
             if (created) m = new Material(shader);
             else if (m.shader != shader) m.shader = shader;
             m.SetTexture("_BaseMap", tex);
+            m.SetTexture("_BareMap", AssetDatabase.LoadAssetAtPath<Texture2D>(FoliageBare));
             m.enableInstancing = true;
             m.doubleSidedGI = true;
             if (created) AssetDatabase.CreateAsset(m, path);
@@ -113,7 +114,7 @@ namespace Posht.EditorTools.Art
     {
         void OnPreprocessTexture()
         {
-            if (assetPath == TexturedMaterials.FoliageTexture)
+            if (assetPath is TexturedMaterials.FoliageTexture or TexturedMaterials.FoliageBare)
             {
                 var fi = (TextureImporter)assetImporter;
                 fi.textureType = TextureImporterType.Default;

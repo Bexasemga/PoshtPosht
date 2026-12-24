@@ -25,6 +25,7 @@ namespace Posht.App
             public bool Rain, Player;      // Player: Pos — где стоит игрок, Look.y — курс в градусах, снимает камера игры
             public Vector3 Pos, Look;
             public Vector3? From;          // отсюда игрок доходит до Pos — видно, как заполняется место за порогом
+            public Posht.Graphics.Season? Season;
             public string Track;           // имя объекта: Pos и Look — смещения от него (канатоходец ходит)
         }
 
@@ -92,6 +93,8 @@ namespace Posht.App
                 if (_only != null && !_only.Any(o => v.Name.StartsWith(o))) continue;
                 bool jump = Mathf.Abs(v.Minutes - lastMinutes) > 1f || v.Rain != lastRain;
                 lastMinutes = v.Minutes; lastRain = v.Rain;
+                var season = v.Season ?? AutoRun.FixedSeason ?? Posht.Graphics.Season.Spring;
+                if (Posht.Graphics.Seasons.Now != season) { inst.Atmosphere.Seasons.Set(season); jump = true; }
                 inst.Atmosphere.Weather.Snap(v.Rain);
                 brain.enabled = v.Player;
                 // игрока ставим к месту съёмки и в свободных видах: от него зависят толпа, фонари и звуки
@@ -155,6 +158,9 @@ namespace Posht.App
             }
             File.WriteAllText(Path.Combine(dir, "log.txt"), log.ToString());
             yield return new WaitForSeconds(0.5f);
+#if UNITY_EDITOR
+            if (Application.isBatchMode) UnityEditor.EditorApplication.Exit(0);     // съёмка из редактора: Editor/Tools/PlayShots
+#endif
             Application.Quit(0);
         }
 
@@ -238,6 +244,9 @@ namespace Posht.App
             }
         }
 
+        /// <summary>Главная сезонная витрина (ChorsuSeasonBuilder, SquarePos).</summary>
+        static readonly Vector3 SeasonSpot = new(14f, 0f, 75f);
+
         static IEnumerable<View> Views()
         {
             const float noon = 12 * 60 + 30, morning = 8 * 60, evening = 18 * 60 + 20, night = 21 * 60, rain = 14 * 60 + 55;
@@ -269,6 +278,22 @@ namespace Posht.App
 
             yield return P("walk_out", noon, new Vector3(0f, 0.1f, 43f), 0f, from: new Vector3(0f, 0.1f, 24f));
             yield return P("walk_in", noon, new Vector3(0f, 0.1f, 30f), 180f, from: new Vector3(0f, 0.1f, 58f));
+
+            // времена года: одни и те же места четыре раза — -hallshots seasons spring,summer,autumn,winter
+            foreach (Posht.Graphics.Season q in System.Enum.GetValues(typeof(Posht.Graphics.Season)))
+            {
+                View Q(string name, float m, Vector3 pos, Vector3 look, bool wet = false) => new() { Name = q.ToString().ToLowerInvariant() + "_" + name, Minutes = m, Pos = pos, Look = look, Rain = wet, Season = q };
+                yield return Q("dome", 9 * 60 + 40, new Vector3(34f, 2.4f, 88f), new Vector3(0f, 9f, 0f));
+                yield return Q("roof", 10 * 60 + 30, new Vector3(-66f, 24f, 74f), new Vector3(30f, 2f, -30f));
+                yield return Q("walk", 11 * 60, new Vector3(-30f, 1.75f, 100f), new Vector3(-4f, 2.6f, 60f));
+                yield return Q("street", 15 * 60 + 50, new Vector3(-36f, 1.8f, 129f), new Vector3(30f, 2.4f, 134f));
+                yield return Q("yard", 10 * 60, new Vector3(-47f, 2.4f, 95f), new Vector3(-39f, 1.4f, 107f));
+                yield return Q("food", 16 * 60, new Vector3(80f, 2.4f, -26f), new Vector3(95f, 1.6f, -35f));
+                yield return Q("props", 11 * 60 + 30, SeasonSpot + new Vector3(1.5f, 2.3f, 11.5f), SeasonSpot + new Vector3(0f, 1.3f, 0f));
+                yield return Q("rows", 12 * 60, new Vector3(50f, 1.75f, 28f), new Vector3(72f, 1.6f, 34f));
+                yield return Q("park", 9 * 60, new Vector3(-20f, 1.7f, -84f), new Vector3(0f, 3.5f, -103f));
+                if (q == Posht.Graphics.Season.Winter) { yield return Q("snow", 14 * 60, new Vector3(30f, 1.8f, 78f), new Vector3(0f, 8f, 0f), true); yield return Q("eve", 17 * 60 + 40, new Vector3(34f, 2.4f, 88f), new Vector3(0f, 7f, 0f)); }
+            }
 
             // открытые ряды: -hallshots rows row
             View? Stall(string name, string kind, Vector3 near, float m)

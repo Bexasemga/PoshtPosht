@@ -48,6 +48,7 @@ namespace Posht.App
                     break;
                 default:
                     Add("ГРАФИКА", "Качество целиком или каждый пункт отдельно.", null, GraphicsPage);
+                    Add("ВРЕМЯ ГОДА", "Весна в цвету, жаркое лето, золотая осень, снежная зима.", null, SeasonPage);
                     Add("ЗВУК", "Общая громкость и музыка.", null, SoundPage);
                     Add("УПРАВЛЕНИЕ", "Стик, руль и клавиши.", null, ControlsPage);
                     Add("ДЛЯ РАЗРАБОТЧИКА", "Тонкие ползунки ощущений.", null, DevPage);
@@ -234,6 +235,19 @@ namespace Posht.App
         System.Collections.IEnumerator Later()
         {
             for (int i = 0; i < 30; i++) { yield return null; if (i % 6 == 5) foreach (var r in _rows) Refresh(r); }
+        }
+
+        // ------------------------------------------------------------------ время года
+        static readonly string[] SeasonNames = { "ПО КАЛЕНДАРЮ", "ВЕСНА", "ЛЕТО", "ОСЕНЬ", "ЗИМА" };
+
+        void SeasonPage()
+        {
+            Sheet("ВРЕМЯ ГОДА", 64f);
+            Choice("Время года", "По календарю каждый новый день базара — следующее время года.", () => SeasonNames[Seasons.Choice + 1], d =>
+            {
+                var s = _scene.Atmosphere ? _scene.Atmosphere.Seasons : null;
+                if (s) s.Choose((Seasons.Choice + 1 + d + 5) % 5 - 1);
+            });
         }
 
         // ------------------------------------------------------------------ звук, управление

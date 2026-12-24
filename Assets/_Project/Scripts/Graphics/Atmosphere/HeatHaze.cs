@@ -12,7 +12,7 @@ namespace Posht.Graphics
     {
         const int Max = 5; const float Range = 26f;
         Transform _cam; readonly List<AtmosEmitter> _src = new(); readonly List<Transform> _quads = new();
-        float _next; Material _mat;
+        float _next; Material _mat; Transform _mirage; Material _far;
 
         public int Shown { get; private set; }
 
@@ -32,13 +32,35 @@ namespace Posht.Graphics
                 var r = q.GetComponent<MeshRenderer>(); r.sharedMaterial = h._mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
                 q.SetActive(false); h._quads.Add(q.transform);
             }
+            var far = GameObject.CreatePrimitive(PrimitiveType.Quad);            // летний мираж: дрожит дальняя часть площади
+            Destroy(far.GetComponent<Collider>());
+            far.transform.SetParent(h.transform, false);
+            var fr = far.GetComponent<MeshRenderer>(); fr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; fr.receiveShadows = false;
+            fr.sharedMaterial = h._far = new Material(sh); h._far.SetFloat("_Scale", 16f); h._far.SetFloat("_Strength", h._mat.GetFloat("_Strength") * 1.5f);
+            far.SetActive(false); h._mirage = far.transform;
             return h;
         }
 
-        void OnDestroy() { if (_mat) Destroy(_mat); }
+        void OnDestroy() { if (_mat) Destroy(_mat); if (_far) Destroy(_far); }
+
+        /// <summary>Жаркое лето: широкая полоса марева у земли в двух десятках метров от камеры, только днём и под открытым небом.</summary>
+        void Mirage()
+        {
+            bool on = Seasons.Now == Season.Summer && Seasons.Weights.y > 0.5f && Shader.GetGlobalFloat("_PoshtNight") < 0.2f && Shader.GetGlobalFloat("_PoshtIndoor") < 0.3f && Shader.GetGlobalFloat("_PoshtRain") < 0.05f
+                      && UniversalRenderPipeline.asset && UniversalRenderPipeline.asset.supportsCameraOpaqueTexture && _cam.position.y < 6f;
+            if (_mirage.gameObject.activeSelf != on) _mirage.gameObject.SetActive(on);
+            if (!on) return;
+            var f = _cam.forward; f.y = 0f;
+            if (f.sqrMagnitude < 0.01f) return;
+            f.Normalize();
+            var p = _cam.position + f * 21f; p.y = 0.85f;
+            _mirage.SetPositionAndRotation(p, Quaternion.LookRotation(f));
+            _mirage.localScale = new Vector3(52f, 2f, 1f);
+        }
 
         void LateUpdate()
         {
+            Mirage();
             if (Time.time >= _next)
             {
                 _next = Time.time + 0.5f;

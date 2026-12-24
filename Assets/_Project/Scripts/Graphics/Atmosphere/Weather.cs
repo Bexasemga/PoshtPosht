@@ -20,6 +20,10 @@ namespace Posht.Graphics
         public float Overcast { get; private set; }
         public float Rain { get; private set; }
         public float Wet { get; private set; }
+        /// <summary>Снегопад 0..1: зимой тучи приносят снег, а не ливень.</summary>
+        public float Snow { get; private set; }
+        /// <summary>Зима (ставит Seasons): осадки — снег, луж нет.</summary>
+        public bool Cold { get; set; }
         /// <summary>null — по расписанию, true/false — принудительно (отладка, автопрогон).</summary>
         public bool? Forced { get; set; }
 
@@ -33,6 +37,8 @@ namespace Posht.Graphics
             // тучи приходят раньше дождя и уходят позже
             Overcast = Mathf.MoveTowards(Overcast, rain ? 1f : 0f, dt / cloudInSeconds);
             float rainTarget = rain && Overcast > 0.6f ? 1f : 0f;
+            Snow = Mathf.MoveTowards(Snow, Cold ? rainTarget : 0f, dt / rainInSeconds);
+            if (Cold) rainTarget = 0f;
             Rain = Mathf.MoveTowards(Rain, rainTarget, dt / rainInSeconds);
             Wet = Rain > 0.05f
                 ? Mathf.MoveTowards(Wet, 1f, dt * Rain / wetInSeconds)
@@ -50,7 +56,9 @@ namespace Posht.Graphics
         public void Snap(bool rain)
         {
             Forced = rain;
-            Overcast = Rain = Wet = rain ? 1f : 0f;
+            Overcast = rain ? 1f : 0f;
+            Rain = Wet = rain && !Cold ? 1f : 0f;
+            Snow = rain && Cold ? 1f : 0f;
         }
     }
 }

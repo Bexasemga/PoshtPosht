@@ -37,6 +37,18 @@ namespace Posht.Graphics
         public float Rain { get; set; }
         /// <summary>0..1: камера под куполом — уличная дымка в зал не заходит (ставит Atmosphere).</summary>
         public float Indoor { get; set; }
+        /// <summary>0..1: идёт снег — даль тонет в белой пелене (ставит Atmosphere).</summary>
+        public float Snow { get; set; }
+
+        // весна — исходный вид; лето: солнце выше и белее, воздух в пыли; осень: низкое золотое солнце, прозрачно и синё; зима: короткий день, бледное небо
+        static readonly float[] RiseAt = { 340f, 318f, 382f, 425f }, SetAt = { 1190f, 1215f, 1108f, 1072f }, MaxEl = { 64f, 70f, 44f, 31f };
+        static float S(float[] v, float own)
+        {
+            var w = Seasons.Weights; float sum = w.x + w.y + w.z + w.w;
+            return sum < 0.01f ? own : (v[0] * w.x + v[1] * w.y + v[2] * w.z + v[3] * w.w) / sum;
+        }
+        public float Sunrise => S(RiseAt, sunrise);
+        public float Sunset => S(SetAt, sunset);
 
         UniversalAdditionalLightData _sunData;
         Vector2 _cloudOffset, _cookieMeters;
@@ -105,6 +117,7 @@ namespace Posht.Graphics
         /// <summary>Высота (°) и азимут (° от севера по часовой) солнца для минут от полуночи.</summary>
         public void SunAt(float minutes, out float elevation, out float azimuth)
         {
+            float sunrise = Sunrise, sunset = Sunset, maxElevation = S(MaxEl, this.maxElevation);
             float u = (minutes - sunrise) / (sunset - sunrise);
             // дуга чуть приподнята (+3°): у самого горизонта игра темнела бы раньше, чем на часах вечер
             elevation = maxElevation * Mathf.Sin(Mathf.Clamp01(u) * Mathf.PI) + 3f * (1f - Mathf.Abs(u * 2f - 1f));
@@ -127,12 +140,16 @@ namespace Posht.Graphics
             Color sc = Eval(SunC, el);
             float si = EvalF(SunI, el);
             float ov = Overcast;
+            var sw = Seasons.Weights;
+            float dayK = Mathf.InverseLerp(-2f, 8f, el);                          // сезонный оттенок — днём, ночь у всех одна
+            sc *= Color.Lerp(Color.white, sw.y * C(1.03f, 1f, 0.93f) + sw.z * C(1.06f, 0.95f, 0.78f) + sw.w * C(1.03f, 0.97f, 0.9f) + (1f - sw.y - sw.z - sw.w) * C(1f, 1f, 1f), dayK);
+            si *= 1f + (0.12f * sw.y + 0.12f * sw.z + 0.1f * sw.w) * dayK;
             si *= Mathf.Lerp(1f, 0.32f, ov);
             sc = Color.Lerp(sc, new Color(0.86f, 0.9f, 0.96f), ov);
             // ночью свет даёт луна: высоко на юго-востоке, холодная; солнце под горизонтом не светит
             Night = Mathf.InverseLerp(2f, -7f, el);
             // луна всходит на юго-востоке и идёт на юг, невысоко: от метро она висит над куполом, а не за верхним краем кадра
-            float late = Mathf.Repeat(Now - sunset, 1440f) / 600f;
+            float late = Mathf.Repeat(Now - Sunset, 1440f) / 600f;
             float mA = (150f + 70f * late + moonTurn) * Mathf.Deg2Rad, mE = (20f + 12f * Mathf.Sin(Mathf.Clamp01(late) * Mathf.PI)) * Mathf.Deg2Rad;
             var toMoon = new Vector3(Mathf.Sin(mA) * Mathf.Cos(mE), Mathf.Sin(mE), Mathf.Cos(mA) * Mathf.Cos(mE));
             float moonVis = Mathf.InverseLerp(-1.5f, -8f, el);
@@ -150,12 +167,23 @@ namespace Posht.Graphics
 
             var grey = new Color(0.5f, 0.54f, 0.58f);
             Color zen = Color.Lerp(Eval(ZenC, el), grey * 0.85f, ov), hor = Color.Lerp(Eval(HorC, el), grey * 1.15f, ov);
+            float clear = (1f - ov) * dayK;
+            zen = Color.Lerp(zen, C(0.24f, 0.44f, 0.78f), 0.35f * sw.y * clear);
+            hor = Color.Lerp(hor, C(0.86f, 0.82f, 0.72f), 0.45f * sw.y * clear);
+            zen = Color.Lerp(zen, C(0.09f, 0.3f, 0.76f), 0.45f * sw.z * clear);
+            hor = Color.Lerp(hor, C(0.8f, 0.8f, 0.78f), 0.3f * sw.z * clear);
+            zen = Color.Lerp(zen, C(0.3f, 0.5f, 0.78f), 0.5f * sw.w * clear);
+            hor = Color.Lerp(hor, C(0.86f, 0.87f, 0.9f), 0.45f * sw.w * clear);
+            hor = Color.Lerp(hor, C(0.74f, 0.77f, 0.81f), Snow * dayK); zen = Color.Lerp(zen, C(0.6f, 0.64f, 0.7f), Snow * dayK);
             // в пасмурь рассеянный свет ровнее и чуть ярче (облака светят сами), в ливень — темнее: тучи плотные
             float dim = Mathf.Lerp(1f, 0.8f, Rain) * ambientGain;
             RenderSettings.ambientSkyColor = Color.Lerp(Eval(AmbSky, el), new Color(0.5f, 0.53f, 0.58f), ov) * dim;
             RenderSettings.ambientEquatorColor = Color.Lerp(Eval(AmbEq, el), new Color(0.46f, 0.48f, 0.5f), ov) * dim;
-            RenderSettings.ambientGroundColor = Eval(AmbGr, el);
+            // снег подсвечивает снизу холодным, лето — тёплой пылью
+            RenderSettings.ambientGroundColor = Color.Lerp(Color.Lerp(Eval(AmbGr, el), C(0.42f, 0.34f, 0.24f), 0.4f * sw.y * dayK), C(0.5f, 0.55f, 0.64f), 0.75f * sw.w * dayK);
             var fog = Color.Lerp(Eval(FogC, el), grey * 1.1f, ov);
+            fog = Color.Lerp(fog, C(0.82f, 0.76f, 0.64f), 0.45f * sw.y * clear);
+            fog = Color.Lerp(fog, C(0.8f, 0.83f, 0.88f), Mathf.Max(0.45f * sw.w * clear, Snow * dayK));
             // конец дымки — от профиля (LOW видит ближе), в дождь ближе
             var prof = GraphicsProfileService.Current;
             // лёгкая пыльная дымка на дальних домах: конец ближе (×0.75), начало у 55 м — ближний план чистый
@@ -164,6 +192,10 @@ namespace Posht.Graphics
             float street = 1f - Indoor;
             RenderSettings.fogEndDistance = Mathf.Lerp(end, Mathf.Min(end, Mathf.Lerp(260f, 150f, Rain)), ov * street);
             RenderSettings.fogStartDistance = Mathf.Min(Mathf.Lerp(55f, Mathf.Lerp(25f, 9f, Rain), ov * street), RenderSettings.fogEndDistance * 0.5f);
+            float white = Snow * street;
+            RenderSettings.fogEndDistance = Mathf.Lerp(RenderSettings.fogEndDistance, Mathf.Min(end, 170f), white);
+            RenderSettings.fogStartDistance = Mathf.Lerp(RenderSettings.fogStartDistance, 12f, white);
+            RenderSettings.fogEndDistance *= 1f - 0.18f * sw.y * street;
             RenderSettings.fogColor = fog;
 
             // облака: ветер и медленно меняющаяся облачность
@@ -192,7 +224,7 @@ namespace Posht.Graphics
             }
 
             // объёмный свет: гуще утром и вечером
-            float haze = EvalF(Haze, el) * VolumetricDensity * (1f + ov);
+            float haze = EvalF(Haze, el) * (1f + 0.25f * sw.y + 0.35f * sw.z) * VolumetricDensity * (1f + ov);
             Shader.SetGlobalVector(VolParams, new Vector4(0.006f * haze, 0.08f, 0.62f, 70f));
             Shader.SetGlobalVector(VolColor, (Vector4)(sc * (si * 0.4f)));
             Shader.SetGlobalVector(VolAmbient, (Vector4)(fog * 0.12f));

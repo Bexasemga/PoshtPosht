@@ -190,7 +190,9 @@ namespace Posht.App
             // Графика: время суток по часам HUD, пятна-тени под людьми, тачкой, товаром и ишаком
             if (atmosphere)
             {
+                Atmosphere.FixedSeason = AutoRun.FixedSeason;
                 atmosphere.Init(mainCamera, () => Menu && Menu.SkyMinutes is { } sky ? sky : hud.GameMinutes);   // у заставки меню своё время суток
+                FrostBreath.Install(mainCamera, playerHead, atmosphere);
                 CityNight.Install(atmosphere.day, mainCamera);   // подсветка купола, порталов и Кукельдаша ночью
                 var blobs = atmosphere.blobs;
                 if (blobs)

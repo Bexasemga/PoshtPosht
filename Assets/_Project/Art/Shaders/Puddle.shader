@@ -31,6 +31,7 @@ Shader "Posht/Puddle"
             CBUFFER_START(UnityPerMaterial) float4 _Noise_ST; half4 _Wet, _Water; half _Clear; CBUFFER_END
             float4 _PoshtSunDir, _PoshtSunColor;
             float _PoshtPuddleQuality, _PoshtWet, _PoshtRain, _PoshtWaterDepth, _PoshtNight;
+            #include "PoshtSeason.hlsl"
             struct A { float4 pos : POSITION; float2 uv : TEXCOORD0; };
             struct V { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float3 w : TEXCOORD1; float fog : TEXCOORD2; };
             V vert(A i)
@@ -119,6 +120,7 @@ Shader "Posht/Puddle"
                 half3 cc = (mirror + _Water.rgb * 0.3) / ca;
                 col = lerp(col, lerp(_Wet.rgb, cc, water), _Clear);
                 a = lerp(a, lerp(wet * _Wet.a, ca, water), _Clear);
+                a *= 1 - _PoshtSeason.w * smoothstep(0.35, 0.6, edgeN + 0.12);                       // зимой лужи под снегом, открыты лишь проталины
                 col = MixFog(col, i.fog);
                 return half4(col, a);
             }

@@ -229,6 +229,55 @@ def bake():
     print("FOLIAGE_TEX", TEX)
 
 
+# ======================================================================== голые ветки (зима, поздняя осень)
+TEX_BARE = os.path.join(L.ROOT, "Assets", "_Project", "Art", "Textures", "Foliage", "T_FoliageBare.png")
+BARK = (0.50, 0.43, 0.36)
+
+
+def _twigs(n, r, reach, first, depth, down=False):
+    """Ветвление из центра (или сверху вниз у ивы): толщина падает к концам, развилки под живым углом, на концах почки."""
+    cv = _Canvas(n, [c * 0.8 for c in BARK])
+
+    def grow(x, y, a, ln, w, d):
+        k = 5                                                                   # ветка из коротких звеньев — чуть кривая
+        for i in range(k):
+            a += r.uniform(-0.16, 0.16)
+            if down:
+                a += (math.pi / 2 - a) * 0.12
+            x1, y1 = x + math.cos(a) * ln / k, y + math.sin(a) * ln / k
+            ww = w * (1 - 0.5 * i / k)
+            cv.line(x, y, x1, y1, max(1.1, ww), _tone(r, BARK, 0.16, 0.03))
+            if d > 0 and i > 0:
+                for sd in ((-1, 1) if r.random() < 0.45 else (r.choice((-1, 1)),)):
+                    grow(x1, y1, a + sd * r.uniform(0.42, 0.85), ln * r.uniform(0.42, 0.6), ww * 0.62, d - 1)
+            x, y = x1, y1
+        cv.stamp(x, y, a, n * 0.013, _ovate(0.42), (0.46, 0.27, 0.2), vein=0.0)
+    if down:
+        for s in range(9):
+            grow(n * (0.07 + 0.107 * s) + r.uniform(-8, 8), n * 0.01, math.pi / 2 + r.uniform(-0.1, 0.1), n * r.uniform(0.7, 0.92), n * 0.006, 1)
+    else:
+        for i in range(first):
+            grow(n / 2, n / 2, 2 * math.pi * i / first + r.uniform(-0.3, 0.3), n * reach * r.uniform(0.8, 1.0), n * 0.011, depth)
+    return cv
+
+
+def bake_bare():
+    import posht_tex as T
+    img = np.zeros((ROWS * CELL, COLS * CELL, 4), np.float32)
+    for i, name in enumerate(CELLS):
+        r = random.Random(300 + i)
+        cv = (globals()["cell_" + name](CELL, random.Random(100 + i)) if name in ("needle", "thuja")
+              else _twigs(CELL, r, 0.46, 9, 1, down=True) if name == "willow"
+              else _twigs(CELL, r, 0.45, {"small": 8, "grape": 5}.get(name, 7), 2))
+        y, x = (i // COLS) * CELL, (i % COLS) * CELL
+        a = cv.a.copy()
+        a[:3], a[-3:], a[:, :3], a[:, -3:] = 0, 0, 0, 0
+        img[y:y + CELL, x:x + CELL, :3] = np.clip(cv.rgb, 0, 1)
+        img[y:y + CELL, x:x + CELL, 3] = a
+        print("BARE", name, "покрытие", round(float((a > 0.5).mean()), 3))
+    T.write_png(TEX_BARE, (img * 255 + 0.5).astype(np.uint8))
+
+
 # ======================================================================== геометрия
 def cell_uv(cell):
     """Прямоугольник клетки (u0, v0, u1, v1); v снизу вверх. Отступ 1.5% — от протекания соседей."""

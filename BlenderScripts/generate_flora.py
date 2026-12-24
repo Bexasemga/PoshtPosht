@@ -51,7 +51,7 @@ def mulberry(d):
     if d.lod == 0:
         for i in range(16):                                                  # ягоды
             a = d.r.uniform(0, 6.28)
-            d.bl((math.cos(a) * 1.8, 2.5 + d.r.uniform(0, 0.8), math.sin(a) * 1.8), 0.06, "GrapeDark", sub=0)
+            d.bl((math.cos(a) * 1.35, 2.75 + d.r.uniform(0, 0.55), math.sin(a) * 1.35), 0.055, "GrapeDark", sub=1)
 
 
 def chinar(d):

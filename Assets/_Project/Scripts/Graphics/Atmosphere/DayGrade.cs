@@ -57,6 +57,12 @@ namespace Posht.Graphics
                                  + new Vector4(0.1f, -0.03f, 0.06f, 0f) * golden;
             _smh.highlights.value = Vector4.Lerp(_hi0, new Vector4(1.0f, 1.0f, 1.05f, 0f), night)
                                     + new Vector4(0.08f, 0.01f, -0.1f, 0f) * golden;
+            var w = Seasons.Weights; float sun = 1f - night;                    // лето — тёплое и выжженное, осень — медовая, зима — холодные тени и тихий цвет
+            _wb.temperature.value += (5f * w.y + 7f * w.z - 5f * w.w) * sun;
+            _ca.contrast.value += (3f * w.y + 4f * w.z + 2f * w.w) * sun;
+            _ca.saturation.value += (-3f * w.y + 9f * w.z - 4f * w.w) * sun;
+            _ca.postExposure.value += (0.03f * w.y - 0.1f * w.w) * sun;
+            _smh.shadows.value += new Vector4(-0.03f, 0f, 0.07f, 0f) * (w.w * sun) + new Vector4(0.03f, 0f, -0.03f, 0f) * (w.z * sun);
             float hall = indoor * (1f - night);
             _ca.postExposure.value += 0.16f * hall;                             // своды и ряды без молочной пелены темнее, чем были
             _ca.contrast.value += 8f * hall;

@@ -19,6 +19,17 @@ namespace Posht.App
 
         /// <summary>Идёт съёмка трейлера: мелочи сцены планы доводят сами.</summary>
         public static bool Filming { get; } = Environment.GetCommandLineArgs().Any(a => a.Trim().ToLowerInvariant() == "-trailer");
+        /// <summary>Время года, заданное запуском: ключ «-season winter» или весна у автопрогонов (на ней сняты эталоны); null — решает игрок.</summary>
+        public static Posht.Graphics.Season? FixedSeason
+        {
+            get
+            {
+                var a = Environment.GetCommandLineArgs();
+                int i = Array.FindIndex(a, x => x.Trim().ToLowerInvariant() == "-season");
+                if (i >= 0 && i + 1 < a.Length && Enum.TryParse<Posht.Graphics.Season>(a[i + 1], true, out var s)) return s;
+                return On ? Posht.Graphics.Season.Spring : null;
+            }
+        }
         public static bool On => _on ??= Application.isBatchMode || Environment.GetCommandLineArgs().Any(a => Flags.Contains(a.Trim().ToLowerInvariant()));
     }
 }

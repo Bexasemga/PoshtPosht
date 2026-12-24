@@ -23,6 +23,10 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _BareMap:
+        m_Texture: {fileID: 2800000, guid: fe8d4e4af7c3543f897954e1cb62027b, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _BaseMap:
         m_Texture: {fileID: 2800000, guid: 8009d1ff0cada4f0e8c179b629ab65c2, type: 3}
         m_Scale: {x: 1, y: 1}

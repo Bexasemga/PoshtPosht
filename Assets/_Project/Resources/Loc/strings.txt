@@ -1,6 +1,15 @@
 # ru | uz | en. Шаблоны: {0} — любой кусок, {#0} — число. Порядок важен: сначала точные, потом общие.
 # --- меню
 ИГРАТЬ | O'YNASH | PLAY
+ВРЕМЯ ГОДА | YIL FASLI | SEASON
+Время года | Yil fasli | Season
+Весна в цвету, жаркое лето, золотая осень, снежная зима. | Gullagan bahor, jazirama yoz, oltin kuz, qorli qish. | Spring blossom, hot summer, golden autumn, snowy winter.
+По календарю каждый новый день базара — следующее время года. | Taqvim boʻyicha bozorning har yangi kuni — keyingi fasl. | By the calendar every new bazaar day brings the next season.
+ПО КАЛЕНДАРЮ | TAQVIM BOʻYICHA | BY CALENDAR
+ВЕСНА | BAHOR | SPRING
+ЛЕТО | YOZ | SUMMER
+ОСЕНЬ | KUZ | AUTUMN
+ЗИМА | QISH | WINTER
 НАСТРОЙКИ | SOZLAMALAR | SETTINGS
 РУССКИЙ | RUSCHA | RUSSIAN
 Базар просыпается. Тачка ждёт. | Bozor uyg'onmoqda. Arava kutyapti. | The bazaar is waking up. Your cart awaits.

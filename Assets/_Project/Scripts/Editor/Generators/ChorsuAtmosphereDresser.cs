@@ -168,6 +168,9 @@ namespace Posht.EditorTools.Generators
                     Put(t, new Vector3(0f, 0.5f, 0f), AtmosEmitter.Kind.Mist, 3.2f);
                 }
             }
+            // времена года ставят свои точки сами: они включаются вместе с группой
+            var seasons = GameObject.Find("[Seasons]");
+            if (seasons) list.AddRange(seasons.GetComponentsInChildren<AtmosEmitter>(true));
             return list;
         }
 
@@ -272,10 +275,14 @@ namespace Posht.EditorTools.Generators
         {
             var shafts = AssetDatabase.LoadAssetAtPath<Shader>(ShaderFolder + "/SunShafts.shader");
             var vol = AssetDatabase.LoadAssetAtPath<Shader>(ShaderFolder + "/VolumetricLight.shader");
+            var cover = AssetDatabase.LoadAssetAtPath<Shader>(ShaderFolder + "/SeasonCover.shader");
             foreach (var tier in new[] { "Low", "Medium", "High", "Ultra" })
             {
                 var data = AssetDatabase.LoadAssetAtPath<UniversalRendererData>($"{GraphicsProfilesBuilder.Folder}/Renderer_{tier}.asset");
                 if (!data) { Debug.LogWarning($"[Atmosphere] нет Renderer_{tier}"); continue; }
+                var sc = Ensure<SeasonCoverFeature>(data, "SeasonCover");
+                sc.shader = cover;
+                EditorUtility.SetDirty(sc);
                 if (tier == "Low") Remove<SunShaftsFeature>(data);
                 else
                 {

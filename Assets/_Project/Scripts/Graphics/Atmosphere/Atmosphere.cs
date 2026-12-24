@@ -40,6 +40,7 @@ namespace Posht.Graphics
         readonly List<(AtmosEmitter at, ParticleSystem ps)> _live = new();
         ParticleSystem _dust;
         RainField _rain;
+        FallField _fall;
         GlowMotes _motes;
         Camera _cam;
         float[] _cullD; int[] _cullI;
@@ -60,6 +61,11 @@ namespace Posht.Graphics
         /// <summary>1 — камера под куполом, 0 — на улице; в порталах плавно, как привыкает глаз. Для шейдеров и света зала — _PoshtIndoor.</summary>
         public float Indoor { get; private set; }
         readonly DayGrade _grade = new();
+        public Seasons Seasons { get; private set; }
+        public FallField Fall => _fall;
+        /// <summary>Сезон задан запуском (автопрогон, съёмка); null — выбор игрока или календарь. Ставит App до Init.</summary>
+        public static Season? FixedSeason;
+        float _lastMinutes = -1f, _steam = 1f;
 
         public void Init(Camera cam, System.Func<float> minutes)
         {
@@ -71,6 +77,8 @@ namespace Posht.Graphics
             for (int i = 0; i < _groundSmooth.Length; i++)
                 _groundSmooth[i] = wetGround[i] && wetGround[i].sharedMaterial ? wetGround[i].sharedMaterial.GetFloat(SmoothId) : 0.2f;
             _rain = RainField.Create(transform, rainMat, steamMat);
+            _fall = _rain ? FallField.Create(transform, _rain.Roofs) : null;
+            Seasons = Seasons.Install(transform, Weather, _rain ? _rain.Roofs : null, GroundPlan(), FixedSeason);
             if (blobs) blobs.Init(blobMat, 1 << Posht.Core.ProjectLayers.Environment, cam);
             foreach (var e in emitters)
                 if (e) _live.Add((e, BuildEmitter(e)));
@@ -81,6 +89,15 @@ namespace Posht.Graphics
             GraphicsProfileService.Changed += Apply;
             Apply(GraphicsProfileService.Current);
             _grade.Init();
+        }
+
+        /// <summary>План земли (натоптанные дорожки) — у материала площади; снегу нужно знать, где его утоптали.</summary>
+        Texture GroundPlan()
+        {
+            int id = Shader.PropertyToID("_Plan");
+            foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                if (r.sharedMaterial && r.sharedMaterial.shader.name == "Posht/GroundPlan") return r.sharedMaterial.GetTexture(id);
+            return null;
         }
 
         void OnDestroy()
@@ -114,6 +131,7 @@ namespace Posht.Graphics
             }
             if (_motes) _motes.SetTier(t);
             if (_rain) _rain.SetTier(t);
+            if (_fall) _fall.SetTier(t);
             // лучи: на телефоне в MEDIUM выключены (не мерили), объёмный свет — только ULTRA
             SunShaftsFeature.RuntimeEnabled = GraphicsTweaks.On(GraphicsTweak.SunShafts, t >= 2 || (t == 1 && !mobile));
             _shaftTier = new[] { 0f, 0.8f, 1f, 1f }[t];
@@ -126,9 +144,12 @@ namespace Posht.Graphics
         void ApplyWeather(Camera cam)
         {
             float minutes = _minutes != null ? _minutes() : 455f;
+            // часы перескочили с ночи на утро — новый день, по календарю новое время года
+            if (_lastMinutes > 21.5f * 60f && minutes < 8f * 60f && Seasons) Seasons.NextDay(FixedSeason == null);
+            _lastMinutes = minutes;
             Weather.Tick(minutes, Time.deltaTime);
             float rain = Weather.Rain, wet = Weather.Wet, over = Weather.Overcast;
-            if (day) { day.Overcast = over; day.Rain = rain; day.Indoor = Indoor; }
+            if (day) { day.Overcast = over; day.Rain = rain; day.Snow = Weather.Snow; day.Indoor = Indoor; }
             SunShaftsFeature.Strength = _shaftTier * (1f - over) * (1f - (day ? day.Night : 0f));
             Shader.SetGlobalFloat(WetId, wet);
             Shader.SetGlobalFloat(RainId, rain);
@@ -143,6 +164,7 @@ namespace Posht.Graphics
                     r.SetPropertyBlock(wet > 0.001f ? _mpb : null);
                 }
             if (_rain) _rain.Tick(cam, rain, wet);
+            if (_fall) _fall.Tick(cam, Weather.Snow, 1f);
         }
 
         void Update()
@@ -160,7 +182,9 @@ namespace Posht.Graphics
             float nightK = day ? day.Night : 0f;
             if (sunFlare) sunFlare.enabled = (int)_tier >= 1 && nightK < 0.3f;
             // пыль на солнце: ночью и в дождь её нет (белые точки в ливень читались снегом), в зале светится столб — там своя (HallSun)
-            if (_dust) { var dm = _dust.main; dm.startColor = new Color(1f, 1f, 1f, (1f - nightK) * (1f - Weather.Rain) * Mathf.Lerp(1f, 0.45f, Indoor)); }
+            if (_dust) { var dm = _dust.main; dm.startColor = new Color(1f, 1f, 1f, (1f - nightK) * (1f - Weather.Rain) * (1f - Seasons.Weights.w) * Mathf.Lerp(1f, 0.45f, Indoor)); }
+            float steam = 1f + 1.6f * Seasons.Weights.w + 0.3f * Seasons.Weights.z;                     // на морозе пар гуще и выше
+            if (!Mathf.Approximately(steam, _steam)) { _steam = steam; foreach (var (at, ps) in _live) if (ps && at.kind is AtmosEmitter.Kind.Steam or AtmosEmitter.Kind.Tea) Thicken(at, ps, steam); }
             if (Time.unscaledTime < _nextCull) return;
             _nextCull = Time.unscaledTime + 0.5f;
             var cp = cam.transform.position;
@@ -173,7 +197,7 @@ namespace Posht.Graphics
             for (int i = 0; i < n; i++)
             {
                 var (at, ps) = _live[i];
-                _cullD[i] = ps ? (at.transform.position - cp).sqrMagnitude : float.MaxValue;
+                _cullD[i] = ps && at.gameObject.activeInHierarchy ? (at.transform.position - cp).sqrMagnitude : float.MaxValue;
                 _cullI[i] = i;
             }
             System.Array.Sort(_cullD, _cullI, 0, n);
@@ -187,6 +211,17 @@ namespace Posht.Graphics
                 else if (!on && ps.isPlaying) ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
             }
             ActiveEmitters = active;
+        }
+
+        static void Thicken(AtmosEmitter at, ParticleSystem ps, float k)
+        {
+            bool tea = at.kind == AtmosEmitter.Kind.Tea;
+            var em = ps.emission; em.rateOverTime = (tea ? 2.5f : 4.5f) * k * 1.3f;
+            var m = ps.main;
+            m.maxParticles = 90;
+            m.startLifetime = new ParticleSystem.MinMaxCurve(1.6f * (0.6f + 0.4f * k), 2.6f * (0.6f + 0.4f * k));
+            m.startSize = new ParticleSystem.MinMaxCurve((tea ? 0.12f : 0.25f) * (0.75f + 0.25f * k), (tea ? 0.22f : 0.45f) * (0.75f + 0.25f * k));
+            m.startColor = new Color(1f, 1f, 1f, (tea ? 0.22f : 0.3f) * (0.8f + 0.2f * k));
         }
 
         // ------------------------------------------------------------------ частицы

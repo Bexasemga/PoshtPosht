@@ -30,6 +30,7 @@ Shader "Posht/Grass"
             #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "PoshtSeason.hlsl"
             CBUFFER_START(UnityPerMaterial) half4 _Root, _Tip, _Dry; float _Wind, _UsePlan, _PlanSize; CBUFFER_END
             TEXTURE2D(_Plan); SAMPLER(sampler_Plan);
             struct A { float4 pos : POSITION; half4 col : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
@@ -49,8 +50,12 @@ Shader "Posht/Grass"
                     float path = frac(sin(dot(floor(w.xz * 0.5), float2(127.1, 311.7))) * 43758.5);
                     w.y = lerp(-0.12, w.y * lerp(0.7, 1.15, path), grow);
                 }
+                // цветы луга — весной; к лету редеют, осенью и зимой их нет. Зимой трава полегла
+                float keep = i.col.b > 0.05 ? 1 - _PoshtSeason.y * step(0.35, i.col.g) - _PoshtSeason.z - _PoshtSeason.w : 1 - _PoshtSeason.w * 0.75 - _PoshtSeason.z * 0.2;
+                w.y -= h * 0.45 * (1 - saturate(keep));
                 float ph = dot(w.xz, float2(0.35, 0.27)) + i.col.g * 6.2832;
                 float gust = sin(_Time.y * 1.7 + ph) * 0.55 + sin(_Time.y * 0.6 + w.x * 0.06 + w.z * 0.04) * 0.45;
+                gust = gust * WindGain() + WindGust(w.xz) * 1.4;
                 float bend = _Wind * h * h;
                 w.xz += float2(0.8, 0.45) * gust * bend;
                 w.y -= abs(gust) * bend * 0.3;
@@ -68,7 +73,12 @@ Shader "Posht/Grass"
                 float n2 = frac(sin(dot(floor(i.w.xz * 0.17), float2(39.346, 11.135))) * 24634.6345);
                 half3 tip = lerp(_Tip.rgb, _Dry.rgb, saturate((n2 - 0.62) * 2.5) * 0.7);
                 tip *= lerp(0.88, 1.08, i.hr.y);
-                half3 col = lerp(_Root.rgb, tip, i.hr.x) * lerp(0.92, 1.05, n);
+                half3 root = _Root.rgb;
+                tip = lerp(tip, half3(0.62, 0.56, 0.24), _PoshtSeason.y * saturate(0.25 + n2 * 0.7));
+                tip = lerp(tip, lerp(half3(0.66, 0.50, 0.20), half3(0.46, 0.44, 0.17), n2), _PoshtSeason.z * 0.85);
+                tip = lerp(tip, half3(0.52, 0.44, 0.28), _PoshtSeason.w * 0.9);
+                root = lerp(root, half3(0.26, 0.22, 0.09), saturate(_PoshtSeason.y * 0.35 + _PoshtSeason.z * 0.7 + _PoshtSeason.w));
+                half3 col = lerp(root, tip, i.hr.x) * lerp(0.92, 1.05, n);
                 if (i.hr.z > 0.05)      // полевые цветы: b вершины — вид
                 {
                     tip = i.hr.z < 0.3 ? half3(0.95, 0.94, 0.88) : i.hr.z < 0.55 ? half3(0.95, 0.76, 0.12) : i.hr.z < 0.8 ? half3(0.86, 0.14, 0.09) : half3(0.5, 0.36, 0.78);

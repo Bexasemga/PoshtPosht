@@ -21,12 +21,15 @@ Shader "Posht/ContactAO"
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             CBUFFER_START(UnityPerMaterial) half4 _Color; half _Strength; CBUFFER_END
+            float4 _PoshtCover;      // x — снег: на снегу тень контакта светлее и холоднее
             struct A { float4 pos : POSITION; float4 col : COLOR; float2 uv : TEXCOORD0; };
             struct V { float4 pos : SV_POSITION; float4 col : COLOR; float2 uv : TEXCOORD0; float fog : TEXCOORD1; };
             V vert(A i)
             {
                 V o;
                 o.pos = TransformObjectToHClip(i.pos.xyz);
+                float3 w = TransformObjectToWorld(i.pos.xyz);
+                i.col.a *= 1 - 0.55 * _PoshtCover.x * step(37.0, length(w.xz)) * step(-1.0, w.y);
                 o.col = i.col; o.uv = i.uv;
                 o.fog = ComputeFogFactor(o.pos.z);
                 return o;

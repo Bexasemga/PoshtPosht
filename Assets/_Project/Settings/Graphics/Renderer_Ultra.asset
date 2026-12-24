@@ -1,5 +1,19 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!114 &-489873457800244122
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ca2cb994425544b6eacad5761ea8953d, type: 3}
+  m_Name: SeasonCover
+  m_EditorClassIdentifier: Posht.Graphics::Posht.Graphics.SeasonCoverFeature
+  m_Active: 1
+  shader: {fileID: 4800000, guid: 24fc476a6676d443a9f439b2cd889733, type: 3}
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -28,7 +42,8 @@ MonoBehaviour:
   - {fileID: 7833122117494664109}
   - {fileID: 4463813842119410114}
   - {fileID: 6635256406122337791}
-  m_RendererFeatureMap: ad6b866f10d7b46cc2c1ff020aa7f23dff958ed88b2a155cl
+  - {fileID: -489873457800244122}
+  m_RendererFeatureMap: ad6b866f10d7b46cc2c1ff020aa7f23dff958ed88b2a155c6694ec82af9e33f9l
   xrSystemData: {fileID: 0}
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
   m_AssetVersion: 3
