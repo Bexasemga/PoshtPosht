@@ -63,6 +63,8 @@ namespace Posht.Graphics
         readonly DayGrade _grade = new();
         public Seasons Seasons { get; private set; }
         public FallField Fall => _fall;
+        /// <summary>Ветер, туман и пыль; подвесные гирлянды качает он же.</summary>
+        public WindField Wind { get; private set; }
         /// <summary>Сезон задан запуском (автопрогон, съёмка); null — выбор игрока или календарь. Ставит App до Init.</summary>
         public static Season? FixedSeason;
         float _lastMinutes = -1f, _steam = 1f;
@@ -78,6 +80,7 @@ namespace Posht.Graphics
                 _groundSmooth[i] = wetGround[i] && wetGround[i].sharedMaterial ? wetGround[i].sharedMaterial.GetFloat(SmoothId) : 0.2f;
             _rain = RainField.Create(transform, rainMat, steamMat);
             _fall = _rain ? FallField.Create(transform, _rain.Roofs) : null;
+            Wind = WindField.Create(transform, _rain ? _rain.Roofs : null, smokeMat);
             Seasons = Seasons.Install(transform, Weather, _rain ? _rain.Roofs : null, GroundPlan(), FixedSeason);
             if (blobs) blobs.Init(blobMat, 1 << Posht.Core.ProjectLayers.Environment, cam);
             foreach (var e in emitters)
@@ -132,6 +135,7 @@ namespace Posht.Graphics
             if (_motes) _motes.SetTier(t);
             if (_rain) _rain.SetTier(t);
             if (_fall) _fall.SetTier(t);
+            if (Wind) Wind.SetTier(t);
             // лучи: на телефоне в MEDIUM выключены (не мерили), объёмный свет — только ULTRA
             SunShaftsFeature.RuntimeEnabled = GraphicsTweaks.On(GraphicsTweak.SunShafts, t >= 2 || (t == 1 && !mobile));
             _shaftTier = new[] { 0f, 0.8f, 1f, 1f }[t];
@@ -149,7 +153,7 @@ namespace Posht.Graphics
             _lastMinutes = minutes;
             Weather.Tick(minutes, Time.deltaTime);
             float rain = Weather.Rain, wet = Weather.Wet, over = Weather.Overcast;
-            if (day) { day.Overcast = over; day.Rain = rain; day.Snow = Weather.Snow; day.Indoor = Indoor; }
+            if (day) { day.Overcast = over; day.Rain = rain; day.Snow = Weather.Snow; day.Mist = Mathf.Max(Weather.Mist, Weather.Dust * 0.55f); day.Dusty = Weather.Dust; day.Indoor = Indoor; }
             SunShaftsFeature.Strength = _shaftTier * (1f - over) * (1f - (day ? day.Night : 0f));
             Shader.SetGlobalFloat(WetId, wet);
             Shader.SetGlobalFloat(RainId, rain);
@@ -164,7 +168,8 @@ namespace Posht.Graphics
                     r.SetPropertyBlock(wet > 0.001f ? _mpb : null);
                 }
             if (_rain) _rain.Tick(cam, rain, wet);
-            if (_fall) _fall.Tick(cam, Weather.Snow, 1f);
+            if (_fall) _fall.Tick(cam, Weather.Snow, 1f + Weather.WindGain + 1.6f * Weather.Gust);
+            if (Wind) Wind.Tick(cam, Weather, day, Indoor);
         }
 
         void Update()

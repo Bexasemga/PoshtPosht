@@ -157,7 +157,7 @@ Shader "Hidden/Posht/SeasonCover"
                     float2 tuv = (P.xz + _PoshtRoofParams.x) / (2 * _PoshtRoofParams.x);
                     float trees = all(tuv > 0) && all(tuv < 1) ? SAMPLE_TEXTURE2D_LOD(_PoshtTrees, sampler_PoshtTrees, tuv, 0).r : 0.2;
                     float drift = smoothstep(0.42, 0.78, VN(P.xz * 0.45) * 0.65 + VN(P.xz * 1.7) * 0.35);
-                    float dens = petals ? trees * (0.25 + 0.75 * drift) : saturate(trees * (0.4 + 0.8 * drift) + 0.10 * drift + 0.015);
+                    float dens = petals ? trees * (0.06 + 0.60 * drift * drift) : saturate(trees * (0.4 + 0.8 * drift) + 0.10 * drift + 0.015);
                     dens *= k * open;
                     float cell = petals ? 0.055 : 0.17;
                     half3 col = 0; float cov = 0; float3 Nl = N;

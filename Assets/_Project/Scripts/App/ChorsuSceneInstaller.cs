@@ -163,7 +163,7 @@ namespace Posht.App
             RowLife.Install(mainCamera, npcDirector, () => hud.GameMinutes, atmosphere ? atmosphere.blobs : null);
             LodFadeFix.Apply();
             HallLife.Install(events, hud, mainCamera, playerMotor.transform);
-            FaceDirector.Install(mainCamera, playerMotor.transform, playerHead);
+            FaceDirector.Install(mainCamera, playerMotor.transform, playerHead, events);
             Crowd = CrowdLines.Install(events, hud);
             Smash = MelonSmash.Install(events, hud);
             foreach (var item in initialCargo) if (item && item.itemId == "melon") item.smashSpeed = 4.5f;

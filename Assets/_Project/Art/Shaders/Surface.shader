@@ -52,6 +52,7 @@ Shader "Posht/Surface"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl"
 
+            #include "PoshtSeason.hlsl"
             // ткань (канал B маски): волна бежит по миру, порывы; края навесов у стоек сдвигаются на 2–3 см
             Varyings SurfVert(Attributes v)
             {
@@ -61,9 +62,11 @@ Shader "Posht/Surface"
                     float3 w = TransformObjectToWorld(v.positionOS.xyz);
                     float ph = w.x * 0.9 + w.z * 0.7;
                     float g = sin(_Time.y * 2.3 + ph) * 0.6 + sin(_Time.y * 3.7 + ph * 1.9) * 0.4;
-                    float gust = 0.55 + 0.45 * sin(_Time.y * 0.37 + w.x * 0.05 + w.z * 0.03);
+                    float gust = (0.55 + 0.45 * sin(_Time.y * 0.37 + w.x * 0.05 + w.z * 0.03)) * WindGain();
+                    float push = WindGust(w.xz);
+                    g += push * (1.2 + 1.1 * sin(_Time.y * 9.0 + ph * 3.1));
                     w.y += g * 0.035 * gust;
-                    w.xz += float2(0.6, 0.3) * g * 0.015 * gust;
+                    w.xz += float2(0.6, 0.3) * (g * 0.015 * gust + push * 0.05);
                     v.positionOS.xyz = TransformWorldToObject(w);
                 }
                 return LitPassVertex(v);

@@ -531,12 +531,13 @@ def b_cafe_shashlik(d):
         n = (10, 5, 0)[lod]
         for i in range(n):
             x = -0.65 + i * 0.145
-            d.beam((x, 1.0, -0.25), (x, 1.0, 0.25), 0.012, 0.012, "Silver")
-            for j in range(4 if lod == 0 else 1):
-                d.bx((x, 1.02, -0.13 + j * 0.09), (0.05, 0.05, 0.06), "Kazy" if j % 3 else "PepperRed")
-        if lod < 2:
-            for i, (x, y, s) in enumerate(((-0.3, 1.35, 0.2), (0.1, 1.7, 0.26), (-0.1, 2.1, 0.32), (0.25, 2.5, 0.34))):
-                d.bl((x, y, 0), s, "PigeonGrey" if i % 2 else "Concrete", sub=0, jit=0.2)  # дым
+            d.beam((x, 1.03, -0.30), (x, 1.03, 0.36), 0.010, 0.004, "Silver")
+            if lod == 0:                                                               # куски мяса и сала с поджаристым боком
+                for j in range(6):
+                    d.sp((x + d.r.uniform(-0.004, 0.004), 1.034, -0.17 + j * 0.062), 0.031, ("MeatRed", "Kazy", "MeatFat", "Kazy", "MeatRed", "Tomato")[j], segs=8, rings=5, sc=(1.05, 0.85, 0.95), jit=0.10)
+                d.ring((x, 1.03, 0.385), 0.020, 0.0035, 8, "Silver", axis="y")
+            else:
+                d.bx((x, 1.03, -0.01), (0.05, 0.045, 0.36), "Kazy")
     # навес над мангалом и прилавком
     for x in (-2.4, 2.4):
         for z in (-1.2, 1.2):

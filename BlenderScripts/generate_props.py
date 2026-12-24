@@ -1939,67 +1939,7 @@ def _lyagan(d, x, y, z, R, heap):
             d.bl((x + q * math.cos(a), y + 0.055 + 0.05 * (1 - q / R), z + q * math.sin(a)), R * 0.26, heap[i % len(heap)], sub=0, sc=(1, 0.8, 1), jit=0.15)
 
 
-def b_wedding_table(d):
-    """Свадебный стол 3 м: белая скатерть с золотой каймой, лепёшки стопками, ляганы, фрукты, чайники, цветы."""
-    H = 0.76
-    d.bx((0, H, 0), (3.0, 0.04, 0.9), "ClothWhite")
-    for z in (-0.455, 0.455):
-        d.bx((0, H - 0.3, z), (3.02, 0.6, 0.012), "ClothWhite")
-        d.bx((0, H - 0.56, z * 1.004), (3.02, 0.05, 0.016), "Gold")
-    for x in (-1.505, 1.505):
-        d.bx((x, H - 0.3, 0), (0.012, 0.6, 0.92), "ClothWhite")
-        d.bx((x * 1.002, H - 0.56, 0), (0.016, 0.05, 0.92), "Gold")
-    if d.lod == 0:
-        for k in range(9):
-            x = -1.32 + k * 0.33
-            for z in (-0.462, 0.462):
-                d.tb((x, H - 0.28, z), (x, H - 0.28, z * 1.012), 0.07, 8, "Bordo" if k % 2 else "CobaltMaj")
-    y = H + 0.022
-    _lyagan(d, 0, y, 0.0, 0.27, ("PlovRice", "Carrot", "PlovRice"))
-    _lyagan(d, -0.85, y, 0.12, 0.2, ("GrapeGreen", "AppleRed", "Pomegranate"))
-    _lyagan(d, 0.85, y, 0.12, 0.2, ("SamsaCrust", "SamsaCrust"))
-    for sx in (-1.25, 1.25):
-        for k in range(4):
-            d.cyl_y((sx, y + 0.035 * k, -0.12), 0.15, 0.03, d.seg(16), "NonCrust", r1=0.145)
-            if k == 3:
-                d.cyl_y((sx, y + 0.035 * k + 0.03, -0.12), 0.085, 0.004, d.seg(12), "NonCenter")
-    for sx in (-0.42, 0.42):
-        d.sp((sx, y + 0.085, -0.2), 0.085, "CobaltMaj", segs=d.seg(14), rings=8, sc=(1, 0.9, 1), floor=y)
-        d.cyl_y((sx, y + 0.155, -0.2), 0.035, 0.02, 8, "Gold", r1=0.02)
-        d.tb((sx + 0.07, y + 0.07, -0.2), (sx + 0.155, y + 0.14, -0.2), 0.016, 6, "CobaltMaj", r1=0.01)
-        if d.lod == 0:
-            for j in range(4):
-                d.cyl_y((sx - 0.13 + 0.09 * j, y, 0.24), 0.024, 0.045, 8, "Porcelain", r1=0.042)
-    for sx in (-0.62, 0.62):
-        d.cyl_y((sx, y, -0.28), 0.05, 0.14, d.seg(10), "RishtanTurq", r1=0.065)
-        for k in range(7 if d.lod == 0 else 3):
-            a = k * 0.9
-            d.bl((sx + 0.07 * math.cos(a), y + 0.22 + 0.04 * (k % 3), -0.28 + 0.07 * math.sin(a)), 0.055, ("RoseRed", "PetuniaWhite", "RosePink")[k % 3], sub=0, jit=0.2)
-
-
-def b_dastarkhan(d):
-    """Дастархан на земле: ковёр с каймой, скатерть, лепёшки, ляганы, чайник, курпачи по краям."""
-    d.bx((0, 0.012, 0), (3.6, 0.024, 2.8), "Bordo")
-    d.bx((0, 0.018, 0), (3.3, 0.024, 2.5), "Gold")
-    d.bx((0, 0.022, 0), (3.2, 0.024, 2.4), "CobaltMaj")
-    if d.lod == 0:
-        for k in range(8):
-            for z in (-1.32, 1.32):
-                d.bx((-1.55 + k * 0.443, 0.026, z), (0.16, 0.004, 0.09), "Cream", yaw=45)
-    d.bx((0, 0.04, 0), (2.3, 0.02, 1.0), "ClothWhite")
-    for z, key in ((-0.92, "AdrasPink"), (0.92, "AdrasPurple")):
-        for x in (-0.8, 0.8):
-            d.obox((x, 0.075, z), ((0.74, 0, 0), (0, 0.045, 0), (0, 0, 0.3)), key)
-    y = 0.052
-    _lyagan(d, -0.05, y, 0, 0.27, ("PlovRice", "Carrot", "PlovRice"))
-    _lyagan(d, 0.75, y, 0.12, 0.18, ("GrapeGreen", "AppleRed", "Pomegranate"))
-    for k in range(3):
-        d.cyl_y((-0.75, y + 0.032 * k, 0.05), 0.15, 0.028, d.seg(16), "NonCrust", r1=0.145)
-    d.sp((0.42, y + 0.085, -0.25), 0.085, "CobaltMaj", segs=d.seg(14), rings=8, sc=(1, 0.9, 1), floor=y)
-    d.cyl_y((0.42, y + 0.155, -0.25), 0.035, 0.02, 8, "Gold", r1=0.02)
-    if d.lod == 0:
-        for j in range(6):
-            d.cyl_y((-0.95 + 0.38 * j, y, 0.36 if j % 2 else -0.36), 0.024, 0.045, 8, "Porcelain", r1=0.042)
+# Свадебный стол и дастархан — generate_feast.py
 
 
 # ===================================================================== реестр
@@ -2074,8 +2014,6 @@ ASSETS = {
     "Rubab": (b_rubab, 2, "feast"),
     "Kazan_Plov": (b_kazan_plov, 2, "feast"),
     "Kazan_Sumalak": (b_kazan_sumalak, 2, "feast"),
-    "Wedding_Table": (b_wedding_table, 2, "feast"),
-    "Dastarkhan": (b_dastarkhan, 2, "feast"),
     # Cat_Sleeping и голуби — живые, из частей: generate_animals.py
 }
 # pivot не на земле (подвес) — не проверяем minY
@@ -2161,7 +2099,7 @@ LAYOUTS = {
     "city": ([("BusStop", -1.5, -1.2, 0), ("Bollard", 1.4, 0.8, 0), ("Bollard", 1.9, 0.8, 0), ("UtilityPole", 3.6, -1.5, 0),
               ("RoadSign", 2.6, 0.3, 0), ("BikeRack", -1.2, 1.4, 0), ("InfoBoard", 1.0, -1.2, -10)],
              ((1.0, 3.0, 11.0), (0.6, 1.6, -0.4)), 30, 14.0),
-    "feast": ([("Kazan_Plov", -2.6, -0.8, 20), ("Kazan_Sumalak", -0.6, -1.2, -10), ("Wedding_Table", 2.2, -1.0, -10), ("Dastarkhan", 0.2, 1.8, 5),
+    "feast": ([("Kazan_Plov", -2.6, -0.8, 20), ("Kazan_Sumalak", -0.6, -1.2, -10), 
                ("Karnay", -3.4, 1.0, 70, 0.6), ("Doira", 3.0, 1.2, 0, 0.5), ("Rubab", -2.4, 1.9, 0, 0.4), ("Surnay", 3.5, 1.4, 60, 0.6)],
               ((0.6, 3.4, 7.4), (0.0, 0.4, 0.0)), 32, 12.0),
     "life": ([("Bicycle", -1.1, 0.0, 70), ("Moped", 0.3, -0.3, 100), ("Bench", 0.2, -1.5, 0)],

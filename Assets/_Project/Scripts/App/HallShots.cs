@@ -26,6 +26,8 @@ namespace Posht.App
             public Vector3 Pos, Look;
             public Vector3? From;          // отсюда игрок доходит до Pos — видно, как заполняется место за порогом
             public Posht.Graphics.Season? Season;
+            public Vector3? Air;           // туман, пыль, радуга — вручную
+            public string Face;            // крупный план: ближайший к Pos человек этого облика (SK_<Face>)
             public string Track;           // имя объекта: Pos и Look — смещения от него (канатоходец ходит)
         }
 
@@ -91,15 +93,25 @@ namespace Posht.App
             foreach (var v in Views())
             {
                 if (_only != null && !_only.Any(o => v.Name.StartsWith(o))) continue;
-                bool jump = Mathf.Abs(v.Minutes - lastMinutes) > 1f || v.Rain != lastRain;
+                bool jump = Mathf.Abs(v.Minutes - lastMinutes) > 1f || v.Rain != lastRain || v.Air.HasValue;
                 lastMinutes = v.Minutes; lastRain = v.Rain;
                 var season = v.Season ?? AutoRun.FixedSeason ?? Posht.Graphics.Season.Spring;
                 if (Posht.Graphics.Seasons.Now != season) { inst.Atmosphere.Seasons.Set(season); jump = true; }
+                inst.Atmosphere.Weather.Air = v.Air;
                 inst.Atmosphere.Weather.Snap(v.Rain);
                 brain.enabled = v.Player;
                 // игрока ставим к месту съёмки и в свободных видах: от него зависят толпа, фонари и звуки
                 var hero = v.Track != null ? GameObject.Find(v.Track)?.transform : null;
-                void Aim() => cam.transform.SetPositionAndRotation((hero ? hero.position : Vector3.zero) + v.Pos, Quaternion.LookRotation(v.Look - v.Pos));
+                var face = v.Face == null ? null : FindObjectsByType<Posht.Gameplay.NPC.FaceAnimator>(FindObjectsSortMode.None)
+                    .Where(f => f.Head && Mathf.Abs(f.transform.position.y) < 1.5f && Look(f) == v.Face).OrderBy(f => (f.transform.position - v.Pos).sqrMagnitude).FirstOrDefault();
+                if (v.Face != null && !face) { log.AppendLine($"{v.Name}: нет человека {v.Face}; есть " + string.Join(", ", FindObjectsByType<Posht.Gameplay.NPC.FaceAnimator>(FindObjectsSortMode.None).Select(Look).Distinct())); continue; }
+                void Aim()
+                {
+                    if (!face) { Wide(); return; }
+                    var fw = Quaternion.Euler(0f, 24f, 0f) * face.transform.forward; var h = face.Head.position + Vector3.up * 0.09f;
+                    cam.transform.SetPositionAndRotation(h + fw * 1.0f + Vector3.up * 0.03f, Quaternion.LookRotation(-fw - Vector3.up * 0.03f));
+                }
+                void Wide() => cam.transform.SetPositionAndRotation((hero ? hero.position : Vector3.zero) + v.Pos, Quaternion.LookRotation(v.Look - v.Pos));
                 bool put = v.Player || v.Track == null && v.Pos.y < 3f;
                 var ahead = Vector3.ProjectOnPlane(v.Look - v.Pos, Vector3.up).normalized;
                 var at = v.Player ? v.Pos : new Vector3(v.Pos.x - ahead.x * 3f, 0.1f, v.Pos.z - ahead.z * 3f);   // за спиной камеры
@@ -162,6 +174,14 @@ namespace Posht.App
             if (Application.isBatchMode) UnityEditor.EditorApplication.Exit(0);     // съёмка из редактора: Editor/Tools/PlayShots
 #endif
             Application.Quit(0);
+        }
+
+        /// <summary>Облик человека — по имени меша: SM_Smith_Body… → Smith.</summary>
+        static string Look(Posht.Gameplay.NPC.FaceAnimator f)
+        {
+            var m = f.GetComponentInChildren<SkinnedMeshRenderer>(true);
+            var parts = m && m.sharedMesh ? m.sharedMesh.name.Split('_') : null;
+            return parts is { Length: > 1 } ? parts[1] : f.name;
         }
 
         static List<(string name, List<(string path, float value)> sets)> Variants(string file)
@@ -251,6 +271,16 @@ namespace Posht.App
         {
             const float noon = 12 * 60 + 30, morning = 8 * 60, evening = 18 * 60 + 20, night = 21 * 60, rain = 14 * 60 + 55;
             static Vector3 Ring(float r, float deg, float y) => new(Mathf.Sin(deg * Mathf.Deg2Rad) * r, y, Mathf.Cos(deg * Mathf.Deg2Rad) * r);
+            var fog = new Vector3(1f, 0f, 0f); var dusty = new Vector3(0f, 1f, 0f); var bow = new Vector3(0f, 0f, 1f);
+            yield return new View { Name = "air_mist_dome", Minutes = 6 * 60 + 50, Pos = new Vector3(34f, 2.4f, 88f), Look = new Vector3(0f, 7f, 0f), Air = fog };
+            yield return new View { Name = "air_mist_rows", Minutes = 7 * 60 + 5, Pos = new Vector3(56f, 1.75f, 45f), Look = new Vector3(100f, 2.4f, 47f), Air = fog };
+            yield return new View { Name = "air_mist_autumn", Minutes = 7 * 60 + 10, Pos = new Vector3(-24f, 2f, 92f), Look = new Vector3(20f, 3f, 76f), Air = fog, Season = Posht.Graphics.Season.Autumn };
+            yield return new View { Name = "air_dust", Minutes = 13 * 60, Pos = new Vector3(15.5f, 2.3f, 90f), Look = new Vector3(8f, 4f, 0f), Air = dusty, Season = Posht.Graphics.Season.Summer };
+            yield return new View { Name = "air_dust_rows", Minutes = 13 * 60, Pos = new Vector3(110f, 2f, 60f), Look = new Vector3(70f, 2.5f, 40f), Air = dusty, Season = Posht.Graphics.Season.Summer };
+            yield return new View { Name = "air_bow", Minutes = 17 * 60, Pos = new Vector3(-40f, 2.2f, 88f), Look = new Vector3(20f, 14f, 40f), Air = bow };
+            yield return new View { Name = "air_bow_dome", Minutes = 16 * 60, Pos = new Vector3(-62f, 2.2f, 26f), Look = new Vector3(0f, 14f, 6f), Air = bow };
+            foreach (var (n, who, m) in new[] { ("1", "Opa", 600f), ("2", "ElderWhite", 600f), ("3", "Smith", 600f), ("7", "FruitSeller", 600f), ("4", "Kelin", 1050f), ("5", "Student", 1050f), ("6", "Girl", 1050f), ("8", "Granny", 1050f) })
+                yield return new View { Name = "face_" + n, Minutes = m, Pos = new Vector3(20f, 1.6f, 80f), Look = new Vector3(20f, 1.6f, 60f), Face = who };
             static View P(string name, float m, Vector3 pos, float yaw, bool wet = false, float pitch = 14f, Vector3? from = null) => new() { From = from, Name = name, Minutes = m, Pos = pos, Look = new Vector3(pitch, yaw, 0f), Player = true, Rain = wet };
             static View F(string name, float m, Vector3 pos, Vector3 look, bool wet = false) => new() { Name = name, Minutes = m, Pos = pos, Look = look, Rain = wet };
             static View T(string name, float m, string who, Vector3 pos, Vector3 look) => new() { Name = name, Minutes = m, Pos = pos, Look = look, Track = who };

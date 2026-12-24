@@ -43,6 +43,24 @@ Shader "Posht/SkyClouds"
             float _PoshtNight;   // 0 день … 1 ночь (DayCycle)
             float4 _PoshtMoonDir;
 
+            float4 _PoshtRainbow;  // xyz — точка против солнца, w — сила
+
+            // спектр: 0 — красный край (снаружи), 1 — фиолетовый
+            half3 Spectrum(half x)
+            {
+                half3 c = saturate(1 - abs(x - half3(0.12h, 0.46h, 0.78h)) * half3(3.0h, 3.3h, 3.4h));
+                c.r += 0.45h * saturate(1 - abs(x - 0.97h) * 5);
+                return c * c * (3 - 2 * c);
+            }
+            half3 Rainbow(float3 d)
+            {
+                float a = degrees(acos(clamp(dot(d, normalize(_PoshtRainbow.xyz)), -1, 1)));
+                half x1 = (42.6 - a) / 3.6, x2 = (a - 50.5) / 5.5;
+                half3 c = Spectrum(x1) * step(0, x1) * step(x1, 1.2h) + Spectrum(x2) * step(0, x2) * step(x2, 1.2h) * 0.22h;
+                c += 0.07h * smoothstep(42, 34, a);                                         // внутри дуги небо светлее
+                return c;
+            }
+
             float Hash31(float3 p)
             {
                 p = frac(p * 0.1031);
@@ -149,6 +167,12 @@ Shader "Posht/SkyClouds"
                     half a = den * fade;
                     sky = lerp(sky, cc, a * 0.92);
                     sky = lerp(sky, hor, (1.0 - fade) * den * 0.3);
+                }
+                if (_PoshtRainbow.w > 0.003 && up > -0.05)
+                {
+                    float a = degrees(acos(clamp(dot(d, normalize(_PoshtRainbow.xyz)), -1, 1)));
+                    sky *= 1 - 0.10 * _PoshtRainbow.w * smoothstep(42.6, 44, a) * smoothstep(50.5, 49, a);   // тёмная полоса Александра
+                    sky += Rainbow(d) * _PoshtRainbow.w * (0.34 + 0.10 * dot(sunCol, 0.333)) * smoothstep(-0.05, 0.06, up);
                 }
                 return half4(sky * _Exposure, 1);
             }

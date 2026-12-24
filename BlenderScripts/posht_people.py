@@ -2,7 +2,7 @@
 
 Устройство: каждая деталь — «лофт» (кольца точек вдоль кости). Вес кольца плавно переходит от одной кости к другой,
 поэтому локоть и колено гнутся, а не ломаются. Скелет прежний (generate_characters.J) — все клипы подходят.
-Мимика — формы лица (shape keys): Blink, Smile, Angry, Surprise, Sad, Talk. Управляет ими FaceAnimator в Unity.
+Мимика — формы лица (shape keys): Blink, Smile, Angry, Surprise, Sad, Talk, взгляд LookL/R/U/D, брови BrowUp, губы трубочкой Round. Управляет ими FaceAnimator в Unity.
 Координаты Blender для роста 1.75: X — левая сторона персонажа, -Y — вперёд, Z — вверх. Масштаб s — при выдаче.
 q — качество: 1.0 (LOD0), 0.6 (LOD1), 0.34 (LOD2, без пальцев и мимики).
 """
@@ -16,7 +16,8 @@ import generate_arch as AR
 import posht_lib as L
 import posht_tex as T
 
-SHAPES = ("Blink", "Smile", "Angry", "Surprise", "Sad", "Talk")
+SHAPES = ("Blink", "Smile", "Angry", "Surprise", "Sad", "Talk", "LookL", "LookR", "LookU", "LookD", "BrowUp", "Round", "NoBag")
+GAZE = {"LookL": (.0052, 0.0), "LookR": (-.0052, 0.0), "LookU": (0.0, .0036), "LookD": (0.0, -.0046)}   # сдвиг радужки по яблоку, м (L — влево от персонажа)
 
 
 def sm(a, b, x):
@@ -63,6 +64,7 @@ class Body:
         self.q = q
         self.co, self.w, self.faces, self.shapes = [], [], [], {k: {} for k in SHAPES}
         self.keys, self.tex = [], {}
+        self.tint = {}                                                       # вершина -> (румянец, тень, щетина/ободок), 0..1
 
     def n(self, k, lo=5):
         return max(lo, int(round(k * self.q)))
@@ -87,6 +89,30 @@ class Body:
     def shape(self, name, i, d):
         if self.q >= 0.5 and d.length > 1e-6:
             self.shapes[name][i] = self.shapes[name].get(i, Vector()) + d
+
+    # --- раскраска кожи: шейдер Posht/Skin читает цвет вершин; белый — чистая кожа
+    def paint_skin(self, sp, fem, child):
+        """Румянец на щеках, носу, ушах и пальцах; тени в глазницах, под носом, губой и подбородком; щетина у мужчин."""
+        old = sp.hair == "HairGrey" or sp.name.startswith(("Granny", "Opa", "Elder"))
+        g = lambda v, c, s_: math.exp(-(((v[0] - c[0]) / s_[0]) ** 2 + ((v[1] - c[1]) / s_[1]) ** 2))
+        for i, (p, w) in enumerate(zip(self.co, self.w)):
+            if i in self.tint:
+                continue
+            top = max(w, key=w.get)
+            red = ao = beard = 0.0
+            if top in ("Head", "Neck"):
+                v, front = (abs(p.x), p.z), sm(.01, -.05, p.y)
+                red = front * ((.75 if child or fem else .5) * g(v, (.055, 1.560), (.026, .022)) + .55 * g(v, (0, 1.568), (.017, .017)) + .22 * g(v, (0, 1.492), (.022, .014)))
+                red += .6 * sm(.098, .112, abs(p.x)) * sm(1.55, 1.57, p.z) * sm(1.65, 1.63, p.z)
+                ao = front * (.62 * g(v, (.0445, 1.622), (.027, .017)) * (1.25 if old else 1.0) + .5 * g(v, (0, 1.549), (.018, .007)) + .35 * g(v, (0, 1.512), (.022, .006)))
+                ao += .28 * front * math.exp(-(((abs(p.x) - (.026 + (1.565 - p.z) * .55)) / .007) ** 2)) * sm(1.575, 1.560, p.z) * sm(1.525, 1.540, p.z) * (1.6 if old else .7)   # носогубная складка
+                ao += .32 * sm(1.492, 1.470, p.z) * sm(1.425, 1.462, p.z) * sm(.06, -.02, p.y)
+                if not fem and not child:
+                    beard = sm(1.560, 1.535, p.z) * sm(1.478, 1.500, p.z) * sm(.045, .0, p.y) * (1 - .8 * g(v, (0, 1.531), (.026, .010)))
+                    beard = max(beard, .8 * front * g(v, (0, 1.548), (.028, .007))) * (.35 if sp.name in ("Student", "Youth", "Hipster", "Yigit1") else .8)
+            elif top.endswith("Hand"):
+                red = .35 * sm(.0, .09, (p - Vector((math.copysign(.70, p.x), 0, 1.39))).length)
+            self.tint[i] = (min(1, red), min(1, ao), min(1, beard))
 
     # --- лофт
     def loft(self, rings, weights, key, closed=True, cap0=False, cap1=False, flip=False, tile=None, two=False):
@@ -228,10 +254,16 @@ class Body:
             for b, v in top:
                 if v > 0.004:
                     vg[b].add([i], v / tot, "REPLACE")
+        ca = me.color_attributes.new(name="Col", type="BYTE_COLOR", domain="CORNER")   # белый — «ничего»: так же выглядят модели без цвета вершин
+        for lp, cd in zip(me.loops, ca.data):
+            t = self.tint.get(lp.vertex_index, (0, 0, 0))
+            cd.color = (1 - t[0], 1 - t[1], 1 - t[2], 1)
         L.shade(ob, angle)
         if any(self.shapes.values()):
             ob.shape_key_add(name="Basis", from_mix=False)
             for k in SHAPES:
+                if self.q < 0.5 and not self.shapes[k]:
+                    continue                                                 # вдали мимики нет, а ноша прячется и там
                 kb = ob.shape_key_add(name=k, from_mix=False)
                 for i, d in self.shapes[k].items():
                     kb.data[i].co = self.big_head(self.co[i] + d, self.w[i]) * s
@@ -685,17 +717,20 @@ class Figure:
             return
         k = b.key(sp.apron)
         off = .030 if sp.vest and not self.robe else (.020 if not self.robe else .022)
-        seg = b.n(12, 6)
-        r = [self.ring(z, off, seg=seg, a0=-h, a1=h) for z, h in ((1.345, .52), (1.34, .55), (1.25, .62), (1.15, .78), (1.06, 1.05), (1.02, 1.15))]
+        seg = b.n(26, 6)
+        top = ((1.345, .52), (1.34, .55), (1.25, .62), (1.15, .78), (1.06, 1.05), (1.02, 1.15))
+        if b.q > .5:                                                         # вырез плавной дугой, а не ступенями
+            top = [(1.345, .52)] + [(z, .54 + .61 * sm(1.34, 1.02, z) ** 1.35) for z in [lerp(1.34, 1.02, i / 9) for i in range(10)]]
+        r = [self.ring(z, off, seg=seg, a0=-h, a1=h) for z, h in top]
         b.loft(r, self.torso_w, k, closed=False)
         r = []
-        for i in range(b.n(8, 4) + 1):
-            t = i / b.n(8, 4)
+        for i in range(b.n(14, 4) + 1):
+            t = i / b.n(14, 4)
             z = lerp(1.04, .56, t)
             w_, d_, cy = self.torso_at(max(z, .9))
             ex = (.06 + .10 * t) if self.robe else (.034 + .035 * t)
             r.append([Vector((se(a, w_ + 2 * ex, d_ + 2 * ex + (.05 * t if self.robe else 0), 2.3)[0] * .98,
-                              se(a, w_ + 2 * ex, d_ + 2 * ex + (.05 * t if self.robe else 0), 2.3)[1] + cy - .006 + .004 * math.sin(a * 9) * t, z)) for a in [lerp(-1.12, 1.12, j / seg) for j in range(seg + 1)]])
+                              se(a, w_ + 2 * ex, d_ + 2 * ex + (.05 * t if self.robe else 0), 2.3)[1] + cy - .006 + (.004 * math.sin(a * 9) + .007 * math.sin(a * 5.3 + 1.2)) * t ** 1.5, z)) for a in [lerp(-1.12, 1.12, j / seg) for j in range(seg + 1)]])
 
         def w(p):
             lw = .55 * sm(.98, .56, p.z)
@@ -732,7 +767,11 @@ class Figure:
                 pts = [c + Vector((sd * .05, .01, .02)), Vector((sd * .085, -.140, 1.30)), Vector((sd * .085, -.095, 1.405)), Vector((sd * .06, .05, 1.448))]
                 b.tube(pts, .007, [self.torso_w(p) for p in pts], b.key("Leather"), seg=5, flat=.5)
         if sp.bag:
+            i0 = len(b.co)
             self.bag()
+            h = Vector((-self.J["HandEnd"][0] + .004, self.J["HandEnd"][1], self.J["HandEnd"][2] + .015))
+            for i in range(i0, len(b.co)):                                   # форма NoBag: ноша стягивается в точку внутри кулака
+                b.shapes["NoBag"][i] = h - b.co[i]
 
     def bag(self):
         sp, b, J = self.sp, self.b, self.J
@@ -902,17 +941,33 @@ class Figure:
             p, _ = self.front(sd * ex, ez)
             c = p + Vector((0, .0062, 0))
             tw = Matrix.Rotation(sd * math.radians(13), 3, "Z")               # глаз смотрит вперёд, оболочка огибает лицо
-            b.ellipsoid(c, R, H, white, 14, 8, rot=tw)
+            v0 = len(b.co)
+            b.ellipsoid(c, R, H, white, 18, 12, rot=tw)
+            for vi in range(v0, len(b.co)):
+                q_ = tw.transposed() @ (b.co[vi] - c)
+                b.tint[vi] = (.75 * sm(.60, .95, abs(q_.x) / R.x), .55 * sm(.15, .60, q_.z / R.z) + .25 * sm(-.35, -.7, q_.z / R.z), 0)
             fc = c + Vector((-sd * .0008, 0, -.0004))
 
             def on(x, z, k):                                                  # точка на глазном яблоке
                 yy = 1 - (x / R.x) ** 2 - (z / R.z) ** 2
                 return fc + tw @ Vector((x, -R.y * k * math.sqrt(max(0.0, yy)), z))
-            for rad, key, k in ((.0118, iris, 1.035), (.0062, pupil, 1.06)):
-                rr = [[on(rad * f * math.sin(a), rad * f * math.cos(a), k + (.0 if f > .5 else .01)) for a in [2 * math.pi * j / 14 for j in range(14)]] for f in (1.0, .5)]
-                b.loft(rr, [H, H], key, cap1=on(0, 0, k + .012))
-            g = on(.0042, .0050, 1.10)
-            b.ellipsoid(g, (.0024, .0009, .0024), H, b.key("Glint"), 6, 4)
+            nj = 24
+            for rad, key, k, fs_, dark in ((.0118, iris, 1.035, (1.0, .86, .55), (.85, .25, .0)), (.0058, pupil, 1.06, (1.0, .5), (0, 0))):
+                flat_ = [(rad * f * math.sin(a), rad * f * math.cos(a), k + .010 * (1 - f)) for f in fs_ for a in [2 * math.pi * j / nj for j in range(nj)]] + [(0, 0, k + .012)]
+                rr = [[on(*flat_[i * nj + j]) for j in range(nj)] for i in range(len(fs_))]
+                v0 = len(b.co)
+                b.loft(rr, [H] * len(fs_), key, cap1=on(*flat_[-1]))
+                for i_, (x_, z_, k_) in enumerate(flat_):
+                    ring_ = min(i_ // nj, len(dark) - 1)
+                    # ободок радужки темнее, волокна — чередованием, верх в тени века
+                    b.tint[v0 + i_] = (0, .35 * sm(.0, .011, z_), min(1, dark[ring_] + (.30 * (i_ % 2) if 0 < i_ // nj < 3 else 0)))
+                    for nm, (dx, dz) in GAZE.items():
+                        b.shape(nm, v0 + i_, on(x_ + dx, z_ + dz, k_) - on(x_, z_, k_))
+            v0 = len(b.co)
+            b.ellipsoid(on(.0042, .0050, 1.10), (.0024, .0009, .0024), H, b.key("Glint"), 8, 5)
+            for vi in range(v0, len(b.co)):
+                for nm, (dx, dz) in GAZE.items():
+                    b.shape(nm, vi, (on(.0042 + dx, .0050 + dz, 1.10) - on(.0042, .0050, 1.10)) * .55)    # блик отстаёт: он от света, а не от зрачка
             # --- веки: сетка на оболочке чуть больше яблока; Blink опускает нижний ряд
             m = 13
             K = 1.13
@@ -935,6 +990,9 @@ class Figure:
                     b.shape("Angry", ids[i][j], (lid(j, t, math.radians(10)) - rr[i][j]))
                     b.shape("Surprise", ids[i][j], (lid(j, t, math.radians(40)) - rr[i][j]))
                     b.shape("Sad", ids[i][j], (lid(j, t, math.radians(14)) - rr[i][j]))
+                    b.shape("LookU", ids[i][j], (lid(j, t, rest + math.radians(9)) - rr[i][j]))         # веко идёт за взглядом
+                    b.shape("LookD", ids[i][j], (lid(j, t, rest - math.radians(17)) - rr[i][j]))
+                    b.shape("BrowUp", ids[i][j], (lid(j, t, rest + math.radians(5)) - rr[i][j]))
             rr = [[lid(j, t, math.radians(-36), up=False) for j in range(m)] for t in (0, .35, 1)]
             ids = b.loft(rr, [H] * 3, sk, closed=False)
             for i, t in enumerate((0, .35, 1)):
@@ -970,6 +1028,7 @@ class Figure:
                 b.shape("Surprise", vi, Vector((0, 0, .0095)))
                 b.shape("Sad", vi, Vector((0, 0, .0070 * (1 - t) - .004 * t)))
                 b.shape("Smile", vi, Vector((0, 0, .0025)))
+                b.shape("BrowUp", vi, Vector((0, 0, .0062 + .0018 * math.sin(math.pi * t))))
         # --- нос
         pn, _ = self.front(0, 1.586)
         big = 1.12 if (old or sp.belly > .7) and not self.fem else (1.0 if not self.fem else .84)
@@ -1019,6 +1078,7 @@ class Figure:
                 vi = ids[i][j]
                 lowr = 0 if i < 3 else (.42 if i == 3 else 1.0)
                 b.shape("Talk", vi, Vector((-.0022 * t, .0012 * lowr, -.0115 * e * lowr + .0010 * (i < 3))))
+                b.shape("Round", vi, Vector((-.0100 * t, -.0045 * (1 - .5 * abs(t)), -.0062 * e * lowr + .0014 * e * (i < 3))))
                 b.shape("Surprise", vi, Vector((-.0070 * t, .001 * lowr, -.0125 * e * lowr + .0025 * e * (i < 3))))
                 b.shape("Smile", vi, Vector((.0080 * t, .0030 * abs(t) - .001, .0095 * abs(t) ** 1.6 - .0018 * (1 - abs(t)) - .0036 * e * lowr)))
                 b.shape("Sad", vi, Vector((-.001 * t, 0, -.0070 * abs(t) ** 1.5 + .0022 * (1 - abs(t)))))
@@ -1339,4 +1399,8 @@ def lerp_v(a, b, t):
 
 def build(col, spec, q, J, maps, name):
     s = spec.height / 1.75
-    return Figure(spec, q, J, maps).all().build(col, name, s)
+    fig = Figure(spec, q, J, maps)
+    body = fig.all()
+    if q >= .3:
+        body.paint_skin(spec, fig.fem, fig.child)
+    return body.build(col, name, s)

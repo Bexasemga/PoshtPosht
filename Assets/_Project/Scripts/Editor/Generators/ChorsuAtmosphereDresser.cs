@@ -283,6 +283,12 @@ namespace Posht.EditorTools.Generators
                 var sc = Ensure<SeasonCoverFeature>(data, "SeasonCover");
                 sc.shader = cover;
                 EditorUtility.SetDirty(sc);
+                if (tier != "Low")
+                {
+                    var gm = Ensure<GroundMistFeature>(data, "GroundMist");
+                    gm.shader = AssetDatabase.LoadAssetAtPath<Shader>(ShaderFolder + "/GroundMist.shader");
+                    EditorUtility.SetDirty(gm);
+                }
                 if (tier == "Low") Remove<SunShaftsFeature>(data);
                 else
                 {

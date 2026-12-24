@@ -515,6 +515,15 @@ def b_chaikhana(st, col, W, lod, rnd):
 
 
 # ===================================================================== 5 Ceramics (Риштан)
+def kosa(st, c, r, segs, kind=0):
+    """Коса ручной работы: ножка, пузатый бок, отогнутый венчик, поясок росписи снаружи и внутри."""
+    body, band, inner = (("RishtanTurq", "Cobalt", "Porcelain"), ("Porcelain", "Cobalt", "Porcelain"), ("Cobalt", "Porcelain", "RishtanTurq"))[kind]
+    prof = [(r * .42, 0), (r * .42, r * .09), (r * .56, r * .13), (r * .80, r * .34), (r * .84, r * .40), (r * .91, r * .54), (r * .95, r * .66), (r, r * .74),
+            (r * .985, r * .76), (r * .90, r * .66), (r * .84, r * .50), (r * .62, r * .26), (r * .30, r * .16), (0, r * .15)]
+    lathe(st, c, prof, segs, [body, body, body, band, body, body, band, band, inner, band, inner, inner, band if kind != 1 else "RishtanTurq"])
+
+
+
 def b_ceramics(st, col, W, lod, rnd):
     posts(st, W, lod)
     canopy(st, W, ("ClothBlue", "ClothWhite"), lod)
@@ -538,16 +547,19 @@ def b_ceramics(st, col, W, lod, rnd):
                 c = V(x, y + 0.02, z + 0.02)
                 if k >= 2:
                     r = 0.19 if (i + k) % 2 == 0 else 0.16
-                    G.lagan_upright(st, c - V(0, 0, 0.06), r, 0, 14, seg(12, lod, 6), lod, colors=i + k)
+                    G.lagan_upright(st, c - V(0, 0, 0.06), r, 0, 14, seg(28, lod, 6), lod, colors=i + k)
                 elif k == 1:
                     if i % 2 == 0:
-                        G.kumgan(st, c, 1.0, seg(10, lod, 6), lod, key="RishtanTurq", accent="Cobalt")
+                        G.kumgan(st, c, 1.0, seg(20, lod, 6), lod, key="RishtanTurq", accent="Cobalt")
                     else:
                         lathe(st, c, [(0.05, 0), (0.09, 0.08), (0.07, 0.17), (0.04, 0.2), (0.05, 0.22), (0.035, 0.22)],
-                              seg(10, lod, 6), ["Cobalt", "RishtanTurq", "Cobalt", "Porcelain", "Porcelain"])
+                              seg(20, lod, 6), ["Cobalt", "RishtanTurq", "Cobalt", "Porcelain", "Porcelain"])
                 else:
-                    for j in range(2 if lod == 0 else 1):
-                        bowl(st, c + UP * j * 0.04, 0.11, 0.07, ("RishtanTurq", "Cobalt")[(i + j) % 2], "Porcelain", segs=seg(8, lod, 6))
+                    if lod == 0:                                         # косы и пиалы: круглый венчик, расписной поясок, кольцо-ножка
+                        for j in range(3):
+                            kosa(st, c + UP * j * 0.032, 0.105 - 0.004 * j, 24, (i + j) % 3)
+                    else:
+                        bowl(st, c, 0.11, 0.1, ("RishtanTurq", "Cobalt")[i % 2], "Porcelain", segs=10)
     else:
         for k, (y, z) in enumerate(tiers[2:]):
             st.obox((0, y + 0.17, z + 0.02), (sw - 0.2, 0.3, 0.04), "RishtanTurq")
@@ -557,7 +569,7 @@ def b_ceramics(st, col, W, lod, rnd):
         lathe(st, V(x, 0, 0.45), prof, seg(12, lod, 6), ["Terracotta", "Terracotta", "RishtanTurq", "Terracotta", "Terracotta", "ClayDark"])
     if lod < 2:
         for k in range(5 if lod == 0 else 2):
-            lathe(st, V(0, k * 0.035, 0.45), [(0.14, 0), (0.24, 0.035), (0.0, 0.02)], sg, ("RishtanTurq", "Cobalt", "Porcelain")[k % 3])
+            lathe(st, V(0, k * 0.035, 0.45), [(0.14, 0), (0.24, 0.035), (0.0, 0.02)], seg(30, lod, 6), ("RishtanTurq", "Cobalt", "Porcelain")[k % 3])
         G.lagan_upright(st, V(0.0, 0.18, 0.35), 0.18, 0, 12, sg, lod, colors=2)
         price(st, W / 2 - 0.65, 0.0, 0.62, lod)
     bulb(st, 0.0, 2.05, -0.3, lod)

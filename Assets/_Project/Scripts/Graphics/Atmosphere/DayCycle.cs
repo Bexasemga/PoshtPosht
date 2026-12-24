@@ -39,6 +39,9 @@ namespace Posht.Graphics
         public float Indoor { get; set; }
         /// <summary>0..1: идёт снег — даль тонет в белой пелене (ставит Atmosphere).</summary>
         public float Snow { get; set; }
+        /// <summary>0..1: туман или пыль — даль тает; пыль ещё и желтит небо у горизонта (ставит Atmosphere).</summary>
+        public float Mist { get; set; }
+        public float Dusty { get; set; }
 
         // весна — исходный вид; лето: солнце выше и белее, воздух в пыли; осень: низкое золотое солнце, прозрачно и синё; зима: короткий день, бледное небо
         static readonly float[] RiseAt = { 340f, 318f, 382f, 425f }, SetAt = { 1190f, 1215f, 1108f, 1072f }, MaxEl = { 64f, 70f, 44f, 31f };
@@ -192,6 +195,12 @@ namespace Posht.Graphics
             float street = 1f - Indoor;
             RenderSettings.fogEndDistance = Mathf.Lerp(end, Mathf.Min(end, Mathf.Lerp(260f, 150f, Rain)), ov * street);
             RenderSettings.fogStartDistance = Mathf.Min(Mathf.Lerp(55f, Mathf.Lerp(25f, 9f, Rain), ov * street), RenderSettings.fogEndDistance * 0.5f);
+            float mst = Mist * street;
+            RenderSettings.fogEndDistance = Mathf.Lerp(RenderSettings.fogEndDistance, Mathf.Min(end, 230f), mst);
+            RenderSettings.fogStartDistance = Mathf.Lerp(RenderSettings.fogStartDistance, 14f, mst);
+            var haze0 = C(0.84f, 0.72f, 0.54f) * Mathf.Lerp(1f, 0.6f, ov); haze0.a = 1f;
+            fog = Color.Lerp(fog, haze0, 0.6f * Dusty * street * dayK); hor = Color.Lerp(hor, haze0, 0.55f * Dusty * dayK);
+            hor = Color.Lerp(hor, fog, 0.35f * Mist * (1f - Dusty));
             float white = Snow * street;
             RenderSettings.fogEndDistance = Mathf.Lerp(RenderSettings.fogEndDistance, Mathf.Min(end, 170f), white);
             RenderSettings.fogStartDistance = Mathf.Lerp(RenderSettings.fogStartDistance, 12f, white);

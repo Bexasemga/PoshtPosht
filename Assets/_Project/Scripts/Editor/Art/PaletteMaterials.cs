@@ -67,7 +67,7 @@ namespace Posht.EditorTools.Art
                 string path = PathFor(e.key);
                 var m = AssetDatabase.LoadAssetAtPath<Material>(path);
                 bool created = m == null;
-                var sh = e.key.StartsWith("Window") ? Shader.Find("Posht/Window") : shader;   // окна домов: комната за стеклом
+                var sh = e.key.StartsWith("Window") ? Shader.Find("Posht/Window") : IsSkin(e.key) ? Shader.Find("Posht/Skin") : shader;   // окна домов: комната за стеклом
                 if (created) m = new Material(sh);
                 else if (m.shader != sh) m.shader = sh;
 
@@ -76,6 +76,7 @@ namespace Posht.EditorTools.Art
                 Surface(e, out float smooth, out float metal);
                 m.SetFloat("_Smoothness", smooth);
                 m.SetFloat("_Metallic", metal);
+                if (IsSkin(e.key)) m.SetFloat("_Parallax", e.key switch { "EyeWhite" => 0.8f, "IrisBrown" => 1f, "Lip" or "LipRose" => 0.25f, _ => 0f });
                 m.enableInstancing = true;
                 if (e.key == "GlassClear") Glass(m, c);
                 if (e.key.StartsWith("Window")) { m.SetFloat("_Smoothness", 0.94f); m.SetColor("_EmissionColor", Color.black); }
@@ -119,6 +120,9 @@ namespace Posht.EditorTools.Art
             metal = e.metallic;
             switch (e.key)
             {
+                case "Skin": case "SkinLight": case "SkinDark": case "SkinShadow": smooth = 0.36f; break;
+                case "Lip": case "LipRose": smooth = 0.52f; break;
+                case "EyeWhite": case "IrisBrown": smooth = 0.86f; break;
                 case "Metal": smooth = 0.58f; metal = 0.85f; break;
                 case "Silver": smooth = 0.7f; metal = 0.95f; break;
                 case "Gold": smooth = 0.66f; metal = 0.9f; break;
@@ -133,6 +137,9 @@ namespace Posht.EditorTools.Art
                 case "AryqWater": smooth = 0.9f; break;
             }
         }
+
+        /// <summary>Кожа, губы и глаза — свой шейдер Posht/Skin (подповерхностный свет, румянец из цвета вершин).</summary>
+        static bool IsSkin(string key) => key is "Skin" or "SkinLight" or "SkinDark" or "SkinShadow" or "Lip" or "LipRose" or "EyeWhite" or "IrisBrown";
 
         /// <summary>Прозрачное стекло (остановка, витрины): премультиплицированная альфа — блик и отражение остаются яркими.</summary>
         static void Glass(Material m, Color c)

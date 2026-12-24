@@ -108,6 +108,14 @@ namespace Posht.Gameplay.NPC
             bool pause = _rng.NextDouble() < (kind == Kind.Eat ? 0.35 : 0.15);
             if (pause) _speaker = -1;
 
+            // слушатели смотрят на говорящего, он — на одного из них
+            for (int i = 0; i < _faces.Length; i++)
+            {
+                if (!_faces[i]) continue;
+                int at = _faces.Length < 2 ? -1 : i != _speaker && _speaker >= 0 ? _speaker : Other(i);
+                _faces[i].Partner = at >= 0 && _faces[at] ? _faces[at].Head : null;
+            }
+
             for (int i = 0; i < _anims.Length; i++)
             {
                 var a = _anims[i];

@@ -31,7 +31,7 @@ namespace Posht.App
         {
             yield return null; yield return null;
             var watch = new System.Diagnostics.Stopwatch();
-            var jobs = new (string name, System.Func<int> make)[] { ("стаи с крыльями", Wings), ("повозки", Wheels), ("лампочки", Garlands), ("казаны сумаляка", SumalakPots), ("казаны плова", PlovPots), ("гончарные лавки", Shelves) };
+            var jobs = new (string name, System.Func<int> make)[] { ("стаи с крыльями", Wings), ("повозки", Wheels), ("лампочки", Garlands), ("казаны сумаляка", SumalakPots), ("казаны плова", PlovPots), ("гончарные лавки", Shelves), ("качаются на ветру", Swings) };
             foreach (var (name, make) in jobs)
             {
                 watch.Restart(); int n = 0;
@@ -47,6 +47,18 @@ namespace Posht.App
         {
             PumpTextures();
             if (Time.deltaTime > 0f) for (int i = 0; i < _late.Count; i++) _late[i]();
+        }
+
+        WindField _wind => _atm ? _atm.Wind : null;
+
+        /// <summary>Гирлянды из модели и подвесные фонари качает ветер (WindField); слитые в статику пропускаем.</summary>
+        int Swings()
+        {
+            if (!_wind) return 0;
+            foreach (var t in Models("SM_Garland_Bulbs")) if (!Merged(t)) _wind.Hang(t, Vector3.right, 1f);
+            foreach (var t in Models("SM_StallLamp_Lantern")) if (!Merged(t)) _wind.Hang(t, Vector3.forward, 0.55f);
+            return _wind.Swinging;
+            static bool Merged(Transform t) => t.GetComponentsInChildren<Renderer>(true).Any(r => r.isPartOfStaticBatch);
         }
 
         static IEnumerable<Transform> Models(string prefix) =>
@@ -119,11 +131,10 @@ namespace Posht.App
             for (float z = 29.25f; z < 65f; z += 6.5f)
                 for (float x = 48f; x + 13.2f <= 102f; x += 16.2f)
                 {
-                    var parts = new List<CombineInstance>[4]; for (int i = 0; i < 4; i++) parts[i] = new();
-                    var o = V(x + 6.6f, Top, z + 3.25f);
                     for (int k = 0; k < 6; k++)
                     {
-                        float zS = z + 1.97f, zN = z + 6.5f - 1.97f; Vector3 a = V(x + k * 2.2f, Top, k % 2 == 0 ? zS : zN) - o, e = V(x + k * 2.2f + 2.2f, Top, k % 2 == 0 ? zN : zS) - o;
+                        var parts = new List<CombineInstance>[4]; for (int i = 0; i < 4; i++) parts[i] = new();
+                        float zS = z + 1.97f, zN = z + 6.5f - 1.97f; var o = V(x + k * 2.2f + 1.1f, Top, z + 3.25f); Vector3 a = V(x + k * 2.2f, Top, k % 2 == 0 ? zS : zN) - o, e = V(x + k * 2.2f + 2.2f, Top, k % 2 == 0 ? zN : zS) - o;
                         Vector3 At(float t, float drop) => Vector3.Lerp(a, e, t) + Vector3.down * (0.88f * t * (1f - t) + drop);
                         parts[0].Add(new CombineInstance { mesh = TubeOf("Wire", _ => 0.006f, 6, 5, At(0f, 0f), At(0.25f, 0f), At(0.5f, 0f), At(0.75f, 0f), At(1f, 0f)), transform = Matrix4x4.identity });
                         int nb = Mathf.Max(2, Mathf.RoundToInt(Vector3.Distance(a, e) / 0.45f));
@@ -132,7 +143,6 @@ namespace Posht.App
                             n++; var m = Matrix4x4.TRS(At(i / (float)nb, 0.066f), Quaternion.identity, Vector3.one * 0.040f);
                             parts[1 + n % 3].Add(new CombineInstance { mesh = bulb, transform = m }); parts[0].Add(new CombineInstance { mesh = cap, transform = m });
                         }
-                    }
                     var all = new CombineInstance[4];
                     for (int i = 0; i < 4; i++) { var m = new Mesh { indexFormat = IndexFormat.UInt32 }; m.CombineMeshes(parts[i].ToArray(), true, true); all[i] = new CombineInstance { mesh = m, transform = Matrix4x4.identity }; }
                     var mesh = new Mesh { name = "Garland", indexFormat = IndexFormat.UInt32 }; mesh.CombineMeshes(all, false, false); mesh.RecalculateBounds();
@@ -140,6 +150,8 @@ namespace Posht.App
                     for (int i = 0; i < parts[0].Count; i++) if (parts[0][i].mesh != cap) Destroy(parts[0][i].mesh);
                     var g = Piece("Garland", mesh, mats[0], transform, o, Quaternion.identity, false); g.layer = src.gameObject.layer;
                     var r = g.GetComponent<MeshRenderer>(); r.sharedMaterials = mats; r.lightProbeUsage = src.lightProbeUsage; r.renderingLayerMask = src.renderingLayerMask;
+                    if (_wind) _wind.Hang(g.transform, (e - a).normalized, 1f);
+                    }
                 }
             src.enabled = false;
             return n;

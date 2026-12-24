@@ -86,6 +86,8 @@ namespace Posht.Graphics
             Shader.SetGlobalVector(CoverId, new Vector4(Weights.w, Weights.z, Weights.x * 0.9f, 0f));
             SeasonCoverFeature.RuntimeEnabled = s != Season.Summer;
             _weather.Cold = s == Season.Winter;
+            _weather.MistPeak = s switch { Season.Spring => 0.55f, Season.Summer => 0.12f, Season.Autumn => 1f, _ => 0.75f };
+            _weather.DustPeak = s switch { Season.Spring => 0.35f, Season.Summer => 1f, Season.Autumn => 0.6f, _ => 0f };
             foreach (var (go, k) in _flowers)
                 if (go) go.SetActive(s switch { Season.Spring => Blooms[k].sp, Season.Summer => Blooms[k].su, Season.Autumn => Blooms[k].au, _ => Blooms[k].wi });
             Stains();

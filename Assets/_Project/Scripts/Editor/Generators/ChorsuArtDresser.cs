@@ -535,8 +535,9 @@ namespace Posht.EditorTools.Generators
             foreach (var t in root.GetComponentsInChildren<Transform>(true))
             {
                 t.gameObject.layer = ProjectLayers.Environment;
+                bool swings = t.name.StartsWith("SM_Garland_Bulbs") || t.name.StartsWith("SM_StallLamp_Lantern");    // качаются на ветру (WindField)
                 GameObjectUtility.SetStaticEditorFlags(t.gameObject,
-                    StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccludeeStatic);
+                    swings ? StaticEditorFlags.OccludeeStatic : StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccludeeStatic);
             }
         }
     }
