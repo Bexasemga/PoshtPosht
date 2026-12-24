@@ -230,6 +230,8 @@ def market():
     for tname in S2.TYPES_V2:
         for W in (2.2, 3.0):
             col = fresh_col("Market")
+            if os.environ.get("POSHT_ONLY") and tname not in os.environ["POSHT_ONLY"].split(","):
+                continue
             objs = [S2.build_stall_v2(col, tname, W, lod) for lod in range(3)]
             tris.append((objs[0].name[:-5], [sum(len(p.vertices) - 2 for p in o.data.polygons) for o in objs]))
             export(objs, f"Stalls/SM_Stall_{tname}_W{int(round(W * 10))}.fbx")

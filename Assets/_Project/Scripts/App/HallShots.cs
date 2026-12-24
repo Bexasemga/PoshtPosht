@@ -267,6 +267,12 @@ namespace Posht.App
         /// <summary>Главная сезонная витрина (ChorsuSeasonBuilder, SquarePos).</summary>
         static readonly Vector3 SeasonSpot = new(14f, 0f, 75f);
 
+        /// <summary>Предмет по началу имени модели (ближе к площади — первый), середина на высоте h; и точка перед ним в dist метрах.</summary>
+        static Transform Thing(string model) => FindObjectsByType<LODGroup>(FindObjectsInactive.Include, FindObjectsSortMode.None).Select(l => l.transform)
+            .Where(t => t.name.StartsWith("SM_" + model)).OrderBy(t => (t.position - SeasonSpot).sqrMagnitude).FirstOrDefault();
+        static Vector3 At(string model, float h) => Thing(model) is { } t ? t.position + Vector3.up * h : Vector3.zero;
+        static Vector3 Near(string model, float dist, float h) => Thing(model) is { } t ? t.position + t.forward * dist + Vector3.up * h : Vector3.up;
+
         static IEnumerable<View> Views()
         {
             const float noon = 12 * 60 + 30, morning = 8 * 60, evening = 18 * 60 + 20, night = 21 * 60, rain = 14 * 60 + 55;
@@ -355,6 +361,14 @@ namespace Posht.App
             yield return F("new_dome_in", noon, new Vector3(-84f, 1.6f, -35.5f), new Vector3(-84f, 3.2f, -42f));
             yield return F("new_yard", noon, new Vector3(0f, 2.2f, -108f), new Vector3(0f, 1.6f, -124f));
             yield return F("new_tower", evening, new Vector3(40f, 2f, 40f), new Vector3(150f, 45f, 262f));
+            // грубые места (24.12): столы праздника, гончарная лавка, повар, стены метро
+            yield return F("fine_wedding", 20 * 60, new Vector3(-6.5f, 1.75f, 83.5f), new Vector3(-6.5f, 0.8f, 88.5f));
+            yield return F("fine_wedding_near", 20 * 60, Near("Wedding_Table", 1.1f, 1.35f), At("Wedding_Table", 0.85f));
+            yield return F("fine_dastarkhan", 8 * 60, Near("Dastarkhan", 1.7f, 1.25f), At("Dastarkhan", 0.2f));
+            yield return F("fine_ceramics", noon, Near("Stall_Ceramics", 2.3f, 1.55f), At("Stall_Ceramics", 0.9f));
+            yield return F("fine_shashlik", noon, Near("Cafe_Shashlik", 2.6f, 1.6f), At("Cafe_Shashlik", 0.9f));
+            yield return F("fine_metro_wall", noon, new Vector3(23f, -4.4f, 122f), new Vector3(33f, -4.2f, 131f));
+            yield return F("fine_metro_column", noon, new Vector3(27.4f, -4.5f, 125.4f), new Vector3(24.6f, -4.1f, 131f));
             yield return F("new_metro_out", noon, new Vector3(29f, 2f, 92f), new Vector3(25f, 1.4f, 105f));
             yield return P("new_metro_walk", noon, new Vector3(25.72f, 0.1f, 99.6f), 0f);
             yield return F("new_metro_hall", noon, new Vector3(25f, -4.4f, 111.5f), new Vector3(25f, -4.7f, 130f));

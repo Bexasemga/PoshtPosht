@@ -565,8 +565,15 @@ def b_ceramics(st, col, W, lod, rnd):
             st.obox((0, y + 0.17, z + 0.02), (sw - 0.2, 0.3, 0.04), "RishtanTurq")
     # нижняя выкладка: хумы, стопка ляганов
     for i, x in enumerate((-W / 2 + 0.35, W / 2 - 0.35)):
-        prof = [(0.12, 0), (0.22, 0.15), (0.23, 0.32), (0.14, 0.5), (0.11, 0.55), (0.13, 0.58), (0.1, 0.58)]
-        lathe(st, V(x, 0, 0.45), prof, seg(12, lod, 6), ["Terracotta", "Terracotta", "RishtanTurq", "Terracotta", "Terracotta", "ClayDark"])
+        # хум: гладкий бок, поливной пояс с кобальтовыми ободками, толстый венчик
+        n = (18, 9, 5)[lod]
+        prof, cols = [(0.115, 0)], []
+        for k in range(1, n + 1):
+            t = k / n
+            prof.append((0.105 + 0.135 * math.sin(math.pi * min(1, t * 0.98) ** 0.80) ** 0.9, 0.52 * t))
+            cols.append("Terracotta" if t < 0.36 or t > 0.80 else "Cobalt" if t < 0.36 + 1.3 / n or t > 0.80 - 1.3 / n else "RishtanTurq")
+        prof += [(0.118, 0.55), (0.142, 0.565), (0.146, 0.585), (0.128, 0.60), (0.10, 0.585), (0.09, 0.50), (0, 0.46)]
+        lathe(st, V(x, 0, 0.45), prof, (36, 18, 8)[lod], cols + ["Terracotta", "Cobalt", "Cobalt", "Terracotta", "ClayDark", "ClayDark", "ClayDark"])
     if lod < 2:
         for k in range(5 if lod == 0 else 2):
             lathe(st, V(0, k * 0.035, 0.45), [(0.14, 0), (0.24, 0.035), (0.0, 0.02)], seg(30, lod, 6), ("RishtanTurq", "Cobalt", "Porcelain")[k % 3])

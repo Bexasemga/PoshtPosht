@@ -49,10 +49,11 @@ namespace Posht.EditorTools.Generators
             for (int i = 0; i < 5; i++) { float x = -2.9f + i * 1.45f; B("Gate", x - 0.15f, x + 0.15f, Floor, Floor + 1.1f, 8.92f, 10.28f); }
             foreach (float s in new[] { -1f, 1f }) B("Fence", s > 0 ? 3.05f : -HalfHall, s > 0 ? HalfHall : -3.05f, Floor, Floor + 1f, 9.5f, 9.7f);
             B("Desk", -HalfHall, -HalfHall + 1f, Floor, Floor + 2.5f, 7f, 9.7f);
+            foreach (float z in Columns) B("Column", -0.55f, 0.55f, Floor, Floor + 3f, z - 0.55f, z + 0.55f);
             foreach (float z in Benches) B("Bench", -0.25f, 0.25f, Floor, Floor + 0.95f, z - 1.3f, z + 1.3f);
         }
 
-        static readonly float[] Benches = { 17.5f, 29f, 40.5f };
+        static readonly float[] Benches = { 17.5f, 29f, 40.5f }, Columns = { 21f, 25.2f, 32.8f, 37f };   // generate_metro.COLS
         const string Props = ChorsuArtDresser.EnvFolder + "/Props";
 
         public static void Dress(Transform art, ChorsuArtDresser.Report rep)

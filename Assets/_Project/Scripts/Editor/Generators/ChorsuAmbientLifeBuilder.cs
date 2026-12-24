@@ -266,7 +266,31 @@ namespace Posht.EditorTools.Generators
             BuildFeast();   // праздники на площади и своя лавка
             BuildPlaces();  // канатоходцы, мастера, блошиный рынок, двор махалли
             BuildSeasons(); // предметы времён года
+            HideBags();
             return life;
+        }
+
+        /// <summary>
+        /// Сумки и корзины — часть модели (форма «NoBag» прячет их внутрь). За столом, в танце, на скамейке и у ремесленника руки заняты
+        /// другим: пакет, висящий у пиалы, выглядит ошибкой. На праздничной площадке — у всех.
+        /// </summary>
+        static void HideBags()
+        {
+            var people = Object.FindObjectsByType<MarketScene>(FindObjectsInactive.Include)
+                .Where(m => m.kind is MarketScene.Kind.Eat or MarketScene.Kind.Tapchan or MarketScene.Kind.Bench or MarketScene.Kind.Dance).Select(m => m.gameObject)
+                .Concat(Object.FindObjectsByType<Posht.App.Craftsman>(FindObjectsInactive.Include).Select(c => c.gameObject));
+            foreach (var n in new[] { "[Festival]", "[MyStall]" }) if (GameObject.Find(n) is { } g) people = people.Append(g);
+            var skins = people.SelectMany(g => g.GetComponentsInChildren<SkinnedMeshRenderer>(true)).Distinct().ToList();
+            int n0 = 0;
+            foreach (var r in skins)
+            {
+                int i = r.sharedMesh ? r.sharedMesh.GetBlendShapeIndex("NoBag") : -1;
+                if (i < 0) continue;
+                r.SetBlendShapeWeight(i, 100f);
+                PrefabUtility.RecordPrefabInstancePropertyModifications(r);
+                n0++;
+            }
+            Debug.Log($"[AmbientLife] без сумок {n0} из {skins.Count} мешей");
         }
 
         // ---------------------------------------------------------------- сценки
