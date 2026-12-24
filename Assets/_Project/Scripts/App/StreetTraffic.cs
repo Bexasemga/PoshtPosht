@@ -190,7 +190,7 @@ namespace Posht.App
             visual.name = "Visual";
             visual.localPosition = Vector3.zero; visual.localRotation = Quaternion.identity;
             foreach (var c in visual.GetComponentsInChildren<Collider>()) Destroy(c);
-            if (glass)
+            if (glass && rig.name != "Minivan")
                 foreach (var r in visual.GetComponentsInChildren<Renderer>(true))
                     if (r.name.StartsWith("glass")) r.sharedMaterials = System.Array.ConvertAll(r.sharedMaterials, _ => glass);
             var box = root.AddComponent<BoxCollider>();

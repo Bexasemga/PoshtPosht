@@ -32,6 +32,7 @@ namespace Posht.App
             public int Ride;               // 1 — в вагоне, 2 — в тоннеле, 3 — в кабинке колеса наверху: камеру ведёт SeatView
             public Dish? Cook; public float CookFor;   // мини-игра: повар играет сам CookFor секунд, потом кадр
             public string Gift;            // подарок знакомого (baker, smith, elder) или «things» — все вещи из поручений
+            public int Van;                // 1 — микровэн снаружи, 2 — из салона (Pos и Look — в осях машины)
             public string Track;           // имя объекта: Pos и Look — смещения от него (канатоходец ходит)
         }
 
@@ -122,8 +123,10 @@ namespace Posht.App
                 void Wide()
                 {
                     if (!hero && v.Track != null) hero = GameObject.Find(v.Track)?.transform;                  // группа могла включиться только что
+                    if (v.Van > 0 && hero) { var a = hero.TransformPoint(v.Pos); cam.transform.SetPositionAndRotation(a, Quaternion.LookRotation(hero.TransformPoint(v.Look) - a, hero.up)); return; }
                     cam.transform.SetPositionAndRotation((hero ? hero.position : Vector3.zero) + v.Pos, Quaternion.LookRotation(v.Look - v.Pos));
                 }
+                if (GameObject.Find("Minivan")?.GetComponent<Posht.Riding.CarCabin>() is { } van) van.ForShot(v.Van == 2, v.Van > 0 && v.Minutes > 19 * 60);
                 if (v.Ride > 0) { yield return Aboard(inst, v, log, Draw); Save(v.Name); continue; }
                 if (v.Cook is { } dish) { yield return AtFire(inst, dish, v, log, Draw); Save(v.Name); continue; }
                 if (inst.Cook && inst.Cook.Playing) { inst.Cook.Leave(); for (float t = 0; inst.Cook.Playing && t < 10f; t += Time.deltaTime) { Draw(); yield return null; } }
@@ -399,6 +402,19 @@ namespace Posht.App
             yield return new View { Name = "wear_summer_rows", Minutes = 12 * 60, Season = sum, Pos = new Vector3(52f, 1.75f, 28f), Look = new Vector3(66f, 1.1f, 33f) };
             yield return new View { Name = "wear_rain", Minutes = 15 * 60, Season = Posht.Graphics.Season.Spring, Rain = true, Pos = new Vector3(4f, 1.9f, 96f), Look = new Vector3(4f, 1.5f, 78f) };
             yield return new View { Name = "wear_autumn_walk", Minutes = 16 * 60, Season = Posht.Graphics.Season.Autumn, Pos = new Vector3(-36f, 1.5f, 95f), Look = new Vector3(-28f, 0.3f, 88f) };
+
+            // микровэн: -hallshots van van_
+            static View Car(string name, float m, int van, Vector3 pos, Vector3 look) => new() { Name = "van_" + name, Minutes = m, Van = van, Track = "Minivan", Pos = pos, Look = look };
+            var eye = new Vector3(-0.33f, 1.5f, 0.42f);
+            yield return Car("front", 10 * 60, 1, new Vector3(2.5f, 1.55f, 3.7f), new Vector3(0f, 0.85f, 0.2f));
+            yield return Car("back", 10 * 60, 1, new Vector3(-2.5f, 1.7f, -3.8f), new Vector3(0f, 0.85f, -0.2f));
+            yield return Car("side", 16 * 60, 1, new Vector3(-4.2f, 1.3f, 0.3f), new Vector3(0f, 0.9f, 0f));
+            yield return Car("nose", 10 * 60, 1, new Vector3(1.15f, 1.15f, 2.9f), new Vector3(0.1f, 0.8f, 1.5f));
+            yield return Car("drive", 10 * 60, 2, eye, new Vector3(-0.2f, 1.2f, 1.5f));
+            yield return Car("dash", 10 * 60, 2, new Vector3(0.05f, 1.42f, 0.55f), new Vector3(0f, 0.95f, 1.3f));
+            yield return Car("seats", 10 * 60, 2, new Vector3(0f, 1.62f, 1.2f), new Vector3(0f, 0.8f, -0.6f));
+            yield return Car("night", 20 * 60 + 40, 1, new Vector3(2.5f, 1.55f, 3.7f), new Vector3(0f, 0.85f, 0.2f));
+            yield return Car("night_drive", 20 * 60 + 40, 2, eye, new Vector3(-0.2f, 1.2f, 1.5f));
 
             // открытые ряды: -hallshots rows row
             View? Stall(string name, string kind, Vector3 near, float m)

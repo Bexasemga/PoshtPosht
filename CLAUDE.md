@@ -233,3 +233,10 @@ cd "$P/BlenderScripts" && $B -b -P render_previews.py -- scene  # превью (
 - **Одежда** — `generate_wear.py -- export` → `Art/Models/Wear/WN_<Кто>.fbx` (те же кольца и веса `Figure`, что у тела), `WearAssets.Ensure` собирает `Resources/Wear/SeasonWearSet`, надевает `App/SeasonWear` (кости — по именам). Новый человек в ростере = строка в `generate_wear.py`.
 - **Кожа людей**: тело — один материал `M_PAL_Atlas_People` (шейдер `Posht/Skin`, ключ `_PEOPLE_ATLAS`, маска кожи `T_PAL_Atlas_Skin`), назначает `ArtImportPostprocessor` моделям `Characters/SK_*`. До 24.12 `palettize` сводил кожу в общий атлас, и шейдер кожи на людях не работал.
 - **Проверка без сборки**: `Unity -batchmode -projectPath . -executeMethod Posht.EditorTools.Tools.PlayShots.Run -mute -hallshots папка year_,wear_`; снимки с интерфейсом и общий прогон — то же без `-batchmode`: `-v4shots year`, `-smoketest`. Все БЕЗ `-quit`. Прогон закрывает редактор сам (`AutoRun.Quit`).
+
+## Микровэн (25.12.2026)
+- Вся модель — `BlenderScripts/car_van.py` (кузов, свет, салон, колёса); остальные машины — по-прежнему `car_kit.py`. Имена частей, точки вращения и `SM_Car_Van.rig.json` общие: по ним работают `CarCabin`, `CarRig`, `ArcadeCar`. Физику задаёт `CarFactory`, модель её не меняет.
+- Кузов — скруглённая коробка по таблицам профиля; `skin(наружу, внутрь)` даёт слои той же формы: стекло, уплотнители, молдинги, бамперы. Проёмы и щели дверей — булевы (`M`: `-`, `&`, `+`). Нормали не пересчитывать `recalc_face_normals`: полые слои становятся сплошными.
+- `Posht/CarPaint` — лак (отражение, блик солнца, пыль внизу), `Posht/CarGlass` — стекло (снаружи отражает, изнутри почти невидимо). Ключи палитры `CarPaint`, `CarGlass`; материалы ставит `PaletteMaterials`. Общее `M_CarGlass` на микровэн не кладётся (имя рига `Minivan`).
+- Экспорт одной модели: `generate_transport.py -- export Car_Van`; после новых ключей палитры — `export_assets.py -- palette_json`, потом `PaletteMaterials.BuildBatch`.
+- Снимки: `-hallshots van van_` (снаружи, салон, ночь с фарами; `CarCabin.ForShot` показывает салон без водителя). Езда — `-ridesmoke`.
