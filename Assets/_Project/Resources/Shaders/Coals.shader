@@ -79,13 +79,13 @@ Shader "Posht/Coals"
             {
                 float3 view = GetWorldSpaceNormalizeViewDir(i.w), N = normalize(i.n), P = i.w;
                 float t = _Time.y, a = Noise3(P * 46), b = Noise3(P * 150 + 7), slow = Noise(P.xz * 5 + float2(t * 0.35, -t * 0.27)), quick = Noise(P.xz * 11 + t * 1.7);
-                float hot = saturate(0.30 + 0.75 * slow + 0.25 * quick + 0.55 * _Fan - 0.25);
+                float hot = saturate(0.30 + 0.75 * slow + 0.25 * quick + 0.25 * _Fan - 0.25);
                 float crack = smoothstep(0.17, 0.02, abs(a - 0.5) - 0.05 * hot), deep = saturate(0.75 - N.y * 0.75);
                 float fire = saturate(crack * 0.9 + deep * 0.85 + (b - 0.5) * 0.5) * hot;
                 float ash = saturate(N.y * 1.3 - 0.25 + (b - 0.5)) * (1 - 0.8 * _Fan) * (1 - 0.6 * fire);
                 half3 col = lerp(_BaseColor.rgb * (0.6 + 0.9 * b), half3(0.46, 0.43, 0.40), ash * 0.85), glow = 0;
                 half3 heat = lerp(half3(0.9, 0.07, 0.01), half3(1.0, 0.52, 0.12), smoothstep(0.35, 0.95, fire));
-                glow = heat * pow(fire, 1.6) * _Hot * (1 + 1.4 * _Fan);
+                glow = heat * pow(fire, 1.6) * _Hot * (1 + 0.45 * _Fan);
                 half smooth_ = 0.12, occ_ = 0.75;
 
                 InputData d = (InputData)0;

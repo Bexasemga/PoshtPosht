@@ -51,7 +51,7 @@ namespace Posht.App
                 var w = new Who { P = Array.Find(PersonaTable.All, x => x.Id == id), Actor = actor, Talk = place.TransformPoint(talk), Gift = place.TransformPoint(gift), GiftYaw = place.eulerAngles.y + giftYaw, Rest = actor.rotation };
                 w.Done = Mathf.Clamp(PlayerPrefs.GetInt(p.Key(id), 0), 0, w.P.Steps.Length); p._who.Add(w); p._where[id] = w.Talk;
             }
-            if (AutoRun.On) foreach (var x in PersonaTable.All) PlayerPrefs.DeleteKey(p.Key(x.Id));                    // автопрогон — с чистого листа
+            if (AutoRun.On || orders.SavePrefix.Contains("smoke")) foreach (var x in PersonaTable.All) PlayerPrefs.DeleteKey(p.Key(x.Id));                    // автопрогон — с чистого листа
             var ovens = bake ? bake.Find("People_Bakers/Ovens") : null;
             Add("baker", ovens && ovens.childCount > 1 ? ovens.GetChild(1) : null, bake, new Vector3(1.5f, 0f, 3.0f), new Vector3(-6.9f, 0f, 4.7f), 0f);
             Add("smith", craft ? craft.Find("People_Craft_Smith/Smith_Actor") : null, craft, new Vector3(-2.6f, 0f, 2.7f), new Vector3(-3.25f, 0f, 2.75f), 0f);

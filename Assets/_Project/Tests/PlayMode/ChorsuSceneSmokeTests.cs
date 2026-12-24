@@ -94,14 +94,19 @@ namespace Posht.Tests
             var toDome = (Vector3.zero - start); toDome.y = 0; toDome.Normalize();
             input.Move = new Vector2(toDome.x, toDome.z);
 
-            float minCamDist = float.MaxValue, maxCamDist = 0f;
+            float minCamDist = float.MaxValue, maxCamDist = 0f; string closest = "";
             for (float t = 0; t < 6f; t += Time.deltaTime)
             {
                 yield return null;
                 if (t < 1.5f) continue; // камера догоняет
                 var head = motor.transform.position + Vector3.up * 1.5f;
                 float d = Vector3.Distance(cam.transform.position, head);
-                minCamDist = Mathf.Min(minCamDist, d);
+                if (d < minCamDist)
+                {
+                    minCamDist = d;
+                    var back = head - cam.transform.forward * 5.5f;
+                    closest = $"игрок {motor.transform.position}, камера {cam.transform.position}, рядом {string.Join(", ", System.Linq.Enumerable.Select(System.Linq.Enumerable.Where(Physics.OverlapCapsule(head, back, 0.45f, 1 << ProjectLayers.Environment, QueryTriggerInteraction.Ignore), c => c.bounds.size.x < 100f), c => c.name + " < " + c.transform.parent?.name + " " + c.bounds.center))}";
+                }
                 maxCamDist = Mathf.Max(maxCamDist, d);
                 // Камера не внутри статики
                 Assert.IsFalse(Physics.CheckSphere(cam.transform.position, 0.1f, 1 << ProjectLayers.Environment, QueryTriggerInteraction.Ignore),
@@ -113,7 +118,7 @@ namespace Posht.Tests
             foreach (var hit in Physics.OverlapSphere(motor.transform.position + Vector3.up * 0.9f, 1.5f, ~0, QueryTriggerInteraction.Ignore))
                 Debug.Log($"[Smoke] рядом: {hit.name} layer {hit.gameObject.layer} parent {hit.transform.parent?.name} {hit.bounds.center} {hit.bounds.size}");
             Assert.Greater(travelled, 18f, "Пробежал от метро к куполу (через бордюр)");
-            Assert.Greater(minCamDist, 1.5f, "Камера не впритык к голове");
+            Assert.Greater(minCamDist, 1.5f, "Камера не впритык к голове: " + closest);
             Assert.Less(maxCamDist, 10f, "Камера не отстала");
             // Камера позади игрока (смотрит туда же, куда он бежит)
             Assert.Greater(Vector3.Dot(Flat(cam.transform.forward).normalized, toDome), 0.5f, "Камера смотрит по ходу движения");

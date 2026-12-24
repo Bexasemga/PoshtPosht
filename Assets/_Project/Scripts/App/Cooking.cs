@@ -116,7 +116,7 @@ namespace Posht.App
             int stars = _over ? Stars : -1; var dish = _now.Dish; var done = _done;
             _seat.Stand(_backAt, _backYaw, () =>
             {
-                _now = null; _done = null;
+                _now = null; _done = null; Quiet(false);
                 if (_hud) Destroy(_hud.gameObject);
                 if (_set) Destroy(_set.gameObject);
                 foreach (var g in _spawned) if (g) Destroy(g); _spawned.Clear();
@@ -226,10 +226,25 @@ namespace Posht.App
 
         // ---------------------------------------------------------------- надписи
 
+        readonly List<Canvas> _quiet = new(); GameObject _info;
+        /// <summary>У огня мешают карта, кошелёк и карточка заказа: остаются только кнопки, обзор и надписи игры.</summary>
+        void Quiet(bool on)
+        {
+            if (on)
+            {
+                var hud = FindAnyObjectByType<MobileHud>(); _info = hud ? hud.transform.Find("SafeArea/Info")?.gameObject : null;
+                foreach (var c in FindObjectsByType<Canvas>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                    if (c.enabled && c.isRootCanvas && c.renderMode != RenderMode.WorldSpace && !(hud && c.transform == hud.transform) && c.name is not ("SeatVeil" or "MenuCanvas" or "PhotoCanvas" or "RewardCanvas")) { c.enabled = false; _quiet.Add(c); }
+            }
+            else { foreach (var c in _quiet) if (c) c.enabled = true; _quiet.Clear(); }
+            if (_info) _info.SetActive(!on);
+        }
+
         void BuildHud()
         {
+            Quiet(true);
             _hud = Ui.Canvas("CookHud", 60, transform);
-            var top = Ui.Panel(_hud, "Top", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -22f), new Vector2(760f, 128f));
+            var top = Ui.Panel(_hud, "Top", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -92f), new Vector2(760f, 128f));
             _title = Ui.Label(top, Loc.T(_now.Title), 34, TextAnchor.UpperCenter, UiSkin.Gold, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -14f), new Vector2(700f, 44f), true);
             _hint = Ui.Label(top, Loc.T(_now.How), 24, TextAnchor.UpperCenter, UiSkin.Cream, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -58f), new Vector2(700f, 32f));
             int n = _now.Dish switch { Dish.Bread => Loaves, Dish.Kebab => SkewerCount, _ => CookLogic.Plov.Length + 1 };

@@ -4,12 +4,12 @@
     "maps": [
         {
             "name": "Player",
-            "id": "2dade94f-0226-4005-9841-f9373a465f41",
+            "id": "dbe751b8-34ae-4d7a-8da4-a6f6676a7552",
             "actions": [
                 {
                     "name": "Move",
                     "type": "Value",
-                    "id": "0b33c596-87db-405d-9187-3637aeb81c87",
+                    "id": "89bab3fb-8cf7-4162-a8e8-e54636081a60",
                     "expectedControlType": "Vector2",
                     "processors": "",
                     "interactions": "",
@@ -19,7 +19,7 @@
                 {
                     "name": "Walk",
                     "type": "Button",
-                    "id": "3c729095-01b1-4288-932a-abf1a5c244c0",
+                    "id": "498a4f5f-89c9-49f8-b2c9-cb402d072514",
                     "expectedControlType": "",
                     "processors": "",
                     "interactions": "",
@@ -29,7 +29,7 @@
                 {
                     "name": "LookDelta",
                     "type": "Value",
-                    "id": "e63ee1f4-ddac-4fc1-a03b-792368814a61",
+                    "id": "72a34478-16d0-4153-a2c5-4b58d7f21f81",
                     "expectedControlType": "Vector2",
                     "processors": "",
                     "interactions": "",
@@ -39,7 +39,7 @@
                 {
                     "name": "LookHold",
                     "type": "Button",
-                    "id": "4fff1275-4fd5-47b2-afa8-e7192dbd0f75",
+                    "id": "b9b826cc-140e-405d-bc51-1245c2bf4a25",
                     "expectedControlType": "",
                     "processors": "",
                     "interactions": "",
@@ -49,7 +49,7 @@
                 {
                     "name": "LookStick",
                     "type": "Value",
-                    "id": "c5e63500-d883-44cb-a335-278d14958c3e",
+                    "id": "57781a63-09fc-4b51-969f-69a77f750f4f",
                     "expectedControlType": "Vector2",
                     "processors": "",
                     "interactions": "",
@@ -59,7 +59,7 @@
                 {
                     "name": "Zoom",
                     "type": "Value",
-                    "id": "7f92aab1-8ee8-4d32-978d-fdc32d93eebc",
+                    "id": "d41848a7-089a-4b9a-87d8-0e03e104dc40",
                     "expectedControlType": "Axis",
                     "processors": "",
                     "interactions": "",
@@ -69,7 +69,7 @@
                 {
                     "name": "Action",
                     "type": "Button",
-                    "id": "0f76a69f-b41c-433c-b521-7acd5f8f7259",
+                    "id": "e61b4f27-44ca-41f3-bbc6-2093f5d2db20",
                     "expectedControlType": "",
                     "processors": "",
                     "interactions": "",
@@ -79,7 +79,7 @@
                 {
                     "name": "Posht",
                     "type": "Button",
-                    "id": "239c4fdc-5914-441e-99ac-8819a06e12cb",
+                    "id": "72464b2c-f7fa-4ec4-9b46-69471063f96c",
                     "expectedControlType": "",
                     "processors": "",
                     "interactions": "",
@@ -89,7 +89,7 @@
                 {
                     "name": "Grab",
                     "type": "Button",
-                    "id": "3264de56-4322-4f65-b0c3-8f4671fe0e94",
+                    "id": "dc03f60c-a9e3-439c-9225-acc495746c54",
                     "expectedControlType": "",
                     "processors": "",
                     "interactions": "",
@@ -99,7 +99,7 @@
                 {
                     "name": "Photo",
                     "type": "Button",
-                    "id": "55607ebf-4bb3-430f-a513-a78aad43d7d3",
+                    "id": "4c632d7a-97b1-4665-ae97-bdcc7c2571c8",
                     "expectedControlType": "",
                     "processors": "",
                     "interactions": "",
@@ -110,7 +110,7 @@
             "bindings": [
                 {
                     "name": "2DVector",
-                    "id": "60182680-3cdd-4452-822b-33cb09d13138",
+                    "id": "5fe266e5-15d5-4388-95f1-d612e3a7964d",
                     "path": "2DVector",
                     "interactions": "",
                     "processors": "",
@@ -121,7 +121,7 @@
                 },
                 {
                     "name": "Up",
-                    "id": "cc241087-5a9d-4817-9313-9fc073571767",
+                    "id": "f482af71-67ef-4656-916b-4b645b98dc74",
                     "path": "<Keyboard>/w",
                     "interactions": "",
                     "processors": "",
@@ -132,7 +132,7 @@
                 },
                 {
                     "name": "Down",
-                    "id": "f27687bd-04db-4c2d-94ea-1147c89c3559",
+                    "id": "cf5fb8da-6ce4-4fc1-b298-232600723ab2",
                     "path": "<Keyboard>/s",
                     "interactions": "",
                     "processors": "",
@@ -143,7 +143,7 @@
                 },
                 {
                     "name": "Left",
-                    "id": "1ae0d191-dd5e-48bd-a1dc-d4c657f2e1c5",
+                    "id": "3f35a1c5-fec8-45e2-834b-3a3abf4076c6",
                     "path": "<Keyboard>/a",
                     "interactions": "",
                     "processors": "",
@@ -154,7 +154,7 @@
                 },
                 {
                     "name": "Right",
-                    "id": "ef452851-4116-450f-8c48-d65692473f72",
+                    "id": "2f376769-1c73-4409-b486-cf1389cb1255",
                     "path": "<Keyboard>/d",
                     "interactions": "",
                     "processors": "",
@@ -165,7 +165,7 @@
                 },
                 {
                     "name": "2DVector",
-                    "id": "f627cff4-1f4f-4ead-a299-973f117f8f3a",
+                    "id": "0f1f5952-a6b9-4aef-a31e-c6310a4f9410",
                     "path": "2DVector",
                     "interactions": "",
                     "processors": "",
@@ -176,7 +176,7 @@
                 },
                 {
                     "name": "Up",
-                    "id": "bbe39426-6c72-4106-b3dd-10bb9ad960df",
+                    "id": "deb777de-9ae4-4fdb-8e0f-5dd30826fb19",
                     "path": "<Keyboard>/upArrow",
                     "interactions": "",
                     "processors": "",
@@ -187,7 +187,7 @@
                 },
                 {
                     "name": "Down",
-                    "id": "a75537fa-f2f6-4885-8a75-af6d851356a7",
+                    "id": "24837ace-921f-4cee-aac3-1f17a6721bb4",
                     "path": "<Keyboard>/downArrow",
                     "interactions": "",
                     "processors": "",
@@ -198,7 +198,7 @@
                 },
                 {
                     "name": "Left",
-                    "id": "c07d4bd3-f90e-4ce7-afeb-a1d73002a6f9",
+                    "id": "d72fefac-0d73-47e5-877e-827332d0f43b",
                     "path": "<Keyboard>/leftArrow",
                     "interactions": "",
                     "processors": "",
@@ -209,7 +209,7 @@
                 },
                 {
                     "name": "Right",
-                    "id": "dd5b2cb6-3aab-4a17-aa82-6cf93d32a68f",
+                    "id": "c6d38faa-f801-44ab-a8d2-46ca7212aa38",
                     "path": "<Keyboard>/rightArrow",
                     "interactions": "",
                     "processors": "",
@@ -220,7 +220,7 @@
                 },
                 {
                     "name": "",
-                    "id": "9f54509d-1694-45fe-8276-4410d91035d8",
+                    "id": "81260359-524b-4b9b-b159-d3da25d02284",
                     "path": "<Gamepad>/leftStick",
                     "interactions": "",
                     "processors": "",
@@ -231,7 +231,7 @@
                 },
                 {
                     "name": "",
-                    "id": "5dc0f2e2-40a2-4f74-8539-28a92b073454",
+                    "id": "2a48c028-7021-49f8-8763-d1c2739363ca",
                     "path": "<Keyboard>/leftCtrl",
                     "interactions": "",
                     "processors": "",
@@ -242,7 +242,7 @@
                 },
                 {
                     "name": "",
-                    "id": "966d3dd6-b0e7-4f7d-9333-cccdef332d7a",
+                    "id": "3eab1639-e935-4af9-b24c-4623092c879b",
                     "path": "<Mouse>/delta",
                     "interactions": "",
                     "processors": "",
@@ -253,7 +253,7 @@
                 },
                 {
                     "name": "",
-                    "id": "d6af1a32-5ac8-4f7f-aa98-cb17ce603b52",
+                    "id": "8ec2afa0-3d4c-471b-9aa5-650b571f9836",
                     "path": "<Mouse>/rightButton",
                     "interactions": "",
                     "processors": "",
@@ -264,7 +264,7 @@
                 },
                 {
                     "name": "",
-                    "id": "67ea49e0-af47-4d3b-9af2-753261674785",
+                    "id": "b2fa4bd9-4428-4664-8907-363a60b139c9",
                     "path": "<Gamepad>/rightStick",
                     "interactions": "",
                     "processors": "",
@@ -275,7 +275,7 @@
                 },
                 {
                     "name": "",
-                    "id": "aae93867-ec78-4fbf-b139-b90847bd2add",
+                    "id": "b8c412d8-a3a3-4ec9-ad1b-f6919cd9b4ff",
                     "path": "<Mouse>/scroll/y",
                     "interactions": "",
                     "processors": "",
@@ -286,7 +286,7 @@
                 },
                 {
                     "name": "",
-                    "id": "adce5b53-7a18-4e6a-8c8f-3dd6ae123aad",
+                    "id": "1b8bf4e7-8b26-498d-9d36-04b38ed9fcf6",
                     "path": "<Keyboard>/e",
                     "interactions": "",
                     "processors": "",
@@ -297,7 +297,7 @@
                 },
                 {
                     "name": "",
-                    "id": "dd8a2d9b-731d-46d4-8042-352bd080bcd7",
+                    "id": "480c38b3-7564-49c6-a41c-32921676ee19",
                     "path": "<Keyboard>/space",
                     "interactions": "",
                     "processors": "",
@@ -308,7 +308,7 @@
                 },
                 {
                     "name": "",
-                    "id": "6f17fb77-dfd0-4407-a9c3-29def61ac617",
+                    "id": "2ccdbacb-110b-4346-a03e-20abb9c413ef",
                     "path": "<Keyboard>/f",
                     "interactions": "",
                     "processors": "",
@@ -319,7 +319,7 @@
                 },
                 {
                     "name": "",
-                    "id": "a3089dc1-2856-4f23-99aa-1825ac759fbc",
+                    "id": "4ecdda71-4e98-4d7f-ba1b-3ee2124f5698",
                     "path": "<Gamepad>/buttonSouth",
                     "interactions": "",
                     "processors": "",
@@ -330,7 +330,7 @@
                 },
                 {
                     "name": "",
-                    "id": "11085b6b-0bc1-4639-8732-ae64822e6558",
+                    "id": "d5c3cb91-97b5-40bc-ae9b-0c287de4081c",
                     "path": "<Keyboard>/q",
                     "interactions": "",
                     "processors": "",
@@ -341,7 +341,7 @@
                 },
                 {
                     "name": "",
-                    "id": "55d4d672-f869-4a45-b099-199cc8d37125",
+                    "id": "8561722f-dcd2-49f9-9313-d290688cd4d2",
                     "path": "<Gamepad>/buttonWest",
                     "interactions": "",
                     "processors": "",
@@ -352,7 +352,7 @@
                 },
                 {
                     "name": "",
-                    "id": "aadc0c3e-8567-4b51-a53e-7a26bd0f8209",
+                    "id": "dc12fdcf-bc05-4096-9800-a7853d60ea0b",
                     "path": "<Keyboard>/g",
                     "interactions": "",
                     "processors": "",
@@ -363,7 +363,7 @@
                 },
                 {
                     "name": "",
-                    "id": "672502ef-93f8-4ec1-9870-680faed19374",
+                    "id": "9cb274a0-ddc8-480b-a5a9-8db91514e1af",
                     "path": "<Keyboard>/p",
                     "interactions": "",
                     "processors": "",
@@ -374,7 +374,7 @@
                 },
                 {
                     "name": "",
-                    "id": "aabee65f-2543-4dbf-8597-aac2709ab46c",
+                    "id": "bfd47b6a-75e1-47c1-8edd-92901f1972d1",
                     "path": "<Gamepad>/select",
                     "interactions": "",
                     "processors": "",

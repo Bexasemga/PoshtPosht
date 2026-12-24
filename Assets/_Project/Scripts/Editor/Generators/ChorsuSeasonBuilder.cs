@@ -109,7 +109,7 @@ namespace Posht.EditorTools.Generators
             int ice = Icicles(wi);
 
             // ------------------------------------------------ лето: квас, мороженое, зонты, арбузы
-            var kvas = Put(su, "Kvass", 20.5f, 74.4f, 118, new(1.4f, 2.2f), new(1.3f, 1.8f, 3.2f), 1f, new(0, 0, 0.2f));
+            var kvas = Put(su, "Kvass", 17.2f, 74.6f, 118, new(1.4f, 2.2f), new(1.3f, 1.8f, 3.2f), 1f, new(0, 0, 0.2f));
             if (kvas) Scene(kvas, "Trade", MarketScene.Kind.Bargain, ("Granny2", new Vector3(0.75f, 0, -1.9f), 205), ("Worker", new Vector3(-0.5f, 0, -3f), 20), ("Youth", new Vector3(0.4f, 0, -3.5f), 5));
             var iceCream = Put(su, "IceCream", 11f, 75f, 0, new(1.3f, 1.2f), new(1.4f, 1.4f, 1f));
             if (iceCream) Scene(iceCream, "Trade", MarketScene.Kind.Bargain, ("Opa", new Vector3(0.1f, 0, -1.05f), 0), ("Girl", new Vector3(-0.1f, 0, 1.5f), 180), ("Boy", new Vector3(0.6f, 0, 1.7f), 195), ("YoungWoman", new Vector3(1.4f, 0, 1.9f), 215));
@@ -121,7 +121,7 @@ namespace Posht.EditorTools.Generators
             Put(su, "Kvass", 114f, -27f, 30, new(1.4f, 2.2f), new(1.3f, 1.8f, 3.2f), 1f, new(0, 0, 0.2f));
 
             // ------------------------------------------------ весна: тюльпаны и урюк
-            var lola = Put(sp, "TulipCart", 19f, 75f, 0, new(1.7f, 0.9f), new(2f, 1.2f, 1.1f));
+            var lola = Put(sp, "TulipCart", 17.3f, 75f, 0, new(1.7f, 0.9f), new(2f, 1.2f, 1.1f));
             if (lola) Scene(lola, "Trade", MarketScene.Kind.Bargain, ("Kelin", new Vector3(0.2f, 0, -1f), 0), ("Businessman", new Vector3(0f, 0, 1.6f), 180), ("Granny", new Vector3(-1f, 0, 1.8f), 160));
             Put(sp, "TulipCart", 96f, 18f, 0, new(1.7f, 0.9f), new(2f, 1.2f, 1.1f)); Put(sp, "TulipCart", 36f, 93.4f, 0, new(1.7f, 0.9f), new(2f, 1.2f, 1.1f));
             foreach (var (x, z, s) in new[] { (9f, 74f, 1.15f), (2.6f, 77f, 1f), (25f, 79.4f, 1.1f), (3f, 71.4f, 0.9f), (-60f, 13f, 1.1f), (-60f, 3f, 1f), (-60f, -9f, 1.15f), (-38f, 56f, 1.1f), (114f, 18f, 1.1f), (114f, -27f, 1f), (43.5f, 110f, 1f),

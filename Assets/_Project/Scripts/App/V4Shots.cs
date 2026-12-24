@@ -123,7 +123,7 @@ namespace Posht.App
         /// <summary>Карточки знакомых и мини-игры с надписями: -v4shots friends.</summary>
         IEnumerator Friends(ChorsuSceneInstaller g, MobileHud hud)
         {
-            var f = g.Friends; var c = g.Cook; var body = g.CartController.GetComponent<Rigidbody>();
+            var f = g.Friends; var c = g.Cook; g.Orders.Ui.CollapseOffer(); var body = g.CartController.GetComponent<Rigidbody>();
             hud.SetGameMinutes(9f * 60f);
             void Go(Vector3 at) { body.position = at + Vector3.up * 0.15f; body.transform.position = body.position; Physics.SyncTransforms(); }
             foreach (var p in PersonaTable.All)

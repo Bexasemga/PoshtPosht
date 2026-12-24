@@ -593,11 +593,11 @@ E / F / Пробел | E / F / Probel | E / F / Space
 ПОМОГУ! | YORDAM BERAMAN! | I WILL HELP!
 ПОЗЖЕ | KEYINROQ | LATER
 НА ЗДОРОВЬЕ! | ARZIMAYDI! | MY PLEASURE!
-Знакомые на базаре: {#0} из {#1} | Bozordagi tanishlar: {#0} / {#1} | Friends at the bazaar: {#0} of {#1}
-Поручение {#0} из {#1} | Topshiriq {#0} / {#1} | Errand {#0} of {#1}
-Срок {#0} | Muddat {#0} | Time {#0}
-Награда {#0} сум | Mukofot {#0} so‘m | Reward {#0} sum
-Получено: {#0} сум и уважение | Olindi: {#0} so‘m va hurmat | Received: {#0} sum and respect
+Знакомые на базаре: {#0} из {#1} | Bozordagi tanishlar: {0} / {1} | Friends at the bazaar: {0} of {1}
+Поручение {#0} из {#1} | Topshiriq {0} / {1} | Errand {0} of {1}
+Срок {#0} | Muddat {0} | Time {0}
+Награда {#0} сум | Mukofot {0} so‘m | Reward {0} soums
+Получено: {#0} сум и уважение | Olindi: {0} so‘m va hurmat | Received: {0} soums and respect
 Не успел: остыло. Вернись, попробуем ещё раз | Ulgurmading: sovib qoldi. Qaytib kel, yana urinamiz | Too late, it went cold. Come back and we will try again
 Повар просит хотя бы две звезды. Попробуй ещё раз | Oshpaz kamida ikki yulduz so‘rayapti. Yana urinib ko‘r | The cook wants at least two stars. Try again
 Готово! Вернись за похвалой | Tayyor! Maqtov uchun qaytib kel | Done! Go back for your praise
@@ -649,4 +649,4 @@ E / F / Пробел | E / F / Probel | E / F / Space
 Начни с масла | Yog‘dan boshla | Start with the oil
 Подожди, пока дойдёт | Yetilguncha kut | Wait until it is ready
 Пора! Клади следующее | Vaqti keldi! Keyingisini sol | Now! Add the next
-+{#0} сум за помощь у огня | +{#0} so‘m, o‘choq boshidagi yordam uchun | +{#0} sum for helping at the fire
++{#0} сум за помощь у огня | +{0} so‘m, o‘choq boshidagi yordam uchun | +{0} soums for helping at the fire

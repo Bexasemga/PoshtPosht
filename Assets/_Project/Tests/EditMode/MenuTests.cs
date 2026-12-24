@@ -98,5 +98,13 @@ namespace Posht.Tests
             Assert.AreEqual(was, w.State);
             Assert.Greater(w.Overcast, 0.5f);
         }
+
+        /// <summary>В переводе место подстановки — «{0}»; «{#0}» понимает только русский образец, иначе игрок видит скобки.</summary>
+        [Test]
+        public void Translations_UsePlainPlaceholders()
+        {
+            var bad = File.ReadAllLines("Assets/_Project/Resources/Loc/strings.txt").Where(l => l.Length > 0 && l[0] != '#' && l.Contains('|') && l.Substring(l.IndexOf('|')).Contains("{#")).ToArray();
+            Assert.IsEmpty(bad, string.Join("\n", bad));
+        }
     }
 }

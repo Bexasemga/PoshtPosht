@@ -38,7 +38,11 @@ namespace Posht.App
             Piece("LadleGrip", TubeOf("Cook_LadleGrip", t => 0.014f, 12, 8, V(0f, 0.44f, -0.35f), V(0f, 0.62f, -0.465f)), Walnut(), _ladle, Vector3.zero, Quaternion.identity);
             // крышка: алюминий с чеканным кругом
             _lid = new GameObject("Lid").transform; _lid.SetParent(_set, false);
-            var tin = Chased(); Piece("LidTop", Mound("Cook_Lid", 0.70f, (k, a) => 0.17f * (1f - k * k) + 0.012f * Mathf.Exp(-Mathf.Pow((k - 0.82f) / 0.03f, 2f)), 120, 40), tin, _lid, Vector3.zero, Quaternion.identity); Piece("LidKnob", Lathe("Cook_Knob", new[] { new Vector2(0.018f, 0f), new Vector2(0.016f, 0.03f), new Vector2(0.036f, 0.05f), new Vector2(0.036f, 0.068f), new Vector2(0.0004f, 0.078f) }, 28), Walnut(), _lid, V(0f, 0.168f, 0f), Quaternion.identity);
+            var tin = LitMat("tin", Tex(512, (x, y) =>
+            {   // кованый алюминий: круги от вальцовки, вмятинки молотка, нагар по краю
+                float k = Mathf.Sqrt(x * x + y * y), g = 0.80f + 0.05f * Mathf.Sin(k * 190f) + 0.16f * (Fbm(x * 14f + 30f, y * 14f + 30f) - 0.5f), soot = Mathf.Clamp01((k - 0.86f) * 5f + (Fbm(x * 5f + 9f, y * 5f + 9f) - 0.5f) * 0.6f);
+                var q = Color.Lerp(new Color(g, g * 0.985f, g * 0.95f), new Color(0.24f, 0.19f, 0.15f), soot * 0.7f); q.a = 1f; return q;
+            }), Color.white, 0.58f); tin.SetFloat("_Metallic", 0.85f); Piece("LidTop", Mound("Cook_Lid", 0.70f, (k, a) => 0.17f * (1f - k * k) + 0.012f * Mathf.Exp(-Mathf.Pow((k - 0.82f) / 0.03f, 2f)), 120, 40), tin, _lid, Vector3.zero, Quaternion.identity); Piece("LidKnob", Lathe("Cook_Knob", new[] { new Vector2(0.018f, 0f), new Vector2(0.016f, 0.03f), new Vector2(0.036f, 0.05f), new Vector2(0.036f, 0.068f), new Vector2(0.0004f, 0.078f) }, 28), Walnut(), _lid, V(0f, 0.168f, 0f), Quaternion.identity);
             _lid.gameObject.SetActive(false);
             _put = 0; _ready = 0f; _stir = _pour = 1f; _stirs = 0; _lidK = 0f; _open = false; _robotAt = 1f;
             eye = _set.TransformPoint(0f, 1.50f, -0.92f); pitch = 40f; fov = 64f;
