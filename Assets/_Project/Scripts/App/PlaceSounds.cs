@@ -17,7 +17,7 @@ namespace Posht.App
     /// </summary>
     public sealed class PlaceSounds : MonoBehaviour
     {
-        enum When { Always, Trade, Morning, SummerEvening }
+        enum When { Always, Trade, Morning, SummerEvening, SummerDay }
 
         sealed class Kind
         {
@@ -38,6 +38,7 @@ namespace Posht.App
             ["wings"] = new() { Vol = 0.4f, Range = 40f, Gap = 34f, Time = When.Always, Clips = new[] { "wings" } },
             ["sparrows"] = new() { Vol = 0.24f, Range = 26f, Loop = true, Time = When.Morning, Clips = new[] { "sparrows" } },
             ["crickets"] = new() { Vol = 0.16f, Range = 24f, Loop = true, Time = When.SummerEvening, Clips = new[] { "crickets" } },
+            ["cicadas"] = new() { Vol = 0.2f, Range = 30f, Loop = true, Time = When.SummerDay, Clips = new[] { "cicadas" } },
             ["water"] = new() { Vol = 0.42f, Range = 17f, Loop = true, Time = When.Always, Clips = new[] { "water" } },
         };
 
@@ -121,6 +122,8 @@ namespace Posht.App
                 ["knife"] = BazaarVoices.Knife(), ["cleaver"] = BazaarVoices.Cleaver(), ["sizzle"] = BazaarVoices.Sizzle(), ["fire"] = BazaarVoices.Fire(), ["ladle"] = BazaarVoices.Ladle(), ["tea"] = BazaarVoices.Tea(),
                 ["coo0"] = BazaarVoices.Coo(0), ["coo1"] = BazaarVoices.Coo(1), ["coo2"] = BazaarVoices.Coo(2), ["wings"] = BazaarVoices.Wings(), ["sparrows"] = BazaarVoices.Sparrows(), ["crickets"] = BazaarVoices.Crickets(),
                 ["water"] = BazaarVoices.Water(), ["broom"] = BazaarVoices.Broom(), ["crate"] = BazaarVoices.Crate(), ["tarp"] = BazaarVoices.Tarp(),
+                ["crunch0"] = BazaarVoices.Crunch(0, false), ["crunch1"] = BazaarVoices.Crunch(1, false), ["slush0"] = BazaarVoices.Crunch(2, true), ["slush1"] = BazaarVoices.Crunch(3, true),
+                ["rustle0"] = BazaarVoices.Rustle(0), ["rustle1"] = BazaarVoices.Rustle(1), ["drip"] = BazaarVoices.Drip(), ["cicadas"] = BazaarVoices.Cicadas(), ["thunder"] = BazaarVoices.Thunder(), ["boom"] = BazaarVoices.Boom(),
             };
             for (int i = 0; i < Calls.Length; i++)
             {
@@ -180,7 +183,10 @@ namespace Posht.App
                     else if (n.StartsWith("SM_Bakery")) Seller("Bread", at + t.forward * 2f);
                     else if (n.StartsWith("SM_Fountain")) Put("water", at);
                     else if ((n.StartsWith("SM_Flora_Chinar") || n.StartsWith("SM_Flora_Mulberry") || n.StartsWith("SM_Flora_Willow") || n.StartsWith("SM_Flora_Apricot")) && tree++ % 2 == 0)
+                    {
                         Put(tree % 4 == 1 ? "sparrows" : "crickets", at + Vector3.up * (tree % 4 == 1 ? 4f : 0f));
+                        Put("cicadas", at + Vector3.up * 5f);
+                    }
                 }
             }
             Debug.Log($"[PlaceSounds] точек {_spots.Count}");
@@ -191,6 +197,7 @@ namespace Posht.App
         bool Open(Spot s, float m) => s.K.Time switch
         {
             When.Always => true,
+            When.SummerDay => m > 10 * 60 && m < 19 * 60 && (_summer?.Invoke() ?? false) && !(_rain?.Invoke() ?? false),
             When.Morning => m > 5 * 60 && m < 11 * 60 && !(_rain?.Invoke() ?? false),
             When.SummerEvening => (m > 20 * 60 + 15 || m < 4 * 60) && (_summer?.Invoke() ?? true),
             _ => BazaarClock.RowsOpen(m) || (s.K != Voice && m < 21 * 60 && m > 6 * 60),

@@ -52,6 +52,7 @@ namespace Posht.App
             menu.Play(); yield return Shot("04_game", 2.5f);
             menu.SetPause(true); yield return Shot("05_pause", 0.4f); menu.SetPause(false);
 
+            if (System.Environment.GetCommandLineArgs().Contains("year")) { yield return Year(g, hud); Finish(lang0); yield break; }
             if (System.Environment.GetCommandLineArgs().Contains("friends")) { yield return Friends(g, hud); Finish(lang0); yield break; }
             if (OnlyPeople) { yield return People(menu, cam, hud, g.Festival); Finish(lang0); yield break; }
 
@@ -121,6 +122,41 @@ namespace Posht.App
         }
 
         /// <summary>Карточки знакомых и мини-игры с надписями: -v4shots friends.</summary>
+        /// <summary>Год: панель на трёх языках, лавка с товаром сезона, гроза, снегопад со следами, ночь до утра, смена сезона, салют.</summary>
+        IEnumerator Year(ChorsuSceneInstaller g, MobileHud hud)
+        {
+            var s = g.Atmosphere.Seasons; var y = g.Year; g.Orders.Ui.CollapseOffer();
+            var body = g.CartController.GetComponent<Rigidbody>();
+            void At(Vector3 p, float yaw) { body.position = p; body.transform.SetPositionAndRotation(p, Quaternion.Euler(0f, yaw, 0f)); body.rotation = Quaternion.Euler(0f, yaw, 0f); body.linearVelocity = Vector3.zero; Physics.SyncTransforms(); }
+            At(new Vector3(8f, 0.1f, 92f), 180f);
+            for (int q = 0; q < 4; q++)
+            {
+                s.GoToDay(q * Posht.Graphics.Seasons.Length + 1); hud.SetGameMinutes(12 * 60); y.CloseResult();
+                yield return Shot($"year_{q}_hud", 4f);
+                y.Toggle(); yield return Shot($"year_{q}_panel"); y.Toggle();
+                g.Stall.Toggle(); yield return Shot($"year_{q}_stall"); g.Stall.Toggle();
+                Log($"сезон {q}: {Posht.Graphics.Seasons.Now}, {y.DateLine()}, погода {Posht.Graphics.Seasons.Today}, сцепление {g.Ground.Grip:0.00}, одето {g.Wear.Dressed}, следов {g.Ground.Tracks.Stamps}, праздник {Festival.At(12 * 60)}");
+            }
+            y.PreviewResult(); yield return Shot("year_result"); y.CloseResult();
+            foreach (var l in new[] { Loc.Language.Uz, Loc.Language.En }) { Loc.Current = l; y.Toggle(); yield return Shot("year_panel_" + l); y.Toggle(); y.PreviewResult(); yield return Shot("year_result_" + l); y.CloseResult(); g.Stall.Toggle(); yield return Shot("year_stall_" + l); g.Stall.Toggle(); }
+            Loc.Current = Loc.Language.Ru;
+            int day = Posht.Graphics.Seasons.Day, season = (int)Posht.Graphics.Seasons.Now;
+            s.GoToDay(4 * Posht.Graphics.Seasons.Length - 1); day = Posht.Graphics.Seasons.Day; y.Sleep(); yield return Shot("year_night", 1f); yield return Shot("year_morning", 3f);
+            Log($"переждал до утра: день {day} → {Posht.Graphics.Seasons.Day}, сезон {season} → {(int)Posht.Graphics.Seasons.Now}, часы {hud.GameMinutes:0}, дела сезона {y.Goals.Season}");
+            if (Posht.Graphics.Seasons.Day != day + 1 || Posht.Graphics.Seasons.Now != Posht.Graphics.Season.Spring) Log("ОШИБКА: день или сезон не сменился"); 
+            y.CloseResult(); s.GoToDay(3 * Posht.Graphics.Seasons.Length + 1); y.CloseResult(); hud.SetGameMinutes(20 * 60 + 5); At(new Vector3(8f, 0.1f, 98f), 180f);
+            yield return Shot("year_newyear_hud", 6f);
+            // салют — над куполом: камера смотрит выше, экран чистый
+            var brain = Camera.main.GetComponent<Unity.Cinemachine.CinemachineBrain>(); brain.enabled = false;
+            var screens = FindObjectsByType<Canvas>(FindObjectsInactive.Exclude, FindObjectsSortMode.None).Where(c => c.isRootCanvas && c.renderMode != RenderMode.WorldSpace && c.enabled).ToList();
+            foreach (var c in screens) c.enabled = false;
+            var show = FindAnyObjectByType<Fireworks>(); var eye = new Vector3(14f, 2.2f, 118f);
+            Camera.main.transform.SetPositionAndRotation(eye, Quaternion.LookRotation((show ? show.transform.position + new Vector3(0f, 26f, -26f) : new Vector3(0f, 20f, 0f)) - eye));
+            yield return Shot("year_salute", 9f); yield return Shot("year_salute2", 2.3f); yield return Shot("year_salute3", 1.7f);
+            foreach (var c in screens) c.enabled = true; brain.enabled = true;
+            var fw = FindAnyObjectByType<Fireworks>(); Log($"салют: {(fw ? fw.Fired : 0)} залпов, праздник {Festival.Current.Now}");
+        }
+
         IEnumerator Friends(ChorsuSceneInstaller g, MobileHud hud)
         {
             var f = g.Friends; var c = g.Cook; g.Orders.Ui.CollapseOffer(); var body = g.CartController.GetComponent<Rigidbody>();
@@ -151,7 +187,7 @@ namespace Posht.App
             Loc.Current = lang;
             Log($"ошибок: {_errors}");
             File.WriteAllText(Path.Combine(_dir, "v4_log.txt"), _log.ToString());
-            Application.Quit(_errors == 0 ? 0 : 1);
+            AutoRun.Quit(_errors == 0 ? 0 : 1);
         }
 
         /// <summary>Танец, жених с невестой, лица и руки вблизи; пауза на свадьбе не должна «закручивать» людей; мелочи FineProps.</summary>

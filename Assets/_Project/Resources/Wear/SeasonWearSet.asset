@@ -1,0 +1,1789 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7b765df0eb554804ab5e29d62864981, type: 3}
+  m_Name: SeasonWearSet
+  m_EditorClassIdentifier: Posht.App::Posht.App.SeasonWearSet
+  items:
+  - who: Aka
+    winterBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winterFarBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    summerBones: []
+    winter: {fileID: -944536429671981985, guid: f0d72697e4d6b477aa6815c7ceba3dbf, type: 3}
+    winterFar: {fileID: 1914456074743380132, guid: f0d72697e4d6b477aa6815c7ceba3dbf, type: 3}
+    summer: {fileID: 0}
+    winterMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    winterFarMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    summerMats: []
+  - who: Boy
+    winterBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winterFarBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    summerBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winter: {fileID: 2042418454155780343, guid: 625be38fa7e024050ac60c8b45f9fae6, type: 3}
+    winterFar: {fileID: 350249427686119701, guid: 625be38fa7e024050ac60c8b45f9fae6, type: 3}
+    summer: {fileID: -1643554403336801406, guid: 625be38fa7e024050ac60c8b45f9fae6, type: 3}
+    winterMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    winterFarMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    summerMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+  - who: Boy2
+    winterBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winterFarBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    summerBones: []
+    winter: {fileID: 305302604873737203, guid: c1d003d6889db4912b6e966753c7c51c, type: 3}
+    winterFar: {fileID: 3214415431878852264, guid: c1d003d6889db4912b6e966753c7c51c, type: 3}
+    summer: {fileID: 0}
+    winterMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    winterFarMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    summerMats: []
+  - who: Businessman
+    winterBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winterFarBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    summerBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winter: {fileID: 5922018102048959244, guid: eae2f6f5652d544099dfbe559cbb7d19, type: 3}
+    winterFar: {fileID: 2615846970782344211, guid: eae2f6f5652d544099dfbe559cbb7d19, type: 3}
+    summer: {fileID: -7131537639131392318, guid: eae2f6f5652d544099dfbe559cbb7d19, type: 3}
+    winterMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    winterFarMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    summerMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+  - who: BuyerF
+    winterBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winterFarBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    summerBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winter: {fileID: -3335074057217576458, guid: 54b7ff723b5b54225b7c95675c92de6f, type: 3}
+    winterFar: {fileID: -5198621006612289417, guid: 54b7ff723b5b54225b7c95675c92de6f, type: 3}
+    summer: {fileID: 3146313391903961001, guid: 54b7ff723b5b54225b7c95675c92de6f, type: 3}
+    winterMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    winterFarMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    summerMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+  - who: BuyerM
+    winterBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winterFarBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    summerBones: []
+    winter: {fileID: 3430422950454329021, guid: 825800828ebae4ae0aeb63e87947eae9, type: 3}
+    winterFar: {fileID: -7284394108506274100, guid: 825800828ebae4ae0aeb63e87947eae9, type: 3}
+    summer: {fileID: 0}
+    winterMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    winterFarMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    summerMats: []
+  - who: Dorvoz
+    winterBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winterFarBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    summerBones: []
+    winter: {fileID: 4991605571940943678, guid: 3484494f60f2d48569e15d82c8f0e93f, type: 3}
+    winterFar: {fileID: -2095954664766356825, guid: 3484494f60f2d48569e15d82c8f0e93f, type: 3}
+    summer: {fileID: 0}
+    winterMats:
+    - {fileID: 2100000, guid: a0de42bc752eb46a38fa46e7b1b4ec01, type: 2}
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    winterFarMats:
+    - {fileID: 2100000, guid: a0de42bc752eb46a38fa46e7b1b4ec01, type: 2}
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    summerMats: []
+  - who: Elder
+    winterBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winterFarBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    summerBones: []
+    winter: {fileID: 2867354479453813412, guid: f819d4aeb2cf24705bd25d1a3004e520, type: 3}
+    winterFar: {fileID: -9036356399312736168, guid: f819d4aeb2cf24705bd25d1a3004e520, type: 3}
+    summer: {fileID: 0}
+    winterMats:
+    - {fileID: 2100000, guid: a0de42bc752eb46a38fa46e7b1b4ec01, type: 2}
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    winterFarMats:
+    - {fileID: 2100000, guid: a0de42bc752eb46a38fa46e7b1b4ec01, type: 2}
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    summerMats: []
+  - who: ElderWhite
+    winterBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winterFarBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    summerBones: []
+    winter: {fileID: -6208698144324123874, guid: 1dc5654697b074de4b9588c084b8fb9f, type: 3}
+    winterFar: {fileID: -4309674536566984504, guid: 1dc5654697b074de4b9588c084b8fb9f, type: 3}
+    summer: {fileID: 0}
+    winterMats:
+    - {fileID: 2100000, guid: a0de42bc752eb46a38fa46e7b1b4ec01, type: 2}
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    winterFarMats:
+    - {fileID: 2100000, guid: a0de42bc752eb46a38fa46e7b1b4ec01, type: 2}
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    summerMats: []
+  - who: FruitSeller
+    winterBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winterFarBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    summerBones: []
+    winter: {fileID: -644262062428208834, guid: 93c3dcc354f8543c6847556967bbd2e6, type: 3}
+    winterFar: {fileID: -8791691427207481493, guid: 93c3dcc354f8543c6847556967bbd2e6, type: 3}
+    summer: {fileID: 0}
+    winterMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    winterFarMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    summerMats: []
+  - who: Girl
+    winterBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winterFarBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    summerBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winter: {fileID: 6431885639355168403, guid: 30b777847da344d138a2a620e5ee4e8a, type: 3}
+    winterFar: {fileID: -5695774391821596562, guid: 30b777847da344d138a2a620e5ee4e8a, type: 3}
+    summer: {fileID: -613884216008563725, guid: 30b777847da344d138a2a620e5ee4e8a, type: 3}
+    winterMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    winterFarMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    summerMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+  - who: Granny
+    winterBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winterFarBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    summerBones: []
+    winter: {fileID: 8618724747670558774, guid: 21069658a70c54844a66c87e5fb50e6b, type: 3}
+    winterFar: {fileID: -4465512044648392023, guid: 21069658a70c54844a66c87e5fb50e6b, type: 3}
+    summer: {fileID: 0}
+    winterMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    winterFarMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    summerMats: []
+  - who: Granny2
+    winterBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winterFarBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    summerBones: []
+    winter: {fileID: 6840219679222690510, guid: e119ff8feada840f0a2268c14a3f40ff, type: 3}
+    winterFar: {fileID: -305446358052350297, guid: e119ff8feada840f0a2268c14a3f40ff, type: 3}
+    summer: {fileID: 0}
+    winterMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    winterFarMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    summerMats: []
+  - who: Hero
+    winterBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winterFarBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    summerBones: []
+    winter: {fileID: -1722005610708801471, guid: 75629c0e661804964899acbbfe87229a, type: 3}
+    winterFar: {fileID: -7194669205059772549, guid: 75629c0e661804964899acbbfe87229a, type: 3}
+    summer: {fileID: 0}
+    winterMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    winterFarMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    summerMats: []
+  - who: Hipster
+    winterBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winterFarBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    summerBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winter: {fileID: 3673154129649868689, guid: cf0c41482c8dc499cbece5f4c96dd702, type: 3}
+    winterFar: {fileID: 1557994288104302698, guid: cf0c41482c8dc499cbece5f4c96dd702, type: 3}
+    summer: {fileID: 584051188021840993, guid: cf0c41482c8dc499cbece5f4c96dd702, type: 3}
+    winterMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    winterFarMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    summerMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+  - who: Kelin
+    winterBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winterFarBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    summerBones: []
+    winter: {fileID: 5924735431690452307, guid: da497e94013084ea1aee202d9bf43c93, type: 3}
+    winterFar: {fileID: 6063956729676782837, guid: da497e94013084ea1aee202d9bf43c93, type: 3}
+    summer: {fileID: 0}
+    winterMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    winterFarMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    summerMats: []
+  - who: Opa
+    winterBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winterFarBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    summerBones: []
+    winter: {fileID: 2461343213199965530, guid: 741306a128b2f419dbc115b681f6e665, type: 3}
+    winterFar: {fileID: -2821578843931635155, guid: 741306a128b2f419dbc115b681f6e665, type: 3}
+    summer: {fileID: 0}
+    winterMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    winterFarMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    summerMats: []
+  - who: Porter
+    winterBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winterFarBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    summerBones: []
+    winter: {fileID: 6287123418726487791, guid: ade436a79b7d5435b9bcb4364b0a5215, type: 3}
+    winterFar: {fileID: -1313579306733349764, guid: ade436a79b7d5435b9bcb4364b0a5215, type: 3}
+    summer: {fileID: 0}
+    winterMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    winterFarMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    summerMats: []
+  - who: Restaurateur
+    winterBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winterFarBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    summerBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winter: {fileID: -4444004139559749773, guid: 42ded23804fb54953a979b15a12de92f, type: 3}
+    winterFar: {fileID: 8755438857329904404, guid: 42ded23804fb54953a979b15a12de92f, type: 3}
+    summer: {fileID: -2562144941214888007, guid: 42ded23804fb54953a979b15a12de92f, type: 3}
+    winterMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    winterFarMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    summerMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+  - who: SaidAka
+    winterBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winterFarBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    summerBones: []
+    winter: {fileID: -8490202897301355545, guid: 18f1262a43f5548a08839aee7c5e0ce0, type: 3}
+    winterFar: {fileID: -1358194180573679895, guid: 18f1262a43f5548a08839aee7c5e0ce0, type: 3}
+    summer: {fileID: 0}
+    winterMats:
+    - {fileID: 2100000, guid: a0de42bc752eb46a38fa46e7b1b4ec01, type: 2}
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    winterFarMats:
+    - {fileID: 2100000, guid: a0de42bc752eb46a38fa46e7b1b4ec01, type: 2}
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    summerMats: []
+  - who: Smith
+    winterBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winterFarBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    summerBones: []
+    winter: {fileID: 4066917713481363573, guid: f9b42aff270744f5096fc44c78660786, type: 3}
+    winterFar: {fileID: -8138269733911808524, guid: f9b42aff270744f5096fc44c78660786, type: 3}
+    summer: {fileID: 0}
+    winterMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    winterFarMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    summerMats: []
+  - who: SpiceSeller
+    winterBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winterFarBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    summerBones: []
+    winter: {fileID: -6769532153660661066, guid: a61427b967df846139eaf8e7c8c59c1c, type: 3}
+    winterFar: {fileID: 6130356763915385878, guid: a61427b967df846139eaf8e7c8c59c1c, type: 3}
+    summer: {fileID: 0}
+    winterMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    winterFarMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    summerMats: []
+  - who: Student
+    winterBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winterFarBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    summerBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winter: {fileID: 6703725330799512693, guid: a4b16773a2a664a9babc57de9b38bf20, type: 3}
+    winterFar: {fileID: -6567119468953796804, guid: a4b16773a2a664a9babc57de9b38bf20, type: 3}
+    summer: {fileID: 206526135400676336, guid: a4b16773a2a664a9babc57de9b38bf20, type: 3}
+    winterMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    winterFarMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    summerMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+  - who: Tourist
+    winterBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winterFarBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    summerBones: []
+    winter: {fileID: -4294694465932391552, guid: dd133d2d6deb94d9980d4daa279caae8, type: 3}
+    winterFar: {fileID: -1933857544746176055, guid: dd133d2d6deb94d9980d4daa279caae8, type: 3}
+    summer: {fileID: 0}
+    winterMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    winterFarMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    summerMats: []
+  - who: Uncle
+    winterBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winterFarBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    summerBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winter: {fileID: -6479404378803386229, guid: 9875d1f2d40734c26b8d49dd027fc4a3, type: 3}
+    winterFar: {fileID: 1402150626367808121, guid: 9875d1f2d40734c26b8d49dd027fc4a3, type: 3}
+    summer: {fileID: 7519449949869915777, guid: 9875d1f2d40734c26b8d49dd027fc4a3, type: 3}
+    winterMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    winterFarMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    summerMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+  - who: Vendor2
+    winterBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winterFarBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    summerBones: []
+    winter: {fileID: -2214948750039322370, guid: e318b7cf7de6348b193b006e98fa8703, type: 3}
+    winterFar: {fileID: 6183337381893412906, guid: e318b7cf7de6348b193b006e98fa8703, type: 3}
+    summer: {fileID: 0}
+    winterMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    winterFarMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    summerMats: []
+  - who: Worker
+    winterBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winterFarBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    summerBones: []
+    winter: {fileID: -869888293545692717, guid: 8732d2382f0374644a5a003c137db919, type: 3}
+    winterFar: {fileID: 1970208212924001067, guid: 8732d2382f0374644a5a003c137db919, type: 3}
+    summer: {fileID: 0}
+    winterMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    winterFarMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    summerMats: []
+  - who: YoungWoman
+    winterBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winterFarBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    summerBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winter: {fileID: -8961555138183362432, guid: b20c129cb90c8463bb1344772f7304dd, type: 3}
+    winterFar: {fileID: 5714847212573126377, guid: b20c129cb90c8463bb1344772f7304dd, type: 3}
+    summer: {fileID: -1733327923980610207, guid: b20c129cb90c8463bb1344772f7304dd, type: 3}
+    winterMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    winterFarMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    summerMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+  - who: Youth
+    winterBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    winterFarBones:
+    - Hips
+    - Spine
+    - Spine1
+    - Neck
+    - Head
+    - LeftShoulder
+    - LeftArm
+    - LeftForeArm
+    - LeftHand
+    - RightShoulder
+    - RightArm
+    - RightForeArm
+    - RightHand
+    - LeftUpLeg
+    - LeftLeg
+    - LeftFoot
+    - LeftToeBase
+    - RightUpLeg
+    - RightLeg
+    - RightFoot
+    - RightToeBase
+    summerBones: []
+    winter: {fileID: -4852528015868425720, guid: 5416d5065654141a1834cb2c5bf4a848, type: 3}
+    winterFar: {fileID: 1325021115262576428, guid: 5416d5065654141a1834cb2c5bf4a848, type: 3}
+    summer: {fileID: 0}
+    winterMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    winterFarMats:
+    - {fileID: 2100000, guid: a761df632804f4fd9994dcbe015561a1, type: 2}
+    summerMats: []
+  umbrellaSun: {fileID: 919132149155446097, guid: d9c8127b3c70a491f9ec3d0255480577, type: 3}
+  umbrellaRain: {fileID: 919132149155446097, guid: 6ce539e452ecb49de988529e50f22c21, type: 3}

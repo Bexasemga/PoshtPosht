@@ -71,7 +71,7 @@ namespace Posht.App
                     // замах — удар — отскок
                     float h = u < 0.56f ? Mathf.SmoothStep(0.06f, 1f, u / 0.56f) : u < 0.7f ? 1f - Mathf.Pow((u - 0.56f) / 0.14f, 2f) : 0.1f * Mathf.Sin((u - 0.7f) / 0.3f * Mathf.PI);
                     _lift = rest ? Mathf.MoveTowards(_lift, 0.12f, dt * 2f) : h;
-                    if (!rest && _prev < 0.7f && u >= 0.7f) Strike();
+                    if (!rest && _prev < 0.7f && u >= 0.7f) { _lift = 0f; Strike(); }     // кадр удара касается железа при любой частоте кадров
                     _prev = u;
                     break;
                 }

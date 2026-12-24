@@ -76,7 +76,7 @@ namespace Posht.EditorTools.Art
                 Surface(e, out float smooth, out float metal);
                 m.SetFloat("_Smoothness", smooth);
                 m.SetFloat("_Metallic", metal);
-                if (IsSkin(e.key)) m.SetFloat("_Parallax", e.key switch { "EyeWhite" => 0.8f, "IrisBrown" => 1f, "Lip" or "LipRose" => 0.25f, _ => 0f });
+                if (IsSkin(e.key)) m.SetFloat("_Parallax", Wetness(e.key));
                 m.enableInstancing = true;
                 if (e.key == "GlassClear") Glass(m, c);
                 if (e.key.StartsWith("Window")) { m.SetFloat("_Smoothness", 0.94f); m.SetColor("_EmissionColor", Color.black); }
@@ -141,6 +141,49 @@ namespace Posht.EditorTools.Art
         /// <summary>Кожа, губы и глаза — свой шейдер Posht/Skin (подповерхностный свет, румянец из цвета вершин).</summary>
         static bool IsSkin(string key) => key is "Skin" or "SkinLight" or "SkinDark" or "SkinShadow" or "Lip" or "LipRose" or "EyeWhite" or "IrisBrown";
 
+        static float Wetness(string key) => key switch { "EyeWhite" => 0.8f, "IrisBrown" => 1f, "Lip" or "LipRose" => 0.25f, _ => 0f };
+
+        public static string PeoplePath => $"{Folder}/{Prefix}{AtlasKey}_People.mat";
+        static string SkinMaskPath => $"{Folder}/T_PAL_Atlas_Skin.png";
+
+        /// <summary>
+        /// Атлас для людей: те же цвета, но кожа, губы и глаза считаются шейдером Posht/Skin (маска по клеткам палитры).
+        /// Тело остаётся одним материалом. Моделям Characters/SK_* его назначает ArtImportPostprocessor.
+        /// </summary>
+        static void BuildPeopleMaterial(Material atlas, Color32[] skin, Atlas a)
+        {
+            WriteTexture(SkinMaskPath, skin, a, false);
+            var m = AssetDatabase.LoadAssetAtPath<Material>(PeoplePath);
+            bool created = !m; var sh = Shader.Find("Posht/Skin");
+            if (created) m = new Material(sh); else if (m.shader != sh) m.shader = sh;
+            m.SetColor("_BaseColor", Color.white);
+            m.SetTexture("_BaseMap", atlas.GetTexture("_BaseMap"));
+            m.SetTexture("_MetallicGlossMap", atlas.GetTexture("_MetallicGlossMap"));
+            m.SetTexture("_SkinMask", AssetDatabase.LoadAssetAtPath<Texture2D>(SkinMaskPath));
+            m.SetFloat("_Parallax", 0f); m.EnableKeyword("_PEOPLE_ATLAS"); m.enableInstancing = true;
+            if (created) AssetDatabase.CreateAsset(m, PeoplePath); else EditorUtility.SetDirty(m);
+        }
+
+        /// <summary>Перечитать модели людей, у которых ещё старый материал тела. Отметка — userData в .meta, поэтому делается один раз.</summary>
+        [MenuItem("Tools/Posht/Art/Ensure People Skin")]
+        public static void EnsurePeople()
+        {
+            if (!AssetDatabase.LoadAssetAtPath<Material>(PeoplePath)) Build();
+            const string mark = "people-atlas-1"; int n = 0;
+            AssetDatabase.StartAssetEditing();
+            try
+            {
+                foreach (var g in AssetDatabase.FindAssets("SK_ t:Model", new[] { "Assets/_Project/Art/Models/Characters" }))
+                {
+                    var mi = AssetImporter.GetAtPath(AssetDatabase.GUIDToAssetPath(g)) as ModelImporter;
+                    if (!mi || mi.userData == mark) continue;
+                    mi.userData = mark; mi.SaveAndReimport(); n++;
+                }
+            }
+            finally { AssetDatabase.StopAssetEditing(); }
+            Debug.Log($"[Palette] людей с шейдером кожи перечитано: {n}");
+        }
+
         /// <summary>Прозрачное стекло (остановка, витрины): премультиплицированная альфа — блик и отражение остаются яркими.</summary>
         static void Glass(Material m, Color c)
         {
@@ -168,6 +211,7 @@ namespace Posht.EditorTools.Art
             var a = root.atlas;
             var albedo = new Color32[a.width * a.height];
             var mask = new Color32[a.width * a.height];
+            var skin = new Color32[a.width * a.height];
             for (int i = 0; i < root.colors.Length; i++)
             {
                 var e = root.colors[i];
@@ -180,6 +224,7 @@ namespace Posht.EditorTools.Art
                 {
                     albedo[y * a.width + x] = c;
                     mask[y * a.width + x] = mc;
+                    skin[y * a.width + x] = IsSkin(e.key) ? new Color(1f, Wetness(e.key), 0f, 1f) : new Color(0f, 0f, 0f, 1f);
                 }
             }
             WriteTexture(AlbedoPath, albedo, a, true);
@@ -204,6 +249,7 @@ namespace Posht.EditorTools.Art
             m.enableInstancing = true;
             if (created) AssetDatabase.CreateAsset(m, path);
             else EditorUtility.SetDirty(m);
+            BuildPeopleMaterial(m, skin, a);
             BuildSurfaceMaterial(SurfacePath, m, 0f);
             BuildSurfaceMaterial(SurfaceCityPath, m, 1f);
             BuildSurfaceMaterial(SurfaceMarketPath, m, 2f);

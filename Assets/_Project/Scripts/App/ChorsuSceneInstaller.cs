@@ -77,6 +77,10 @@ namespace Posht.App
         /// <summary>Мини-игры у огня и постоянные знакомые с поручениями.</summary>
         public Cooking Cook { get; private set; }
         public Personas Friends { get; private set; }
+        /// <summary>Год на Чорсу: календарь, дела сезона, следы и скользкие дороги.</summary>
+        public YearMode Year { get; private set; }
+        public SeasonWorld Ground { get; private set; }
+        public SeasonWear Wear { get; private set; }
 
         EventBus _events;
         System.IDisposable _pigeonSub;
@@ -206,6 +210,9 @@ namespace Posht.App
                 Atmosphere.FixedSeason = AutoRun.FixedSeason;
                 atmosphere.Init(mainCamera, () => Menu && Menu.SkyMinutes is { } sky ? sky : hud.GameMinutes);   // у заставки меню своё время суток
                 FrostBreath.Install(mainCamera, playerHead, atmosphere);
+                Ground = SeasonWorld.Install(mainCamera, atmosphere, playerMotor.transform, playerMotor, cart, Riding);
+                Wear = SeasonWear.Install(mainCamera, atmosphere);
+                Year = YearMode.Install(hud, events, Orders, Stall, playerMotor.transform, atmosphere);
                 CityNight.Install(atmosphere.day, mainCamera);   // подсветка купола, порталов и Кукельдаша ночью
                 var blobs = atmosphere.blobs;
                 if (blobs)

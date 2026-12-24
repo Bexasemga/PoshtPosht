@@ -49,6 +49,8 @@ namespace Posht.EditorTools.Generators
             ProjectSetup.Apply();
             Posht.EditorTools.Art.PaletteMaterials.Build(); // графика по ТЗ: металл/стекло/пластик — свои глянец и металличность
             GraphicsProfilesBuilder.Build(); // этап 10: профили LOW/MEDIUM/HIGH/ULTRA
+            Posht.EditorTools.Art.PaletteMaterials.EnsurePeople();
+            Posht.EditorTools.Tools.WearAssets.Ensure(); // сезонная одежда прохожих
             GenerateBoot();
             GenerateChorsu();
             RidingLabGenerator.Generate(); // Фаза 3: полигон езды (ишак, машина, камеры)

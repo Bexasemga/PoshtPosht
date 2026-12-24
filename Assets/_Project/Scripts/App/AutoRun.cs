@@ -7,6 +7,16 @@ namespace Posht.App
     /// <summary>Игру запустил не человек: автопрогон, съёмка или тесты. Меню, подсказки и праздники по часам тогда не мешают.</summary>
     public static class AutoRun
     {
+        /// <summary>Конец прогона: игра закрывается сама, а прогон из редактора (Editor/Tools/PlayShots) закрывает редактор.</summary>
+        public static void Quit(int code = 0)
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.Exit(code);
+#else
+            UnityEngine.Application.Quit(code);
+#endif
+        }
+
         static readonly string[] Flags = { "-smoketest", "-perfab", "-trailer", "-scenic", "-cinematic", "-showreel", "-ridesmoke", "-hallshots", "-hudshot", "-cargoprobe", "-runtests", "-nomenu" };
         static bool? _on;
         /// <summary>Запуск без звука: автопрогоны и съёмка кадров не шумят на машине. Ключ -mute глушит и обычный запуск; трейлеру звук нужен для записи.</summary>

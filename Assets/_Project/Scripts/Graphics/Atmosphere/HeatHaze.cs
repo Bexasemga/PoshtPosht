@@ -46,7 +46,7 @@ namespace Posht.Graphics
         /// <summary>Жаркое лето: широкая полоса марева у земли в двух десятках метров от камеры, только днём и под открытым небом.</summary>
         void Mirage()
         {
-            bool on = Seasons.Now == Season.Summer && Seasons.Weights.y > 0.5f && Shader.GetGlobalFloat("_PoshtNight") < 0.2f && Shader.GetGlobalFloat("_PoshtIndoor") < 0.3f && Shader.GetGlobalFloat("_PoshtRain") < 0.05f
+            bool on = Seasons.Weights.y > 0.5f && Shader.GetGlobalFloat("_PoshtNight") < 0.2f && Shader.GetGlobalFloat("_PoshtIndoor") < 0.3f && Shader.GetGlobalFloat("_PoshtRain") < 0.05f
                       && UniversalRenderPipeline.asset && UniversalRenderPipeline.asset.supportsCameraOpaqueTexture && _cam.position.y < 6f;
             if (_mirage.gameObject.activeSelf != on) _mirage.gameObject.SetActive(on);
             if (!on) return;

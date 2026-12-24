@@ -40,14 +40,47 @@ namespace Posht.Graphics
         public Vector3? Air { get; set; }
         float _clock; bool _fresh = true;
 
+        /// <summary>Какой сегодня день (ставит Seasons): гроза, туман, пыль, жара.</summary>
+        public DayWeather Kind { get; private set; } = DayWeather.Shower;
+        public (float from, float to)? DefaultShower => (14 * 60 + 40, 15 * 60 + 20);
+        /// <summary>Молния 0..1: вспышка в грозу; гром следом играет App.</summary>
+        public float Flash { get; private set; }
+        public event System.Action<float> Lightning;      // расстояние, м
+        float _nextBolt = 4f, _boltAge = 9f;
+
+        /// <summary>План дня: вид погоды и окно осадков; null — сухо.</summary>
+        public void SetDay(DayWeather kind, (float from, float to)? rain)
+        {
+            Kind = kind;
+            scheduleEnabled = rain.HasValue;
+            if (rain is { } r) { showerStart = r.from; showerEnd = r.to; }
+        }
+        /// <summary>Сила осадков дня: морось слабее ливня.</summary>
+        float Strength => Forced == null && Kind == DayWeather.Drizzle ? 0.35f : 1f;
+
+        void TickBolt(float dt)
+        {
+            _boltAge += dt;
+            // двойная вспышка: короткий удар, провал и угасание
+            Flash = _boltAge < 0.07f ? 1f : _boltAge < 0.12f ? 0.15f : _boltAge < 0.6f ? 0.8f * Mathf.Exp(-(_boltAge - 0.12f) * 9f) : 0f;
+            if (Kind != DayWeather.Thunder || Cold || Rain < 0.5f || (_nextBolt -= dt) > 0f) return;
+            float n = Mathf.PerlinNoise(_clock * 3.7f, 8.1f);
+            _nextBolt = 5f + 14f * n; _boltAge = 0f;
+            Lightning?.Invoke(300f + 1500f * Mathf.PerlinNoise(_clock * 5.1f, 2.4f));
+        }
+
         void TickAir(float minutes, float dt, bool rain)
         {
             _clock += dt;
             float dry = Mathf.Clamp01(1f - Wet * 2.5f) * (1f - Rain);
-            float mist = MistPeak * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(7f * 60f, 9f * 60f, minutes))) * Mathf.InverseLerp(4f * 60f, 5f * 60f, minutes) * (1f - Rain);
+            float peak = MistPeak, dustPeak = DustPeak;
+            if (Kind == DayWeather.Fog) peak = 1f; else if (Kind == DayWeather.Heat) peak = 0f;
+            float late = Kind == DayWeather.Fog ? 120f : 0f;                                    // в туманный день он держится до одиннадцати
+            float mist = peak * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(7f * 60f + late, 9f * 60f + late, minutes))) * Mathf.InverseLerp(4f * 60f, 5f * 60f, minutes) * (1f - Rain);
             float noon = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(12f * 60f + 20f, 12f * 60f + 50f, minutes)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(13f * 60f + 20f, 13f * 60f + 50f, minutes)));
+            if (Kind == DayWeather.Dust) { dustPeak = Mathf.Max(dustPeak, 0.9f); noon = Mathf.InverseLerp(11f * 60f, 12f * 60f, minutes) * (1f - Mathf.InverseLerp(17f * 60f, 18f * 60f, minutes)); }
             bool front = rain && !Cold && Overcast > 0.05f && Rain < 0.4f;                       // перед ливнем ветер поднимает пыль
-            float dust = Mathf.Max(DustPeak * noon, front ? 0.85f * Mathf.Min(1f, DustPeak * 3f) : 0f) * dry;
+            float dust = Mathf.Max(dustPeak * noon, front ? 0.85f * Mathf.Min(1f, DustPeak * 3f) : 0f) * dry;
             float bow = Cold ? 0f : Mathf.Clamp01(Wet * 2.2f - 0.2f) * (1f - Rain) * (1f - 0.8f * Overcast);
             if (Air is { } a) { mist = a.x; dust = a.y; bow = a.z; }
             float k = _fresh || Air.HasValue ? 1000f : dt;
@@ -71,7 +104,7 @@ namespace Posht.Graphics
             bool rain = WantsRain(gameMinutes);
             // тучи приходят раньше дождя и уходят позже
             Overcast = Mathf.MoveTowards(Overcast, rain ? 1f : 0f, dt / cloudInSeconds);
-            float rainTarget = rain && Overcast > 0.6f ? 1f : 0f;
+            float rainTarget = rain && Overcast > 0.6f ? Strength : 0f;
             Snow = Mathf.MoveTowards(Snow, Cold ? rainTarget : 0f, dt / rainInSeconds);
             if (Cold) rainTarget = 0f;
             Rain = Mathf.MoveTowards(Rain, rainTarget, dt / rainInSeconds);
@@ -79,6 +112,7 @@ namespace Posht.Graphics
                 ? Mathf.MoveTowards(Wet, 1f, dt * Rain / wetInSeconds)
                 : Mathf.MoveTowards(Wet, 0f, dt / drySeconds);
             TickAir(gameMinutes, dt, rain);
+            TickBolt(dt);
         }
 
         /// <summary>Погода целиком: заставка меню запоминает её, крутит свою и возвращает как было.</summary>

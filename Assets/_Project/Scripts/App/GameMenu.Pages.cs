@@ -243,10 +243,15 @@ namespace Posht.App
         void SeasonPage()
         {
             Sheet("ВРЕМЯ ГОДА", 64f);
-            Choice("Время года", "По календарю каждый новый день базара — следующее время года.", () => SeasonNames[Seasons.Choice + 1], d =>
+            Choice("Время года", "По календарю год идёт сам: природа меняется каждый день.", () => SeasonNames[Seasons.Choice + 1], d =>
             {
                 var s = _scene.Atmosphere ? _scene.Atmosphere.Seasons : null;
                 if (s) s.Choose((Seasons.Choice + 1 + d + 5) % 5 - 1);
+            });
+            Choice("Длина сезона", "Сколько дней базара длится одно время года.", () => $"{Seasons.Length} ДН.", d =>
+            {
+                var s = _scene.Atmosphere ? _scene.Atmosphere.Seasons : null;
+                if (s) s.SetLength(Seasons.Length + d);
             });
         }
 

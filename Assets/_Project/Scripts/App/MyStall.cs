@@ -84,17 +84,17 @@ namespace Posht.App
             Ui.Label(card, "МОЯ ЛАВКА", 42, TextAnchor.MiddleCenter, UiSkin.Gold, TC, TC, new Vector2(0, -38), new Vector2(700, 56), true);
             _head = Ui.Label(card, "", 25, TextAnchor.MiddleCenter, UiSkin.Cream, TC, TC, new Vector2(0, -96), new Vector2(1200, 40));
             float y = -150;
-            for (int i = 0; i < StallBusiness.Goods.Length; i++, y -= 104)
+            for (int i = 0; i < PerPage; i++, y -= 104)
             {
-                int g = i;
+                int k = i;
                 var row = Ui.Rect(card, "Row" + i, TL, TL, new Vector2(60, y), new Vector2(1240, 96)); row.gameObject.AddComponent<Image>().color = new Color(1, 1, 1, 0.06f);
                 var info = Ui.Label(row, "", 25, TextAnchor.MiddleLeft, Color.white, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(20, 0), new Vector2(470, 90));
                 Vector2 R = new(1, 0.5f);
-                var b10 = Ui.Button(row, "+10", UiSkin.Leaf, () => Buy(g, 10), R, R, new Vector2(-12, 0), new Vector2(110, 70), 26);
-                var b1 = Ui.Button(row, "+5", UiSkin.Leaf, () => Buy(g, 5), R, R, new Vector2(-132, 0), new Vector2(110, 70), 26);
-                Ui.Button(row, "+", UiSkin.Blue, () => { Biz.ChangeMarkup(g, 5); Refresh(); }, R, R, new Vector2(-270, 0), new Vector2(64, 64), 32);
+                var b10 = Ui.Button(row, "+10", UiSkin.Leaf, () => Buy(At(k), 10), R, R, new Vector2(-12, 0), new Vector2(110, 70), 26);
+                var b1 = Ui.Button(row, "+5", UiSkin.Leaf, () => Buy(At(k), 5), R, R, new Vector2(-132, 0), new Vector2(110, 70), 26);
+                Ui.Button(row, "+", UiSkin.Blue, () => { Biz.ChangeMarkup(At(k), 5); Refresh(); }, R, R, new Vector2(-270, 0), new Vector2(64, 64), 32);
                 var price = Ui.Label(row, "", 24, TextAnchor.MiddleCenter, UiSkin.Gold, R, R, new Vector2(-344, 0), new Vector2(240, 84));
-                Ui.Button(row, "−", UiSkin.Blue, () => { Biz.ChangeMarkup(g, -5); Refresh(); }, R, R, new Vector2(-594, 0), new Vector2(64, 64), 32);
+                Ui.Button(row, "−", UiSkin.Blue, () => { Biz.ChangeMarkup(At(k), -5); Refresh(); }, R, R, new Vector2(-594, 0), new Vector2(64, 64), 32);
                 _rows.Add((info, price, b1, b10));
             }
             y -= 6;
@@ -113,9 +113,32 @@ namespace Posht.App
                 var b = Ui.Button(cell, "КУПИТЬ", UiSkin.Leaf, () => { if (Upgrades.Buy(_o.Progress, part)) UiSound.Coin(1f); Refresh(); }, BC, BC, new Vector2(0, 10), new Vector2(370, 56), 23);
                 _parts.Add((info, b));
             }
+            _more = Ui.Button(card, "ЕЩЁ ТОВАРЫ", UiSkin.Blue, () => { _page++; Refresh(); }, TL, TL, new Vector2(60, -34), new Vector2(250, 60), 23);
             Ui.Button(card, "X", UiSkin.Brick, Toggle, TR, TR, new Vector2(-34, -34), new Vector2(66, 60), 28);
             _panel.gameObject.SetActive(false);
         }
+
+        const int PerPage = 4;
+        int _page; Button _more;
+        readonly List<int> _shown = new();
+        int At(int row) => _shown[Mathf.Min(_page * PerPage + row, _shown.Count - 1)];
+
+        /// <summary>Что показать: товар сезона вперёд, дальше остальное, что есть на оптовке или ещё лежит в лавке.</summary>
+        void Pick()
+        {
+            _shown.Clear();
+            for (int pass = 0; pass < 2; pass++)
+                for (int i = 0; i < StallBusiness.Goods.Length; i++)
+                {
+                    var g = StallBusiness.Goods[i];
+                    if (SeasonMarket.InSeason(g, Biz.Season) != (pass == 0) || !(SeasonMarket.OnSale(g, Biz.Season) || Biz.Stock[i] > 0)) continue;
+                    _shown.Add(i);
+                }
+            if (_page * PerPage >= _shown.Count) _page = 0;
+        }
+
+        /// <summary>Время года для торговли: 0..3.</summary>
+        public void SetSeason(int season) { if (Biz.Season == season) return; Biz.Season = season; _page = 0; Refresh(); }
 
         public void Toggle() { _panel.gameObject.SetActive(!Visible); Refresh(); }
 
@@ -142,13 +165,19 @@ namespace Posht.App
             if (!Visible) return;
             var p = _o.Progress; float min = _hud.GameMinutes;
             _head.text = $"В кошельке: {PlayerProgress.FormatSum(p.Money)} · место {Biz.Used}/{StallBusiness.Capacity[Biz.Level]}{(Fee > 1f ? " · с доставкой +12%" : " · ты на оптовке: без доставки")}";
-            for (int i = 0; i < _rows.Count; i++)
+            Pick();
+            _more.gameObject.SetActive(_shown.Count > PerPage);
+            for (int n = 0; n < _rows.Count; n++)
             {
-                var g = StallBusiness.Goods[i]; var r = _rows[i];
+                bool any = _page * PerPage + n < _shown.Count;
+                var r = _rows[n]; r.info.transform.parent.gameObject.SetActive(any);
+                if (!any) continue;
+                int i = At(n); var g = StallBusiness.Goods[i];
+                bool sale = SeasonMarket.OnSale(g, Biz.Season);
                 bool open = p.Level >= g.MinLevel;
-                r.info.text = open ? $"{g.Name}: {Biz.Stock[i]} {g.Unit}\nопт {PlayerProgress.FormatSum(Mathf.RoundToInt(StallBusiness.BuyPrice(i, min) * Fee / 100f) * 100)}{(g.SpoilPerHour > 0 ? " · портится" : "")}" : $"{g.Name}\nс ур. {g.MinLevel}";
+                r.info.text = open ? $"{g.Name}: {Biz.Stock[i]} {g.Unit}\n{(sale ? $"опт {PlayerProgress.FormatSum(Mathf.RoundToInt(StallBusiness.BuyPrice(i, min, Biz.Season) * Fee / 100f) * 100)}" : "не сезон")}{(SeasonMarket.InSeason(g, Biz.Season) ? " · разгар сезона" : g.SpoilPerHour > 0 ? " · портится" : "")}" : $"{g.Name}\nс ур. {g.MinLevel}";
                 r.price.text = $"{PlayerProgress.FormatSum(Biz.SellPrice(i))}\nнаценка {Biz.Markup[i]:+0;−0;0}%";
-                r.b1.interactable = r.b10.interactable = open && Biz.Level > 0;
+                r.b1.interactable = r.b10.interactable = open && sale && Biz.Level > 0;
             }
             _tillLabel.text = $"ЗАБРАТЬ ИЗ КАССЫ {PlayerProgress.FormatSum(Biz.Till)}";
             _till.interactable = Biz.Till > 0;

@@ -42,6 +42,8 @@ namespace Posht.Graphics
         /// <summary>0..1: туман или пыль — даль тает; пыль ещё и желтит небо у горизонта (ставит Atmosphere).</summary>
         public float Mist { get; set; }
         public float Dusty { get; set; }
+        /// <summary>0..1: вспышка молнии (ставит Atmosphere).</summary>
+        public float Flash { get; set; }
 
         // весна — исходный вид; лето: солнце выше и белее, воздух в пыли; осень: низкое золотое солнце, прозрачно и синё; зима: короткий день, бледное небо
         static readonly float[] RiseAt = { 340f, 318f, 382f, 425f }, SetAt = { 1190f, 1215f, 1108f, 1072f }, MaxEl = { 64f, 70f, 44f, 31f };
@@ -182,6 +184,11 @@ namespace Posht.Graphics
             float dim = Mathf.Lerp(1f, 0.8f, Rain) * ambientGain;
             RenderSettings.ambientSkyColor = Color.Lerp(Eval(AmbSky, el), new Color(0.5f, 0.53f, 0.58f), ov) * dim;
             RenderSettings.ambientEquatorColor = Color.Lerp(Eval(AmbEq, el), new Color(0.46f, 0.48f, 0.5f), ov) * dim;
+            if (Flash > 0.001f)
+            {
+                var bolt = C(0.75f, 0.84f, 1.05f) * (Flash * (1f - 0.7f * Indoor));
+                RenderSettings.ambientSkyColor += bolt; RenderSettings.ambientEquatorColor += bolt * 0.6f; zen += bolt * 0.5f; hor += bolt * 0.8f;
+            }
             // снег подсвечивает снизу холодным, лето — тёплой пылью
             RenderSettings.ambientGroundColor = Color.Lerp(Color.Lerp(Eval(AmbGr, el), C(0.42f, 0.34f, 0.24f), 0.4f * sw.y * dayK), C(0.5f, 0.55f, 0.64f), 0.75f * sw.w * dayK);
             var fog = Color.Lerp(Eval(FogC, el), grey * 1.1f, ov);

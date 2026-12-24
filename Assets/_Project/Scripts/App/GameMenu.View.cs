@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Posht.Gameplay.Economy;
+using Posht.Graphics;
 using Posht.UI;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -291,9 +292,9 @@ namespace Posht.App
             Say(n, Festival.At(min) switch
             {
                 Festival.Kind.Navruz => "На площади варят сумаляк", Festival.Kind.Music => "Музыканты играют на площади",
-                Festival.Kind.Plov => "На площади общий плов", Festival.Kind.Wedding => "На площади свадьба", _ => "На площади пока тихо",
+                Festival.Kind.Plov => "На площади общий плов", Festival.Kind.Melons => "На площади праздник дыни", Festival.Kind.Harvest => "На площади праздник урожая", Festival.Kind.NewYear => "Новый год у арчи", Festival.Kind.Wedding => "На площади свадьба", _ => "На площади пока тихо",
             }, 27, UiSkin.Cream, new Vector2(210, -22), new Vector2(320, 72), TextAnchor.MiddleLeft, true);
-            Say(n, min switch
+            Say(n, Seasons.ByCalendar ? YearMode.Forecast(Seasons.Today) : min switch
             {
                 < 11f * 60 => "Дальше: музыканты в 11:00", < 16f * 60 => "Дальше: общий плов в 16:00", < 18.5f * 60 => "Дальше: свадьба в 18:30", _ => "Завтра утром: сумаляк",
             }, 25, Soft, new Vector2(32, -108), new Vector2(496, 40));

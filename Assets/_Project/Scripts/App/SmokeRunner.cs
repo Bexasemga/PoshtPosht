@@ -97,7 +97,7 @@ namespace Posht.App
                     yield return new WaitForSeconds(2.5f);
                     Debug.Log($"[SMOKE] life 19:40: ряды открыты {hi.Life.RowsOpen}, реплик {hi.Life.Lines}");
                 }
-                Application.Quit(0);
+                AutoRun.Quit(0);
                 yield break;
             }
             if (_cargoProbe)
@@ -105,7 +105,7 @@ namespace Posht.App
                 ChorsuSceneInstaller inst = null;
                 for (float w = 0; (inst = FindAnyObjectByType<ChorsuSceneInstaller>()) == null && w < 60f; w += Time.unscaledDeltaTime) yield return null;
                 if (inst) { yield return new WaitForSeconds(1.5f); yield return CargoProbe(inst); }
-                Application.Quit(inst ? 0 : 1);
+                AutoRun.Quit(inst ? 0 : 1);
                 yield break;
             }
             if (_scenicOnly)
@@ -113,7 +113,7 @@ namespace Posht.App
                 ChorsuSceneInstaller inst = null;
                 for (float w = 0; (inst = FindAnyObjectByType<ChorsuSceneInstaller>()) == null && w < 60f; w += Time.unscaledDeltaTime) yield return null;
                 if (inst) { yield return new WaitForSeconds(2f); yield return ScenicShots(inst); }
-                Application.Quit(inst ? 0 : 1);
+                AutoRun.Quit(inst ? 0 : 1);
                 yield break;
             }
             Log($"start: {Application.platform}, {SystemInfo.deviceModel}, {SystemInfo.graphicsDeviceName} ({SystemInfo.graphicsDeviceType}), " +
@@ -1221,7 +1221,7 @@ namespace Posht.App
         static IEnumerator QuitSoon()
         {
             yield return new WaitForSecondsRealtime(1f);
-            Application.Quit();
+            AutoRun.Quit();
         }
 
         static Vector3 Flat(Vector3 v) => new(v.x, 0, v.z);

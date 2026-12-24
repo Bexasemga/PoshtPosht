@@ -13,7 +13,7 @@ namespace Posht.App
     /// </summary>
     public sealed class Festival : MonoBehaviour
     {
-        public enum Kind { None, Navruz, Music, Plov, Wedding }
+        public enum Kind { None, Navruz, Music, Plov, Wedding, Melons, Harvest, NewYear }
 
         MobileHud _hud; EventBus _events; Transform _player;
         AudioSource _src;
@@ -25,6 +25,9 @@ namespace Posht.App
         public static Festival Current { get; private set; }
         public Kind Now { get; private set; } = (Kind)(-1);
         public bool IsPlaying => Now > Kind.None;
+        /// <summary>Идёт праздник этого времени года: Навруз, праздник дыни, урожай, Новый год.</summary>
+        public bool OfSeason => Now is Kind.Navruz or Kind.Melons or Kind.Harvest or Kind.NewYear;
+        Fireworks _salute;
 
         public static Festival Install(MobileHud hud, EventBus events, Transform player, Camera cam, Atmosphere atm)
         {
@@ -42,7 +45,23 @@ namespace Posht.App
 
         void OnDestroy() { if (Current == this) Current = null; }
 
-        public static Kind At(float min) => min switch
+        /// <summary>По календарю у каждого сезона свой праздник; без календаря — все по кругу за день, как раньше.</summary>
+        public static Kind At(float min)
+        {
+            if (!Seasons.ByCalendar) return Daily(min);
+            return Seasons.Now switch
+            {
+                Season.Spring => Daily(min),
+                Season.Summer => min is >= 11f * 60 and < 16f * 60 ? Kind.Melons : min < 8.5f * 60 ? Kind.None : Daily(min),
+                Season.Autumn => min is >= 14f * 60 and < 18.5f * 60 ? Kind.Harvest : min < 8.5f * 60 ? Kind.None : Daily(min),
+                _ => min >= 18f * 60 ? Kind.NewYear : min < 8.5f * 60 ? Kind.None : Daily(min),
+            };
+        }
+
+        /// <summary>Группа сцены, которая играет этот праздник.</summary>
+        static Kind Stage(Kind k) => k switch { Kind.Melons => Kind.Music, Kind.Harvest => Kind.Plov, Kind.NewYear => Kind.Music, _ => k };
+
+        static Kind Daily(float min) => min switch
         {
             < 8.5f * 60 => Kind.Navruz,
             < 11f * 60 => Kind.None,
@@ -56,15 +75,23 @@ namespace Posht.App
         {
             if (k == Now) return;
             Now = k; _told = false;
-            foreach (Transform c in transform) c.gameObject.SetActive(c.name == k.ToString());
-            var clip = k switch { Kind.Wedding => MusicSynth.Wedding, Kind.Music => MusicSynth.Rubab, Kind.Plov => MusicSynth.Rubab, Kind.Navruz => MusicSynth.Doira, _ => null };
+            foreach (Transform c in transform) c.gameObject.SetActive(c.name == Stage(k).ToString());
+            var clip = k switch { Kind.Wedding => MusicSynth.Wedding, Kind.Music or Kind.Melons or Kind.NewYear => MusicSynth.Rubab, Kind.Plov or Kind.Harvest => MusicSynth.Rubab, Kind.Navruz => MusicSynth.Doira, _ => null };
             _src.clip = clip;
             Cast.Follow(3f * (k == Kind.Wedding ? MusicSynth.WeddingStep : k == Kind.Navruz ? MusicSynth.DoiraStep : MusicSynth.RubabStep));   // 6/8: доля — три восьмых
             if (clip) _src.Play(); else _src.Stop();
         }
 
+        /// <summary>Ночь на 1 января: салют только сегодня, в остальные зимние вечера у арчи ярмарка.</summary>
+        static bool Eve => Posht.Graphics.YearCycle.Date(Posht.Graphics.Seasons.Day, Posht.Graphics.Seasons.Length).day == 31;
+
         void Update()
         {
+            if (Now == Kind.NewYear && Eve && _hud.GameMinutes > 20f * 60f && _hud.GameMinutes < 22f * 60f)
+            {
+                if (!_salute) _salute = Fireworks.Create(transform);
+                _salute.Tick();
+            }
             _src.volume = GameMenu.MusicVolume * (Now == Kind.Wedding ? 0.9f : 0.75f);
             if (Time.time < _next) return;
             _next = Time.time + 1f;
@@ -74,6 +101,7 @@ namespace Posht.App
             _events.Publish(new HintMessage(Now switch
             {
                 Kind.Navruz => "На площади варят сумаляк", Kind.Music => "Музыканты играют на площади",
+                Kind.Melons => "На площади праздник дыни!", Kind.Harvest => "Праздник урожая: на площади плов", Kind.NewYear => Eve ? "Новый год у арчи! В восемь вечера салют" : "Новогодняя ярмарка у арчи",
                 Kind.Plov => "Общий плов на площади — подходи!", _ => "На площади свадьба! Слышишь карнаи?",
             }));
         }

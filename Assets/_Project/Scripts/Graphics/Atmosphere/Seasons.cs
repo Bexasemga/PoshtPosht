@@ -10,14 +10,14 @@ namespace Posht.Graphics
     /// Время года Чорсу: один базар, четыре вида. Ведёт глобалы шейдеров (_PoshtSeason — листва, трава, лужи; _PoshtCover — снег, листья,
     /// лепестки в <see cref="SeasonCoverFeature"/>), включает сезонные предметы («[Seasons]/Autumn»…) и цветники по сроку цветения,
     /// зимой меняет ливень на снегопад. Солнце, небо и цвет кадра берут вес сезона из <see cref="Weights"/>.
-    /// По календарю сезон меняется с каждым игровым днём; выбор игрока — PlayerPrefs «posht.season» (−1 — календарь, 0…3).
+    /// По календарю год идёт сам (<see cref="YearCycle"/>): природа меняется плавно, предметы сезона — ночью; выбор игрока — PlayerPrefs «posht.season» (−1 — календарь, 0…3).
     /// Без компонента (редактор, тесты логики) веса нулевые: всё выглядит как исходная весна.
     /// </summary>
     public sealed class Seasons : MonoBehaviour
     {
-        public const string Key = "posht.season", DayKey = "posht.seasonday";
+        public const string Key = "posht.season", DayKey = "posht.seasonday", LengthKey = "posht.seasonlength";
         static readonly int SeasonId = Shader.PropertyToID("_PoshtSeason"), CoverId = Shader.PropertyToID("_PoshtCover"), RoofParams = Shader.PropertyToID("_PoshtRoofParams"),
-            PlanId = Shader.PropertyToID("_PoshtPlanTex");
+            PlanId = Shader.PropertyToID("_PoshtPlanTex"), PhaseId = Shader.PropertyToID("_PoshtPhase"), ThawId = Shader.PropertyToID("_PoshtThaw");
 
         // когда цветёт: весна, лето, осень, зима
         static readonly (string name, bool sp, bool su, bool au, bool wi)[] Blooms =
@@ -33,7 +33,15 @@ namespace Posht.Graphics
         public static event Action<Season> Changed;
         /// <summary>−1 — по календарю, 0…3 — всегда этот сезон.</summary>
         public static int Choice { get; private set; } = -1;
-        static int _day;
+        /// <summary>Природа прямо сейчас: цветение, листопад, снег, талая вода.</summary>
+        public static YearState State { get; private set; }
+        /// <summary>Сколько дней прошло с начала игры и сколько дней длится сезон.</summary>
+        public static int Day { get; private set; }
+        public static int Length { get; private set; } = YearCycle.DefaultDays;
+        public static bool ByCalendar => Choice < 0;
+        /// <summary>Наступил новый игровой день (номер дня).</summary>
+        public static event Action<int> DayChanged;
+        public static DayWeather Today => ByCalendar ? YearCycle.WeatherOf(Day, Length) : DayWeather.Clear;
 
         Weather _weather;
         RoofMap _roofs;
@@ -55,44 +63,71 @@ namespace Posht.Graphics
             var root = GameObject.Find("[Seasons]");
             if (root) for (int k = 0; k < 4; k++) s._props[k] = root.transform.Find(((Season)k).ToString())?.gameObject;
             Choice = fixedTo.HasValue ? (int)fixedTo.Value : PlayerPrefs.GetInt(Key, -1);
-            _day = fixedTo.HasValue ? 0 : PlayerPrefs.GetInt(DayKey, 0);
-            s.Set(Target);
+            Day = fixedTo.HasValue ? 0 : Mathf.Max(0, PlayerPrefs.GetInt(DayKey, 1));   // новая игра начинается в апреле: урюк уже цветёт
+            Length = Mathf.Clamp(PlayerPrefs.GetInt(LengthKey, YearCycle.DefaultDays), YearCycle.MinDays, YearCycle.MaxDays);
+            s.Set(Target); s.Plan();
             return s;
         }
 
-        static Season Target => Choice >= 0 ? (Season)(Choice & 3) : (Season)(_day & 3);
+        static Season Target => Choice >= 0 ? (Season)(Choice & 3) : YearCycle.SeasonOf(Day, Length);
 
         /// <summary>Выбор игрока в настройках: −1 — по календарю.</summary>
         public void Choose(int choice)
         {
             Choice = Mathf.Clamp(choice, -1, 3);
             PlayerPrefs.SetInt(Key, Choice);
-            Set(Target);
+            Set(Target); Plan();
+        }
+
+        /// <summary>Длина сезона в днях. День сезона пересчитывается, чтобы время года не прыгнуло.</summary>
+        public void SetLength(int days)
+        {
+            days = Mathf.Clamp(days, YearCycle.MinDays, YearCycle.MaxDays);
+            if (days == Length) return;
+            int whole = Day / Length, into = Day % Length;
+            Day = whole * days + Mathf.Min(days - 1, into * days / Length);
+            Length = days;
+            PlayerPrefs.SetInt(LengthKey, Length); PlayerPrefs.SetInt(DayKey, Day);
+            Set(Target); Plan();
+        }
+
+        /// <summary>Перевести календарь на день (проверка, съёмка): память игрока не трогает.</summary>
+        public void GoToDay(int day) { Choice = -1; Day = Mathf.Max(0, day); Set(Target); Plan(); DayChanged?.Invoke(Day); }
+
+        /// <summary>Съёмка: показать природу в точке года 0..4 — держится до следующего выбора сезона.</summary>
+        public void ShowAt(float u)
+        {
+            Choice = (int)Mathf.Repeat(u, 4f);
+            Set((Season)Choice);
+            Apply(YearCycle.At(u));
+            Stains();
+        }
+
+        /// <summary>Осадки сегодняшнего дня. Без календаря — как раньше: короткий ливень после обеда.</summary>
+        void Plan()
+        {
+            if (!ByCalendar) { _weather.SetDay(DayWeather.Shower, _weather.DefaultShower); return; }
+            _weather.SetDay(Today, YearCycle.RainWindow(Day, Length));
         }
 
         /// <summary>Наступил новый игровой день: по календарю приходит следующее время года.</summary>
         public void NextDay(bool remember)
         {
-            _day++;
-            if (remember) PlayerPrefs.SetInt(DayKey, _day);
+            Day++;
+            if (remember) PlayerPrefs.SetInt(DayKey, Day);
             if (Target != Now) Set(Target);
+            Plan();
+            DayChanged?.Invoke(Day);
         }
 
         public void Set(Season s)
         {
             Now = s;
-            Weights = new Vector4(s == Season.Spring ? 1 : 0, s == Season.Summer ? 1 : 0, s == Season.Autumn ? 1 : 0, s == Season.Winter ? 1 : 0);
-            Shader.SetGlobalVector(SeasonId, Weights);
-            Shader.SetGlobalVector(CoverId, new Vector4(Weights.w, Weights.z, Weights.x * 0.9f, 0f));
-            SeasonCoverFeature.RuntimeEnabled = s != Season.Summer;
-            _weather.Cold = s == Season.Winter;
-            _weather.MistPeak = s switch { Season.Spring => 0.55f, Season.Summer => 0.12f, Season.Autumn => 1f, _ => 0.75f };
-            _weather.DustPeak = s switch { Season.Spring => 0.35f, Season.Summer => 1f, Season.Autumn => 0.6f, _ => 0f };
+            Apply(ByCalendar ? YearCycle.At(YearCycle.Position(Day, _minutes, Length)) : YearCycle.Peak(s));
             foreach (var (go, k) in _flowers)
                 if (go) go.SetActive(s switch { Season.Spring => Blooms[k].sp, Season.Summer => Blooms[k].su, Season.Autumn => Blooms[k].au, _ => Blooms[k].wi });
             Stains();
             for (int k = 0; k < 4; k++) if (_props[k]) _props[k].SetActive(k == (int)s);
-            if (_mapSent && _roofs != null) _roofs.Leafless = s is Season.Autumn or Season.Winter;
             Changed?.Invoke(s);
             Debug.Log($"[Seasons] {s}: цветников {_flowers.Count}, предметы {(_props[(int)s] ? _props[(int)s].transform.childCount : 0)}");
         }
@@ -101,7 +136,31 @@ namespace Posht.Graphics
         {
             if (_stains.Count == 0 && GameObject.Find("Grime") is { } grime)      // пятна создаёт HallFloor при запуске, возможно позже нас
                 foreach (var r in grime.GetComponentsInChildren<Renderer>(true)) if (r.name.StartsWith("Stains_")) _stains.Add(r);
-            foreach (var r in _stains) if (r) r.enabled = Now != Season.Winter;
+            foreach (var r in _stains) if (r) r.enabled = State.Snow < 0.5f;
+        }
+
+        float _minutes = 455f; bool _leafless, _snowy;
+
+        /// <summary>Часы идут — природа меняется: каждый кадр от Atmosphere.</summary>
+        public void Tick(float minutes)
+        {
+            _minutes = minutes;
+            if (ByCalendar) Apply(YearCycle.At(YearCycle.Position(Day, minutes, Length)));
+        }
+
+        void Apply(in YearState y)
+        {
+            State = y; Weights = y.Weights;
+            Shader.SetGlobalVector(SeasonId, y.Weights);
+            Shader.SetGlobalVector(PhaseId, new Vector4(y.Blossom, y.Turn, y.Bare, 1f));
+            Shader.SetGlobalVector(CoverId, new Vector4(y.Snow, y.Litter, y.Petals, 0f));
+            Shader.SetGlobalVector(ThawId, new Vector4(y.Melt, 0f, 0f, 0f));
+            SeasonCoverFeature.RuntimeEnabled = y.Snow > 0.01f || y.Litter > 0.01f || y.Petals > 0.01f;
+            _weather.Cold = y.Snow > 0.05f || y.Weights.w > 0.5f;
+            _weather.MistPeak = Vector4.Dot(y.Weights, new Vector4(0.55f, 0.12f, 1f, 0.75f));
+            _weather.DustPeak = Vector4.Dot(y.Weights, new Vector4(0.35f, 1f, 0.6f, 0f));
+            if (_mapSent && _leafless != y.Bare > 0.3f) { _leafless = !_leafless; _roofs.Leafless = _leafless; }
+            if (_snowy != y.Snow >= 0.5f) { _snowy = !_snowy; Stains(); }
         }
 
         void Update()
@@ -112,17 +171,18 @@ namespace Posht.Graphics
             if (!ready) return;
             _mapSent = true;
             Stains();
-            _roofs.Leafless = Now is Season.Autumn or Season.Winter;
+            _roofs.Leafless = _leafless = State.Bare > 0.3f;
         }
 
         void OnDestroy()
         {
-            Weights = Vector4.zero;
+            Weights = Vector4.zero; State = default;
+            Shader.SetGlobalVector(PhaseId, Vector4.zero); Shader.SetGlobalVector(ThawId, Vector4.zero);
             Shader.SetGlobalVector(SeasonId, Vector4.zero);
             Shader.SetGlobalVector(CoverId, Vector4.zero);
             SeasonCoverFeature.RuntimeEnabled = false;
             _roofs?.Release();
-            Changed = null;
+            Changed = null; DayChanged = null;
         }
     }
 }

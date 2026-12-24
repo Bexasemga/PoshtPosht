@@ -27,6 +27,8 @@ namespace Posht.Gameplay.Player
         [HideInInspector] public float speedMultiplier = 1f;
         [HideInInspector] public float turnSpeedMultiplier = 1f;
         [HideInInspector] public float accelerationMultiplier = 1f;
+        /// <summary>Сцепление с землёй 0..1: на льду и снегу разгон и остановка дольше (ставит время года).</summary>
+        [System.NonSerialized] public float surfaceGrip = 1f;
 
         public LayerMask groundMask = ~((1 << ProjectLayers.Player) | (1 << ProjectLayers.Triggers) | (1 << ProjectLayers.NPC) | (1 << ProjectLayers.Cart) | (1 << ProjectLayers.Cargo));
 
@@ -70,7 +72,7 @@ namespace Posht.Gameplay.Player
 
             Vector3 v = _rb.linearVelocity;
             Vector3 vH = new(v.x, 0f, v.z);
-            vH = LocomotionMath.Accelerate(vH, targetH, (IsGrounded ? groundAcceleration : airAcceleration) * accelerationMultiplier * dt);
+            vH = LocomotionMath.Accelerate(vH, targetH, (IsGrounded ? groundAcceleration : airAcceleration) * accelerationMultiplier * Mathf.Lerp(0.28f, 1f, surfaceGrip) * dt);
 
             float vy;
             if (IsGrounded)

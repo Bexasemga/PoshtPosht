@@ -221,3 +221,13 @@ cd "$P/BlenderScripts" && $B -b -P render_previews.py -- scene  # превью (
   Начинка печи и мангала — отдельные модели `CookFill_*` (`…_Play` прячется на время игры); казан в модели пустой, плов кладёт `FineProps`. Размеры печи — и в `generate_food.b_bakery_oven`, и в `Cooking.Bread`.
 - **Знакомые** — `App/Personas*.cs`, поручения и тексты — `PersonaTable` (русский текст — ключ для `strings.txt`), скамья старика — `ChorsuPersonaBuilder`. Прогресс `<SavePrefix>persona.<id>`.
 - Проверка: `-hallshots папка cook_,friend_,shift_,…` (повар играет сам), `-v4shots friends` — карточки и надписи в собранной игре; в `-smoketest` проходятся все 12 поручений.
+
+## Год на Чорсу (24.12.2026)
+- **Календарь** — `Graphics/Atmosphere/YearCycle` (чистая логика, тесты `YearCycleTests`): место в году `u` = 0..4, `At(u)` — природа без скачков (цвет, листопад, снег, таяние, солнце, температура), `Peak(сезон)` — «открыточные» числа для
+  ручного выбора, съёмки и тестов. Длина сезона — настройка меню, 3 дня по умолчанию. Погода дня зависит только от номера дня. Предметы сезонов меняются на границе дня. `Seasons.GoToDay`, `ShowAt(u)` — для прогонов.
+- **Следы** — `TrackField` (текстура вокруг камеры) + `App/SeasonWorld` (ноги, копыта, колёса, шаги, капель, гром; сцепление `surfaceGrip`/`SurfaceGrip` у игрока, тачки, ишака, фургона). Рисует их `SeasonCover.shader`.
+- **Карта крыш для снега**: `RoofMap` снимается без людей (иначе снег ложится на лица) и без тонких столбов (`WithoutThin`, иначе у фонарей бурые пятна). Рассеянный свет на снегу сводится к цвету неба: пробы запечены над тёплой плиткой.
+- **Режим** — `App/YearMode` (дата и градусы под картой, панель года, итоги), `Economy/SeasonMarket` (что в сезоне, цены, порча) и `SeasonGoals` (3 дела на сезон), салют — `App/Fireworks`. Праздники по сезону — `Festival.OfSeason`.
+- **Одежда** — `generate_wear.py -- export` → `Art/Models/Wear/WN_<Кто>.fbx` (те же кольца и веса `Figure`, что у тела), `WearAssets.Ensure` собирает `Resources/Wear/SeasonWearSet`, надевает `App/SeasonWear` (кости — по именам). Новый человек в ростере = строка в `generate_wear.py`.
+- **Кожа людей**: тело — один материал `M_PAL_Atlas_People` (шейдер `Posht/Skin`, ключ `_PEOPLE_ATLAS`, маска кожи `T_PAL_Atlas_Skin`), назначает `ArtImportPostprocessor` моделям `Characters/SK_*`. До 24.12 `palettize` сводил кожу в общий атлас, и шейдер кожи на людях не работал.
+- **Проверка без сборки**: `Unity -batchmode -projectPath . -executeMethod Posht.EditorTools.Tools.PlayShots.Run -mute -hallshots папка year_,wear_`; снимки с интерфейсом и общий прогон — то же без `-batchmode`: `-v4shots year`, `-smoketest`. Все БЕЗ `-quit`. Прогон закрывает редактор сам (`AutoRun.Quit`).

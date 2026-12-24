@@ -2,6 +2,8 @@
 // два блика (матовый и жирный), мягкий пушок по краю силуэта, поры и веснушки — шумом в осях позы покоя (UV2 нет, поэтому по нормали
 // объекта). Цвет вершин кладёт posht_people.paint_skin: R — румянец, G — тень складок, B — щетина или ободок радужки; белый — «ничего»,
 // поэтому у моделей без цвета вершин лицо ровное. _Wet > 0 — глаз: без подповерхностного света, с острым бликом роговицы.
+// Люди целиком нарисованы атласом палитры (один материал на тело): ключ _PEOPLE_ATLAS берёт цвет, металл и глянец из атласа, а _SkinMask
+// говорит, где кожа (R) и где глаз или губы (G); одежда и волосы в том же материале считаются обычным Lit.
 Shader "Posht/Skin"
 {
     Properties
@@ -11,6 +13,8 @@ Shader "Posht/Skin"
         _Smoothness("Гладкость", Range(0,1)) = 0.36
         _Parallax("Влажность (глаз, губы)", Range(0,1)) = 0
         _BumpScale("Просвет тени", Float) = 1
+        [NoScaleOffset] _SkinMask("Маска кожи (атлас): R кожа, G влажность", 2D) = "white" {}
+        [NoScaleOffset] _MetallicGlossMap("Металл и глянец (атлас)", 2D) = "white" {}
         [HideInInspector] _Metallic("", Range(0,1)) = 0
         [HideInInspector] _Cutoff("", Range(0,1)) = 0.5
         [HideInInspector] _SmoothnessTextureChannel("", Float) = 0
@@ -42,11 +46,15 @@ Shader "Posht/Skin"
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile _ LOD_FADE_CROSSFADE
             #pragma multi_compile_fog
+            #pragma shader_feature_local_fragment _PEOPLE_ATLAS
             #pragma multi_compile_instancing
             #define REQUIRES_WORLD_SPACE_POS_INTERPOLATOR
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/ProbeVolumeVariants.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl"
+
+            TEXTURE2D(_SkinMask);
+            half4 _PoshtSeason;      // w — зима: на морозе щёки, нос и уши краснеют
 
             struct SkinA { Attributes a; half4 color : COLOR; };
             struct SkinV { Varyings v; half3 paint : COLOR0; };
@@ -68,8 +76,17 @@ Shader "Posht/Skin"
                 LODFadeCrossFade(input.positionCS);
             #endif
                 half3 paint = saturate(i.paint);
-                half wet = (half)_Parallax, dry = 1.0h - wet;
+                half wet = (half)_Parallax, isSkin = 1.0h, metal = 0, gloss = _Smoothness;
                 half3 base = _BaseColor.rgb;
+            #ifdef _PEOPLE_ATLAS
+                half2 sm = SAMPLE_TEXTURE2D(_SkinMask, sampler_BaseMap, input.uv).rg;
+                half4 mg = SAMPLE_TEXTURE2D(_MetallicGlossMap, sampler_BaseMap, input.uv);
+                base *= SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).rgb;
+                isSkin = sm.r; wet = sm.g; metal = mg.r; gloss = mg.a;
+                paint *= isSkin;
+            #endif
+                half dry = (1.0h - wet) * isSkin; wet *= isSkin;
+                paint.r = saturate(paint.r * (1.0h + 0.55h * _PoshtSeason.w * dry));
                 half lum = dot(base, half3(0.3h, 0.59h, 0.11h));
 
                 half3 col = base;
@@ -80,13 +97,17 @@ Shader "Posht/Skin"
                 SurfaceData s = (SurfaceData)0;
                 s.albedo = col;
                 s.alpha = 1;
-                s.smoothness = saturate(_Smoothness * (1.0h - 0.35h * paint.g * dry) + 0.10h * paint.r * dry);
+                s.metallic = metal;
+                s.smoothness = saturate(gloss * (1.0h - 0.35h * paint.g * dry) + 0.10h * paint.r * dry);
                 s.normalTS = half3(0, 0, 1);
                 s.occlusion = 1.0h - 0.45h * paint.g;
 
                 InputData d;
                 InitializeInputData(input, s.normalTS, d);
                 InitializeBakedGIData(input, d);
+                // синее небо делает светлую кожу в тени пепельной; кожа сама подкрашивает рассеянный свет теплом — возвращаем его
+                half gi = dot(d.bakedGI, half3(0.2126h, 0.7152h, 0.0722h));
+                d.bakedGI = lerp(d.bakedGI, gi * half3(1.16h, 0.98h, 0.86h), 0.75h * dry);
                 half4 color = UniversalFragmentPBR(d, s);
 
                 half3 N = d.normalWS, Vd = d.viewDirectionWS;

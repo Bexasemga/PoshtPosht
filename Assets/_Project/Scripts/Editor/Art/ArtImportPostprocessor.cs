@@ -42,7 +42,8 @@ namespace Posht.EditorTools.Art
             }
             else
             {
-                mi.animationType = ModelImporterAnimationType.None;
+                // сезонная одежда — со скиннингом, но без своего аватара: кости берёт у человека (App/SeasonWear)
+                mi.animationType = assetPath.Contains("/Wear/WN_") ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.None;
             }
             // дома East — без UV2: свет статики берётся из зондов (APV), вторая развёртка только раздувает вершины
             mi.generateSecondaryUV = staticEnv && !assetPath.Contains("/Environment/East/");
@@ -90,6 +91,11 @@ namespace Posht.EditorTools.Art
                 return tex;
             }
             if (!name.StartsWith("PAL_")) return null;
+            if (name == "PAL_Atlas" && assetPath.Contains("/Characters/SK_"))
+            {
+                var people = AssetDatabase.LoadAssetAtPath<Material>(PaletteMaterials.PeoplePath);   // живая кожа
+                if (people) return people;
+            }
             var shared = AssetDatabase.LoadAssetAtPath<Material>(PaletteMaterials.PathFor(name.Substring(4)));
             if (shared == null) Debug.LogWarning($"[ArtImport] {assetPath}: нет материала палитры для {name} — запустите Build Palette Materials");
             return shared;

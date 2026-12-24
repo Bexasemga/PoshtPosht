@@ -38,7 +38,7 @@ namespace Posht.App
 
         void Update()
         {
-            if (Seasons.Now != Season.Winter || Seasons.Weights.w < 0.5f) return;
+            if (Seasons.Weights.w < 0.5f) return;
             var c = _cam.transform.position;
             if (new Vector2(c.x, c.z).magnitude < 34f && c.y < 28f) return;            // под куполом тепло
             if (Time.time > _scan)
@@ -65,7 +65,7 @@ namespace Posht.App
                     _ps.Emit(new ParticleSystem.EmitParams
                     {
                         position = p + Random.insideUnitSphere * 0.015f, velocity = fwd * (0.55f + 0.35f * Random.value) + Vector3.down * 0.08f + Random.insideUnitSphere * 0.07f,
-                        startLifetime = 0.9f + 0.8f * Random.value, startSize = 0.07f + 0.06f * Random.value, rotation = Random.value * 360f, startColor = new Color(1f, 1f, 1f, 0.2f)
+                        startLifetime = 0.9f + 0.8f * Random.value, startSize = 0.07f + 0.06f * Random.value, rotation = Random.value * 360f, startColor = new Color(1f, 1f, 1f, 0.12f)
                     }, 1);
             }
         }

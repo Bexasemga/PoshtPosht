@@ -39,6 +39,9 @@ namespace Posht.Riding
         public RideTouchControls Ui { get; set; }
         public DonkeyBrain Brain => _brain;
         public float Speed => _speed;
+        /// <summary>Сцепление с землёй 0..1 (ставит время года): на снегу ишак осторожнее поворачивает и дольше тормозит.</summary>
+        public float SurfaceGrip { get; set; } = 1f;
+        Vector3 _slide;
 
         // ---- IRideCameraTarget
         public RideContext Context => RideContext.Donkey;
@@ -262,7 +265,7 @@ namespace Posht.Riding
                 if (_stick.y < -0.3f) desiredYaw = _yaw; // назад стиком — тормозим, не разворачиваемся
             }
             float fast01 = Mathf.InverseLerp(_f.walkSpeed, _f.gallopSpeed, _speed);
-            float rate = Mathf.Lerp(_f.turnRateSlow, _f.turnRateFast, fast01);
+            float rate = Mathf.Lerp(_f.turnRateSlow, _f.turnRateFast, fast01) * Mathf.Lerp(0.7f, 1f, SurfaceGrip);
             float delta = Mathf.DeltaAngle(_yaw, desiredYaw);
 
             // огибание мелких препятствий: луч вперёд, при упоре — подворот вдоль стены
@@ -288,9 +291,12 @@ namespace Posht.Riding
             float target = _brain.TargetSpeed;
             if (_stick.y < -0.3f && _brain.Gait != Gait.Dash) target = 0f;
             float accel = target > _speed ? (_brain.Gait == Gait.Dash ? _f.acceleration * 4f : _f.acceleration) : _f.deceleration;
-            _speed = Mathf.MoveTowards(_speed, target, accel * dt);
+            _speed = Mathf.MoveTowards(_speed, target, accel * Mathf.Lerp(0.45f, 1f, SurfaceGrip) * dt);
 
             Vector3 vH = Quaternion.Euler(0f, _yaw, 0f) * Vector3.forward * _speed;
+            // на скользком тело не сразу идёт за головой: в повороте сносит наружу
+            _slide = SurfaceGrip > 0.98f ? vH : Vector3.Lerp(_slide, vH, 1f - Mathf.Exp(-Mathf.Lerp(3f, 16f, SurfaceGrip) * dt));
+            vH = _slide;
             if (blocked && Vector3.Dot(vH, wallN) < 0f)
             {
                 var along = Vector3.ProjectOnPlane(vH, wallN);

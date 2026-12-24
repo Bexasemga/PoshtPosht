@@ -63,6 +63,10 @@ namespace Posht.Graphics
         readonly DayGrade _grade = new();
         public Seasons Seasons { get; private set; }
         public FallField Fall => _fall;
+        /// <summary>Карта крыш: где небо, где навес, где кроны (null — дождя нет).</summary>
+        public RoofMap Roofs => _rain ? _rain.Roofs : null;
+        /// <summary>День закончен раньше часов (игрок переждал до утра): следующий начинается сразу.</summary>
+        public void EndDay() { if (Seasons) Seasons.NextDay(FixedSeason == null); _lastMinutes = -1f; }
         /// <summary>Ветер, туман и пыль; подвесные гирлянды качает он же.</summary>
         public WindField Wind { get; private set; }
         /// <summary>Сезон задан запуском (автопрогон, съёмка); null — выбор игрока или календарь. Ставит App до Init.</summary>
@@ -151,9 +155,10 @@ namespace Posht.Graphics
             // часы перескочили с ночи на утро — новый день, по календарю новое время года
             if (_lastMinutes > 21.5f * 60f && minutes < 8f * 60f && Seasons) Seasons.NextDay(FixedSeason == null);
             _lastMinutes = minutes;
+            if (Seasons) Seasons.Tick(minutes);
             Weather.Tick(minutes, Time.deltaTime);
             float rain = Weather.Rain, wet = Weather.Wet, over = Weather.Overcast;
-            if (day) { day.Overcast = over; day.Rain = rain; day.Snow = Weather.Snow; day.Mist = Mathf.Max(Weather.Mist, Weather.Dust * 0.55f); day.Dusty = Weather.Dust; day.Indoor = Indoor; }
+            if (day) { day.Overcast = over; day.Rain = rain; day.Snow = Weather.Snow; day.Mist = Mathf.Max(Weather.Mist, Weather.Dust * 0.55f); day.Dusty = Weather.Dust; day.Flash = Weather.Flash; day.Indoor = Indoor; }
             SunShaftsFeature.Strength = _shaftTier * (1f - over) * (1f - (day ? day.Night : 0f));
             Shader.SetGlobalFloat(WetId, wet);
             Shader.SetGlobalFloat(RainId, rain);

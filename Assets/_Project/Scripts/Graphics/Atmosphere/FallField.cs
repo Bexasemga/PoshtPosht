@@ -49,9 +49,10 @@ namespace Posht.Graphics
         /// <param name="snow">снегопад 0..1</param><param name="wind">сила ветра 0..2 (1 — обычный)</param>
         public void Tick(Camera cam, float snow, float wind)
         {
-            var w = Seasons.Weights;
-            float flakes = w.w > 0.5f ? Mathf.Max(snow, 0.05f) : 0f;            // зимой редкие снежинки летят и в ясный день
-            bool leaves = w.z > 0.5f, petals = w.x > 0.5f;
+            var y = Seasons.State;
+            float flakes = y.Snow > 0.3f && y.Melt < 0.3f || snow > 0.01f ? Mathf.Max(snow, 0.05f) : 0f;            // зимой редкие снежинки летят и в ясный день
+            float lk = Mathf.Clamp01(4f * y.Bare * (1f - y.Bare)) * y.Turn, pk = y.Blossom * (y.Petals > 0.02f ? 1f : 0f);     // листопад в разгаре, когда голых веток половина
+            bool leaves = lk > 0.02f, petals = !leaves && pk > 0.02f;
             Switch(_near, flakes > 0f); Switch(_far, flakes > 0.1f);
             Switch(_leaves, leaves); Switch(_petals, petals);
             if (!_roofs.Ready || (flakes <= 0f && !leaves && !petals)) return;
@@ -64,7 +65,7 @@ namespace Posht.Graphics
                 Flakes(_near, ref _aNear, NearRate[_tier] * flakes * snowDense * dt, cp, yaw, sector, 0.8f, 13f, 5.5f, new Vector2(0.012f, 0.034f), drift);
                 if (flakes > 0.1f) Flakes(_far, ref _aFar, FarRate[_tier] * flakes * snowDense * dt, cp, yaw, sector, 12f, 42f, 11f, new Vector2(0.035f, 0.085f), drift);
             }
-            if (leaves || petals) Litter(leaves ? _leaves : _petals, petals, LeafRate[_tier] * (petals ? 1.5f : 1f) * (0.4f + 0.6f * wind) * dt, cp, yaw, sector, drift);
+            if (leaves || petals) Litter(leaves ? _leaves : _petals, petals, LeafRate[_tier] * (petals ? 1.5f * pk : lk) * (0.4f + 0.6f * wind) * dt, cp, yaw, sector, drift);
         }
 
         void Flakes(ParticleSystem ps, ref float acc, float count, Vector3 cp, float yaw, float sector, float r0, float r1, float up, Vector2 size, Vector3 drift)

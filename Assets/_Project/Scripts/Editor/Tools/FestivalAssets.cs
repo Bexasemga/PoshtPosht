@@ -17,7 +17,7 @@ namespace Posht.EditorTools.Tools
         static readonly string[] Cast = { "Raqqosa1", "Raqqosa2", "Raqqosa3", "Yigit1", "KelinOq", "Kuyov" };
 
         [MenuItem("Tools/Posht/Festival/Ensure Cast")]
-        public static void Ensure() { EnsureAnimator(); EnsureCast(); }
+        public static void Ensure() { EnsureAnimator(); EnsureCast(); WearAssets.Ensure(); }
 
         static void EnsureCast()
         {

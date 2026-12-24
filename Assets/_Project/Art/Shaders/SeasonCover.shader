@@ -34,7 +34,12 @@ Shader "Hidden/Posht/SeasonCover"
             TEXTURE2D(_PoshtPlanTex); SAMPLER(sampler_PoshtPlanTex); // план земли: A — натоптанность
             float4 _PoshtRoofParams;     // x — полуразмер, y — размер текстуры, z — карта готова, w — размер плана земли
             float4 _PoshtCover;          // x — снег, y — листья, z — лепестки
+            float4 _PoshtThaw;           // x — снег тает
+            float _PoshtWet;
+            TEXTURE2D(_PoshtTracks); SAMPLER(sampler_PoshtTracks);   // примятость 0..1, по кругу
+            float4 _PoshtTrackParams;    // x — 1/размер, yz — середина, w — включено
             float _PoshtNight;
+            float Track(float2 xz) { return SAMPLE_TEXTURE2D_LOD(_PoshtTracks, sampler_PoshtTracks, xz * _PoshtTrackParams.x, 0).r; }
 
             float H21(float2 p) { p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return frac(p.x * p.y); }
             float VN(float2 p)
@@ -111,54 +116,19 @@ Shader "Hidden/Posht/SeasonCover"
                 float a = 0;
                 half3 extra = 0;
 
-                float snow = _PoshtCover.x;
-                if (snow > 0.01)
-                {
-                    float n = Fbm(P.xz * 0.55), fine = N.y > 0.9 ? Fbm(P.xz * 3.1) : VN3(P * 2.7) * 0.6 + VN3(P * 6.3 + 11) * 0.4;
-                    // круче 45° снег держится плохо; порог рваный
-                    float hold = smoothstep(0.38, 0.62, N.y + (fine - 0.5) * 0.34);
-                    float amount = saturate(snow * 1.5 - (1 - n) * 0.35);
-                    a = hold * smoothstep(0.12, 0.42, open * amount);
-                    // столы, скамьи и прилавки люди обмели: на высоте 0.38–1.2 м почти пусто
-                    a *= 1 - 0.92 * smoothstep(0.36, 0.44, P.y) * (1 - smoothstep(1.15, 1.35, P.y));
-                    // тропы и дороги: снег утоптан и подтаял
-                    float ground = 1 - smoothstep(0.12, 0.3, P.y);
-                    float4 plan = SAMPLE_TEXTURE2D_LOD(_PoshtPlanTex, sampler_PoshtPlanTex, P.xz / max(_PoshtRoofParams.w, 1) + 0.5, 0);
-                    float worn = saturate(plan.a * 1.15 + (VN(P.xz * 0.23 + 5) - 0.62) * 0.9) * ground;
-                    // колеи: две улицы по краю базара (оси z = 135 и x = 135, полосы ±1.75, колёса ±0.75)
-                    float2 rd = abs(float2(P.z - 135, P.x - 135));
-                    float r0 = min(rd.x, rd.y);
-                    float onRoad = 1 - smoothstep(3.3, 3.6, r0);
-                    float rut = abs(abs(r0 - 1.75) - 0.75);
-                    float tracks = onRoad * (1 - smoothstep(0.16, 0.42, rut + (fine - 0.5) * 0.3));
-                    worn = max(worn, max(tracks, onRoad * 0.45) * ground);
-                    float2 e = float2(0.045, 0);
-                    #define SH(q) (Fbm((q) * 0.9) * 0.16 + VN((q) * 4.7) * 0.028 + VN((q) * 15.0) * 0.006)
-                    float h0 = SH(P.xz), hx = SH(P.xz + e.xy), hz = SH(P.xz + e.yx);
-                    float bump = saturate(1.4 - dist / 45) * (1 + worn * 0.8);
-                    float3 Ns = normalize(lerp(N, float3(0, 1, 0), 0.45) + float3(h0 - hx, 0, h0 - hz) / e.x * 0.75 * bump);
-                    half3 white = lerp(half3(0.62, 0.68, 0.77), half3(0.74, 0.78, 0.83), saturate(n * 1.3));
-                    half3 slush = half3(0.42, 0.40, 0.385) * lerp(0.75, 1.15, fine);
-                    s.albedo = lerp(white, slush, smoothstep(0.35, 0.95, worn) * 0.85);
-                    s.smoothness = lerp(0.28, 0.5, worn);
-                    a *= 1 - tracks * ground * 0.75 * smoothstep(0.35, 0.6, VN(P.xz * 1.9) + 0.25);
-                    N = Ns;
-                    // искры: редкие кристаллы, видны вблизи и на солнце
-                    float2 g = floor(P.xz * 130);
-                    float3 V = GetWorldSpaceNormalizeViewDir(P);
-                    float tw = frac(H21(g) * 17.3 + dot(V, float3(7.1, 5.3, 6.7)) * 1.4);
-                    extra = step(0.993, H21(g + 3.1)) * step(0.72, tw) * saturate(1 - dist / 14) * (1 - worn) * 2.2;
-                }
-                else
+                // следы ног и колёс вокруг камеры
+                float trodFade = saturate((22.5 - max(abs(P.x - _PoshtTrackParams.y), abs(P.z - _PoshtTrackParams.z))) / 3);
+                float trod = _PoshtTrackParams.w > 0.5 && trodFade > 0 ? Track(P.xz) * trodFade * (1 - smoothstep(0.2, 0.4, P.y)) : 0;
                 {
                     bool petals = _PoshtCover.z > _PoshtCover.y;
                     float k = petals ? _PoshtCover.z : _PoshtCover.y;
-                    if (k < 0.01 || N.y < 0.55 || P.y > 7) discard;
+                    if (k > 0.01 && N.y > 0.55 && P.y < 7)
+                    {
                     float2 tuv = (P.xz + _PoshtRoofParams.x) / (2 * _PoshtRoofParams.x);
                     float trees = all(tuv > 0) && all(tuv < 1) ? SAMPLE_TEXTURE2D_LOD(_PoshtTrees, sampler_PoshtTrees, tuv, 0).r : 0.2;
                     float drift = smoothstep(0.42, 0.78, VN(P.xz * 0.45) * 0.65 + VN(P.xz * 1.7) * 0.35);
                     float dens = petals ? trees * (0.06 + 0.60 * drift * drift) : saturate(trees * (0.4 + 0.8 * drift) + 0.10 * drift + 0.015);
-                    dens *= k * open;
+                    dens *= k * open * (1 - 0.85 * trod);                       // под ногами и колёсами листву размело
                     float cell = petals ? 0.055 : 0.17;
                     half3 col = 0; float cov = 0; float3 Nl = N;
                     float seen = saturate(1.6 - px / (cell * 0.35));        // мельче пикселя — ровный средний тон
@@ -183,8 +153,60 @@ Shader "Hidden/Posht/SeasonCover"
                     half3 mean = petals ? half3(0.95, 0.86, 0.87) : half3(0.56, 0.35, 0.10);
                     s.albedo = lerp(mean, cov > 0 ? col : mean, seen);
                     a = lerp(avg, cov, seen);
-                    s.smoothness = petals ? 0.3 : 0.22;
+                    s.smoothness = lerp(petals ? 0.3 : 0.22, 0.72, _PoshtWet);
+                    s.albedo *= lerp(1, 0.62, _PoshtWet * (petals ? 0.4 : 1));   // мокрый лист темнее и блестит
                     N = Nl;
+                    }
+                }
+                float snowA = 0;
+                float snow = _PoshtCover.x; half3 under = s.albedo; float underA = a, underS = s.smoothness; float3 underN = N;
+                if (snow > 0.01)
+                {
+                    float n = Fbm(P.xz * 0.55), fine = N.y > 0.9 ? Fbm(P.xz * 3.1) : VN3(P * 2.7) * 0.6 + VN3(P * 6.3 + 11) * 0.4;
+                    // круче 45° снег держится плохо; порог рваный
+                    float hold = smoothstep(0.38, 0.62, N.y + (fine - 0.5) * 0.34);
+                    float amount = saturate(snow * 1.5 - (1 - n) * 0.35);
+                    a = hold * smoothstep(0.12, 0.42, open * amount);
+                    // столы, скамьи и прилавки люди обмели: на высоте 0.38–1.2 м почти пусто
+                    a *= 1 - 0.92 * smoothstep(0.36, 0.44, P.y) * (1 - smoothstep(1.15, 1.35, P.y));
+                    // тропы и дороги: снег утоптан и подтаял
+                    float ground = 1 - smoothstep(0.12, 0.3, P.y);
+                    float4 plan = SAMPLE_TEXTURE2D_LOD(_PoshtPlanTex, sampler_PoshtPlanTex, P.xz / max(_PoshtRoofParams.w, 1) + 0.5, 0);
+                    float worn = saturate(plan.a * 1.15 + (VN(P.xz * 0.23 + 5) - 0.62) * 0.9) * ground;
+                    // колеи: две улицы по краю базара (оси z = 135 и x = 135, полосы ±1.75, колёса ±0.75)
+                    float2 rd = abs(float2(P.z - 135, P.x - 135));
+                    float r0 = min(rd.x, rd.y);
+                    float onRoad = 1 - smoothstep(3.3, 3.6, r0);
+                    float rut = abs(abs(r0 - 1.75) - 0.75);
+                    float tracks = onRoad * (1 - smoothstep(0.16, 0.42, rut + (fine - 0.5) * 0.3));
+                    worn = max(worn, max(tracks, onRoad * 0.45) * ground);
+                    float thaw = _PoshtThaw.x;
+                    worn = max(worn, max(thaw * (0.35 + 0.65 * fine), trod * 0.62) * ground);
+                    float2 e = float2(0.045, 0);
+                    #define SH(q) (Fbm((q) * 0.9) * 0.16 + VN((q) * 4.7) * 0.028 + VN((q) * 15.0) * 0.006)
+                    float h0 = SH(P.xz), hx = SH(P.xz + e.xy), hz = SH(P.xz + e.yx);
+                    // след: ямка с валиком по краю; солнце показывает её тенью
+                    float th = _PoshtTrackParams.w * ground * trodFade;
+                    h0 -= trod * 0.085; hx -= Track(P.xz + e.xy) * th * 0.085; hz -= Track(P.xz + e.yx) * th * 0.085;
+                    float bump = saturate(1.4 - dist / 45) * (1 + worn * 0.8);
+                    float3 Ns = normalize(lerp(N, float3(0, 1, 0), 0.45) + float3(h0 - hx, 0, h0 - hz) / e.x * 0.75 * bump);
+                    half3 white = lerp(half3(0.62, 0.68, 0.77), half3(0.74, 0.78, 0.83), saturate(n * 1.3));
+                    half3 slush = half3(0.42, 0.40, 0.385) * lerp(0.75, 1.15, fine);
+                    s.albedo = lerp(white, slush, smoothstep(0.35, 0.95, worn) * 0.85);
+                    s.albedo = lerp(s.albedo, s.albedo * half3(0.70, 0.76, 0.86), trod * (1 - worn * 0.5));
+                    s.smoothness = lerp(0.28, 0.5, worn) + 0.3 * thaw * worn;
+                    a *= 1 - thaw * ground * smoothstep(0.3, 0.75, VN(P.xz * 0.8 + 9)) * 0.85;      // проталины
+                    a *= 1 - tracks * ground * 0.75 * smoothstep(0.35, 0.6, VN(P.xz * 1.9) + 0.25);
+                    N = Ns;
+                    // искры: редкие кристаллы, видны вблизи и на солнце
+                    float2 g = floor(P.xz * 130);
+                    float3 V = GetWorldSpaceNormalizeViewDir(P);
+                    float tw = frac(H21(g) * 17.3 + dot(V, float3(7.1, 5.3, 6.7)) * 1.4);
+                    extra = step(0.993, H21(g + 3.1)) * step(0.72, tw) * saturate(1 - dist / 14) * (1 - worn) * 2.2;
+                    snowA = a;
+                    // снег ложится поверх листвы
+                    s.albedo = lerp(under, s.albedo, a); s.smoothness = lerp(underS, s.smoothness, a); N = normalize(lerp(underN, N, a));
+                    a = a + underA * (1 - a);
                 }
                 if (a < 0.01) discard;
 
@@ -202,7 +224,13 @@ Shader "Hidden/Posht/SeasonCover"
             #else
                 d.bakedGI = SampleSH(N);
             #endif
+                // запечённый свет несёт тепло летней плитки: под снегом её нет, рассеянный свет на нём — от неба
+                half sn = saturate(snow) * saturate(snowA);
+                half gl = dot(d.bakedGI, half3(0.2126, 0.7152, 0.0722));
+                d.bakedGI = lerp(d.bakedGI, gl * half3(0.88, 0.99, 1.17), 0.9 * sn);
                 half4 c = UniversalFragmentPBR(d, s);
+                half cl = dot(c.rgb, half3(0.2126, 0.7152, 0.0722));
+                c.rgb = lerp(c.rgb, cl * half3(0.985, 1.0, 1.03), 0.5 * sn * (1 - _PoshtNight));      // белое остаётся белым и под низким солнцем
                 Light sun = GetMainLight(d.shadowCoord);
                 c.rgb += extra * sun.color * sun.shadowAttenuation * saturate(sun.direction.y * 3) * 0.6;
                 c.rgb = MixFog(c.rgb, d.fogCoord);

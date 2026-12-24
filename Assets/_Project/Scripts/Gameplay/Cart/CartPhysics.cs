@@ -38,6 +38,8 @@ namespace Posht.Gameplay.Cart
         [Header("Сцепление (апгрейд «колёса»)")]
         [Range(0, 1)] public float grip = 0.85f;
         public float frictionMu = 1.0f;
+        /// <summary>Сцепление с землёй 0..1 (ставит время года): на снегу колёса сносит вбок.</summary>
+        [System.NonSerialized] public float surfaceGrip = 1f;
         public float rollingResistance = 0.03f;
 
         [Header("Устойчивость")]
@@ -140,7 +142,7 @@ namespace Posht.Gameplay.Cart
                 Vector3 v = _rb.GetPointVelocity(hit.point);
                 Vector3 fwd = Vector3.ProjectOnPlane(transform.forward, hit.normal).normalized;
                 Vector3 right = Vector3.Cross(hit.normal, fwd);
-                float lateral = SuspensionMath.LateralForce(Vector3.Dot(v, right), massShare, dt, grip, normal, frictionMu);
+                float lateral = SuspensionMath.LateralForce(Vector3.Dot(v, right), massShare, dt, grip * Mathf.Lerp(0.25f, 1f, surfaceGrip), normal, frictionMu * surfaceGrip);
                 float vFwd = Vector3.Dot(v, fwd);
                 // Отпущенная тачка — на ручнике: гасим продольную скорость плавно (как боковое трение), без «дребезга» знака
                 float rolling = Harnessed

@@ -60,6 +60,8 @@ namespace Posht.Riding
         public int Gear => _gear.Gear;
         public int Resets { get; private set; }
         public bool Grounded => _grounded >= 2;
+        /// <summary>Сцепление с землёй 0..1 (ставит время года): на снегу машину несёт и разгон слабее.</summary>
+        public float SurfaceGrip { get; set; } = 1f;
         public float Rpm01 => _gear.Rpm01;
         public float Throttle => _throttle;
         public float SteerInput => _steerIn;
@@ -309,11 +311,13 @@ namespace Posht.Riding
                 else a = -Mathf.Sign(fwdSpeed) * Mathf.Min(Mathf.Abs(fwdSpeed) / dt, Controlled ? 1.5f : 6f);
                 if (_drift.Boosting && fwdSpeed < top) a = Mathf.Max(a, 14f);
                 if (_drift.Drifting) a *= 0.85f;
+                a *= Mathf.Lerp(0.45f, 1f, SurfaceGrip);
                 _rb.AddForce(fwd * a, ForceMode.Acceleration);
                 if (fwdSpeed > top + 0.5f) _rb.AddForce(-fwd * 3f, ForceMode.Acceleration); // после буста мягко к обычному максимуму
 
                 // боковое сцепление
                 float grip = _drift.Drifting ? _f.driftGrip : Mathf.Lerp(_f.grip, _f.grip * 1.6f, _f.stabilityAssist * Mathf.Clamp01(Mathf.Abs(lat) / 4f));
+                grip *= Mathf.Lerp(0.12f, 1f, SurfaceGrip);
                 _rb.AddForce(right * (-lat * (1f - Mathf.Exp(-grip * dt))), ForceMode.VelocityChange);
 
                 // руль → скорость рыскания (велосипедная модель), в дрифте нос доворачивает в сторону заноса

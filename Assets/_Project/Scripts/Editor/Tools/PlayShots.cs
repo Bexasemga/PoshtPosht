@@ -16,6 +16,12 @@ namespace Posht.EditorTools.Tools
             EditorSceneManager.OpenScene("Assets/_Project/Scenes/Chorsu.unity");
             UnityEditor.ShaderUtil.allowAsyncCompilation = false;      // иначе первые кадры голубые: шейдер ещё собирается
             Debug.Log("[PlayShots] вход в игру");
+            if (!Application.isBatchMode)      // снимки с интерфейсом (-v4shots, -smoketest) берутся из окна игры: оно должно быть открыто
+            {
+                var game = (EditorWindow)ScriptableObject.CreateInstance(System.Type.GetType("UnityEditor.GameView,UnityEditor"));
+                game.ShowUtility(); game.minSize = new Vector2(1280f, 741f); game.position = new Rect(20f, 60f, 1280f, 741f);   // 16:9 + полоса вкладки
+                game.Focus();
+            }
             EditorApplication.EnterPlaymode();
         }
     }

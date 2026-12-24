@@ -83,20 +83,22 @@ Shader "Posht/Foliage"
             float2 u = uv;
             half4 s4 = _PoshtSeason;
             float n = SeasonNoise3(w * 1.15 + tree * 31.0), n2 = SeasonNoise3(w * 3.7 + tree * 11.0);
-            if (s4.x > 0.5 && tall && (cell == 0 || cell == 2) && tree < 0.3)
+            half4 ph = _PoshtPhase; bool live = ph.w > 0.5;
+            bool open = SeasonNoise3(w * 2.3 + tree * 23.0) < ph.x * 1.25;                               // бутоны раскрываются и осыпаются веткой за веткой
+            if (live && open && tall && (cell == 0 || cell == 2) && tree < 0.3)
             {   // урюк и миндаль в цвету
                 u = CellUv(uv, c, 3);
                 o.tint = lerp(half3(1.0, 0.80, 0.84), half3(1.0, 0.95, 0.94), saturate(n * 0.7 + tree * 1.6)) * lerp(0.86, 1.06, n2);
             }
-            else if (s4.x < 0.5 && dot(s4, 1) > 0.5 && tall && cell == 3)
+            else if (live && !open && tall && cell == 3)
             {   // отцвело — обычный лист
                 u = CellUv(uv, c, 2);
                 o.tint = half3(0.30, 0.46, 0.13) * lerp(0.8, 1.2, n2); cell = 2; lum = 0.36;
             }
-            if (s4.y > 0.5 && !needle && cell != 3)
-                o.tint = lerp(o.tint, half3(0.42, 0.44, 0.13) * (0.6 + lum), 0.22 + 0.25 * n);               // к июлю зелень суше и пыльнее
-            float drop = 0;
-            if (s4.z > 0.5 && !needle && cell != 3)
+            if (s4.y > 0.01 && !needle && cell != 3)
+                o.tint = lerp(o.tint, half3(0.42, 0.44, 0.13) * (0.6 + lum), (0.22 + 0.25 * n) * s4.y);               // к июлю зелень суше и пыльнее
+            float drop = 0; half snowOn = _PoshtCover.x;
+            if (ph.y > 0.01 && s4.w < 0.999 && !needle && cell != 3)
             {
                 half3 gold = half3(0.92, 0.60, 0.07), rust = half3(0.72, 0.26, 0.05), red = half3(0.68, 0.11, 0.06), lemon = half3(0.90, 0.78, 0.16), green = half3(0.38, 0.42, 0.10);
                 half3 a = gold, b = rust;
@@ -107,21 +109,26 @@ Shader "Posht/Foliage"
                 else if (cell == 7) { a = half3(0.62, 0.10, 0.10); b = gold; }
                 half3 t = lerp(a, b, smoothstep(0.35, 0.75, n));
                 t = lerp(t, green, smoothstep(0.55, 0.85, SeasonNoise3(w * 0.55 + 5.0)) * (tall ? 0.7 : 1.0));   // кое-где ещё зелено
-                o.tint = t * lerp(0.75, 1.2, n2) * (0.72 + lum * 0.7);
+                half turned = smoothstep(0.0, 0.22, ph.y * 1.25 - lerp(n2, tree, 0.5));                 // желтеют не разом: ветка за веткой, дерево за деревом
+                o.tint = lerp(o.tint, t * lerp(0.75, 1.2, n2) * (0.72 + lum * 0.7), turned);
                 drop = tall ? lerp(0.10, 0.62, tree) + saturate(h / 14.0) * 0.12 : 0.05;                    // макушки облетают первыми
             }
-            if (s4.w > 0.5)
+            if (live && !needle)
             {
-                if (needle) o.snow = 0.75;
-                else if (cell != 3) { drop = h > 1.1 ? 1.1 : 0.45; o.tint = half3(0.34, 0.24, 0.11) * lerp(0.7, 1.2, n2); o.snow = 0.8; }
-                else { drop = h > 1.1 ? 1.1 : 0.5; o.tint = half3(0.42, 0.30, 0.18); o.snow = 0.7; }
+                // листопад: 0 — вся крона, 0.5 — как в разгар осени, 1 — голые ветки; кусты держат бурый лист всю зиму
+                float full = h > 1.1 ? 1.1 : (cell == 3 ? 0.5 : 0.45);
+                drop = ph.z < 0.5 ? drop * ph.z * 2 : lerp(drop, full, ph.z * 2 - 1);
+                half3 dry = cell == 3 ? half3(0.42, 0.30, 0.18) : half3(0.34, 0.24, 0.11) * lerp(0.7, 1.2, n2);
+                if (!(open && u.x != uv.x)) o.tint = lerp(o.tint, dry, s4.w);
+                o.snow = (cell == 3 ? 0.7 : 0.8) * snowOn;
             }
+            else if (live) o.snow = 0.75 * snowOn;
             o.bare = n < drop ? 1 : 0;
             if (o.bare > 0.5)
             {
                 o.tex = SAMPLE_TEXTURE2D_GRAD(_BareMap, sampler_BaseMap, uv, dx, dy);
                 o.tint = half3(1, 1, 1);
-                if (s4.w > 0.5) o.snow = 0.6;
+                o.snow = 0.6 * snowOn;
             }
             else o.tex = SAMPLE_TEXTURE2D_GRAD(_BaseMap, sampler_BaseMap, u, dx, dy);
             if (_PoshtNoLeaves > 0.5) o.tex.a = -1;

@@ -26,6 +26,7 @@ namespace Posht.App
             public Vector3 Pos, Look;
             public Vector3? From;          // отсюда игрок доходит до Pos — видно, как заполняется место за порогом
             public Posht.Graphics.Season? Season;
+            public float? Year;            // точка года 0..4: почки, листопад, первый снег, оттепель
             public Vector3? Air;           // туман, пыль, радуга — вручную
             public string Face;            // крупный план: ближайший к Pos человек этого облика (SK_<Face>)
             public int Ride;               // 1 — в вагоне, 2 — в тоннеле, 3 — в кабинке колеса наверху: камеру ведёт SeatView
@@ -34,6 +35,7 @@ namespace Posht.App
             public string Track;           // имя объекта: Pos и Look — смещения от него (канатоходец ходит)
         }
 
+        bool _shown;
         const int W = 1600, H = 900;
         static string _folder;
         static string[] _only;
@@ -59,7 +61,7 @@ namespace Posht.App
             Application.targetFrameRate = -1;
             ChorsuSceneInstaller inst = null;
             for (float w = 0; (inst = FindAnyObjectByType<ChorsuSceneInstaller>()) == null && w < 60f; w += Time.unscaledDeltaTime) yield return null;
-            if (!inst) { Debug.LogError("[HallShots] сцена Chorsu не загрузилась"); Application.Quit(1); yield break; }
+            if (!inst) { Debug.LogError("[HallShots] сцена Chorsu не загрузилась"); AutoRun.Quit(1); yield break; }
             yield return new WaitForSeconds(2.5f);
 
             string dir = Path.Combine(Application.persistentDataPath, "hall_shots", _folder);
@@ -100,6 +102,9 @@ namespace Posht.App
                 lastMinutes = v.Minutes; lastRain = v.Rain;
                 var season = v.Season ?? AutoRun.FixedSeason ?? Posht.Graphics.Season.Spring;
                 if (Posht.Graphics.Seasons.Now != season) { inst.Atmosphere.Seasons.Set(season); jump = true; }
+                if (v.Year is { } when) { inst.Atmosphere.Seasons.ShowAt(when); jump = true; }
+                else if (_shown) inst.Atmosphere.Seasons.Set(season);
+                _shown = v.Year.HasValue;
                 inst.Atmosphere.Weather.Air = v.Air;
                 inst.Atmosphere.Weather.Snap(v.Rain);
                 brain.enabled = v.Player;
@@ -187,10 +192,7 @@ namespace Posht.App
             }
             File.WriteAllText(Path.Combine(dir, "log.txt"), log.ToString());
             yield return new WaitForSeconds(0.5f);
-#if UNITY_EDITOR
-            if (Application.isBatchMode) UnityEditor.EditorApplication.Exit(0);     // съёмка из редактора: Editor/Tools/PlayShots
-#endif
-            Application.Quit(0);
+            AutoRun.Quit(0);
         }
 
         /// <summary>Поездка как у игрока: сесть, дождаться нужного места, кадр снимет вызвавший.</summary>
@@ -379,6 +381,24 @@ namespace Posht.App
                 yield return Q("park", 9 * 60, new Vector3(-20f, 1.7f, -84f), new Vector3(0f, 3.5f, -103f));
                 if (q == Posht.Graphics.Season.Winter) { yield return Q("snow", 14 * 60, new Vector3(30f, 1.8f, 78f), new Vector3(0f, 8f, 0f), true); yield return Q("eve", 17 * 60 + 40, new Vector3(34f, 2.4f, 88f), new Vector3(0f, 7f, 0f)); }
             }
+
+            // год по точкам: одно место от первых почек до оттепели — -hallshots year year_
+            foreach (float u in new[] { 0.12f, 0.45f, 0.8f, 1.5f, 2.3f, 2.62f, 2.95f, 3.14f, 3.5f, 3.95f })
+                yield return new View { Name = $"year_{u * 100:000}", Minutes = 10 * 60, Pos = new Vector3(-30f, 1.9f, 100f), Look = new Vector3(-4f, 3.2f, 60f), Year = u, Season = (Posht.Graphics.Season)(int)u, Rain = u is > 3.1f and < 3.2f };
+            // следы и одежда: -hallshots wear wear_
+            var win = Posht.Graphics.Season.Winter; var sum = Posht.Graphics.Season.Summer;
+            yield return new View { Name = "wear_winter_square", Minutes = 11 * 60, Season = win, Pos = new Vector3(16f, 1.75f, 86f), Look = new Vector3(18f, 1.1f, 76f) };
+            yield return new View { Name = "wear_winter_rows", Minutes = 12 * 60, Season = win, Pos = new Vector3(52f, 1.75f, 28f), Look = new Vector3(66f, 1.1f, 33f) };
+            yield return new View { Name = "wear_winter_tracks", Minutes = 15 * 60, Season = win, Pos = new Vector3(20f, 3.6f, 92f), Look = new Vector3(6f, 0f, 82f) };
+            yield return new View { Name = "wear_winter_hero", Minutes = 14 * 60, Season = win, Player = true, From = new Vector3(8f, 0.1f, 98f), Pos = new Vector3(8f, 0.1f, 84f), Look = new Vector3(18f, 20f, 0f) };
+            // путь от старта к куполу идёт мимо дынь и казана: камера за спиной не должна прыгать к затылку
+            yield return new View { Name = "wear_path_melons", Minutes = 11 * 60, Season = Posht.Graphics.Season.Autumn, Player = true, From = new Vector3(18f, 0.1f, 84f), Pos = new Vector3(18f, 0.1f, 71f), Look = new Vector3(16f, 180f, 0f) };
+            yield return new View { Name = "wear_path_kazan", Minutes = 11 * 60, Season = win, Player = true, From = new Vector3(20f, 0.1f, 84f), Pos = new Vector3(20f, 0.1f, 71f), Look = new Vector3(16f, 180f, 0f) };
+            foreach (var who in new[] { "Kelin", "ElderWhite", "Student" }) yield return new View { Name = "wear_face_" + who, Minutes = 11 * 60, Season = win, Pos = new Vector3(20f, 1.6f, 82f), Look = new Vector3(20f, 1f, 76f), Face = who };
+            yield return new View { Name = "wear_summer_square", Minutes = 11 * 60, Season = sum, Pos = new Vector3(16f, 1.75f, 86f), Look = new Vector3(16f, 1.1f, 76f) };
+            yield return new View { Name = "wear_summer_rows", Minutes = 12 * 60, Season = sum, Pos = new Vector3(52f, 1.75f, 28f), Look = new Vector3(66f, 1.1f, 33f) };
+            yield return new View { Name = "wear_rain", Minutes = 15 * 60, Season = Posht.Graphics.Season.Spring, Rain = true, Pos = new Vector3(4f, 1.9f, 96f), Look = new Vector3(4f, 1.5f, 78f) };
+            yield return new View { Name = "wear_autumn_walk", Minutes = 16 * 60, Season = Posht.Graphics.Season.Autumn, Pos = new Vector3(-36f, 1.5f, 95f), Look = new Vector3(-28f, 0.3f, 88f) };
 
             // открытые ряды: -hallshots rows row
             View? Stall(string name, string kind, Vector3 near, float m)

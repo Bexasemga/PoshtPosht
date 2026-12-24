@@ -120,7 +120,18 @@ Shader "Posht/Puddle"
                 half3 cc = (mirror + _Water.rgb * 0.3) / ca;
                 col = lerp(col, lerp(_Wet.rgb, cc, water), _Clear);
                 a = lerp(a, lerp(wet * _Wet.a, ca, water), _Clear);
-                a *= 1 - _PoshtSeason.w * smoothstep(0.35, 0.6, edgeN + 0.12);                       // зимой лужи под снегом, открыты лишь проталины
+                // мороз: лужа застыла — мутный лёд с белыми прожилками и трещинами, отражение размыто; в оттепель снова вода
+                float ice = saturate(_PoshtSeason.w * 1.3 - 0.2) * (1 - _PoshtThaw.x) * water;
+                if (ice > 0.01)
+                {
+                    half n1 = SAMPLE_TEXTURE2D(_Noise, sampler_Noise, i.w.xz * 0.9).r, n2 = SAMPLE_TEXTURE2D(_Noise, sampler_Noise, i.w.xz * 3.1 + n1 * 0.4).g;
+                    half crack = 1 - smoothstep(0.0, 0.035, abs(n2 - 0.5)) ;
+                    half3 blur = GlossyEnvironmentReflection(reflect(-Vd, float3(0, 1, 0)), i.w, 0.32h, 1.0h) * lerp(1.0, 0.16, saturate(_PoshtNight));
+                    half3 body = lerp(half3(0.20, 0.25, 0.29), half3(0.56, 0.63, 0.70), saturate(n1 * 0.8 + crack * 0.45)) * (blur * 0.6 + 0.12);
+                    half3 frozen = body + blur * (0.1 + 0.6 * fres) + _PoshtSunColor.rgb * pow(saturate(dot(reflect(-Vd, float3(0, 1, 0)), s)), 90) * 0.7;
+                    col = lerp(col, frozen, ice); a = lerp(a, 0.9 * water, ice);
+                }
+                a *= 1 - _PoshtCover.x * 0.75 * smoothstep(0.42, 0.66, edgeN + 0.12);                       // зимой лужи под снегом, открыты лишь проталины
                 col = MixFog(col, i.fog);
                 return half4(col, a);
             }

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Collections;
 using Posht.Core;
 using UnityEngine;
@@ -19,7 +20,7 @@ namespace Posht.Graphics
         public const float Cell = 2f * Half / N;
         const float CamY = 70f, Near = 0.5f, Far = 74f;
 
-        static readonly int NoLeaves = Shader.PropertyToID("_PoshtNoLeaves"), RoofId = Shader.PropertyToID("_PoshtRoof"), TreesId = Shader.PropertyToID("_PoshtTrees");
+        static readonly int NoLeaves = Shader.PropertyToID("_PoshtNoLeaves"), RoofId = Shader.PropertyToID("_PoshtRoof"), TreesId = Shader.PropertyToID("_PoshtTrees"), PhaseId = Shader.PropertyToID("_PoshtPhase");
 
         float[] _h, _full, _bare;
         byte[] _trees;                              // густота крон 128×128
@@ -93,9 +94,18 @@ namespace Posht.Graphics
                 bool shafts = SunShaftsFeature.RuntimeEnabled, volume = VolumetricLightFeature.RuntimeEnabled;
                 QualitySettings.lodBias = 500f; QualitySettings.maximumLODLevel = 0;
                 SunShaftsFeature.RuntimeEnabled = false; VolumetricLightFeature.RuntimeEnabled = false;
+                // кроны снимаем в полной листве, даже если на базаре зима: карта одна на весь год
+                var phase = Shader.GetGlobalVector(PhaseId);
+                Shader.SetGlobalVector(PhaseId, new Vector4(0f, 0f, 0f, 1f));
                 Shader.SetGlobalFloat(NoLeaves, pass);
+                // люди и животные стоят и вне слоя NPC (группы на площади): попади они в карту — снег ложился бы им на лица
+                var alive = new List<SkinnedMeshRenderer>();
+                foreach (var sk in Object.FindObjectsByType<SkinnedMeshRenderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                    if (!sk.forceRenderingOff) { sk.forceRenderingOff = true; alive.Add(sk); }
                 cam.Render();
+                foreach (var sk in alive) if (sk) sk.forceRenderingOff = false;
                 Shader.SetGlobalFloat(NoLeaves, 0f);
+                Shader.SetGlobalVector(PhaseId, phase);
                 QualitySettings.lodBias = lod; QualitySettings.maximumLODLevel = maxLod;
                 SunShaftsFeature.RuntimeEnabled = shafts; VolumetricLightFeature.RuntimeEnabled = volume;
                 UnityEngine.Graphics.Blit(depth, flat);
@@ -133,14 +143,49 @@ namespace Posht.Graphics
             if (Orient(maps[0])) { Flip(maps[0]); Flip(maps[1]); }
             _full = maps[0]; _bare = maps[1];
             _h = _full;
-            Upload();
+            var solid = (float[])null;
+            var work = System.Threading.Tasks.Task.Run(() => solid = WithoutThin(_bare));
+            while (!work.IsCompleted) yield return null;
+            Upload(solid ?? _bare);
+        }
+
+        /// <summary>
+        /// Карта без тонкого: столб, фонарь и провод от снега не укрывают, а в карте выглядят крышей — под ними оставались бурые пятна.
+        /// Минимум, потом максимум по окну ~1 м: что уже окна и выше полутора метров — исчезает, навесы и дома остаются как были.
+        /// </summary>
+        static float[] WithoutThin(float[] h)
+        {
+            int R = Mathf.Max(1, Mathf.RoundToInt(0.55f / Cell));
+            float[] a = h, b = new float[N * N], c = new float[N * N];
+            for (int pass = 0; pass < 4; pass++)
+            {
+                bool min = pass < 2, row = (pass & 1) == 0;
+                float[] from = pass == 0 ? h : a;
+                for (int k = 0; k < N; k++)
+                    for (int i = 0; i < N; i++)
+                    {
+                        float v = from[k * N + i];
+                        for (int d = -R; d <= R; d++)
+                        {
+                            int x = row ? i + d : i, z = row ? k : k + d;
+                            if ((uint)x >= N || (uint)z >= N) continue;
+                            float o = from[z * N + x];
+                            if (min ? o < v : o > v) v = o;
+                        }
+                        b[k * N + i] = v;
+                    }
+                a = b; b = pass == 0 ? c : from;
+            }
+            var res = new float[N * N];
+            for (int i = 0; i < res.Length; i++) res[i] = h[i] - a[i] > 1.5f ? a[i] : h[i];
+            return res;
         }
 
         /// <summary>Карты шейдеру покрова: высоты без крон и размытая густота деревьев.</summary>
-        void Upload()
+        void Upload(float[] roof)
         {
             var half = new ushort[N * N];
-            for (int i = 0; i < half.Length; i++) half[i] = Mathf.FloatToHalf(_bare[i]);
+            for (int i = 0; i < half.Length; i++) half[i] = Mathf.FloatToHalf(roof[i]);
             _roofTex = new Texture2D(N, N, TextureFormat.RHalf, false, true) { name = "PoshtRoof", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
             _roofTex.SetPixelData(half, 0); _roofTex.Apply(false, true);
 

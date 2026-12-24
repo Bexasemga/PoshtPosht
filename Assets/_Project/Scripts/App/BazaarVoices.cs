@@ -240,6 +240,45 @@ namespace Posht.App
         public static float[] Broom() { float a = 0, b = 0; return Fill(0.62f, 16, (t, w) => Band(w, 3300f - 1700f * t, 2300f, ref a, ref b) * Mathf.Pow(Mathf.Max(0f, Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 0.6f))), 1.6f) * (0.75f + 0.25f * Mathf.Sin(t * 340f)), 0.6f); }
 
         /// <summary>Ящик поставили на прилавок.</summary>
+        /// <summary>Снег под ногой: россыпь мелких щелчков, сжатие и отпускание. wet — каша оттепели, глуше и с чавканьем.</summary>
+        public static float[] Crunch(int v, bool wet)
+        {
+            float a = 0, b = 0, c = 0, d = 0; var r = new System.Random(70 + v); float grain = 0f;
+            return Fill(0.34f, 60 + v, (t, w) =>
+            {
+                if (r.NextDouble() < (wet ? 0.004 : 0.016)) grain = (float)r.NextDouble();
+                grain *= wet ? 0.97f : 0.9f;
+                float press = Mathf.Exp(-Mathf.Pow((t - 0.07f) / 0.05f, 2f)) + 0.6f * Mathf.Exp(-Mathf.Pow((t - 0.21f) / 0.045f, 2f));
+                return (Band(w * grain, wet ? 700f : 2600f, wet ? 500f : 2200f, ref a, ref b) * 2f + Band(w, wet ? 320f : 900f, 500f, ref c, ref d) * 0.5f) * press;
+            });
+        }
+        /// <summary>Сухие листья под ногой.</summary>
+        public static float[] Rustle(int v)
+        {
+            float a = 0, b = 0, g = 0; var r = new System.Random(80 + v);
+            return Fill(0.42f, 66 + v, (t, w) => { if (r.NextDouble() < 0.01) g = 0.3f + 0.7f * (float)r.NextDouble(); g *= 0.985f; return Band(w * g, 4200f, 3400f, ref a, ref b) * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 0.42f)); });
+        }
+        /// <summary>Капля в лужу: пузырёк с быстро растущим тоном.</summary>
+        public static float[] Drip() => Fill(0.16f, 72, (t, w) => Mathf.Sin(6.2832f * (900f * t + 5200f * t * t)) * Mathf.Exp(-t * 32f) + w * 0.12f * Mathf.Exp(-t * 200f));
+        /// <summary>Цикады в полдень: сухой треск волнами.</summary>
+        public static float[] Cicadas()
+        {
+            float a = 0, b = 0;
+            return Loop(Fill(4.1f, 74, (t, w) => Band(w, 5200f, 900f, ref a, ref b) * Mathf.Pow(Mathf.Abs(Mathf.Sin(6.2832f * 43f * t)), 3f) * (0.35f + 0.65f * Mathf.Pow(0.5f + 0.5f * Mathf.Sin(6.2832f * 0.55f * t), 2f))));
+        }
+        /// <summary>Гром: треск, удар и долгий неровный раскат.</summary>
+        public static float[] Thunder()
+        {
+            float l = 0, l2 = 0, l3 = 0;
+            return Fill(5.2f, 76, (t, w) =>
+            {
+                l += (w - l) * 0.02f; l2 += (l - l2) * 0.02f; l3 += (w - l3) * 0.25f;
+                float roll = Mathf.Exp(-t * 0.75f) * (0.55f + 0.45f * Mathf.Sin(6.2832f * (0.9f * t + 0.35f * Mathf.Sin(t * 2.3f))));
+                return l2 * 9f * roll + l * 2.4f * Mathf.Exp(-t * 2.2f) + l3 * 0.35f * Mathf.Exp(-t * 9f);
+            });
+        }
+        public static float[] Boom() { float l = 0; return Fill(1.6f, 78, (t, w) => { l += (w - l) * 0.05f; return l * 3f * Mathf.Exp(-t * 4.5f) + Mathf.Sin(6.2832f * (52f + 60f * Mathf.Exp(-t * 14f)) * t) * Mathf.Exp(-t * 6f) + w * 0.12f * Mathf.Exp(-Mathf.Abs(t - 0.6f) * 6f) * (w > 0.6f ? 1f : 0f); }); }
+
         public static float[] Crate() => Fill(0.26f, 17, (t, w) => Mathf.Sin(6.2832f * (150f + 90f * Mathf.Exp(-t * 50f)) * t) * Mathf.Exp(-t * 26f) + w * 0.4f * Mathf.Exp(-t * 60f)
             + (t > 0.07f ? 0.5f * Mathf.Sin(6.2832f * 210f * t) * Mathf.Exp(-(t - 0.07f) * 45f) : 0f));
 

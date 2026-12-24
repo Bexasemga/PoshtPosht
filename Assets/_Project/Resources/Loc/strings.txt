@@ -4,7 +4,6 @@
 ВРЕМЯ ГОДА | YIL FASLI | SEASON
 Время года | Yil fasli | Season
 Весна в цвету, жаркое лето, золотая осень, снежная зима. | Gullagan bahor, jazirama yoz, oltin kuz, qorli qish. | Spring blossom, hot summer, golden autumn, snowy winter.
-По календарю каждый новый день базара — следующее время года. | Taqvim boʻyicha bozorning har yangi kuni — keyingi fasl. | By the calendar every new bazaar day brings the next season.
 ПО КАЛЕНДАРЮ | TAQVIM BOʻYICHA | BY CALENDAR
 ВЕСНА | BAHOR | SPRING
 ЛЕТО | YOZ | SUMMER
@@ -650,3 +649,86 @@ E / F / Пробел | E / F / Probel | E / F / Space
 Подожди, пока дойдёт | Yetilguncha kut | Wait until it is ready
 Пора! Клади следующее | Vaqti keldi! Keyingisini sol | Now! Add the next
 +{#0} сум за помощь у огня | +{0} so‘m, o‘choq boshidagi yordam uchun | +{0} soums for helping at the fire
+# год на Чорсу
+По календарю год идёт сам: природа меняется каждый день. | Taqvim boʻyicha yil oʻzi yuradi: tabiat har kuni oʻzgaradi. | On the calendar the year runs by itself: nature changes every day.
+Длина сезона | Fasl uzunligi | Season length
+Сколько дней базара длится одно время года. | Bir fasl necha bozor kuni davom etadi. | How many bazaar days one season lasts.
+{#0} ДН. | {0} KUN | {0} DAYS
+На площади праздник дыни | Maydonda qovun sayli | Melon festival on the square
+На площади праздник урожая | Maydonda hosil bayrami | Harvest festival on the square
+Новый год у арчи | Archa yonida Yangi yil | New Year by the archa tree
+На площади праздник дыни! | Maydonda qovun sayli! | Melon festival on the square!
+Праздник урожая: на площади плов | Hosil bayrami: maydonda osh | Harvest festival: plov on the square
+Новый год у арчи! В восемь вечера салют | Archa yonida Yangi yil! Soat sakkizda mushak | New Year by the archa! Fireworks at eight
+Новогодняя ярмарка у арчи | Archa yonida yangi yil yarmarkasi | New Year fair by the tree
+ГОД НА ЧОРСУ | CHORSUDA BIR YIL | A YEAR AT CHORSU
+ДЕЛА СЕЗОНА | FASL ISHLARI | SEASON TASKS
+Все три дела — премия {0} | Uchala ish uchun mukofot {0} | All three tasks: bonus {0}
+ДО СЛЕДУЮЩЕГО УТРА | ERTANGI TONGGACHA | UNTIL NEXT MORNING
+СДЕЛАНО | BAJARILDI | DONE
+день {#0} из {#1} | {0}-kun, jami {1} | day {0} of {1}
+год {#0} | {0}-yil | year {0}
+время года выбрано в меню | fasl menyuda tanlangan | season chosen in the menu
+Сегодня: {0} | Bugun: {0} | Today: {0}
+Завтра: {0} | Ertaga: {0} | Tomorrow: {0}
+Календарь стоит | Taqvim toʻxtagan | The calendar is stopped
+Дешевле всего сейчас: | Hozir eng arzoni: | Cheapest right now:
+Днём короткий дождь | Kunduzi qisqa yomgʻir | A short shower in the daytime
+После обеда гроза | Tushdan keyin momaqaldiroq | Thunderstorm in the afternoon
+Морось почти весь день | Deyarli kun boʻyi mayda yomgʻir | Drizzle most of the day
+Утром густой туман | Ertalab quyuq tuman | Thick fog in the morning
+Днём пыльный ветер | Kunduzi changli shamol | Dusty wind in the daytime
+Сильная жара | Qattiq jazirama | Extreme heat
+Снегопад, дороги занесёт | Qor yogʻadi, yoʻllarni qor bosadi | Snowfall, the roads will be covered
+Ясно и морозно | Ochiq va ayoz | Clear and frosty
+Ясно, без осадков | Ochiq, yogʻinsiz | Clear and dry
+Развези заказы, пока цветёт урюк | Oʻrik gullaganda buyurtmalarni yetkaz | Deliver orders while the apricots bloom
+Продай в лавке первую клубнику | Doʻkonda ilk qulupnayni sot | Sell the first strawberries at your stall
+Приди к котлу с сумаляком на Навруз | Navroʻzda sumalak qozoniga kel | Come to the sumalak pot at Navruz
+Довези по жаре на три звезды | Jaziramada uch yulduzga yetkaz | Deliver in the heat for three stars
+Продай в лавке дыни с бахчи | Doʻkonda polizdan kelgan qovunni sot | Sell field melons at your stall
+Загляни на праздник дыни | Qovun sayliga kir | Drop by the melon festival
+Развези урожай по базару | Hosilni bozorga tarqat | Deliver the harvest around the bazaar
+Продай в лавке виноград | Doʻkonda uzum sot | Sell grapes at your stall
+Попробуй плов на празднике урожая | Hosil bayramida oshdan tatib koʻr | Taste the plov at the harvest festival
+Довези заказы по снегу | Buyurtmalarni qorda yetkaz | Deliver orders through the snow
+Продай в лавке мандарины к столу | Doʻkonda dasturxonga mandarin sot | Sell mandarins for the holiday table
+Встреть Новый год у арчи | Yangi yilni archa yonida kut | Greet the New Year by the archa tree
+Дело сезона сделано: +{0} | Fasl ishi bajarildi: +{0} | Season task done: +{0}
+Сначала довези заказ | Avval buyurtmani yetkaz | Deliver your order first
+{0}: ИТОГИ | {0}: YAKUN | {0}: RESULTS
+Заказов довёз: {#0} | Yetkazilgan buyurtmalar: {0} | Orders delivered: {0}
+За заказы: {0} | Buyurtmalar uchun: {0} | From orders: {0}
+Дел сезона: {#0} из 3 | Fasl ishlari: 3 tadan {0} | Season tasks: {0} of 3
+Награда за дела: {0} | Ishlar uchun mukofot: {0} | Task rewards: {0}
+Весна пришла: зацвёл урюк, на базаре первая клубника | Bahor keldi: oʻrik gulladi, bozorda ilk qulupnay | Spring is here: apricots bloom, first strawberries are in
+Лето: дыни подешевели, но на жаре всё портится быстрее | Yoz: qovun arzonladi, lekin issiqda hamma narsa tez buziladi | Summer: melons are cheaper, but everything spoils faster in the heat
+Осень: виноград и гранаты, по утрам туман | Kuz: uzum va anor, ertalab tuman | Autumn: grapes and pomegranates, foggy mornings
+Зима: на снегу скользко, зато товар почти не портится | Qish: qorda sirpanchiq, lekin mol deyarli buzilmaydi | Winter: snow is slippery, but goods hardly spoil
+ЕЩЁ ТОВАРЫ | YANA MOLLAR | MORE GOODS
+не сезон | mavsum emas | out of season
+разгар сезона | ayni mavsumi | in full season
+Клубника | Qulupnay | Strawberries
+Персики | Shaftoli | Peaches
+Виноград | Uzum | Grapes
+Гранаты | Anor | Pomegranates
+Мандарины | Mandarin | Mandarins
+Орехи | Yongʻoq | Walnuts
+Клубника: {#0} кг | Qulupnay: {0} kg | Strawberries: {0} kg
+Персики: {#0} кг | Shaftoli: {0} kg | Peaches: {0} kg
+Виноград: {#0} кг | Uzum: {0} kg | Grapes: {0} kg
+Гранаты: {#0} кг | Anor: {0} kg | Pomegranates: {0} kg
+Мандарины: {#0} кг | Mandarin: {0} kg | Mandarins: {0} kg
+Орехи: {#0} кг | Yongʻoq: {0} kg | Walnuts: {0} kg
+{#0} марта | {0}-mart | March {0}
+{#0} апреля | {0}-aprel | April {0}
+{#0} мая | {0}-may | May {0}
+{#0} июня | {0}-iyun | June {0}
+{#0} июля | {0}-iyul | July {0}
+{#0} августа | {0}-avgust | August {0}
+{#0} сентября | {0}-sentabr | September {0}
+{#0} октября | {0}-oktabr | October {0}
+{#0} ноября | {0}-noyabr | November {0}
+{#0} декабря | {0}-dekabr | December {0}
+{#0} января | {0}-yanvar | January {0}
+{#0} февраля | {0}-fevral | February {0}

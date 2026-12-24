@@ -11,6 +11,7 @@ namespace Posht.Gameplay.Economy
         public float SpoilPerHour;   // доля партии за игровой час
         public float Demand;         // покупателей в игровой час на ур. 1 при честной цене
         public int MinLevel;
+        public float[] Supply;       // сколько привозят весной, летом, осенью, зимой: 0 — нет, 1 — разгар
     }
 
     /// <summary>
@@ -21,10 +22,16 @@ namespace Posht.Gameplay.Economy
     {
         public static readonly TradeGood[] Goods =
         {
-            new() { Id = "melon", Name = "Дыни", Unit = "шт", Wholesale = 8_000, Retail = 14_000, SpoilPerHour = 0.02f, Demand = 6f, MinLevel = 1 },
-            new() { Id = "greens", Name = "Зелень", Unit = "пучок", Wholesale = 1_500, Retail = 3_500, SpoilPerHour = 0.07f, Demand = 14f, MinLevel = 1 },
-            new() { Id = "dried", Name = "Курага и изюм", Unit = "кг", Wholesale = 30_000, Retail = 45_000, SpoilPerHour = 0f, Demand = 3.2f, MinLevel = 3 },
-            new() { Id = "spice", Name = "Специи", Unit = "кг", Wholesale = 55_000, Retail = 85_000, SpoilPerHour = 0f, Demand = 2.4f, MinLevel = 5 },
+            new() { Id = "melon", Name = "Дыни", Unit = "шт", Wholesale = 8_000, Retail = 14_000, SpoilPerHour = 0.02f, Demand = 6f, MinLevel = 1, Supply = new[] { 0f, 0.95f, 1f, 0f } },
+            new() { Id = "greens", Name = "Зелень", Unit = "пучок", Wholesale = 1_500, Retail = 3_500, SpoilPerHour = 0.07f, Demand = 14f, MinLevel = 1, Supply = new[] { 1f, 0.9f, 0.7f, 0.4f } },
+            new() { Id = "dried", Name = "Курага и изюм", Unit = "кг", Wholesale = 30_000, Retail = 45_000, SpoilPerHour = 0f, Demand = 3.2f, MinLevel = 3, Supply = new[] { 0.7f, 0.6f, 0.8f, 1f } },
+            new() { Id = "spice", Name = "Специи", Unit = "кг", Wholesale = 55_000, Retail = 85_000, SpoilPerHour = 0f, Demand = 2.4f, MinLevel = 5, Supply = new[] { 0.7f, 0.7f, 0.7f, 0.7f } },
+            new() { Id = "strawberry", Name = "Клубника", Unit = "кг", Wholesale = 12_000, Retail = 20_000, SpoilPerHour = 0.1f, Demand = 8f, MinLevel = 1, Supply = new[] { 1f, 0.3f, 0f, 0f } },
+            new() { Id = "peach", Name = "Персики", Unit = "кг", Wholesale = 10_000, Retail = 17_000, SpoilPerHour = 0.05f, Demand = 8f, MinLevel = 1, Supply = new[] { 0f, 1f, 0.5f, 0f } },
+            new() { Id = "grape", Name = "Виноград", Unit = "кг", Wholesale = 11_000, Retail = 18_000, SpoilPerHour = 0.04f, Demand = 8f, MinLevel = 1, Supply = new[] { 0f, 0.4f, 1f, 0f } },
+            new() { Id = "pomegranate", Name = "Гранаты", Unit = "кг", Wholesale = 14_000, Retail = 23_000, SpoilPerHour = 0.01f, Demand = 5f, MinLevel = 2, Supply = new[] { 0f, 0f, 1f, 0.7f } },
+            new() { Id = "mandarin", Name = "Мандарины", Unit = "кг", Wholesale = 13_000, Retail = 21_000, SpoilPerHour = 0.015f, Demand = 8f, MinLevel = 1, Supply = new[] { 0.3f, 0f, 0.4f, 1f } },
+            new() { Id = "walnut", Name = "Орехи", Unit = "кг", Wholesale = 40_000, Retail = 58_000, SpoilPerHour = 0f, Demand = 3f, MinLevel = 2, Supply = new[] { 0.5f, 0.3f, 1f, 1f } },
         };
         public static readonly int[] LevelPrice = { 60_000, 220_000, 650_000 };       // открыть, расширить, павильон
         public static readonly int[] Capacity = { 0, 40, 90, 200 };
@@ -32,13 +39,17 @@ namespace Posht.Gameplay.Economy
 
         readonly IKeyValueStore _s;
         readonly string _p;
-        readonly float[] _spoilAcc = new float[4], _saleAcc = new float[4];
+        readonly float[] _spoilAcc = new float[Goods.Length], _saleAcc = new float[Goods.Length];
 
         public int Level { get; private set; }
         public int Till { get; private set; }
-        public readonly int[] Stock = new int[4];
+        public readonly int[] Stock = new int[Goods.Length];
         /// <summary>Наценка в процентах к честной цене: −20…+40.</summary>
-        public readonly int[] Markup = new int[4];
+        public readonly int[] Markup = new int[Goods.Length];
+        /// <summary>Время года 0..3 (−1 — без сезонов): ставит игра.</summary>
+        public int Season { get; set; } = -1;
+        /// <summary>Продано: номер товара и сколько.</summary>
+        public event Action<int, int> Sold;
         public int SoldTotal { get; private set; }
         public int SpoiledTotal { get; private set; }
 
@@ -47,14 +58,14 @@ namespace Posht.Gameplay.Economy
             _s = store; _p = prefix + "stall.";
             Level = store.GetInt(_p + "level", 0);
             Till = store.GetInt(_p + "till", 0);
-            for (int i = 0; i < 4; i++) { Stock[i] = store.GetInt(_p + "stock" + i, 0); Markup[i] = store.GetInt(_p + "markup" + i, 0); }
+            for (int i = 0; i < Goods.Length; i++) { Stock[i] = store.GetInt(_p + "stock" + i, 0); Markup[i] = store.GetInt(_p + "markup" + i, 0); }
         }
 
         public int Used { get { int n = 0; foreach (var v in Stock) n += v; return n; } }
         public int Free => Capacity[Level] - Used;
         public int NextPrice => Level < 3 ? LevelPrice[Level] : 0;
 
-        public static int BuyPrice(int good, float minutes) => (int)Math.Round(Goods[good].Wholesale * BazaarClock.WholesaleFactor(minutes) / 100.0) * 100;
+        public static int BuyPrice(int good, float minutes, int season = -1) => (int)Math.Round(Goods[good].Wholesale * BazaarClock.WholesaleFactor(minutes) * SeasonMarket.WholesaleFactor(Goods[good], season) / 100.0) * 100;
         public int SellPrice(int good) => (int)Math.Round(Goods[good].Retail * (100 + Markup[good]) / 100.0 / 100.0) * 100;
 
         public bool Upgrade(PlayerProgress p)
@@ -67,8 +78,8 @@ namespace Posht.Gameplay.Economy
         /// <summary>Сколько реально купил (хватило денег и места).</summary>
         public int Buy(PlayerProgress p, int good, int count, float minutes, float fee = 1f)
         {
-            if (Level == 0 || p.Level < Goods[good].MinLevel) return 0;
-            int price = (int)Math.Round(BuyPrice(good, minutes) * fee / 100.0) * 100;
+            if (Level == 0 || p.Level < Goods[good].MinLevel || !SeasonMarket.OnSale(Goods[good], Season)) return 0;
+            int price = (int)Math.Round(BuyPrice(good, minutes, Season) * fee / 100.0) * 100;
             int n = Math.Min(count, Math.Min(Free, price > 0 ? p.Money / price : 0));
             if (n <= 0 || !p.TrySpend(n * price)) return 0;
             Stock[good] += n; Save();
@@ -85,17 +96,17 @@ namespace Posht.Gameplay.Economy
         {
             if (Level == 0 || hours <= 0f) return 0;
             int sold = 0; bool dirty = false;
-            float crowd = BazaarClock.RowsOpen(minutes) ? BazaarClock.CrowdFactor(minutes) : 0f;
-            for (int i = 0; i < 4; i++)
+            float crowd = BazaarClock.RowsOpen(minutes) ? BazaarClock.CrowdFactor(minutes) * SeasonMarket.CrowdFactor(Season) : 0f;
+            for (int i = 0; i < Goods.Length; i++)
             {
                 if (Stock[i] <= 0) { _saleAcc[i] = 0f; continue; }
-                _spoilAcc[i] += Stock[i] * Goods[i].SpoilPerHour * hours;
+                _spoilAcc[i] += Stock[i] * Goods[i].SpoilPerHour * SeasonMarket.SpoilFactor(Season) * hours;
                 int bad = Math.Min(Stock[i], (int)_spoilAcc[i]);
                 if (bad > 0) { _spoilAcc[i] -= bad; Stock[i] -= bad; SpoiledTotal += bad; dirty = true; }
-                _saleAcc[i] += Goods[i].Demand * Traffic[Level] * crowd * PriceFactor(Markup[i]) * (1f + Math.Min(40, Math.Max(0, respect)) * 0.01f) * hours;
+                _saleAcc[i] += Goods[i].Demand * SeasonMarket.DemandFactor(Goods[i], Season) * Traffic[Level] * crowd * PriceFactor(Markup[i]) * (1f + Math.Min(40, Math.Max(0, respect)) * 0.01f) * hours;
                 int n = Math.Min(Stock[i], (int)_saleAcc[i]);
                 if (n <= 0) continue;
-                _saleAcc[i] -= n; Stock[i] -= n; Till += n * SellPrice(i); sold += n; SoldTotal += n; dirty = true;
+                _saleAcc[i] -= n; Stock[i] -= n; Till += n * SellPrice(i); sold += n; SoldTotal += n; dirty = true; Sold?.Invoke(i, n);
             }
             if (dirty) Save();
             return sold;
@@ -112,11 +123,11 @@ namespace Posht.Gameplay.Economy
         void Save()
         {
             _s.SetInt(_p + "level", Level); _s.SetInt(_p + "till", Till);
-            for (int i = 0; i < 4; i++) { _s.SetInt(_p + "stock" + i, Stock[i]); _s.SetInt(_p + "markup" + i, Markup[i]); }
+            for (int i = 0; i < Goods.Length; i++) { _s.SetInt(_p + "stock" + i, Stock[i]); _s.SetInt(_p + "markup" + i, Markup[i]); }
             _s.Save();
         }
 
-        public void Reset() { Level = 0; Till = 0; Array.Clear(Stock, 0, 4); Array.Clear(Markup, 0, 4); Save(); }
+        public void Reset() { Level = 0; Till = 0; Array.Clear(Stock, 0, Stock.Length); Array.Clear(Markup, 0, Markup.Length); Save(); }
     }
 
     /// <summary>Улучшения тачки: колёса (легче катится), рессоры (мягче), борта (груз не сползает). По три ступени.</summary>
