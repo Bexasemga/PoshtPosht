@@ -35,7 +35,7 @@ namespace Posht.App
 
         public static FirstMinuteTutorial Install(EventBus events, MobileHud hud, Transform player, ChorsuOrders orders)
         {
-            if (PlayerPrefs.GetInt(PrefKey, 0) == 1 || !hud) return null;
+            if (!hud || PlayerPrefs.GetInt(PrefKey, 0) == 1 && Array.IndexOf(Environment.GetCommandLineArgs(), "-tutorial") < 0) return null;      // -tutorial — показать снова (съёмка)
             foreach (var a in Environment.GetCommandLineArgs())
                 if (a is "-smoketest" or "-scenic" or "-trailer" or "-cargoprobe" or "-ridesmoke") return null;
             var t = hud.gameObject.AddComponent<FirstMinuteTutorial>();
@@ -44,7 +44,7 @@ namespace Posht.App
             t._subs.Add(events.Subscribe<CartHarnessChanged>(e => { if (e.Harnessed) t._harnessed = true; }));
             t._subs.Add(events.Subscribe<PoshtShouted>(_ => t._shouted = true));
             if (orders) orders.Accepted += _ => { t._accepted = true; t._start = t._player.position; };
-            t.Build(hud.transform);
+            t.Build(hud.transform.Find("SafeArea") ?? hud.transform);
             return t;
         }
 
@@ -57,7 +57,7 @@ namespace Posht.App
                                   Timeout = 14f, Done = () => (_player.position - _start).sqrMagnitude > 9f });
             _steps.Add(new Step { Pc = "У ручек тачки жми F — взяться", Touch = "У ручек тачки жми главную кнопку — взяться",
                                   Timeout = 20f, Done = () => _harnessed });
-            _steps.Add(new Step { Pc = "Люди на пути? Кричи «Пошт!» — Q", Touch = "Люди на пути? Кричи «Пошт!» — кнопка слева",
+            _steps.Add(new Step { Pc = "Люди на пути? Кричи «Пошт!» — Q", Touch = "Люди на пути? Кричи «Пошт!» — кнопка с рупором",
                                   Timeout = 15f, Done = () => _shouted });
             _steps.Add(new Step { Pc = "Тише на поворотах и бордюрах: груз качается — сейчас упадёт", Touch = "Тише на поворотах и бордюрах: груз качается — сейчас упадёт",
                                   Timeout = 7f, Done = () => false });
@@ -65,12 +65,12 @@ namespace Posht.App
             var go = new GameObject("Tutorial", typeof(RectTransform), typeof(Image));
             go.transform.SetParent(hud, false);
             var rt = (RectTransform)go.transform;
-            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
-            rt.pivot = new Vector2(0.5f, 1f);
-            rt.anchoredPosition = new Vector2(0, -235);
-            rt.sizeDelta = new Vector2(1100, 64);
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0f);      // над грузом, между стиком и кнопками: дорога и карточка заказа открыты
+            rt.pivot = new Vector2(0.5f, 0f);
+            rt.anchoredPosition = new Vector2(0, 124);
+            rt.sizeDelta = new Vector2(900, 52);
             _panel = go.GetComponent<Image>();
-            _panel.color = new Color(0.08f, 0.06f, 0.04f, 0.72f);
+            UiSkin.DressChip(_panel, 52f);
             _panel.raycastTarget = false;
 
             var tgo = new GameObject("Text", typeof(RectTransform));
@@ -79,11 +79,10 @@ namespace Posht.App
             trt.anchorMin = Vector2.zero; trt.anchorMax = Vector2.one; trt.offsetMin = new Vector2(20, 4); trt.offsetMax = new Vector2(-20, -4);
             _text = tgo.AddComponent<Text>();
             _text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            _text.fontSize = 30; _text.fontStyle = FontStyle.Bold;
+            _text.fontSize = 23; _text.fontStyle = FontStyle.Bold;
             _text.alignment = TextAnchor.MiddleCenter;
             _text.color = new Color(1f, 0.93f, 0.75f);
             _text.raycastTarget = false;
-            tgo.AddComponent<Outline>().effectDistance = new Vector2(2, -2);
             Next();
         }
 
@@ -99,6 +98,7 @@ namespace Posht.App
             }
             var s = _steps[_i];
             _text.text = $"{_i + 1}/{_steps.Count}  " + (TouchUi.Enabled ? s.Touch : s.Pc);
+            _panel.rectTransform.sizeDelta = new Vector2(Mathf.Clamp(_text.preferredWidth + 60f, 420f, 1040f), 52f);
         }
 
         void Update()
@@ -106,7 +106,7 @@ namespace Posht.App
             if (_i < 0 || _i >= _steps.Count || GameMenu.Current && GameMenu.Current.TitleVisible) return;
             _t += Time.deltaTime;
             float a = Mathf.Clamp01(_t * 4f);
-            _panel.color = new Color(0.08f, 0.06f, 0.04f, 0.72f * a);
+            _panel.color = new Color(1f, 1f, 1f, a);
             var s = _steps[_i];
             // шаг, сделанный заранее (взялся за тачку раньше подсказки), пролистывается через 1 с
             if ((s.Done() && _t > 1.2f) || _t > s.Timeout) Next();

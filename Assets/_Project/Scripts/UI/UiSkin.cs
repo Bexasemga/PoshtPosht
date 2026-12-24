@@ -23,6 +23,22 @@ namespace Posht.UI
         public static void DressPanel(Image i) { i.sprite = Panel; i.type = Image.Type.Sliced; i.color = Color.white; i.pixelsPerUnitMultiplier = 1.6f; }
         public static void DressButton(Image i, Color c) { i.sprite = Button; i.type = Image.Type.Sliced; i.color = c; i.pixelsPerUnitMultiplier = 1.8f; }
 
+        static Sprite _chip, _chipGold;
+        /// <summary>Плашка игрового экрана: тёмное стекло с волосяным ободком (как у кнопок).</summary>
+        public static Sprite Chip => _chip ? _chip : _chip = MakeChip(new Color(0.09f, 0.115f, 0.165f, 0.82f), new Color(0.045f, 0.06f, 0.095f, 0.82f), new Color(0.96f, 0.92f, 0.83f, 0.42f));
+        /// <summary>Плашка, на которую надо нажать сейчас: золотая глазурь.</summary>
+        public static Sprite ChipGold => _chipGold ? _chipGold : _chipGold = MakeChip(new Color(0.99f, 0.84f, 0.5f, 0.97f), new Color(0.88f, 0.65f, 0.27f, 0.97f), new Color(1f, 0.96f, 0.82f, 0.9f));
+        public static void DressChip(Image i, float height, bool gold = false) { i.sprite = gold ? ChipGold : Chip; i.type = Image.Type.Sliced; i.color = Color.white; i.pixelsPerUnitMultiplier = 92f / height; }
+
+        static Sprite MakeChip(Color top, Color bottom, Color edge) => Bake(96, 47, (x, y) =>
+        {
+            float d = RoundBox(x, y, 46, 46, 34);
+            var c = Color.Lerp(bottom, top, Mathf.InverseLerp(-46, 46, y)); c.a *= AA(d);
+            float line = AA(Mathf.Abs(d + 1.6f) - 0.9f) * edge.a * Mathf.Lerp(0.5f, 1f, Mathf.InverseLerp(-46, 46, y));
+            var o = Color.Lerp(c, new Color(edge.r, edge.g, edge.b, 1f), line); o.a = Mathf.Max(c.a, line);
+            return o;
+        });
+
         static float RoundBox(float x, float y, float hx, float hy, float r)
         {
             float qx = Mathf.Abs(x) - hx + r, qy = Mathf.Abs(y) - hy + r;

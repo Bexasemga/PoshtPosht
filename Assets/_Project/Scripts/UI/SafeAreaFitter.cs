@@ -17,8 +17,10 @@ namespace Posht.UI
 
         void Apply()
         {
-            var safe = Screen.safeArea;
-            var size = new Vector2Int(Screen.width, Screen.height);
+            // размер и зона — из одного источника: в редакторе при открытом симуляторе телефона обычный Screen даёт
+            // размер окна игры, а зону — чужого экрана, и панели уезжали к середине
+            var size = new Vector2Int(UnityEngine.Device.Screen.width, UnityEngine.Device.Screen.height);
+            var safe = UnityEngine.Device.Screen.safeArea;
             if (safe == _applied && size == _screen) return;
             _applied = safe;
             _screen = size;

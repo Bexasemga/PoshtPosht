@@ -23,6 +23,8 @@ namespace Posht.EditorTools.UI
             Save("UI_Panel", 64, p => Box(p, Vector2.zero, new Vector2(1f, 1f), 0.68f), border: 24);
             Save("UI_Circle", 256, p => Circle(p, Vector2.zero, 0.98f));
             Save("UI_Ring", 256, p => Mathf.Abs(Circle(p, Vector2.zero, 0.92f)) - 0.06f);
+            Save("UI_Hair", 64, p => Mathf.Abs(Box(p, Vector2.zero, new Vector2(0.965f, 0.965f), 0.645f)) - 0.022f, border: 24);     // волосяной ободок панели
+            Save("UI_RingThin", 256, p => Mathf.Abs(Circle(p, Vector2.zero, 0.955f)) - 0.02f);
             Save("UI_Bar", 32, p => Box(p, Vector2.zero, new Vector2(1f, 1f), 0.95f), border: 15);
 
             // иконки 128 px, координаты [-1..1], y вверх

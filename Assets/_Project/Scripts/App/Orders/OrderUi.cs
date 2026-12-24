@@ -19,7 +19,9 @@ namespace Posht.App
         public static readonly Color Red = new(0.75f, 0.28f, 0.22f);
 
         Font _font;
-        RectTransform _root;
+        RectTransform _root, _safe;
+        /// <summary>Безопасная зона экрана — родитель плашек, стоящих рядом с панелями HUD.</summary>
+        public RectTransform Safe => _safe;
         GameObject _strip, _offer, _result, _offerPill;
         Text _stripText, _stripArrow;
         Text _offerTitle, _offerBody, _offerDetails;
@@ -52,7 +54,7 @@ namespace Posht.App
             var scaler = go.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920, 1080);
-            scaler.matchWidthOrHeight = 0.5f;
+            scaler.matchWidthOrHeight = 1f;      // как у HUD: иначе на неквадратных экранах плашки разъезжаются с панелями
             return go.AddComponent<OrderUi>();
         }
 
@@ -62,6 +64,9 @@ namespace Posht.App
             _root = (RectTransform)transform;
             if (!EventSystem.current)
                 new GameObject("EventSystem", typeof(EventSystem), typeof(UnityEngine.InputSystem.UI.InputSystemUIInputModule));
+            // плашки игрового экрана — в той же безопасной зоне, что и HUD: иначе на телефоне с вырезом они налезали друг на друга
+            _safe = new GameObject("Safe", typeof(RectTransform), typeof(Posht.UI.SafeAreaFitter)).GetComponent<RectTransform>();
+            _safe.SetParent(_root, false);
             BuildStrip();
             BuildOffer();
             BuildResult();
@@ -71,21 +76,25 @@ namespace Posht.App
 
         void BuildStrip()
         {
-            var rt = Box(_root, "OrderStrip", Panel);
-            // ниже кнопок DevMenu (y −12…−68) и строки скорости езды (y −80…−115)
-            Place(rt, new Vector2(0.5f, 1f), new Vector2(0, -120), new Vector2(820, 58), new Vector2(0.5f, 1f));
+            var rt = Box(_safe, "OrderStrip", Color.white); Posht.UI.UiSkin.DressChip(rt.GetComponent<Image>(), 54f);
+            // ниже паузы (y −16…−84) и строки скорости езды (y −92…−132); ширина — по тексту
+            Place(rt, new Vector2(0.5f, 1f), new Vector2(0, -140), new Vector2(780, 54), new Vector2(0.5f, 1f));
             _strip = rt.gameObject;
-            _stripArrow = Label(rt, "↑", 46, TextAnchor.MiddleCenter, Gold, FontStyle.Bold);
-            Place(_stripArrow.rectTransform, new Vector2(0, 0.5f), new Vector2(46, 0), new Vector2(70, 64), new Vector2(0.5f, 0.5f));
-            _stripText = Label(rt, "", 28, TextAnchor.MiddleLeft, Color.white, FontStyle.Bold);
-            Stretch(_stripText.rectTransform, new Vector2(90, 0), new Vector2(-16, 0));
+            _stripArrow = Label(rt, "↑", 38, TextAnchor.MiddleCenter, Gold, FontStyle.Bold);
+            Place(_stripArrow.rectTransform, new Vector2(0, 0.5f), new Vector2(44, 0), new Vector2(60, 54), new Vector2(0.5f, 0.5f));
+            _stripText = Label(rt, "", 25, TextAnchor.MiddleLeft, Color.white, FontStyle.Bold);
+            Stretch(_stripText.rectTransform, new Vector2(78, 0), new Vector2(-16, 0));
             _strip.SetActive(false);
         }
 
         public void SetStrip(string text, float bearingDeg, bool urgent)
         {
             if (!_strip.activeSelf) _strip.SetActive(true);
-            _stripText.text = text;
+            if (_stripText.text != text)
+            {
+                _stripText.text = text;
+                ((RectTransform)_strip.transform).sizeDelta = new Vector2(Mathf.Clamp(_stripText.preferredWidth + 112f, 320f, 900f), 54f);
+            }
             _stripText.color = urgent ? new Color(1f, 0.55f, 0.45f) : Color.white;
             _stripArrow.text = Arrow(bearingDeg);
         }
@@ -103,9 +112,9 @@ namespace Posht.App
 
         void BuildOffer()
         {
-            var rt = Box(_root, "OrderOffer", Panel);
+            var rt = Box(_safe, "OrderOffer", Panel);
             // справа под «ТРАНСПОРТ», над кнопками действий: герой и дорога впереди открыты. Высота — по тексту (LayoutOffer)
-            Place(rt, new Vector2(1f, 1f), new Vector2(-40, -240), new Vector2(OfferWidth, 330), new Vector2(1f, 1f));
+            Place(rt, new Vector2(1f, 1f), new Vector2(-36, -232), new Vector2(OfferWidth, 330), new Vector2(1f, 1f));
             _offer = rt.gameObject;
 
             // крестик — свернуть карточку (заказ не пропадает)
@@ -117,15 +126,8 @@ namespace Posht.App
             Stretch(x.rectTransform, Vector2.zero, Vector2.zero);
 
             // свёрнутая карточка — кнопка «ЗАКАЗ» над панелью предметов, по нажатию раскрывается
-            var pill = Box(_root, "OrderOfferPill", Panel);
-            Place(pill, new Vector2(1f, 1f), new Vector2(-40, -240), new Vector2(250, 64), new Vector2(1f, 1f));
-            pill.GetComponent<Image>().raycastTarget = true;
-            pill.gameObject.AddComponent<Button>().onClick.AddListener(ExpandOffer);
-            var pillAccent = Box(pill, "Accent", Gold);
-            pillAccent.anchorMin = new Vector2(0, 1); pillAccent.anchorMax = new Vector2(1, 1);
-            pillAccent.pivot = new Vector2(0.5f, 1); pillAccent.offsetMin = new Vector2(0, -4); pillAccent.offsetMax = Vector2.zero;
-            var pt = Label(pill, "ЗАКАЗ  ▲", 28, TextAnchor.MiddleCenter, Gold, FontStyle.Bold);
-            Stretch(pt.rectTransform, Vector2.zero, Vector2.zero);
+            var pill = (RectTransform)MakeChip(_safe, "ЗАКАЗ", Posht.UI.GameIcon.None, Gold, ExpandOffer, 26, gold: true).transform;
+            Place(pill, new Vector2(1f, 1f), new Vector2(-36, -232), new Vector2(200, 56), new Vector2(1f, 1f));
             _offerPill = pill.gameObject;
             _offerPill.SetActive(false);
             var accent = Box(rt, "Accent", Gold);
@@ -294,6 +296,30 @@ namespace Posht.App
             var t = Label(rt, text, size, TextAnchor.MiddleCenter, Color.white, FontStyle.Bold);
             Stretch(t.rectTransform, new Vector2(6, 0), new Vector2(-6, 0));
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
+            return b;
+        }
+
+        /// <summary>Плашка-кнопка игрового экрана: стекло, значок цвета роли, подпись. gold — «нажми сейчас».</summary>
+        public Button MakeChip(Transform parent, string text, Posht.UI.GameIcon icon, Color accent, Action onClick, int size, bool gold = false)
+        {
+            var rt = Box(parent, "Btn_" + text, Color.white);
+            var img = rt.GetComponent<Image>();
+            img.raycastTarget = true;
+            Posht.UI.UiSkin.DressChip(img, 52f, gold);
+            var b = rt.gameObject.AddComponent<Button>();
+            b.targetGraphic = img;
+            b.onClick.AddListener(() => { UiSound.Click(); onClick?.Invoke(); });
+            bool mark = icon != Posht.UI.GameIcon.None;
+            if (mark)
+            {
+                var ic = Box(rt, "Icon", accent).GetComponent<Image>();
+                ic.sprite = Posht.UI.GameButtonArt.Icon(icon);
+                Place(ic.rectTransform, new Vector2(0, 0.5f), new Vector2(32, 0), new Vector2(32, 32), new Vector2(0.5f, 0.5f));
+            }
+            var t = Label(rt, text, size, TextAnchor.MiddleCenter, gold ? new Color(0.2f, 0.12f, 0.03f) : Posht.UI.UiSkin.Cream, FontStyle.Bold);
+            if (gold) t.GetComponent<Shadow>().enabled = false;
+            Stretch(t.rectTransform, new Vector2(mark ? 50 : 12, 9), new Vector2(-12, -9));
+            t.resizeTextForBestFit = true; t.resizeTextMaxSize = size; t.resizeTextMinSize = 14; t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Truncate;
             return b;
         }
 

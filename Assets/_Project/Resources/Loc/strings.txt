@@ -227,7 +227,7 @@ E / F / Пробел | E / F / Probel | E / F / Space
 У ручек тачки жми F — взяться | Arava dastasi yonida F ni bosing | Press F at the cart handles to grab it
 У ручек тачки жми главную кнопку — взяться | Arava dastasi yonida asosiy tugmani bosing | Press the main button at the cart handles
 Люди на пути? Кричи «Пошт!» — Q | Yo'lda odamlarmi? «Po'sht!» deb qichqiring — Q | People in the way? Shout "Posht!" — Q
-Люди на пути? Кричи «Пошт!» — кнопка слева | Yo'lda odamlarmi? «Po'sht!» deb qichqiring — chapdagi tugma | People in the way? Shout "Posht!" — the left button
+Люди на пути? Кричи «Пошт!» — кнопка с рупором | Yo'lda odamlarmi? «Po'sht!» deb qichqiring — karnayli tugma | People in the way? Shout "Posht!" — the megaphone button
 Тише на поворотах и бордюрах: груз качается — сейчас упадёт | Burilish va bordyurda sekin: yuk chayqalyapti | Slow down on turns and curbs: the load is swaying
 Груз качается — тише на поворотах! | Yuk chayqalyapti — burilishda sekin! | The load sways — slow down on turns!
 Сначала положи товар | Avval molni qo'ying | Put the goods down first
