@@ -208,3 +208,16 @@ cd "$P/BlenderScripts" && $B -b -P render_previews.py -- scene  # превью (
 - Съёмка в редакторе: `POSHT_VIEWS="имя:x,y,z>x,y,z;…"` понимают и `SceneCapture.Capture`, и `NightCapture` (`POSHT_NIGHTTAG`, `POSHT_NIGHTMINUTES` — любое время суток). Первый кадр запуска бывает с красной листвой — шейдер ещё собирается. В собранной игре — `-hallshots папка new_*,night_*,row_*`.
 - Сплошной `cyl_y` под куполом закрывает роспись плоским потолком: пояс строить кольцом.
 - Без звука: `-mute` глушит любой запуск, автопрогоны и съёмка молчат сами (`AutoRun.Silent`, кроме трейлера). Продюсер просил запускать игру без звука.
+
+## Девять пунктов (24.12.2026, ветка `bazaar-nine`)
+- **Времена года** — `Graphics/Atmosphere/Seasons` (+ `FallField`: лепестки, листья, снег; `SeasonCoverFeature`: снег и листва на поверхностях; `PoshtSeason.hlsl` — общие глобалы для шейдеров листвы, травы и земли). Предметы сезона ставит `ChorsuSeasonBuilder`. Выбор — в меню, для съёмки — `AutoRun.FixedSeason`.
+- **Лица** — `FaceAnimator` + `FaceDirector` (кто рядом, тот и живой), шейдер `Posht/Skin`. **Погода между солнцем и ливнем** — туман у земли `GroundMistFeature`, пыль, радуга, порывы ветра `WindField`; вручную — `Weather.Air`.
+- **Поездка** — `SeatView` (камера от первого лица, привязанная к сиденью; ею пользуются вагон, колесо и мини-игры), `MetroRide`, `ParkLife`. Парк «Анхор» — `generate_park.py` + `ChorsuParkBuilder`, начало координат (0, 0, −1200). Струи фонтанов — `Posht/WaterJet`.
+  Столбики у входов в метро держат тачку и фургон (просвет 0.72 м), пешком проход есть.
+- **Звуки** — `PlaceSounds` (источники находит сам по именам моделей: новая модель с именем вроде `SM_Food_Plov…` зазвучит), выкрики — `BazaarVoices`. Всё синтезируется.
+- **Утро и закрытие** — доля накрытых прилавков `BazaarClock.Covered` → `StallCovers.SetShare`, рулон брезента — `Posht/Tarp`; машины, грузчики и дворники — `DayShift` + `ChorsuShiftBuilder`, модели — `generate_shift.py`.
+- **Действие места на ГЛАВНОЙ кнопке** — `FootContext.Uses`: место само возвращает `FootUse` или null. Порядок важен: первое вернувшее побеждает.
+- **Мини-игры** — `App/Cooking*.cs` (общая часть, `.Bread`, `.Kebab`, `.Plov`), правила — `Economy/CookLogic` (тесты `CookLogicTests`), шейдеры `Posht/Bake` и `Posht/Coals` лежат в `Resources/Shaders`: их ищут по имени, иначе сборка их вырежет.
+  Начинка печи и мангала — отдельные модели `CookFill_*` (`…_Play` прячется на время игры); казан в модели пустой, плов кладёт `FineProps`. Размеры печи — и в `generate_food.b_bakery_oven`, и в `Cooking.Bread`.
+- **Знакомые** — `App/Personas*.cs`, поручения и тексты — `PersonaTable` (русский текст — ключ для `strings.txt`), скамья старика — `ChorsuPersonaBuilder`. Прогресс `<SavePrefix>persona.<id>`.
+- Проверка: `-hallshots папка cook_,friend_,shift_,…` (повар играет сам), `-v4shots friends` — карточки и надписи в собранной игре; в `-smoketest` проходятся все 12 поручений.

@@ -41,7 +41,7 @@ namespace Posht.App
         };
         static readonly string[] Anyone = { "FruitSeller", "Uncle", "Granny", "Vendor2", "SpiceSeller", "Aka", "Opa", "ElderWhite", "Worker", "Granny2", "Elder", "Kelin" };
 
-        sealed class Spot { public Vector3 pos; public Quaternion rot; public string who; public StallSeller live; public float d; }
+        sealed class Spot { public Vector3 pos; public Quaternion rot; public string who; public StallSeller live; public float d; public int cover = -1; }
 
         readonly List<Spot> _spots = new();
         readonly Dictionary<string, Transform> _models = new();
@@ -50,6 +50,7 @@ namespace Posht.App
         Camera _cam;
         NpcDirector _npc;
         BlobShadows _blobs;
+        StallCovers _covers;
         System.Func<float> _minutes;
         float _next, _nextTalk;
         bool _first = true, _ready;
@@ -76,6 +77,7 @@ namespace Posht.App
         {
             yield return null; yield return null;                                  // сначала сетка путей и места зала (HallDressing)
             foreach (var p in _npc.prefabs) if (p && p.visual) _models[Name(p.name)] = p.visual;
+            _covers = FindAnyObjectByType<StallCovers>(FindObjectsInactive.Include);
             var taken = new List<Vector3>();
             foreach (var s in FindObjectsByType<StallSeller>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
@@ -142,7 +144,7 @@ namespace Posht.App
                     if (!twin) who = c;
                 }
             if (who == null) return;
-            _spots.Add(new Spot { pos = p, rot = st.rotation * Quaternion.Euler(0f, -24f - seed % 17, 0f), who = who });
+            _spots.Add(new Spot { cover = _covers ? _covers.Find(st.position, 1.4f) : -1, pos = p, rot = st.rotation * Quaternion.Euler(0f, -24f - seed % 17, 0f), who = who });
         }
 
         void Update()
@@ -158,12 +160,16 @@ namespace Posht.App
         {
             int tier = GraphicsProfileService.Current ? Mathf.Clamp((int)GraphicsProfileService.Current.tier, 0, 3) : 2;
             int max = limit >= 0f ? (int)limit : Budget[tier];
-            if (_minutes != null && !BazaarClock.RowsOpen(_minutes())) max = 0;
+            float now = _minutes != null ? _minutes() : 12 * 60;
+            if (_covers ? _covers.Share >= 1f : !BazaarClock.RowsOpen(now)) max = 0;
+            bool laying = now < 8 * 60 + 30;                                       // утром раскладывают товар
             var eye = _cam.transform.position; var f = _cam.transform.forward;
             foreach (var s in _spots)
             {
                 var to = s.pos - eye;
                 s.d = to.magnitude;
+                if (_covers && _covers.IsOn(s.cover)) { s.d = float.MaxValue; continue; }   // свой прилавок уже накрыт
+                if (s.live) s.live.Laying = laying;
                 if (s.d > Radius) { s.d = float.MaxValue; continue; }
                 if (Vector3.Dot(to, f) < 0f) s.d = s.d * 1.7f + 4f;                 // за спиной — в последнюю очередь
                 if (s.live) s.d -= 3f;                                             // уже стоящий не мигает на границе

@@ -274,12 +274,12 @@ namespace Posht.App
             {   // вечернее закрытие рядов: брезент на прилавках (ищем один раз, как инсталлер)
                 _coversSearched = true;
                 _covers = FindAnyObjectByType<Posht.Graphics.StallCovers>();
-                if (_covers) _covers.SetClosed(!open, instant: true);
+                if (_covers) _covers.SetShare(BazaarClock.Covered(minutes), true);
             }
+            if (_covers) _covers.SetShare(BazaarClock.Covered(minutes));
             if (open != _rowsOpen)
             {
                 _rowsOpen = open;
-                if (_covers) _covers.SetClosed(!open);
                 if (_crowd && _crowd.poiSellers != null)
                     foreach (var s in _crowd.poiSellers)
                         if (s)

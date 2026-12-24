@@ -74,6 +74,9 @@ namespace Posht.App
         public SeatView Seat { get; private set; }
         public MetroRide Metro { get; private set; }
         public ParkLife Park { get; private set; }
+        /// <summary>Мини-игры у огня и постоянные знакомые с поручениями.</summary>
+        public Cooking Cook { get; private set; }
+        public Personas Friends { get; private set; }
 
         EventBus _events;
         System.IDisposable _pigeonSub;
@@ -187,10 +190,13 @@ namespace Posht.App
             Festival = Festival.Install(hud, events, playerMotor.transform, mainCamera, atmosphere);
             Places = StreetPlaces.Install(hud, events, playerMotor.transform, mainCamera, Orders, atmosphere ? atmosphere.smokeMat : null);
             if (hud) PlaceSounds.Install(mainCamera, () => hud.GameMinutes, () => Posht.Graphics.Seasons.Now == Posht.Graphics.Season.Summer, () => Shader.GetGlobalFloat("_PoshtRain") > 0.2f);
+            if (hud) DayShift.Install(mainCamera, () => hud.GameMinutes, npcDirector, atmosphere ? atmosphere.blobs : null);
             Seat = SeatView.Install(mainCamera, playerInput, playerMotor, playerCamera);
             Park = ParkLife.Install(playerMotor.transform, Seat, _footContext, events, hud);
             Metro = MetroRide.Install(MetroStation.Install(mainCamera, events, playerMotor.transform), Seat, _footContext, events, playerMotor.transform, cartController, Park);
             FineProps.Install(mainCamera, atmosphere);
+            Cook = Cooking.Install(mainCamera, atmosphere, playerMotor.transform, Seat, _footContext, events, Orders);
+            Friends = Personas.Install(mainCamera, atmosphere, playerMotor.transform, Seat, _footContext, events, Orders, cartController, hud, Cook);
             LiveReflections.Install(mainCamera);
             HeatHaze.Install(mainCamera);
 

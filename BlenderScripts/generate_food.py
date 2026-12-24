@@ -189,15 +189,8 @@ def b_bakery_oven(d):
     # нутро: тёмные стенки, лепёшки на них, угли
     d.tb(c - ax * 0.22, c + ax * 0.43, 0.47, n, "SootDark", r1=0.29, cap=False)
     d.tb(c - ax * 0.22, c - ax * 0.21, 0.47, n, "SootDark")
-    for i in range((40, 16, 5)[lod]):
-        q, k = i * 2.4, math.sqrt(i / 40) * 0.38
-        d.bl(c - ax * 0.17 + Vector((math.cos(q) * k, -0.12 + math.sin(q) * k * 0.5, 0)), 0.055, ("Ember", "SootDark", "ClayDark")[i % 3], sub=0, jit=0.3)
     if lod < 2:
         U = Vector((1, 0, 0)); V = ax.cross(U)
-        for k in range(7):
-            q = 0.5 + k * 0.9
-            dr = U * math.cos(q) + V * math.sin(q)
-            non(d, c + ax * 0.12 + dr * 0.37, 0.115, -dr + ax * 0.25)
         # закопчённый венец
         for k in range(10):
             q = PI2 * k / 10
@@ -207,6 +200,22 @@ def b_bakery_oven(d):
         d.sp((-W / 2 + 0.34, H + 0.13, -0.05), 0.16, "ClothRed", segs=12, rings=6, sc=(1.1, 0.5, 0.9))
         stack(d, (-W / 2 + 0.34, H + 0.065, -0.45), 4, 0.15)
         stack(d, (W / 2 - 0.42, H + 0.065, -0.45), 5, 0.15)
+
+
+def b_cookfill_oven(d):
+    """Начинка тандыра отдельно: угли и лепёшки на стенках. У печи, где играют в мини-игру, её прячут."""
+    lod = d.lod
+    ax = Vector((0, 0.34, 1)).normalized()
+    c = Vector((0, 0.74, 0.42))
+    for i in range((40, 16, 5)[lod]):
+        q, k = i * 2.4, math.sqrt(i / 40) * 0.38
+        d.bl(c - ax * 0.17 + Vector((math.cos(q) * k, -0.12 + math.sin(q) * k * 0.5, 0)), 0.055, ("Ember", "SootDark", "ClayDark")[i % 3], sub=0, jit=0.3)
+    if lod < 2:
+        U = Vector((1, 0, 0)); V = ax.cross(U)
+        for k in range(7):
+            q = 0.5 + k * 0.9
+            dr = U * math.cos(q) + V * math.sin(q)
+            non(d, c + ax * 0.12 + dr * 0.37, 0.115, -dr + ax * 0.25)
 
 
 # ===================================================================== ряд еды
@@ -239,8 +248,7 @@ def b_food_plov(d):
     zb, zf = PL.booth(d, "OSH", "TealDeep", "~awnGreen", "MilkWall")
     with d.at((-1.35, 0.1, 0.55)):
         P._hearth(d, 0.62, 0.46)
-        P._kazan(d, 0.34, 0.68, "PlovRice", ("PlovRice", "Carrot", "PlovRice", "Kazy", "PlovRice", "Kuraga"))
-        d.beam((0.15, 0.72, 0.05), (0.7, 1.2, -0.3), 0.03, 0.02, "WoodLight")
+        P._kazan(d, 0.34, 0.68, None, None)                         # пустой: плов кладёт игра (FineProps), в мини-игре его варят
     y = counter(d, 0.1, 2.5, 1.2)
     for i in range(3):
         plate(d, (0.5 + i * 0.62, y, 1.33), 0.24, ("PlovRice", "Carrot", "PlovRice", "Kazy"))
@@ -249,6 +257,36 @@ def b_food_plov(d):
     stack(d, (2.3, y, 1.05), 5, 0.14)
     for x in (-0.7, 0.75):
         PL.samovar(d, (x + 1.2, 0.1, -1.0), 0.8) if x > 0 else sack(d, (x - 0.9, 0.1, -1.1), 0.9, fill="PlovRice")
+
+
+KEBAB = (-2.40, -0.45)   # участок мангала, где играют: его угли и шампуры — отдельной моделью
+
+
+def _kebabs(d, ok):
+    """Угли и шампуры мангала на участке ok(x)."""
+    lod = d.lod
+    x0, x1, z, y = -2.3, 0.55, 1.0, 0.86
+    for i in range((60, 24, 6)[lod]):
+        x = d.r.uniform(x0 + 0.08, x1 - 0.08)
+        if not ok(x):
+            continue
+        d.bl((x, y - 0.095, z + d.r.uniform(-0.13, 0.13)), d.r.uniform(0.03, 0.05), ("BulbAmber", "SootDark", "BulbAmber", "CapGrey")[i % 4], sub=0, jit=0.25)
+    m = (17, 9, 5)[lod]
+    for i in range(m):                                              # шампуры поперёк мангала
+        x = x0 + 0.16 + i * (x1 - x0 - 0.32) / (m - 1)
+        if not ok(x):
+            continue
+        d.tb((x, y + 0.095, z - 0.36), (x, y + 0.095, z + 0.42), 0.005, 4, "Silver")
+        if lod == 2:
+            d.bx((x, y + 0.1, z), (0.05, 0.05, 0.34), "Kazy")
+            continue
+        for k in range(6):
+            fat = k % 3 == 2
+            d.sp((x, y + 0.1, z - 0.15 + k * 0.058), 0.032, "Cream" if fat else ("Kazy", "NonCrust")[(i + k) % 2], segs=7, rings=5, sc=(1, 0.9, 0.7 if fat else 1.05), jit=0.08)
+
+
+def b_cookfill_kebab(d):
+    _kebabs(d, lambda x: KEBAB[0] < x < KEBAB[1])
 
 
 def b_food_shashlik(d):
@@ -263,18 +301,7 @@ def b_food_shashlik(d):
     for x in (x0 + 0.12, x1 - 0.12):
         for s in (-1, 1):
             d.tb((x, 0.1, z + s * 0.2), (x, y - 0.12, z + s * 0.15), 0.02, 6, "CastIron")
-    for i in range((60, 24, 6)[lod]):
-        d.bl((d.r.uniform(x0 + 0.08, x1 - 0.08), y - 0.095, z + d.r.uniform(-0.13, 0.13)), d.r.uniform(0.03, 0.05), ("BulbAmber", "SootDark", "BulbAmber", "CapGrey")[i % 4], sub=0, jit=0.25)
-    m = (17, 9, 5)[lod]
-    for i in range(m):                                              # шампуры поперёк мангала
-        x = x0 + 0.16 + i * (x1 - x0 - 0.32) / (m - 1)
-        d.tb((x, y + 0.095, z - 0.36), (x, y + 0.095, z + 0.42), 0.005, 4, "Silver")
-        if lod == 2:
-            d.bx((x, y + 0.1, z), (0.05, 0.05, 0.34), "Kazy")
-            continue
-        for k in range(6):
-            fat = k % 3 == 2
-            d.sp((x, y + 0.1, z - 0.15 + k * 0.058), 0.032, "Cream" if fat else ("Kazy", "NonCrust")[(i + k) % 2], segs=7, rings=5, sc=(1, 0.9, 0.7 if fat else 1.05), jit=0.08)
+    _kebabs(d, lambda x: not KEBAB[0] < x < KEBAB[1])
     yc = counter(d, 1.0, 2.55, 1.15)
     stack(d, (1.3, yc, 1.0), 5, 0.14); stack(d, (1.62, yc, 1.05), 3, 0.14)
     plate(d, (2.05, yc, 1.2), 0.2, ("ClothWhite", "RosePink", "ClothWhite"))
@@ -492,6 +519,7 @@ def heap(d, c, r, h, key):
 ASSETS = {
     "Bakery": (b_bakery, 3, "bakery"), "Bakery_Oven": (b_bakery_oven, 3, "bakery"),
     "Food_Plov": (b_food_plov, 3, "food"), "Food_Shashlik": (b_food_shashlik, 3, "food"), "Food_Somsa": (b_food_somsa, 3, "food"), "Food_Lagmon": (b_food_lagmon, 3, "food"),
+    "CookFill_Oven": (b_cookfill_oven, 3, "bakery"), "CookFill_Kebab": (b_cookfill_kebab, 3, "food"),
     "Food_Table": (b_food_table, 3, "food"), "Small_Dome": (b_small_dome, 3, "dome"),
 }
 LAYOUTS = {

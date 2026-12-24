@@ -58,6 +58,7 @@ namespace Posht.EditorTools.Generators
             foreach (float x in new[] { -3.9f, -1.3f, 1.3f, 3.9f })
             {
                 Prop("Bakery_Oven", decor, new Vector3(x, FloorY, -1.45f), 0, false);
+                Prop("CookFill_Oven", decor, new Vector3(x, FloorY, -1.45f), 0, false).name = "CookFill_Oven" + (x == -1.3f ? "_Play" : "");   // эту печь занимает мини-игра
                 Box(decor, "Oven", new Vector3(x, 0.75f, -1.6f), new Vector3(2.5f, 1.3f, 1.5f));
             }
             Carve(Spot(decor, "Carve", Vector3.zero), new Vector3(11.8f, 1.5f, 5.8f));
@@ -86,6 +87,7 @@ namespace Posht.EditorTools.Generators
             {
                 var at = new Vector3((i - 1.5f) * step, 0, 0);
                 Prop(shops[i], decor, at, 0, false);
+                if (i == 1) Prop("CookFill_Kebab", decor, at, 0, false).name = "CookFill_Kebab_Play";
                 Box(decor, "Floor", at + new Vector3(0, FloorY / 2, 0), new Vector3(6.2f, FloorY, 4f));
                 Box(decor, "Back", at + new Vector3(0, 1.4f, -1.75f), new Vector3(6.1f, 2.8f, 0.35f));
                 Box(decor, "Front", at + new Vector3(0, 0.55f, 1.0f), new Vector3(5.2f, 0.9f, 1.1f));   // очаг и прилавок одним бруском: за него не заходят

@@ -29,6 +29,8 @@ namespace Posht.App
             public Vector3? Air;           // туман, пыль, радуга — вручную
             public string Face;            // крупный план: ближайший к Pos человек этого облика (SK_<Face>)
             public int Ride;               // 1 — в вагоне, 2 — в тоннеле, 3 — в кабинке колеса наверху: камеру ведёт SeatView
+            public Dish? Cook; public float CookFor;   // мини-игра: повар играет сам CookFor секунд, потом кадр
+            public string Gift;            // подарок знакомого (baker, smith, elder) или «things» — все вещи из поручений
             public string Track;           // имя объекта: Pos и Look — смещения от него (канатоходец ходит)
         }
 
@@ -112,13 +114,21 @@ namespace Posht.App
                     var fw = Quaternion.Euler(0f, 24f, 0f) * face.transform.forward; var h = face.Head.position + Vector3.up * 0.09f;
                     cam.transform.SetPositionAndRotation(h + fw * 1.0f + Vector3.up * 0.03f, Quaternion.LookRotation(-fw - Vector3.up * 0.03f));
                 }
-                void Wide() => cam.transform.SetPositionAndRotation((hero ? hero.position : Vector3.zero) + v.Pos, Quaternion.LookRotation(v.Look - v.Pos));
+                void Wide()
+                {
+                    if (!hero && v.Track != null) hero = GameObject.Find(v.Track)?.transform;                  // группа могла включиться только что
+                    cam.transform.SetPositionAndRotation((hero ? hero.position : Vector3.zero) + v.Pos, Quaternion.LookRotation(v.Look - v.Pos));
+                }
                 if (v.Ride > 0) { yield return Aboard(inst, v, log, Draw); Save(v.Name); continue; }
+                if (v.Cook is { } dish) { yield return AtFire(inst, dish, v, log, Draw); Save(v.Name); continue; }
+                if (inst.Cook && inst.Cook.Playing) { inst.Cook.Leave(); for (float t = 0; inst.Cook.Playing && t < 10f; t += Time.deltaTime) { Draw(); yield return null; } }
+                if (v.Gift != null && inst.Friends) inst.Friends.Show(v.Gift);
                 if (inst.Seat.Seated)
                 {   // после поездки — снова на ноги, иначе камера остаётся в кабинке
                     if (inst.Metro.Riding) inst.Metro.Exit(); else { inst.Seat.Stand(new Vector3(25f, 0.1f, 91f), 180f); inst.Park.Abort(); }
                     for (float t = 0; (t < 1.5f || inst.Seat.Seated) && t < 60f; t += Time.deltaTime) { Draw(); yield return null; }
                 }
+                brain.enabled = v.Player;                                       // SeatView, вставая, включил её обратно
                 bool put = v.Player || v.Track == null && v.Pos.y < 3f;
                 var ahead = Vector3.ProjectOnPlane(v.Look - v.Pos, Vector3.up).normalized;
                 var at = v.Player ? v.Pos : new Vector3(v.Pos.x - ahead.x * 3f, 0.1f, v.Pos.z - ahead.z * 3f);   // за спиной камеры
@@ -198,6 +208,21 @@ namespace Posht.App
             if (v.Ride == 2) { while (!inst.Metro.Tunnel && Time.time - t0 < 60f) { draw(); yield return null; } }
             for (float t = 0; t < seat; t += Time.deltaTime) { inst.Hud.SetGameMinutes(v.Minutes); draw(); yield return null; }
             log.AppendLine($"{v.Name}: сидим {inst.Seat.Seated}, в тоннеле {inst.Metro.Tunnel}, камера {Camera.main.transform.position}");
+        }
+
+        /// <summary>У огня: повар сам делает всё вовремя; следующий вид той же игры снимает её дальше.</summary>
+        static IEnumerator AtFire(ChorsuSceneInstaller inst, Dish dish, View v, System.Text.StringBuilder log, System.Action draw)
+        {
+            var c = inst.Cook; if (!c || c.Place(dish) is not { } at) { log.AppendLine($"{v.Name}: нет места"); yield break; }
+            if (c.Now != dish)
+            {
+                if (c.Playing) { c.Leave(); while (c.Playing) { draw(); yield return null; } }
+                var body = inst.CartController.GetComponent<Rigidbody>(); body.position = at + Vector3.up * 0.1f; body.transform.position = body.position; Physics.SyncTransforms();
+                for (float t = 0; t < 5f; t += Time.deltaTime) { inst.Hud.SetGameMinutes(v.Minutes); Camera.main.transform.SetPositionAndRotation(at + new Vector3(0f, 2f, 3f), Quaternion.Euler(20f, 180f, 0f)); draw(); yield return null; }
+                c.Robot = true; c.Begin(dish, _ => { });
+            }
+            for (float t = 0; t < v.CookFor; t += Time.deltaTime) { inst.Hud.SetGameMinutes(v.Minutes); draw(); yield return null; }
+            log.AppendLine($"{v.Name}: снято {c.Marks}, среднее {c.Average:0.00}, {Time.smoothDeltaTime * 1000f:0} мс, камера {Camera.main.transform.position}");
         }
 
         /// <summary>Облик человека — по имени меша: SM_Smith_Body… → Smith.</summary>
@@ -396,6 +421,27 @@ namespace Posht.App
             yield return K("park_night", 21 * 60, new Vector3(-7f, 2.4f, 2f), new Vector3(16f, 5f, -26f));
             yield return K("park_night_gate", 20 * 60 + 40, new Vector3(-3f, 1.8f, 5f), new Vector3(0f, 2.4f, 26f));
             yield return K("park_station", noon, new Vector3(-2f, -4.4f, 51f), new Vector3(5f, -4.8f, 75f));
+            // утро и закрытие базара
+            yield return new View { Name = "cook_bread1", Minutes = 9 * 60, Cook = Dish.Bread, CookFor = 6f };
+            yield return new View { Name = "cook_bread2", Minutes = 9 * 60, Cook = Dish.Bread, CookFor = 9f };
+            yield return new View { Name = "cook_kebab1", Minutes = 13 * 60, Cook = Dish.Kebab, CookFor = 5f };
+            yield return new View { Name = "cook_kebab2", Minutes = 13 * 60, Cook = Dish.Kebab, CookFor = 13f };
+            yield return new View { Name = "cook_plov1", Minutes = 12 * 60, Cook = Dish.Plov, CookFor = 3.4f };
+            yield return new View { Name = "cook_plov2", Minutes = 12 * 60, Cook = Dish.Plov, CookFor = 24f };
+            yield return new View { Name = "cook_plov3", Minutes = 12 * 60, Cook = Dish.Plov, CookFor = 28f };
+            yield return new View { Name = "cook_plov4", Minutes = 12 * 60, Cook = Dish.Plov, CookFor = 21f };
+            yield return new View { Name = "friend_elder", Minutes = 10 * 60, Gift = "elder", Track = "[Personas]/Elder", Pos = new Vector3(-3.2f, 1.6f, 1.4f), Look = new Vector3(-0.2f, 0.8f, 0.6f) };
+            yield return new View { Name = "friend_baker", Minutes = 10 * 60, Gift = "baker", Pos = new Vector3(56.4f, 1.75f, -28.2f), Look = new Vector3(55.6f, 0.85f, -30.8f) };
+            yield return new View { Name = "friend_smith", Minutes = 20 * 60 + 30, Gift = "smith", Track = "[Places]/Crafts/People_Craft_Smith", Pos = new Vector3(-7.5f, 1.7f, 0.8f), Look = new Vector3(0f, 1.3f, 0f) };
+            yield return new View { Name = "friend_things", Minutes = 11 * 60, Gift = "things", Pos = new Vector3(62f, 1.75f, -27.0f), Look = new Vector3(62f, 0.95f, -29f) };
+            yield return new View { Name = "shift_van", Minutes = 6 * 60 + 40, Pos = new Vector3(36.5f, 1.9f, 43f), Look = new Vector3(43f, 0.9f, 52f) };
+            yield return new View { Name = "shift_dawn", Minutes = 6 * 60 + 45, Pos = new Vector3(56f, 1.7f, 71f), Look = new Vector3(66f, 1.1f, 50f) };
+            yield return new View { Name = "shift_hall", Minutes = 6 * 60 + 50, Pos = new Vector3(3f, 1.7f, 27f), Look = new Vector3(-6f, 1.2f, 8f) };
+            yield return new View { Name = "shift_eve", Minutes = 19 * 60 + 22, Pos = new Vector3(56f, 1.7f, 71f), Look = new Vector3(66f, 1.1f, 50f) };
+            yield return new View { Name = "shift_sweep", Minutes = 19 * 60 + 15, Track = "[DayShift]/Evening/Sweeper0", Pos = new Vector3(2.7f, 1.35f, 1.5f), Look = new Vector3(0f, 0.75f, 0.5f) };
+            yield return new View { Name = "shift_porter", Minutes = 6 * 60 + 42, Track = "[DayShift]/Morning/Van0/Carrier0", Pos = new Vector3(-1.2f, 1.5f, 2.8f), Look = new Vector3(0f, 0.95f, 0f) };
+            yield return new View { Name = "shift_unload", Minutes = 6 * 60 + 42, Pos = new Vector3(36f, 1.8f, 46.5f), Look = new Vector3(41.5f, 0.9f, 49.5f) };
+            yield return new View { Name = "shift_tarp", Minutes = 19 * 60 + 40, Pos = new Vector3(3f, 1.7f, 27f), Look = new Vector3(-6f, 1.2f, 8f) };
             yield return new View { Name = "ride_car", Minutes = noon, Ride = 1, Pos = new Vector3(25f, -4.4f, 134f), Look = new Vector3(31f, -4.4f, 134f) };
             yield return new View { Name = "ride_tunnel", Minutes = noon, Ride = 2 };
             yield return new View { Name = "ride_wheel", Minutes = 18 * 60, Ride = 3, Pos = ParkLife.Origin + new Vector3(24f, 1.8f, -36f), Look = ParkLife.Origin + new Vector3(29f, 5f, -36f) };

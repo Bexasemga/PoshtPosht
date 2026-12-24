@@ -537,3 +537,116 @@ E / F / Пробел | E / F / Probel | E / F / Space
 Парк «Анхор»: канал, лебеди, чайхана и колесо обозрения. Обратно — на метро | «Anhor» bog‘i: anhor, oqqushlar, choyxona va charxpalak. Qaytish — metroda | Anhor Park: canal, swans, teahouse and a Ferris wheel. Take the metro back
 В ПОЕЗД | POYEZDGA | BOARD
 ПРОКАТИТЬСЯ | UCHISH | RIDE
+# персонажи и мини-игры (24.12.2026)
+Тохир-ака, пекарь | Tohir aka, nonvoy | Tohir-aka, the baker
+Мука с утра | Ertalabki un | Morning flour
+Ука, ты вовремя! Тандыр горячий, а мука кончилась. Мешок ждёт у ряда еды — принеси, а? | Uka, ayni vaqtida kelding! Tandir qizigan, un esa tugadi. Qop ovqat qatorida turibdi — olib kel-a? | Brother, just in time! The oven is hot and the flour is gone. A sack is waiting by the food row, bring it over?
+Принеси мешок муки в нонвойхону | Un qopini nonvoyxonaga olib kel | Bring the flour sack to the bakery
+Вот это плечи! Садись, отдышись. Лепёшка с меня. | Yelkang baquvvat ekan! O‘tir, nafasingni rostla. Non mendan. | Now those are shoulders! Sit, catch your breath. Bread is on me.
+Первая партия | Birinchi tandir | The first batch
+Мой помощник проспал. Встань к тандыру: лепёшку на стенку, жди румянца — и снимай. Покажи, на что способен! | Shogirdim uxlab qolibdi. Tandirga tur: nonni devorga yop, qizarsa — uz. Qani, ko‘rsat o‘zingni! | My helper overslept. Take the oven: slap the bread on the wall, wait for gold, take it off. Show me what you can do!
+Испеки лепёшки хотя бы на две звезды | Nonni kamida ikki yulduzga yop | Bake the bread for at least two stars
+Румяные, как закат над Чорсу! Рука у тебя лёгкая. | Chorsu ustidagi shafaqdek qizargan! Qo‘ling yengil ekan. | Golden as a sunset over Chorsu! You have a light hand.
+Пока горячие | Issig‘ida | While they are hot
+Хошим-бобо в чайхане ест только горячие. Три минуты — и лепёшка уже не та. Бегом! | Choyxonadagi Hoshim bobo faqat issig‘ini yeydi. Uch daqiqa — keyin non nonmas. Yugur! | Hoshim-bobo at the teahouse only eats them hot. Three minutes and it is not the same bread. Run!
+Отнеси горячие лепёшки Хошим-бобо в чайхану | Issiq nonni choyxonaga, Hoshim boboga eltib ber | Take the hot bread to Hoshim-bobo at the teahouse
+Ещё пар идёт! Рахмат, сынок, и Тохиру поклон. | Hali bug‘i chiqyapti! Rahmat, o‘g‘lim, Tohirga salom ayt. | Still steaming! Thank you, son, and my regards to Tohir.
+Новый крюк | Yangi ilgak | A new hook
+Крюк, которым я снимаю лепёшки, служил ещё отцу — и вчера треснул. Уста Карим выковал новый. Принеси его, и я покажу, что такое праздничный хлеб. | Non uzadigan ilgagim otamdan qolgan edi — kecha sindi. Usta Karim yangisini yasadi. Olib kel, senga bayram nonini ko‘rsataman. | The hook I take bread off with served my father, and it cracked yesterday. Master Karim forged a new one. Bring it and I will show you what festive bread is.
+Забери у кузнеца крюк и принеси пекарю | Temirchidan ilgakni olib, nonvoyga keltir | Pick up the hook from the smith and bring it to the baker
+Легла в руку, как отцовский. Смотри: этот стол с праздничным хлебом — в твою честь. Он теперь всегда здесь. | Otamnikidek qo‘limga yotdi. Qara: bu bayram noni dasturxoni — sening sharafingga. Endi doim shu yerda. | It sits in my hand like my father’s. Look: this table of festive bread is in your honour. It stays here from now on.
+Уста Карим, кузнец | Usta Karim, temirchi | Master Karim, the smith
+Уголь для горна | O‘choqqa ko‘mir | Coal for the forge
+Горн остывает, а бросить молот не могу. Мешок угля оставили у нонвойхоны. Дотащишь? | O‘choq sovuyapti, bolg‘ani tashlab bo‘lmaydi. Ko‘mir qopini nonvoyxona yonida qoldirishibdi. Olib kelasanmi? | The forge is cooling and I cannot drop the hammer. They left a sack of coal by the bakery. Can you haul it?
+Принеси мешок угля в кузницу | Ko‘mir qopini temirchixonaga olib kel | Bring the sack of coal to the forge
+Слышишь, как загудело? Это горн тебе спасибо говорит. | Eshityapsanmi, guvillab ketdi? O‘choq senga rahmat deyapti. | Hear it roar? That is the forge thanking you.
+Подковы на удачу | Omad taqalari | Lucky horseshoes
+Семь подков для ишаков у фруктовых рядов. Неси осторожно: говорят, уронишь — удача убежит. | Meva qatoridagi eshaklar uchun yetti taqa. Ehtiyot bo‘l: tushirib yuborsang, omad qochadi, deyishadi. | Seven horseshoes for the donkeys by the fruit rows. Careful: drop them, they say, and luck runs away.
+Отнеси подковы к стоянке ишака | Taqalarni eshak turargohiga eltib ber | Take the horseshoes to the donkey stand
+Подковы на месте. Теперь ишаки цокают в такт дойре! | Taqalar joyida. Endi eshaklar doira usulida yuradi! | The shoes are delivered. Now the donkeys clop in time with the doira!
+Обед для кузницы | Temirchixonaga tushlik | Lunch for the forge
+Подмастерья машут молотами с рассвета. Пожарь им шашлык как следует: снаружи корочка, внутри сок. | Shogirdlar tongdan beri bolg‘a uryapti. Ularga yaxshilab kabob pishir: usti qarsildoq, ichi sershira. | The apprentices have swung hammers since dawn. Grill them a proper shashlik: crust outside, juice inside.
+Пожарь шашлык хотя бы на две звезды | Kabobni kamida ikki yulduzga pishir | Grill the shashlik for at least two stars
+Съели — и молчат. У кузнецов это высшая похвала! | Yeb bo‘lib, jim qolishdi. Temirchilarda bu eng oliy maqtov! | They ate and went silent. Among smiths that is the highest praise!
+Фонарь для чайханы | Choyxona fonari | A lantern for the teahouse
+Сорок вечеров ковал этот фонарь для Хошим-бобо: он учил меня читать. Донеси бережно — и такие же я поставлю у кузницы, чтобы ты видел дорогу. | Bu fonarni Hoshim bobo uchun qirq oqshom yasadim: u menga o‘qishni o‘rgatgan. Ehtiyot qilib yetkaz — shunaqasini temirchixona yoniga ham qo‘yaman, yo‘ling yorug‘ bo‘lsin. | I spent forty evenings on this lantern for Hoshim-bobo: he taught me to read. Carry it gently, and I will put the same ones by the forge to light your way.
+Отнеси фонарь Хошим-бобо в чайхану | Fonarni choyxonaga, Hoshim boboga eltib ber | Take the lantern to Hoshim-bobo at the teahouse
+Карим… Мальчишка, который путал буквы. Какая работа! Скажи ему: горит ярче звёзд. | Karim… Harflarni adashtiradigan bola. Qanday mahorat! Unga ayt: yulduzdan ham yorug‘. | Karim… the boy who mixed up his letters. What craft! Tell him it burns brighter than the stars.
+Хошим-бобо | Hoshim bobo | Hoshim-bobo
+Чайник с историей | Tarixli choynak | A teapot with a story
+Из этого чайника пил ещё мой дед. Носик шатается. Отнеси кузнецу, только не беги: ему сто лет, а мне и того больше кажется. | Bu choynakdan bobom ham choy ichgan. Jo‘mragi qimirlayapti. Temirchiga eltib ber, faqat yugurma: u yuz yoshda, men esa undan ham kattadekman. | My grandfather drank from this teapot. The spout is loose. Take it to the smith, but do not run: it is a hundred years old, and I feel even older.
+Отнеси чайник кузнецу | Choynakni temirchiga eltib ber | Take the teapot to the smith
+Знаю этот чайник! За ним я мальчишкой слушал сказки. Починю к вечеру. | Bu choynakni bilaman! Bolaligimda shuning yonida ertak eshitganman. Kechgacha tuzataman. | I know this teapot! I listened to tales beside it as a boy. I will mend it by evening.
+Чай без чайника | Choynaksiz choy | Tea without a teapot
+Карим прислал сказать: готово! Без своего чайника чай — просто горячая вода. Принеси его, сынок. | Karim xabar yubordi: tayyor! O‘z choynagimsiz choy — shunchaki issiq suv. Olib kel, o‘g‘lim. | Karim sent word: it is ready! Without my teapot, tea is just hot water. Bring it, son.
+Забери чайник у кузнеца и принеси в чайхану | Choynakni temirchidan olib, choyxonaga keltir | Pick up the teapot from the smith and bring it to the teahouse
+Ни капли мимо! Садись, расскажу, как этот базар стоял без купола, под одним небом. | Bir tomchi ham to‘kilmaydi! O‘tir, bu bozor gumbazsiz, ochiq osmon ostida turgan paytlarni aytib beraman. | Not a drop spilled! Sit, I will tell you how this bazaar stood with no dome, under the open sky.
+Плов для правнучки | Evaraning to‘y oshi | Plov for the wedding
+Правнучка моя замуж выходит! Повар просит помощи у казана. Секрет простой: лук до золота, морковь не ломай, рис не торопи. | Evaram turmushga chiqyapti! Oshpaz qozon boshida yordam so‘rayapti. Siri oddiy: piyoz oltinrang bo‘lsin, sabzini ezma, guruchni shoshirma. | My great-granddaughter is getting married! The cook needs help at the kazan. The secret is simple: onions to gold, do not break the carrots, do not rush the rice.
+Приготовь свадебный плов хотя бы на две звезды | To‘y oshini kamida ikki yulduzga pishir | Cook the wedding plov for at least two stars
+Рис к рису, как гости за столом! Дед мой сказал бы: этот человек умеет ждать. | Guruchi dona-dona, dasturxondagi mehmonlardek! Bobom aytardi: bu odam sabr qilishni biladi. | Every grain on its own, like guests at a table! My grandfather would say: this one knows how to wait.
+Подарок невесте | Kelinga sovg‘a | A gift for the bride
+В этом узле — шёлк, который моя Зухра хранила пятьдесят лет. Отнеси на свадебную площадку. Самому мне не дойти: ноги старые, а сердце там. | Bu tugunda Zuhram ellik yil saqlagan ipak bor. To‘y maydoniga eltib ber. O‘zim borolmayman: oyog‘im qari, yuragim esa o‘sha yerda. | In this bundle is silk my Zuhra kept for fifty years. Take it to the wedding square. I cannot walk there: my legs are old, but my heart is there.
+Отнеси узел с подарком на свадебную площадку | Sovg‘ali tugunni to‘y maydoniga eltib ber | Take the gift bundle to the wedding square
+Невеста плакала от счастья. Хошим-бобо накрыл для тебя дастархан у чайханы: приходи в любой день. | Kelin quvonchdan yig‘ladi. Hoshim bobo choyxona yonida senga dasturxon yozdi: istagan kuni kel. | The bride cried with joy. Hoshim-bobo has laid a table for you by the teahouse: come any day.
+ПОГОВОРИТЬ | GAPLASHISH | TALK
+ПОМОГУ! | YORDAM BERAMAN! | I WILL HELP!
+ПОЗЖЕ | KEYINROQ | LATER
+НА ЗДОРОВЬЕ! | ARZIMAYDI! | MY PLEASURE!
+Знакомые на базаре: {#0} из {#1} | Bozordagi tanishlar: {#0} / {#1} | Friends at the bazaar: {#0} of {#1}
+Поручение {#0} из {#1} | Topshiriq {#0} / {#1} | Errand {#0} of {#1}
+Срок {#0} | Muddat {#0} | Time {#0}
+Награда {#0} сум | Mukofot {#0} so‘m | Reward {#0} sum
+Получено: {#0} сум и уважение | Olindi: {#0} so‘m va hurmat | Received: {#0} sum and respect
+Не успел: остыло. Вернись, попробуем ещё раз | Ulgurmading: sovib qoldi. Qaytib kel, yana urinamiz | Too late, it went cold. Come back and we will try again
+Повар просит хотя бы две звезды. Попробуй ещё раз | Oshpaz kamida ikki yulduz so‘rayapti. Yana urinib ko‘r | The cook wants at least two stars. Try again
+Готово! Вернись за похвалой | Tayyor! Maqtov uchun qaytib kel | Done! Go back for your praise
+Сначала закончи начатое поручение | Avval boshlagan topshirig‘ingni tugat | Finish the errand you started first
+Руки должны быть свободны | Qo‘ling bo‘sh bo‘lishi kerak | Your hands must be free
+ПЕЧЬ ЛЕПЁШКИ | NON YOPISH | BAKE BREAD
+ГОТОВИТЬ ПЛОВ | OSH PISHIRISH | COOK PLOV
+ЖАРИТЬ ШАШЛЫК | KABOB PISHIRISH | GRILL SHASHLIK
+Лепёшки в тандыре | Tandirda non | Bread in the tandoor
+Плов в казане | Qozonda osh | Plov in the kazan
+Шашлык на углях | Cho‘g‘da kabob | Shashlik over coals
+Прилепи лепёшку к стенке и сними румяной | Nonni devorga yop, qizarganda uz | Slap the bread on the wall, take it off golden
+Закладывай по порядку, когда готово предыдущее | Oldingisi tayyor bo‘lgach, navbatma-navbat sol | Add in order, when the last one is ready
+Переворачивай, сбивай пламя, снимай румяным | Aylantir, alangani o‘chir, qizarganda ol | Turn, beat down flames, take off golden
+УЙТИ | KETISH | LEAVE
+ЦЕЛЬСЯ | MO‘LJALLA | AIM
+ПЕЧЁТСЯ | PISHYAPTI | BAKING
+ПРИЛЕПИТЬ | YOPISH | SLAP ON
+ЖДИ | KUT | WAIT
+ВЫБЕРИ ШАМПУР | SIXNI TANLA | PICK A SKEWER
+СБИТЬ ПЛАМЯ | ALANGANI O‘CHIR | BEAT THE FLAMES
+ПЕРЕВЕРНУТЬ | AYLANTIR | TURN
+ТОМИТСЯ | DAMLANYAPTI | STEAMING
+ОТКРЫТЬ КАЗАН | QOZONNI OCH | OPEN THE KAZAN
+ПОМЕШАТЬ | ARALASHTIR | STIR
+ВЫБЕРИ МИСКУ | KOSANI TANLA | PICK A BOWL
+УЖЕ В КАЗАНЕ | QOZONDA | ALREADY IN
+В КАЗАН: {0} | QOZONGA: {0} | ADD: {0}
+МАСЛО | YOG‘ | OIL
+ЛУК | PIYOZ | ONION
+МЯСО | GO‘SHT | MEAT
+МОРКОВЬ | SABZI | CARROT
+СПЕЦИИ | ZIRAVOR | SPICES
+ВОДА | SUV | WATER
+РИС | GURUCH | RICE
+Сыровато | Xomroq | Underdone
+Чуть раньше | Sal erta | A bit early
+В самый раз! | Ayni vaqtida! | Just right!
+Подгорело | Kuydi | Burnt
+Уголь… | Ko‘mir… | Charcoal…
+Мастер! Лучше и не бывает | Ustasan! Bundan zo‘ri bo‘lmaydi | Master! It does not get better
+Хорошая работа, ука! | Barakalla, uka! | Good work, brother!
+Есть можно. В другой раз выйдет лучше | Yesa bo‘ladi. Keyingisi yaxshiroq chiqadi | Edible. Next time will be better
+Ничего, научишься | Hechqisi yo‘q, o‘rganasan | Never mind, you will learn
+Сначала раскали масло! | Avval yog‘ni qizdir! | Heat the oil first!
+Рано! По порядку, ука | Erta! Navbati bilan, uka | Too soon! In order, brother
+Сгорело! Начнём с этого места заново | Kuyib ketdi! Shu joydan qaytadan boshlaymiz | Burnt! Let us start again from here
+Рис томится под крышкой: открой вовремя | Guruch qopqoq ostida damlanyapti: vaqtida och | The rice is steaming under the lid: open it in time
+Начни с масла | Yog‘dan boshla | Start with the oil
+Подожди, пока дойдёт | Yetilguncha kut | Wait until it is ready
+Пора! Клади следующее | Vaqti keldi! Keyingisini sol | Now! Add the next
++{#0} сум за помощь у огня | +{#0} so‘m, o‘choq boshidagi yordam uchun | +{#0} sum for helping at the fire

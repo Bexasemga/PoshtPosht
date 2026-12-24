@@ -49,11 +49,13 @@ namespace Posht.EditorTools.Generators
             }
             for (int i = 0; i < 5; i++) { float x = -2.9f + i * 1.45f; B("Gate", x - 0.15f, x + 0.15f, Floor, Floor + 1.1f, 8.92f, 10.28f); }
             foreach (float s in new[] { -1f, 1f }) B("Fence", s > 0 ? 3.05f : -HalfHall, s > 0 ? HalfHall : -3.05f, Floor, Floor + 1f, 9.5f, 9.7f);
+            foreach (float x in Posts) B("Post", x - 0.09f, x + 0.09f, 0f, 0.9f, Z0 - 0.75f, Z0 - 0.57f);   // пешеход пройдёт, тачка и машина на лестницу — нет
             B("Desk", -HalfHall, -HalfHall + 1f, Floor, Floor + 2.5f, 7f, 9.7f);
             foreach (float z in Columns) B("Column", -0.55f, 0.55f, Floor, Floor + 3f, z - 0.55f, z + 0.55f);
             foreach (float z in Benches) B("Bench", -0.25f, 0.25f, Floor, Floor + 0.95f, z - 1.3f, z + 1.3f);
         }
 
+        static readonly float[] Posts = { -2.25f, -1.35f, -0.45f, 0.45f, 1.35f, 2.25f };
         static readonly float[] Benches = { 17.5f, 29f, 40.5f }, Columns = { 21f, 25.2f, 32.8f, 37f };   // generate_metro.COLS
         const string Props = ChorsuArtDresser.EnvFolder + "/Props";
 
@@ -61,6 +63,7 @@ namespace Posht.EditorTools.Generators
         {
             var root = new GameObject("Art_MetroStation").transform;
             root.SetParent(art, false);
+            foreach (float x in Posts) ChorsuArtDresser.Place($"{Props}/SM_Bollard.fbx", root, ChorsuArtDresser.MetroCenter + new Vector3(x, 0, Z0 - 0.66f), 0, rep);
             foreach (var n in new[] { "Stairs", "Hall", "Platform" })
             {
                 var go = ChorsuArtDresser.Place($"{Props}/SM_Metro_{n}.fbx", root, ChorsuArtDresser.MetroCenter, 0, rep);
@@ -145,6 +148,7 @@ namespace Posht.EditorTools.Generators
             var second = new GameObject("[Metro2]").transform;
             second.position = SecondCenter;
             var art = Sub(second, "Art"); people = Sub(second, "People"); under = second;
+            foreach (float x in Posts) ChorsuArtDresser.Place($"{Props}/SM_Bollard.fbx", art, second.position + new Vector3(x, 0, Z0 - 0.66f), 0, rep);
             foreach (var n in new[] { "Stairs", "Hall", "PlatformB" })
                 if (ChorsuArtDresser.Place($"{Props}/SM_Metro_{n}.fbx", art, second.position, 0, rep) is { } go) NoShadow(go);
             Portals(second, rep, art);

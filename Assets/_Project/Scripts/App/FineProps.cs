@@ -86,6 +86,9 @@ namespace Posht.App
             return n;
         }
 
+        /// <summary>Плов в казане ряда еды: мини-игра прячет его и варит свой (<see cref="Cooking"/>).</summary>
+        public const string FoodPlovName = "FoodPlov";
+
         int PlovPots()
         {
             int n = 0; Transform made = null;
@@ -96,6 +99,8 @@ namespace Posht.App
                 else { made = PlovHeap(at, 0.668f, 0.165f, 2.4f, 13000, 1.6f, 0.722f, 0.112f); made.SetParent(pot, true); Near(made.gameObject, 0.05f); }
                 n++;
             }
+            // казан в ряду еды: в модели он пустой, плов только отсюда
+            foreach (var shop in Models("SM_Food_Plov")) { var h = PlovHeap(shop.TransformPoint(-1.35f, 0.755f, 0.55f), 0.632f, 0.16f, 2.4f, 13000, 1.55f, 0.685f, 0.107f); h.name = FoodPlovName; h.SetParent(shop, true); Near(h.gameObject, 0.012f); n++; }
             made = null;
             foreach (var stall in Models("SM_Stall_Plov_W22"))
             {

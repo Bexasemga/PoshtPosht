@@ -12,6 +12,12 @@ namespace Posht.Gameplay.NPC
         static readonly int SellingId = Animator.StringToHash("Selling");
         static readonly int LookId = Animator.StringToHash("LookAround");
 
+        static readonly int ArrangeId = Animator.StringToHash("Arranging");
+
+        /// <summary>Утро: раскладывает товар, пока нет покупателя.</summary>
+        public bool Laying { get; set; }
+        bool _canLay;
+
         Animator _anim;
         Quaternion _rest;
         float _next, _sellUntil;
@@ -25,6 +31,7 @@ namespace Posht.Gameplay.NPC
         {
             _anim = GetComponentInChildren<Animator>();
             _rest = transform.rotation;
+            if (_anim) foreach (var p in _anim.parameters) if (p.nameHash == ArrangeId) _canLay = true;
             _rng = new System.Random(name.GetHashCode());
             _next = Time.time + (float)_rng.NextDouble() * 4f;
         }
@@ -66,7 +73,9 @@ namespace Posht.Gameplay.NPC
             }
             transform.rotation = Quaternion.RotateTowards(transform.rotation, look, 120f * Time.deltaTime);
 
-            _anim.SetBool(SellingId, _buyers == 0 && now < _sellUntil);
+            bool lay = Laying && _buyers == 0;
+            if (_canLay) _anim.SetBool(ArrangeId, lay);
+            _anim.SetBool(SellingId, !lay && _buyers == 0 && now < _sellUntil);
             if (_buyers == 0 && now >= _next)
             {
                 if (_rng.NextDouble() < 0.5) _sellUntil = now + 4f; else _anim.SetTrigger(LookId);

@@ -52,6 +52,7 @@ namespace Posht.App
             menu.Play(); yield return Shot("04_game", 2.5f);
             menu.SetPause(true); yield return Shot("05_pause", 0.4f); menu.SetPause(false);
 
+            if (System.Environment.GetCommandLineArgs().Contains("friends")) { yield return Friends(g, hud); Finish(lang0); yield break; }
             if (OnlyPeople) { yield return People(menu, cam, hud, g.Festival); Finish(lang0); yield break; }
 
             // обычный заказ с торгом (учебные — без торга)
@@ -117,6 +118,30 @@ namespace Posht.App
             var lr = FindAnyObjectByType<Posht.Graphics.LiveReflections>();
             Log($"живые отражения: {(lr ? lr.Renders : -1)} обновлений, включены {(lr && lr.Active)}");
             Finish(lang0);
+        }
+
+        /// <summary>Карточки знакомых и мини-игры с надписями: -v4shots friends.</summary>
+        IEnumerator Friends(ChorsuSceneInstaller g, MobileHud hud)
+        {
+            var f = g.Friends; var c = g.Cook; var body = g.CartController.GetComponent<Rigidbody>();
+            hud.SetGameMinutes(9f * 60f);
+            void Go(Vector3 at) { body.position = at + Vector3.up * 0.15f; body.transform.position = body.position; Physics.SyncTransforms(); }
+            foreach (var p in PersonaTable.All)
+            {
+                Go(f.Where(p.Id)); yield return Shot($"40_{p.Id}_near", 2.5f);
+                f.Talk(p.Id); yield return Shot($"41_{p.Id}_talk", 1.6f); f.CloseCard();
+            }
+            Loc.Current = Loc.Language.En; f.Talk("elder"); yield return Shot("42_talk_en", 1.2f); f.CloseCard(); Loc.Current = Loc.Language.Ru;
+            f.Take("elder"); for (int i = 0; i < 20; i++) yield return null;
+            g.CartController.Interact(); yield return Shot("43_carry", 1.5f); Log($"в руках: {(g.CartController.Carried ? g.CartController.Carried.name : "пусто")}"); g.CartController.DropCarried();
+            foreach (var (d, secs) in new[] { (Dish.Bread, new[] { 1.4f, 14f }), (Dish.Kebab, new[] { 2f, 12f }), (Dish.Plov, new[] { 2f, 40f }) })
+            {
+                Go(c.Place(d).Value); c.Robot = false; for (float t = 0; t < 1.5f; t += Time.deltaTime) yield return null;
+                c.Begin(d, _ => { }); yield return Shot($"44_{d}_start", secs[0]); c.Robot = true; yield return Shot($"45_{d}_middle", secs[1]);
+                for (float t = 0; c.Stars < 0 && t < 90f; t += Time.deltaTime) yield return null;
+                yield return Shot($"46_{d}_end", 0.6f); Log($"{d}: звёзд {c.Stars}, среднее {c.Average:0.00}");
+                for (float t = 0; c.Playing && t < 10f; t += Time.deltaTime) yield return null;
+            }
         }
 
         static bool OnlyPeople => System.Environment.GetCommandLineArgs().Contains("people");

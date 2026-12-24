@@ -219,6 +219,7 @@ namespace Posht.App
             var places = new StringBuilder();
             bool placesOk = true;
             yield return PlacesSteps(installer, places, ok => placesOk &= ok);
+            yield return FriendSteps(installer, places, ok => placesOk &= ok);
 
             _report.AppendLine($"# Smoke test — {Application.platform}");
             _report.AppendLine();
@@ -672,6 +673,45 @@ namespace Posht.App
                 bool ok = UnityEngine.AI.NavMesh.CalculatePath(from, OrderSpots.Get(spot, Vector3.zero), UnityEngine.AI.NavMesh.AllAreas, path) && path.status == UnityEngine.AI.NavMeshPathStatus.PathComplete;
                 Check(ok, $"к точке «{spot}» есть пешая дорога от фруктовых рядов");
             }
+        }
+
+        /// <summary>Постоянные знакомые: все двенадцать поручений подряд, мини-игры проходит сам повар.</summary>
+        IEnumerator FriendSteps(ChorsuSceneInstaller installer, StringBuilder r, System.Action<bool> result)
+        {
+            void Check(bool ok, string what) { r.AppendLine($"- {(ok ? "✅" : "❌")} {what}"); if (!ok) result(false); Log($"friends {(ok ? "OK" : "FAIL")} {what}"); }
+            var f = installer.Friends; var cook = installer.Cook; var cart = installer.CartController; var body = cart.GetComponent<Rigidbody>();
+            Check(f && f.Count == PersonaTable.All.Length, $"знакомых на местах {(f ? f.Count : 0)} из {PersonaTable.All.Length}");
+            Check(cook && cook.Place(Dish.Bread) != null && cook.Place(Dish.Kebab) != null && cook.Place(Dish.Plov) != null, "печь, мангал и казан готовы к игре");
+            if (!f || !cook) yield break;
+            cart.ForceReset();
+            IEnumerator Go(Vector3 at) { body.position = at + Vector3.up * 0.15f; body.transform.position = body.position; body.linearVelocity = Vector3.zero; Physics.SyncTransforms(); for (float t = 0; t < 0.8f; t += Time.deltaTime) yield return null; }
+            foreach (var p in PersonaTable.All)
+                for (int k = 0; k < p.Steps.Length; k++)
+                {
+                    var s = p.Steps[k];
+                    yield return Go(f.Where(p.Id));
+                    f.Take(p.Id); yield return null;
+                    if (f.Active != s) { Check(false, $"{p.Name}: «{s.Title}» не началось"); break; }
+                    if (s.Kind == PersonaTable.Kind.Carry)
+                    {
+                        for (int n = 0; n < 3 && !cart.Carried; n++) { yield return Go(f.Item.transform.position + new Vector3(0f, 0f, 0.7f)); cart.Interact(); yield return null; }
+                        if (!cart.Carried) { Check(false, $"{p.Name}: «{s.Title}» — вещь не берётся в руки"); break; }
+                        yield return Go(f.Where(s.To));
+                    }
+                    else
+                    {
+                        cook.Robot = true; yield return Go(cook.Place(s.Dish).Value);
+                        if (!cook.Begin(s.Dish, null)) { Check(false, $"{p.Name}: «{s.Title}» — к огню не встать"); break; }
+                        Time.timeScale = 3f; for (float t = 0; cook.Playing && t < 160f; t += Time.deltaTime) yield return null; Time.timeScale = 1f;
+                        cook.Robot = false; Check(!cook.Playing && cook.Stars >= 2, $"{s.Dish}: звёзд {cook.Stars}, среднее {cook.Average:0.00}");
+                        yield return Go(f.Where(p.Id)); f.Talk(p.Id);
+                    }
+                    for (float t = 0; f.Active != null && t < 3f; t += Time.deltaTime) yield return null;
+                    Check(f.DoneOf(p.Id) == k + 1, $"{p.Name}: «{s.Title}»");
+                    f.CloseCard(); yield return null;
+                    if (f.DoneOf(p.Id) != k + 1) break;
+                }
+            Check(f.Finished == PersonaTable.All.Length, $"цепочки пройдены: {f.Finished} из {PersonaTable.All.Length}");
         }
 
         IEnumerator LivelySteps(ChorsuSceneInstaller installer, StringBuilder r, System.Action<bool> result)

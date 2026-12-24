@@ -42,6 +42,15 @@ namespace Posht.Gameplay.Economy
 
         public static bool RowsOpen(float minutes) { float m = Wrap(minutes); return m >= OpenAt && m < CloseAt; }
 
+        /// <summary>Доля прилавков под брезентом: на рассвете ряды раскрываются один за другим, вечером так же накрываются.</summary>
+        public static float Covered(float minutes)
+        {
+            float m = Wrap(minutes);
+            if (m < 5 * 60 + 30 || m >= 19 * 60 + 50) return 1f;
+            if (m < OpenAt + 55) return Lerp(1f, 0f, (m - (5 * 60 + 30)) / (OpenAt + 55 - (5 * 60 + 30)));
+            return Lerp(0f, 1f, (m - (18 * 60 + 40)) / 70f);
+        }
+
         /// <summary>Короткая строка для игрока (null — нечего сказать).</summary>
         public static string Note(float minutes) => PartOf(minutes) switch
         {

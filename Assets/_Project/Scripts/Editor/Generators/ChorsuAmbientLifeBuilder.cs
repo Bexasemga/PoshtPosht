@@ -266,6 +266,8 @@ namespace Posht.EditorTools.Generators
             BuildFeast();   // праздники на площади и своя лавка
             BuildPlaces();  // канатоходцы, мастера, блошиный рынок, двор махалли
             BuildSeasons(); // предметы времён года
+            BuildPersonas(); // скамья Хошим-бобо
+            BuildShift();   // утренняя разгрузка и вечерняя уборка
             HideBags();
             return life;
         }

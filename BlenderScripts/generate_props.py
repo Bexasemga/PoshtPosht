@@ -1883,7 +1883,8 @@ def _kazan(d, y, R, fill, bump):
     for k in range(4):
         with d.at((0, 0, 0), 90 * k + 45):
             d.bx((0, y + 0.56 * R, R + 0.03), (0.16, 0.03, 0.08), "CastIron")
-    d.cyl_y((0, y + 0.44 * R, 0), 0.94 * R, 0.02, s, fill)
+    if fill:
+        d.cyl_y((0, y + 0.44 * R, 0), 0.94 * R, 0.02, s, fill)
     if bump and d.lod == 0:
         for i in range(70):
             a, q = d.r.uniform(0, 6.283), math.sqrt(d.r.random()) * 0.85 * R

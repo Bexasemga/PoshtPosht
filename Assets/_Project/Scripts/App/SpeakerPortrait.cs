@@ -18,10 +18,15 @@ namespace Posht.App
         Transform _who;
         bool _shown;
 
+        /// <summary>Кто ещё сейчас говорит с карточки (постоянные персонажи): главнее заказчика.</summary>
+        public System.Func<Transform> Other { get; set; }
+        public Texture Picture => _rt;
+        public static SpeakerPortrait Current { get; private set; }
+
         public static SpeakerPortrait Install(ChorsuOrders o)
         {
             var p = new GameObject("[SpeakerPortrait]").AddComponent<SpeakerPortrait>();
-            p._o = o;
+            p._o = o; Current = p;
             p._rt = new RenderTexture(256, 256, 16, RenderTextureFormat.ARGB32) { antiAliasing = 4, name = "SpeakerPortrait" };
             var c = p._cam = p.gameObject.AddComponent<Camera>();
             c.targetTexture = p._rt; c.fieldOfView = 24f; c.nearClipPlane = 0.1f; c.farClipPlane = 2.2f; c.cullingMask = 1 << ProjectLayers.NPC;
@@ -34,10 +39,12 @@ namespace Posht.App
 
         void LateUpdate()
         {
-            bool want = _o && _o.Ui.OfferVisible && _o.Giver;
-            if (want && _who != _o.Giver)
+            var other = Other?.Invoke(); var giver = other ? other : _o && _o.Ui.OfferVisible ? _o.Giver : null;
+            bool want = giver;
+            if (want && _who != giver)
             {
-                _who = _o.Giver; _face = _who.GetComponentInChildren<FaceAnimator>();
+                if (_face) _face.AlwaysLive = false;
+                _who = giver; _face = _who.GetComponentInChildren<FaceAnimator>();
                 if (_face) _face.Speak(3f);
             }
             if (want && !_shown && _face) { _face.Speak(3f); _face.Express(FaceAnimator.Mood.Smile, 3f); }
@@ -52,6 +59,6 @@ namespace Posht.App
             transform.rotation = Quaternion.LookRotation(h - Vector3.up * 0.02f - transform.position);
         }
 
-        void OnDestroy() { if (_rt) _rt.Release(); }
+        void OnDestroy() { if (Current == this) Current = null; if (_rt) _rt.Release(); }
     }
 }
