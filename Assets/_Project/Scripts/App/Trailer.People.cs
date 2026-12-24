@@ -29,6 +29,8 @@ namespace Posht.App
             public float SpotR;
             /// <summary>Герой плана — его не прячем.</summary>
             public Func<Transform> Except;
+            /// <summary>Путь камеры известен заранее: кого она встретит по дороге, исчезает до записи или пока он за краем кадра.</summary>
+            public bool Ahead;
         }
 
         sealed class Person { public Transform Root; public Animator Anim; public bool Walks; }
@@ -46,6 +48,7 @@ namespace Posht.App
             foreach (var a in FindObjectsByType<Animator>(FindObjectsSortMode.None))
             {
                 if (!a.isHuman) continue;
+                if (_film) { var top = a.transform.root.name; if (top.StartsWith("Film_") || top.StartsWith("TrailerActor_")) continue; }   // свои артисты расставлены нарочно
                 var npc = a.GetComponentInParent<MarketNpc>();
                 var walker = npc ? null : a.GetComponentInParent<PorterWalker>();
                 var body = npc || walker ? null : a.GetComponentInParent<CapsuleCollider>();
@@ -75,6 +78,7 @@ namespace Posht.App
             // до записи — с запасом: кто за план успел бы дойти до кадра, исчезает заранее, а не на глазах
             bool pre = i < 0;
             float grow = pre ? 8f : 0f, margin = rule.Margin + (pre ? 20f : 0f);
+            if (rule.Ahead && (pre ? (i & 15) == 0 : i % 6 == 0)) ClearAhead(s, i, except);
             foreach (var p in _folk)
             {
                 if (!p.Root || _hidden.ContainsKey(p.Root)) continue;
@@ -101,6 +105,32 @@ namespace Posht.App
                     }
                 }
                 else if (!pre && seen && d < _clearNearest) { _clearNearest = d; _clearNearFrame = i; }
+            }
+        }
+
+        /// <summary>Прогнать путь камеры вперёд и спрятать тех, кто окажется у неё на дороге: до записи — весь план, дальше — полторы секунды.</summary>
+        void ClearAhead(Shot s, int i, Transform except)
+        {
+            var rule = s.Clear; bool pre = i < 0; float t0 = pre ? 0f : i / (float)Fps + 0.1f, t1 = pre ? s.Seconds : Mathf.Min(s.Seconds, t0 + 1.5f);
+            var path = new List<Pose>();
+            for (float t = t0; t <= t1; t += 0.12f) path.Add(s.Cam(t));
+            foreach (var p in _folk)
+            {
+                if (!p.Root || _hidden.ContainsKey(p.Root)) continue;
+                if (except && (p.Root == except || p.Root.IsChildOf(except) || except.IsChildOf(p.Root))) continue;
+                var pos = p.Root.position;
+                if (!pre && InFrame(pos)) continue;
+                foreach (var c in path)
+                {
+                    if (Mathf.Abs(pos.y - c.P.y) > 3.2f) continue;
+                    var to = pos - c.P; to.y = 0f; float d = to.magnitude;
+                    if (d > Mathf.Max(rule.Near, p.Walks ? rule.Walkers : rule.Still) + (p.Walks ? 0.6f : 0f)) continue;
+                    var f = c.L - c.P; f.y = 0f; if (f.sqrMagnitude < 1e-5f) f = Vector3.forward;
+                    float half = Mathf.Atan(Mathf.Tan(c.Fov * 0.5f * Mathf.Deg2Rad) * _cam.aspect) * Mathf.Rad2Deg + rule.Margin;
+                    if (d >= rule.Near && Vector3.Angle(f, to) > half) continue;
+                    HidePerson(p); if (pre) _clearBefore++; else _clearDuring++;
+                    break;
+                }
             }
         }
 

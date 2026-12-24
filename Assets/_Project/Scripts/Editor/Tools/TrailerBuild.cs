@@ -3,6 +3,8 @@ using Posht.App;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace Posht.EditorTools.Tools
 {
@@ -16,17 +18,40 @@ namespace Posht.EditorTools.Tools
         const string Folder = "Assets/_Project/Resources/Trailer";
         const string AssetPath = Folder + "/TrailerProps.asset";
         const string HoneyModel = "Assets/_Project/Art/Models/Stalls/SM_HallCounter_Honey_W30.fbx";
+        const string DofProfile = "Assets/_Project/Data/Graphics/VP_KeepDepthOfField.asset";
 
         public static void BuildMacBatch()
         {
             BuildReport report = null;
             try
             {
+                EnsureDepthOfField();
                 EnsureProps();
                 report = DesktopBuilder.BuildMac();
             }
             finally { RemoveProps(); }
             EditorApplication.Exit(report != null && report.summary.result == BuildResult.Succeeded ? 0 : 1);
+        }
+
+        /// <summary>
+        /// Постоянный профиль с глубиной резкости. Размытие фона включает только код (PhotoMode, TalkFocus, TrailerLook), а URP
+        /// при сборке смотрит на профили в проекте: нет ни одного с DepthOfField — оба шейдера размытия вырезаются, и в собранной
+        /// игре не работают ни «Размытие фона» в фоторежиме, ни фокус в разговоре (нашли 22.12.2026). Профиль нигде не подключён.
+        /// </summary>
+        [MenuItem("Tools/Posht/Graphics/Keep Depth Of Field In Builds")]
+        public static void EnsureDepthOfField()
+        {
+            if (AssetDatabase.LoadAssetAtPath<VolumeProfile>(DofProfile)) return;
+            if (!AssetDatabase.IsValidFolder("Assets/_Project/Data/Graphics")) AssetDatabase.CreateFolder("Assets/_Project/Data", "Graphics");
+            var profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            AssetDatabase.CreateAsset(profile, DofProfile);
+            var dof = profile.Add<DepthOfField>(true);
+            dof.name = nameof(DepthOfField);
+            dof.mode.Override(DepthOfFieldMode.Bokeh);
+            AssetDatabase.AddObjectToAsset(dof, profile);
+            EditorUtility.SetDirty(profile);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[TrailerBuild] профиль глубины резкости создан: " + DofProfile);
         }
 
         [MenuItem("Tools/Posht/Trailer/Create Props (Resources)")]

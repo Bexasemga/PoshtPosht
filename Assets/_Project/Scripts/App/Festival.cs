@@ -1,5 +1,6 @@
 using Posht.Core.Events;
 using Posht.Gameplay.Economy;
+using Posht.Graphics;
 using Posht.UI;
 using UnityEngine;
 
@@ -7,7 +8,8 @@ namespace Posht.App
 {
     /// <summary>
     /// Праздники на площади по часам: утром сумаляк (Навруз), днём музыканты играют для прохожих, под вечер общий плов, вечером свадьба с карнаями и танцами.
-    /// Декорации и люди — «[Festival]» из генератора (дети Navruz, Music, Plov, Wedding); здесь только смена, музыка и объявления.
+    /// Декорации и люди — «[Festival]» из генератора (дети Navruz, Music, Plov, Wedding); здесь смена, музыка и объявления.
+    /// Танцоров, жениха и невесту ставит <see cref="FestivalCast"/>.
     /// </summary>
     public sealed class Festival : MonoBehaviour
     {
@@ -18,11 +20,13 @@ namespace Posht.App
         float _next;
         bool _told;
 
+        public FestivalCast Cast { get; private set; }
+
         public static Festival Current { get; private set; }
         public Kind Now { get; private set; } = (Kind)(-1);
         public bool IsPlaying => Now > Kind.None;
 
-        public static Festival Install(MobileHud hud, EventBus events, Transform player)
+        public static Festival Install(MobileHud hud, EventBus events, Transform player, Camera cam, Atmosphere atm)
         {
             var g = GameObject.Find("[Festival]");
             if (!g) return null;
@@ -30,6 +34,7 @@ namespace Posht.App
             f._hud = hud; f._events = events; f._player = player;
             f._src = g.AddComponent<AudioSource>();
             f._src.spatialBlend = 1f; f._src.loop = true; f._src.minDistance = 7f; f._src.maxDistance = 70f; f._src.rolloffMode = AudioRolloffMode.Linear; f._src.dopplerLevel = 0f;
+            f.Cast = FestivalCast.Install(g, cam, atm, f._src);              // до первого показа: группы ещё выключены
             Current = f;
             f.Set(At(hud.GameMinutes));
             return f;
@@ -54,6 +59,7 @@ namespace Posht.App
             foreach (Transform c in transform) c.gameObject.SetActive(c.name == k.ToString());
             var clip = k switch { Kind.Wedding => MusicSynth.Wedding, Kind.Music => MusicSynth.Rubab, Kind.Plov => MusicSynth.Rubab, Kind.Navruz => MusicSynth.Doira, _ => null };
             _src.clip = clip;
+            Cast.Follow(3f * (k == Kind.Wedding ? MusicSynth.WeddingStep : k == Kind.Navruz ? MusicSynth.DoiraStep : MusicSynth.RubabStep));   // 6/8: доля — три восьмых
             if (clip) _src.Play(); else _src.Stop();
         }
 

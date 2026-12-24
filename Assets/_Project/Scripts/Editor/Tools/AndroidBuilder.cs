@@ -47,6 +47,7 @@ namespace Posht.EditorTools.Tools
         public static BuildReport Build()
         {
             ConfigurePlayer();
+            FestivalAssets.Ensure();
             if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
                 EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
 

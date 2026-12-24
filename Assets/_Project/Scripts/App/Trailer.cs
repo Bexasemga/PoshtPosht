@@ -26,9 +26,10 @@ namespace Posht.App
     /// поверх — музыка (бурдон, дутар, дойра).
     /// Кат-сцены — свои актёры (копии моделей продавцов и покупателей) с клипами Sweep/Pour/Arrange, метла и ведро — RideAssets.
     /// </summary>
-    public sealed partial class Trailer : MonoBehaviour
+    public sealed partial class Trailer : StageKit
     {
-        const int Fps = 30, Preroll = 30;
+        static int Fps = 30;                            // фильм (-trailer film) — 60
+        const int Preroll = 30;
         const float Aspect = 2.39f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -43,6 +44,7 @@ namespace Posht.App
             var tr = go.AddComponent<Trailer>();
             tr._preview = args.Skip(i + 1).Take(2).Contains("preview");
             tr._dome = args.Skip(i + 1).Take(2).Contains("dome");
+            tr.FilmArgs(args.Skip(i + 1).ToArray());
         }
 
         bool _preview, _dome;
@@ -90,6 +92,15 @@ namespace Posht.App
             public Func<Vector3> Focus;
             public float Shake = 1f;
             public float Hud = -1f;
+            // фильм (Trailer.Film): поза камеры по секундам, диафрагма по секундам, замедление мира, где «стоит» игрок (вокруг него толпа),
+            // прогрев, снимать ли в доведённом зале, рисовать ли кадр чаще (для ускоренной съёмки)
+            public Func<float, Pose> Cam;
+            public Func<float, float> DofAt;
+            public float Slow = 1f, Warm = 1.6f;
+            // экспозиция плана на съёмке (кадр пишется в 8 бит: пересвет монтаж уже не вернёт), насыщенность, свечение
+            public float Ev, Sat, Bloom = 1f;
+            public Vector3? Stand;
+            public bool Hall;
             public bool IsCard => Card != null;
             public int Body => Mathf.RoundToInt(Seconds * Fps);
             // звук: фоны по кадрам и разовые события (сек от начала тела)
@@ -99,7 +110,6 @@ namespace Posht.App
             public void Cue(float sec, Action<TrailerAudio, float, float> play, float gain = 1f, float pan = 0f) => Cues.Add((sec, play, gain, pan));
         }
 
-        static float Ease(float t) { t = Mathf.Clamp01(t); return t * t * t * (t * (t * 6f - 15f) + 10f); }
         static float Soft(float t) => Mathf.Lerp(t, Ease(t), 0.5f);
 
         static (Vector3, Vector3) Dolly(float t, Vector3 a, Vector3 b, Vector3 la, Vector3 lb)
@@ -149,7 +159,6 @@ namespace Posht.App
             public void Set(string flag, bool on) { if (Anim) Anim.SetBool(flag, on); }
         }
 
-        readonly List<GameObject> _spawned = new();
 
         Actor MakeActor(GameObject sourceVisual, Vector3 pos, Vector3 face, string name)
         {
@@ -181,7 +190,6 @@ namespace Posht.App
             return go;
         }
 
-        static void SetLayer(GameObject go, int layer) { foreach (var t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = layer; }
 
         void ClearSpawned()
         {
@@ -227,9 +235,6 @@ namespace Posht.App
 
         // ------------------------------------------------------------------ сцена
         ChorsuSceneInstaller _installer;
-        Atmosphere _atm;
-        DayCycle _day;
-        Camera _cam;
         RideAssets _assets;
         readonly List<Animator> _people = new();
         readonly List<Vector3> _waterSpots = new(), _treeSpots = new();
@@ -239,7 +244,6 @@ namespace Posht.App
         float _lastCarD;
         // -trailer dome
         int _pre = Preroll;
-        readonly StringBuilder _log = new();
         Posht.UI.MobileHud _hud;
         NpcDirector _nd;
         List<StallCovers> _coverSets = new();
@@ -277,10 +281,12 @@ namespace Posht.App
                 if (n.StartsWith("SM_Tree_") || n.StartsWith("SM_Aivan") || n.StartsWith("SM_Bush_Lilac")) _treeSpots.Add(r.bounds.center);
             }
             RefreshPeople();
+            if (_film) { yield return Film(); yield break; }
             if (_dome)
             {
                 _ov = LoadOverrides();
                 ParkPlayer();
+                DropTalkFocus();
                 TrailerLook.Setup(_cam, _preview ? T("preview.scale", 1f) : _ov.renderScale, _ov.lodBias);
                 _hud = _installer.Hud;
                 _nd = FindAnyObjectByType<NpcDirector>();
@@ -1321,7 +1327,7 @@ namespace Posht.App
         [Serializable] sealed class DomeOverrides { public float renderScale = 2f, lodBias = 3f; public DomeShotOverride[] shots; public DomeTune[] tune; }
 
         /// <summary>Число постановки: из правок (tune), если задано, иначе значение из кода.</summary>
-        float T(string key, float def)
+        private protected override float T(string key, float def)
         {
             if (_ov?.tune != null) foreach (var t in _ov.tune) if (t.k == key) return t.v;
             return def;

@@ -42,6 +42,7 @@ namespace Posht.EditorTools.Tools
             PlayerSettings.enableFrameTimingStats = true; // CPU/GPU-время кадра для панели производительности (F4)
             Generators.CharacterAnimatorBuilder.EnsureFresh();
             Generators.RidingLabGenerator.EnsureRideAssets(); // модели транспорта базара (Resources/Riding/RideAssets) — всегда свежие
+            FestivalAssets.Ensure(); // праздничный состав и контроллер людей: без них на свадьбе никто не танцует
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {

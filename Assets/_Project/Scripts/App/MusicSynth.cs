@@ -10,10 +10,12 @@ namespace Posht.App
     static class MusicSynth
     {
         const int Rate = 22050;
+        /// <summary>Восьмая каждой музыки, с: по ней танцуют.</summary>
+        public const float DoiraStep = 0.21f, RubabStep = 0.24f, WeddingStep = 0.17f;
         static AudioClip _doira, _rubab, _wedding;
-        public static AudioClip Doira => _doira ? _doira : _doira = Make("doira", 8, 6, 0.21f, (d, bar, beat) => Usul(d, bar, beat, 1f));
-        public static AudioClip Rubab => _rubab ? _rubab : _rubab = Make("rubab", 12, 6, 0.24f, (d, bar, beat) => { Usul(d, bar, beat, 0.42f); Melody(d, bar, beat, 0); });
-        public static AudioClip Wedding => _wedding ? _wedding : _wedding = Make("wedding", 12, 6, 0.17f, (d, bar, beat) => { Usul(d, bar, beat, 1f); Melody(d, bar, beat, 1); Karnay(d, bar, beat); });
+        public static AudioClip Doira => _doira ? _doira : _doira = Make("doira", 8, 6, DoiraStep, (d, bar, beat) => Usul(d, bar, beat, 1f));
+        public static AudioClip Rubab => _rubab ? _rubab : _rubab = Make("rubab", 12, 6, RubabStep, (d, bar, beat) => { Usul(d, bar, beat, 0.42f); Melody(d, bar, beat, 0); });
+        public static AudioClip Wedding => _wedding ? _wedding : _wedding = Make("wedding", 12, 6, WeddingStep, (d, bar, beat) => { Usul(d, bar, beat, 1f); Melody(d, bar, beat, 1); Karnay(d, bar, beat); });
 
         sealed class Buf { public float[] D; public int At; public float Step; public System.Random R; }
 

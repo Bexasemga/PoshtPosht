@@ -9,6 +9,7 @@ namespace Posht.App
 {
     /// <summary>
     /// Прогон новых экранов v4 в собранной игре: аргумент <c>-v4shots</c> → кадры v4_*.png и v4_log.txt в папке данных, потом выход.
+    /// <c>-v4shots people</c> — только праздничные люди и мелочи вблизи.
     /// Идёт по-настоящему: меню, заказ, торг, итог, лавка, праздники, фото, языки. Сохранение отдельное («posht.smoke.»).
     /// </summary>
     public sealed class V4Shots : MonoBehaviour
@@ -51,6 +52,8 @@ namespace Posht.App
             menu.Play(); yield return Shot("04_game", 2.5f);
             menu.SetPause(true); yield return Shot("05_pause", 0.4f); menu.SetPause(false);
 
+            if (OnlyPeople) { yield return People(menu, cam, hud, g.Festival); Finish(lang0); yield break; }
+
             // обычный заказ с торгом (учебные — без торга)
             o.ShowOffer(OrderTable.TutorialCount); yield return Shot("06_offer", 1.5f);
             foreach (var (mv, n) in new[] { (HaggleMove.Ask10, "07_haggle1"), (HaggleMove.Praise, "08_haggle2") })
@@ -87,10 +90,11 @@ namespace Posht.App
                     var c = g.Festival.transform;
                     Log($"праздник {hour}: {g.Festival.Now}");
                     yield return View(menu, cam, "16_" + n, c.TransformPoint(new Vector3(1.5f, 2.6f, -9.5f)), c.position + Vector3.up * 1.0f);
-                    yield return View(menu, cam, "17_" + n + "_close", c.TransformPoint(n switch { "Wedding" => new Vector3(-1.5f, 1.8f, -2.4f), "Navruz" => new Vector3(-1.2f, 1.9f, -3.6f), "Plov" => new Vector3(-1.5f, 1.9f, 4.2f), _ => new Vector3(0f, 1.7f, -1.2f) }),
+                    yield return View(menu, cam, "17_" + n + "_close", c.TransformPoint(n switch { "Wedding" => new Vector3(-2.4f, 1.8f, -3.6f), "Navruz" => new Vector3(-1.2f, 1.9f, -3.6f), "Plov" => new Vector3(-1.5f, 1.9f, 4.2f), _ => new Vector3(0f, 1.7f, -1.2f) }),
                         c.TransformPoint(n switch { "Wedding" => new Vector3(-4.6f, 1.4f, -0.4f), "Navruz" => new Vector3(-0.5f, 1.0f, 1.2f), "Plov" => new Vector3(-3.6f, 0.9f, 1.4f), _ => new Vector3(-0.2f, 1.2f, 2.2f) }));
                 }
             else Log("НЕТ [Festival] в сцене");
+            if (g.Festival) yield return People(menu, cam, hud, g.Festival);
 
             // свет по часам: отражения и вечерние улицы
             foreach (var (hour, n) in new[] { (9f, "morning"), (18.8f, "sunset"), (21.5f, "night") })
@@ -112,16 +116,67 @@ namespace Posht.App
             }
             var lr = FindAnyObjectByType<Posht.Graphics.LiveReflections>();
             Log($"живые отражения: {(lr ? lr.Renders : -1)} обновлений, включены {(lr && lr.Active)}");
-            Loc.Current = lang0;
+            Finish(lang0);
+        }
+
+        static bool OnlyPeople => System.Environment.GetCommandLineArgs().Contains("people");
+
+        void Finish(Loc.Language lang)
+        {
+            Loc.Current = lang;
             Log($"ошибок: {_errors}");
             File.WriteAllText(Path.Combine(_dir, "v4_log.txt"), _log.ToString());
             Application.Quit(_errors == 0 ? 0 : 1);
         }
 
-        IEnumerator View(GameMenu menu, Camera cam, string name, Vector3 pos, Vector3 look)
+        /// <summary>Танец, жених с невестой, лица и руки вблизи; пауза на свадьбе не должна «закручивать» людей; мелочи FineProps.</summary>
+        IEnumerator People(GameMenu menu, Camera cam, MobileHud hud, Festival f)
+        {
+            Vector3 P(float x, float y, float z) => f.transform.TransformPoint(new Vector3(x, y, z));
+            IEnumerator Go(float hour) { hud.SetGameMinutes(hour * 60f); for (float t = 0; t < 3f; t += Time.unscaledDeltaTime) yield return null; }
+            yield return Go(18.6f);
+            Log($"свадьба: в танце и у стола {f.Cast.Dancing}");
+            for (int i = 0; i < 4; i++) yield return View(menu, cam, "22_dance" + i, P(0.6f, 2.1f, -5.6f), P(0.35f, 1.05f, -1.1f));
+            yield return View(menu, cam, "22_dance_solo", P(0.3f, 1.65f, -2.9f), P(0.35f, 1.25f, -1.1f));
+            yield return View(menu, cam, "23_couple", P(0f, 1.62f, 1.25f), P(0f, 1.25f, 3.45f));
+            Time.timeScale = 0f; yield return View(menu, cam, "24_dance_paused", P(0.6f, 2.1f, -5.6f), P(0.35f, 1.05f, -1.1f)); Time.timeScale = 1f;
+            foreach (bool on in new[] { true, false, true })
+            {
+                f.Cast.enabled = on; float ms = 0f, step = 0f; int n = 0;
+                for (float t = 0; t < 2f; t += Time.unscaledDeltaTime, n++) { ms += Time.unscaledDeltaTime * 1000f; step += f.Cast.StepMs; yield return null; }
+                Log($"свадьба рядом, танец {(on ? "идёт" : "стоит")}: {ms / n:0.0} мс на кадр" + (on ? $", из них шаг танца {step / n:0.00}" : ""));
+            }
+            yield return Go(7.6f);
+            for (int i = 0; i < 2; i++) yield return View(menu, cam, "25_navruz_dance" + i, P(-1.6f, 1.8f, -6.2f), P(-1.7f, 1.0f, -2.4f));
+            yield return View(menu, cam, "26_sumalak", P(-1.3f, 2.0f, -1.5f), P(-1.3f, 0.75f, 0f));
+            yield return Go(17.2f); yield return View(menu, cam, "27_plov", P(-3.0f, 1.75f, 0.1f), P(-3.6f, 0.85f, 1.4f));
+            Transform Stall(string p) => FindObjectsByType<LODGroup>().Where(x => x.name.StartsWith(p)).Select(x => x.transform).FirstOrDefault();
+            var plov = Stall("SM_Stall_Plov_W22"); var clay = Stall("SM_Stall_Ceramics_W22");
+            foreach (var (hour, tag) in new[] { (20.5f, "closed"), (10f, "open") })
+            {
+                yield return Go(hour); for (float t = 0; t < 8f; t += Time.unscaledDeltaTime) yield return null;     // брезент ложится волной
+                foreach (var (st, n) in new[] { (plov, "plov"), (clay, "clay") })
+                    if (st) yield return View(menu, cam, $"32_{n}_{tag}", st.TransformPoint(new Vector3(-0.4f, 1.65f, 1.7f)), st.TransformPoint(new Vector3(-0.4f, 0.8f, -0.5f)));
+            }
+            var fine = FindAnyObjectByType<FineProps>(); Log(fine ? "мелочи: готово " + fine.Ready + "\n" + fine.Report : "НЕТ FineProps");
+            yield return View(menu, cam, "28_garlands", new Vector3(56f, 1.75f, 30.5f), new Vector3(58.5f, 2.3f, 34.5f));
+            yield return View(menu, cam, "29_plates", new Vector3(71.9f, 1.6f, -43.2f), new Vector3(71.9f, 1.35f, -46.2f));
+            var cart = GameObject.Find("HorseCart_Walker"); if (cart) yield return View(menu, cam, "30_wheel", cart.transform.TransformPoint(-3.0f, 0.9f, -0.8f), cart.transform.TransformPoint(-0.7f, 0.5f, -0.8f));
+            var flock = FindObjectsByType<Posht.Gameplay.World.PigeonFlock>(FindObjectsSortMode.None).OrderBy(x => x.Count).LastOrDefault();
+            if (flock)
+            {
+                var c = flock.Center; flock.EyeOverride = cam.transform;
+                for (int k = 0; k < 2; k++) { StartCoroutine(Later(1.75f, () => flock.Scare(c + Vector3.right))); yield return View(menu, cam, "31_wings" + k, c + new Vector3(0.4f, 1.0f, -3.2f), c + Vector3.up * 0.5f, 2.15f); }
+                flock.EyeOverride = null;
+            }
+        }
+
+        static IEnumerator Later(float s, System.Action a) { for (float t = 0; t < s; t += Time.unscaledDeltaTime) yield return null; a(); }
+
+        IEnumerator View(GameMenu menu, Camera cam, string name, Vector3 pos, Vector3 look, float wait = 1.6f)
         {
             menu.HideGameUi(true); menu.TakeCamera(true);
-            for (float t = 0, f = 0; t < 1.6f || f < 40; t += Mathf.Min(Time.unscaledDeltaTime, 0.1f), f++)
+            for (float t = 0, f = 0; t < wait || f < 40; t += Mathf.Min(Time.unscaledDeltaTime, 0.1f), f++)
             {
                 cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(look - pos));
                 yield return null;
