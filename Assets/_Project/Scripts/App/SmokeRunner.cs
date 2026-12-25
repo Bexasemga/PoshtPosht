@@ -727,7 +727,9 @@ namespace Posht.App
             if (o.State == ChorsuOrders.Phase.Result) o.Next();
             installer.Hud.SetGameMinutes(10f * 60f); o.Progress.AddMoney(2_000_000);
             if (stall.Biz.Level == 0) stall.Biz.Upgrade(o.Progress);
-            int hauls = stall.Run.Hauls, was = stall.Biz.Used, put = stall.Load(0, 3);
+            int hauls = stall.Run.Hauls, was = stall.Biz.Used, good = 0;
+            while (good < Posht.Gameplay.Economy.StallBusiness.Goods.Length - 1 && !stall.Biz.CanStock(o.Progress, good)) good++;      // товар по сезону: весной дынь нет
+            int put = stall.Load(good, 3);
             stall.Haul(); yield return new WaitForSeconds(1.5f);
             Check(put > 0 && o.State == ChorsuOrders.Phase.Active && o.Order.OwnStall, $"партия куплена: ящиков {put}, везём «{o.Order?.Title}», путь {o.Distance:0} м");
             ScreenCapture.CaptureScreenshot(Path.Combine(dir, "smoke_haul.png")); yield return null; yield return null;

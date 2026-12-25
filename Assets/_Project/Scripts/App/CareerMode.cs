@@ -141,15 +141,15 @@ namespace Posht.App
             _o.PutAtStart();
             _hud.SetGameMinutes(20f * 60f + 10f);
             var side = _cart.transform.right; var ahead = _cart.transform.forward;
-            var pupil = MakePupil(_cart.transform.position + ahead * 3.6f - side * 0.8f, Quaternion.LookRotation(-ahead));
+            var pupil = MakePupil(_cart.transform.position + ahead * 5.6f - side * 0.3f, Quaternion.LookRotation(-ahead));
             GameObject guest = null;
             if (_said)
             {
                 guest = Instantiate(_said.gameObject); guest.name = "SaidAka_Finale";
                 foreach (var c in guest.GetComponentsInChildren<Collider>()) c.enabled = false;
                 foreach (var ob in guest.GetComponentsInChildren<NavMeshObstacle>()) Destroy(ob);
-                var at = _cart.transform.position + ahead * 3.4f + side * 1.3f; at.y = _player.position.y;
-                guest.transform.SetPositionAndRotation(at, Quaternion.LookRotation(-ahead));
+                var at = _cart.transform.position + ahead * 2.6f - side * 1.9f; at.y = _player.position.y;
+                guest.transform.SetPositionAndRotation(at, Quaternion.LookRotation(-ahead));                 // слева: справа карточка разговора
                 var seller = guest.GetComponent<StallSeller>(); if (seller) seller.Stand(at, Quaternion.LookRotation(-ahead));
             }
             var salute = Fireworks.Create(_player); salute.transform.position = _player.position + ahead * 45f;
