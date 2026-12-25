@@ -74,6 +74,15 @@ namespace Posht.App
             yield return null; yield return null;
         }
 
+        /// <summary>Каждое время года выбирается своей строкой; выбор игрока возвращается.</summary>
+        IEnumerator SeasonRows(GameMenu menu, ChorsuSceneInstaller g)
+        {
+            var se = g.Atmosphere.Seasons; int was = Seasons.Choice;
+            for (int s = 0; s < 4; s++) { menu.Show(2, 1); menu.PickRow(s + 1); Check(Seasons.Choice == s && (int)Seasons.Now == s, $"выбран сезон {s}"); yield return Shot($"15_season{s}", 2f); }
+            menu.PickRow(0); Check(Seasons.ByCalendar, "снова по календарю");
+            se.Choose(was);
+        }
+
         IEnumerator Start()
         {
             _dir = Path.Combine(Application.persistentDataPath, "menu_shots");
@@ -93,6 +102,13 @@ namespace Posht.App
             float clock = g.Hud.GameMinutes;
             Check(menu.TitleVisible, "заставка открылась сама");
             if (System.Environment.GetCommandLineArgs().Contains("-cost")) { yield return CostTable(menu, g); yield break; }
+            if (System.Environment.GetCommandLineArgs().Contains("-seasons"))
+            {   // только экран времён года: «-menushots -seasons»
+                yield return SeasonRows(menu, g);
+                Loc.Current = lang0; g.SetGraphics(tier0); if (!hadTier) PlayerPrefs.DeleteKey(GraphicsProfileService.PrefsKey);
+                foreach (var kv in keep) GraphicsTweaks.Set(kv.Key, kv.Value);
+                PlayerPrefs.Save(); File.WriteAllText(Path.Combine(_dir, "log.txt"), _log.ToString()); AutoRun.Quit(_bad == 0 ? 0 : 1); yield break;
+            }
             yield return Shot("01_rays", 5f); yield return Shot("02_rays_later", 9f);
             yield return Cost("rays");
             for (int i = 1; i < TitleScene.ShotCount; i++)
@@ -104,12 +120,7 @@ namespace Posht.App
             }
             menu.Background.Go(0); yield return Wait(4f);
             for (int s = 0; s < 4; s++) { menu.Show(2, s); yield return Shot($"1{s}_settings{s}"); }
-            {   // каждое время года выбирается своей строкой
-                var se = g.Atmosphere.Seasons; int was = Seasons.Choice;
-                for (int s = 0; s < 4; s++) { menu.Show(2, 1); menu.PickRow(s + 1); Check(Seasons.Choice == s && (int)Seasons.Now == s, $"выбран сезон {s}"); yield return Shot($"15_season{s}", 2f); }
-                menu.PickRow(0); Check(Seasons.ByCalendar, "снова по календарю");
-                se.Choose(was);
-            }
+            yield return SeasonRows(menu, g);
             GraphicsTweaks.Set(GraphicsTweak.RenderScale, 0.5f); GraphicsTweaks.Set(GraphicsTweak.Ssao, 0f); GraphicsTweaks.Set(GraphicsTweak.Bloom, 0f); GraphicsTweaks.Set(GraphicsTweak.ShadowRes, 1024);
             g.ReapplyGraphics(); menu.Show(2, 0); yield return Shot("14_custom");
             Check(Mathf.Approximately(GraphicsTweaks.Current.renderScale, 0.5f), "поправка чёткости действует");

@@ -209,7 +209,7 @@ cd "$P/BlenderScripts" && $B -b -P render_previews.py -- scene  # превью (
 - Продавцы рядов — `App/RowLife`. Небо под навесами считают пробы; смешивать сценарии с первого кадра нельзя — теряется sky occlusion.
 - Съёмка в редакторе: `POSHT_VIEWS="имя:x,y,z>x,y,z;…"` понимают и `SceneCapture.Capture`, и `NightCapture` (`POSHT_NIGHTTAG`, `POSHT_NIGHTMINUTES` — любое время суток). Первый кадр запуска бывает с красной листвой — шейдер ещё собирается. В собранной игре — `-hallshots папка new_*,night_*,row_*`.
 - Сплошной `cyl_y` под куполом закрывает роспись плоским потолком: пояс строить кольцом.
-- Без звука: `-mute` глушит любой запуск, автопрогоны и съёмка молчат сами (`AutoRun.Silent`, кроме трейлера). Продюсер просил запускать игру без звука.
+- Звук: запускать можно со звуком, он так же важен, как картинка (26.12.2026; прежнее «без звука» снято). `-mute` глушит запуск, когда нужна тишина.
 
 ## Девять пунктов (24.12.2026, ветка `bazaar-nine`)
 - **Времена года** — `Graphics/Atmosphere/Seasons` (+ `FallField`: лепестки, листья, снег; `SeasonCoverFeature`: снег и листва на поверхностях; `PoshtSeason.hlsl` — общие глобалы для шейдеров листвы, травы и земли). Предметы сезона ставит `ChorsuSeasonBuilder`. Выбор — в меню, для съёмки — `AutoRun.FixedSeason`.
@@ -242,6 +242,8 @@ cd "$P/BlenderScripts" && $B -b -P render_previews.py -- scene  # превью (
 - Подбор без пересборки — `variants.txt`: `DayCycle.cloudCover/cloudType/cloudThick/cloudSize/cloudSpeed/cloudShade/cloudAhead`. Снимки — `-hallshots папка sky_`; из редактора они ложатся в `~/Library/Application Support/Posht/POSHT-POSHT! Chorsu/hall_shots`.
 - Цвет неба — одна функция `PoshtSky` (`PoshtSky.hlsl`): её зовут и небо, и вода с лужами. Отражение — `PoshtReflect.hlsl`: сначала экран, потом небо; где луч упирается в крышу (`RoofMap`), остаётся проба. Шейдер задаёт `POSHT_SKY_NOISE` до подключения.
 - Молния: `Weather.Lightning` → `Atmosphere.Strike` → `CloudSky.Strike` (свет в тучах считается один раз на удар, дальше только мигает). Числа — `DayCycle.boltGlow/boltRadius/stormDark`. Для съёмки — поля вида `Bolt` (застывший миг) и `After` (полные лужи).
+- Звук непогоды — `App/StormSound` (громкости, укрытие, гром по расстоянию) и `App/StormSynth` (синтез, чистый C#). Громкости подбираются через `variants.txt`: `StormSound.rainVol/roofVol/domeVol/windVol/thunderVol`.
+- Видео со звуком: `PlayShots.Run -hallshots film film_` **без `-batchmode`** — в batchmode звук записывается пустым. Каждый вид — папка `fNNNN.jpg` и `sound.wav` (пишет `AudioRenderer`, звук совпадает с кадрами).
 - Сезон, выбранный в меню: погода по дням внутри сезона (`YearCycle.DayWithin`); у `AutoRun.FixedSeason` — всегда короткий ливень.
 
 ## Микровэн (25.12.2026)

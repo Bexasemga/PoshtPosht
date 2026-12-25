@@ -266,17 +266,6 @@ namespace Posht.App
             float a = 0, b = 0;
             return Loop(Fill(4.1f, 74, (t, w) => Band(w, 5200f, 900f, ref a, ref b) * Mathf.Pow(Mathf.Abs(Mathf.Sin(6.2832f * 43f * t)), 3f) * (0.35f + 0.65f * Mathf.Pow(0.5f + 0.5f * Mathf.Sin(6.2832f * 0.55f * t), 2f))));
         }
-        /// <summary>Гром: треск, удар и долгий неровный раскат.</summary>
-        public static float[] Thunder()
-        {
-            float l = 0, l2 = 0, l3 = 0;
-            return Fill(5.2f, 76, (t, w) =>
-            {
-                l += (w - l) * 0.02f; l2 += (l - l2) * 0.02f; l3 += (w - l3) * 0.25f;
-                float roll = Mathf.Exp(-t * 0.75f) * (0.55f + 0.45f * Mathf.Sin(6.2832f * (0.9f * t + 0.35f * Mathf.Sin(t * 2.3f))));
-                return l2 * 9f * roll + l * 2.4f * Mathf.Exp(-t * 2.2f) + l3 * 0.35f * Mathf.Exp(-t * 9f);
-            });
-        }
         public static float[] Boom() { float l = 0; return Fill(1.6f, 78, (t, w) => { l += (w - l) * 0.05f; return l * 3f * Mathf.Exp(-t * 4.5f) + Mathf.Sin(6.2832f * (52f + 60f * Mathf.Exp(-t * 14f)) * t) * Mathf.Exp(-t * 6f) + w * 0.12f * Mathf.Exp(-Mathf.Abs(t - 0.6f) * 6f) * (w > 0.6f ? 1f : 0f); }); }
 
         public static float[] Crate() => Fill(0.26f, 17, (t, w) => Mathf.Sin(6.2832f * (150f + 90f * Mathf.Exp(-t * 50f)) * t) * Mathf.Exp(-t * 26f) + w * 0.4f * Mathf.Exp(-t * 60f)

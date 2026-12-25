@@ -33,6 +33,7 @@ namespace Posht.App
             public Dish? Cook; public float CookFor;   // мини-игра: повар играет сам CookFor секунд, потом кадр
             public string Gift;            // подарок знакомого (baker, smith, elder) или «things» — все вещи из поручений
             public Posht.Graphics.DayWeather? Sky; public float Wait;   // вид погоды дня; сколько ещё ждать до кадра (облака плывут)
+            public int Film; public float Step; public Vector3? To;   // видео: столько кадров подряд, Step — сколько секунд мира проходит за кадр
             public bool After;             // ливень только что прошёл: сухо в воздухе, лужи полные
             public float? Bolt;            // молния: сколько секунд прошло от удара — вспышка застывает в этот миг
             public int Van;                // 1 — микровэн снаружи, 2 — из салона (Pos и Look — в осях машины)
@@ -57,6 +58,14 @@ namespace Posht.App
             var go = new GameObject("[HallShots]");
             DontDestroyOnLoad(go);
             go.AddComponent<HallShots>();
+        }
+
+        static void Wav(string path, List<float> pcm)
+        {
+            using var w = new BinaryWriter(File.Create(path)); int hz = AudioSettings.outputSampleRate, bytes = pcm.Count * 2;
+            w.Write(System.Text.Encoding.ASCII.GetBytes("RIFF")); w.Write(36 + bytes); w.Write(System.Text.Encoding.ASCII.GetBytes("WAVEfmt ")); w.Write(16); w.Write((short)1); w.Write((short)2);
+            w.Write(hz); w.Write(hz * 4); w.Write((short)4); w.Write((short)16); w.Write(System.Text.Encoding.ASCII.GetBytes("data")); w.Write(bytes);
+            foreach (var v in pcm) w.Write((short)(Mathf.Clamp(v, -1f, 1f) * 32767f));
         }
 
         IEnumerator Start()
@@ -187,7 +196,39 @@ namespace Posht.App
                     people++;
                     if (q.z > 0f && q.x > 0f && q.x < 1f && q.y > 0f && q.y < 1f) seen++;
                 }
-                if (variants.Count == 0) Save(v.Name);
+                if (v.Film > 0)
+                {
+                    var reel = Path.Combine(dir, v.Name); Directory.CreateDirectory(reel);
+                    Time.captureDeltaTime = v.Step;
+                    bool sound = v.Step < 0.1f; var pcm = new List<float>();   // звук — тот самый, что слышит игрок
+                    while (StormSound.Current && !StormSound.Current.Ready) yield return null;
+                    if (sound) AudioRenderer.Start();
+                    void Hear()
+                    {
+                        if (!sound) return;
+                        using var buf = new Unity.Collections.NativeArray<float>(AudioRenderer.GetSampleCountForCaptureFrame() * 2, Unity.Collections.Allocator.Temp);
+                        if (AudioRenderer.Render(buf)) pcm.AddRange(buf);
+                    }
+                    for (int f = 0; f < (sound ? 60 : 0); f++) { inst.Hud.SetGameMinutes(v.Minutes); Aim(); yield return null; Hear(); }
+                    pcm.Clear();
+                    for (int f = 0; f < v.Film; f++)
+                    {
+                        inst.Hud.SetGameMinutes(v.Minutes);
+                        if (v.Name.Contains("storm"))
+                        {   // два удара: близкий с разрядом до земли и дальний внутри туч — в настоящем темпе
+                            if (f is 18 or 78 && StormSound.Current) StormSound.Current.Strike(f == 18 ? 900f : 1300f, Quaternion.Euler(0f, f == 18 ? 8f : -10f, 0f) * cam.transform.forward);
+                            if (f is 18 or 78) inst.Atmosphere.day.Clouds.Strike(cam.transform.position, Quaternion.Euler(0f, f == 18 ? 8f : -10f, 0f) * cam.transform.forward, f == 18 ? 900f : 1300f, 1f, f == 18, f == 18 ? 0.37f : 0.71f);
+                            inst.Atmosphere.Weather.HoldBolt = f < 18 ? 9f : (f - (f < 78 ? 18 : 78)) * v.Step;
+                        }
+                        void Frame() { Aim(); if (v.To is { } to) cam.transform.position = Vector3.Lerp(v.Pos, to, Mathf.SmoothStep(0f, 1f, f / (v.Film - 1f))); }
+                        Frame(); yield return null; Hear(); Frame(); Draw();
+                        RenderTexture.active = rt; tex.ReadPixels(new Rect(0, 0, W, H), 0, 0); RenderTexture.active = null;
+                        File.WriteAllBytes(Path.Combine(reel, $"f{f:0000}.jpg"), tex.EncodeToJPG(92));
+                    }
+                    Time.captureDeltaTime = 0f; inst.Atmosphere.Weather.HoldBolt = null;
+                    if (sound) { AudioRenderer.Stop(); Wav(Path.Combine(reel, "sound.wav"), pcm); }
+                }
+                else if (variants.Count == 0) Save(v.Name);
                 foreach (var (name, sets) in variants)
                 {
                     var undo = new List<System.Action>();
@@ -423,6 +464,14 @@ namespace Posht.App
                 yield return B("line_evening", 0.03f, 21 * 60, at, north, true);
                 yield return B("line_square", 0.03f, 20 * 60, new Vector3(6f, 1.8f, 98f), new Vector3(0f, 9f, 40f), true);
                 yield return B("line_canal", 0.03f, 20 * 60, ParkLife.Origin + new Vector3(-26f, 1.9f, -9f), ParkLife.Origin + new Vector3(20f, 3f, -10.5f), true);
+                // короткие видео (папка кадров на вид): -hallshots film film_
+                View M(string n, float m, Vector3 pos, Vector3 look, Posht.Graphics.DayWeather k, bool rain, float step, int count) =>
+                    new() { Name = "film_" + n, Minutes = m, Pos = pos, Look = look, Sky = k, Season = k == Posht.Graphics.DayWeather.Thunder ? Posht.Graphics.Season.Summer : Posht.Graphics.Season.Spring, Rain = rain, Film = count, Step = step };
+                yield return M("clouds", 13 * 60, at, north, Posht.Graphics.DayWeather.Clear, false, 0.5f, 150);
+                yield return M("storm_evening", 21 * 60, at, north, Posht.Graphics.DayWeather.Thunder, true, 1f / 30f, 330);
+                yield return M("storm_canal", 21 * 60, ParkLife.Origin + new Vector3(-26f, 1.9f, -9f), ParkLife.Origin + new Vector3(20f, 5f, -10.5f), Posht.Graphics.DayWeather.Thunder, true, 1f / 30f, 330);
+                var walk = M("walk_in", 15 * 60, new Vector3(0f, 1.75f, 54f), new Vector3(0f, 2.6f, 0f), Posht.Graphics.DayWeather.Shower, true, 1f / 30f, 300);
+                walk.To = new Vector3(0f, 1.75f, 24f); yield return walk;
                 // вода и молнии: -hallshots water water_ ; -hallshots bolt bolt_
                 var spr = Posht.Graphics.Season.Spring; var park = ParkLife.Origin;
                 View W(string n, float m, Vector3 pos, Vector3 look, Posht.Graphics.DayWeather k = Posht.Graphics.DayWeather.Clear, bool rain = false) => new() { Name = "water_" + n, Minutes = m, Pos = pos, Look = look, Sky = k, Season = spr, Rain = rain };

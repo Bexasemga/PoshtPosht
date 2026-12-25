@@ -210,6 +210,7 @@ namespace Posht.App
                 Atmosphere.FixedSeason = AutoRun.FixedSeason;
                 atmosphere.Init(mainCamera, () => Menu && Menu.SkyMinutes is { } sky ? sky : hud.GameMinutes);   // у заставки меню своё время суток
                 FrostBreath.Install(mainCamera, playerHead, atmosphere);
+                StormSound.Install(mainCamera, atmosphere, Riding && Riding.Van ? Riding.Van.transform : null);
                 Ground = SeasonWorld.Install(mainCamera, atmosphere, playerMotor.transform, playerMotor, cart, Riding);
                 Wear = SeasonWear.Install(mainCamera, atmosphere);
                 Year = YearMode.Install(hud, events, Orders, Stall, playerMotor.transform, atmosphere);

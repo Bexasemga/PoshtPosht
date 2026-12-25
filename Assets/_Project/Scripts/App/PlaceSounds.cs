@@ -123,7 +123,7 @@ namespace Posht.App
                 ["coo0"] = BazaarVoices.Coo(0), ["coo1"] = BazaarVoices.Coo(1), ["coo2"] = BazaarVoices.Coo(2), ["wings"] = BazaarVoices.Wings(), ["sparrows"] = BazaarVoices.Sparrows(), ["crickets"] = BazaarVoices.Crickets(),
                 ["water"] = BazaarVoices.Water(), ["broom"] = BazaarVoices.Broom(), ["crate"] = BazaarVoices.Crate(), ["tarp"] = BazaarVoices.Tarp(),
                 ["crunch0"] = BazaarVoices.Crunch(0, false), ["crunch1"] = BazaarVoices.Crunch(1, false), ["slush0"] = BazaarVoices.Crunch(2, true), ["slush1"] = BazaarVoices.Crunch(3, true),
-                ["rustle0"] = BazaarVoices.Rustle(0), ["rustle1"] = BazaarVoices.Rustle(1), ["drip"] = BazaarVoices.Drip(), ["cicadas"] = BazaarVoices.Cicadas(), ["thunder"] = BazaarVoices.Thunder(), ["boom"] = BazaarVoices.Boom(),
+                ["rustle0"] = BazaarVoices.Rustle(0), ["rustle1"] = BazaarVoices.Rustle(1), ["drip"] = BazaarVoices.Drip(), ["cicadas"] = BazaarVoices.Cicadas(), ["boom"] = BazaarVoices.Boom(),
             };
             for (int i = 0; i < Calls.Length; i++)
             {

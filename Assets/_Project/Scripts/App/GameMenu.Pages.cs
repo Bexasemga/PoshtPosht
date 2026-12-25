@@ -59,7 +59,7 @@ namespace Posht.App
         void ShowPage()
         {
             Clear(_page); _rows.Clear(); _row = -1; _tip = null; _rowNote = null;
-            _pageGroup.alpha = 0f;
+            _pageGroup.alpha = 0f; _name.rectTransform.localScale = Vector3.one;
             if (_tab == TabPlay) { if (_title) Cards(); return; }
             _items[_sel].Page?.Invoke();
         }
@@ -117,6 +117,7 @@ namespace Posht.App
         void Sheet(string title, float rowH)
         {
             Framed(_page, "Sheet", TR, Vector2.zero, new Vector2(1060, 850));
+            _name.rectTransform.localScale = Vector3.one * 0.7f;            // широкая карточка: название не заезжает под неё
             Say(_page, title, 34, UiSkin.Gold, new Vector2(40, -22), new Vector2(700, 50), TextAnchor.MiddleLeft, true);
             Bar(_page, new Vector2(40, -80), new Vector2(980, 1.5f), Line);
             _rowNote = Ui.Label(_page, "", 23, TextAnchor.MiddleLeft, Soft, TL, TL, new Vector2(40, -786), new Vector2(980, 48));

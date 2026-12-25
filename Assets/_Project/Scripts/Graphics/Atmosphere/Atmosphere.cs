@@ -99,13 +99,17 @@ namespace Posht.Graphics
             _grade.Init();
         }
 
+        /// <summary>В какой стороне сверкнуло в последний раз: оттуда придёт гром.</summary>
+        public Vector3 BoltDir { get; private set; } = Vector3.forward;
+
         /// <summary>Молния в тучах: чаще там, куда смотрят, — иначе половину вспышек никто бы не увидел.</summary>
         void Strike(float distance)
         {
             var cam = _cam ? _cam : Camera.main;
             if (!day || !cam) return;
             float a = Random.value, turn = a < 0.7f ? Random.Range(-38f, 38f) : Random.Range(-180f, 180f);
-            day.Clouds.Strike(day.Eye, Quaternion.Euler(0f, turn, 0f) * cam.transform.forward, distance, Weather.BoltPower, distance < 2100f && Random.value < 0.45f, Random.value);
+            BoltDir = Quaternion.Euler(0f, turn, 0f) * cam.transform.forward;
+            day.Clouds.Strike(day.Eye, BoltDir, distance, Weather.BoltPower, distance < 2100f && Random.value < 0.45f, Random.value);
         }
 
         /// <summary>План земли (натоптанные дорожки) — у материала площади; снегу нужно знать, где его утоптали.</summary>
