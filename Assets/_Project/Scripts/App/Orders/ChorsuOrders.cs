@@ -123,6 +123,7 @@ namespace Posht.App
         {
             Record(_playerRb);
             Record(_cart.Body);
+            _melons = BalancedOrder(_melons);
             foreach (var m in _melons) if (m) Record(m.Body);
             BuildBeacon();
             BuildShop();
@@ -135,6 +136,20 @@ namespace Posht.App
         {
             _ui.SetCompact(_riding && _riding.Ride && _riding.Ride.Riding != null);
             RefreshStats();
+        }
+
+        /// <summary>
+        /// Места в кузове по порядку загрузки: сначала нижний ярус; в ярусе средний ряд, задний (над ножками), последним передний.
+        /// Иначе неполная партия ложится вся впереди оси, и стоящая тачка клюёт носом.
+        /// </summary>
+        CargoItem[] BalancedOrder(CargoItem[] items)
+        {
+            Vector3 Local(CargoItem m) => _cart.transform.InverseTransformPoint(m.transform.position);
+            var real = items.Where(m => m).ToArray();
+            if (real.Length < 3) return real;
+            float min = real.Min(m => Local(m).z), max = real.Max(m => Local(m).z), mid = (min + max) * 0.5f, row = (max - min) * 0.2f;
+            return real.OrderBy(m => Mathf.Round(Local(m).y * 12f)).ThenBy(m => { float z = Local(m).z - mid; return z > row ? 2 : z < -row ? 1 : 0; })
+                       .ThenBy(m => Mathf.Round(Mathf.Abs(Local(m).x) * 20f)).ThenBy(m => Local(m).x).ToArray();
         }
 
         void Record(Rigidbody rb) { if (rb) _startPoses.Add((rb, rb.position, rb.rotation)); }
