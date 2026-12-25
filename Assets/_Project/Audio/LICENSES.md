@@ -20,4 +20,23 @@
 | kenney/RPGsounds_Kenney.zip | 50 RPG-эффектов: скрип, ткань, монеты | Kenney | https://opengameart.org/content/50-rpg-sound-effects | CC0 1.0 |
 | kenney/kenney_interfaceSounds.zip | звуки интерфейса | Kenney | https://opengameart.org/content/interface-sounds | CC0 1.0 |
 
+## Что из этого играет в игре
+
+Нарезка — `Resources/Audio/*.wav` (моно, громкость выровнена, у петель конец сведён с началом). Подключает `App/RealSounds.cs`.
+
+| Файл | Из записи |
+|---|---|
+| amb_street | fs406128, 1–44,5 с |
+| amb_dome | fs424837, 7–68 с |
+| amb_birds | fs383160, 3–59 с |
+| dove0–2 | fs516091 |
+| cart_roll | fs193598, первые 6 с |
+| knock | fs646778 |
+| splat0–3 | fs739187 |
+| clay0–2 | fs770042 |
+| wood0–2 | fs456977 |
+| sack0–1 | fs178839 |
+
+Не используются: fs345083 («эй» — для «Пошт!» нужен живой голос актёра) и архивы Kenney.
+
 Атрибуция по CC0 не обязательна, но авторов указываем в титрах игры из уважения.

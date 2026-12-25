@@ -196,6 +196,7 @@ namespace Posht.App
             Menu = GameMenu.Install(this, playerInput, mainCamera);
             Festival = Festival.Install(hud, events, playerMotor.transform, mainCamera, atmosphere);
             Places = StreetPlaces.Install(hud, events, playerMotor.transform, mainCamera, Orders, atmosphere ? atmosphere.smokeMat : null);
+            if (hud) RealSounds.Install(events, playerMotor.transform, cart, () => hud.GameMinutes, () => Shader.GetGlobalFloat("_PoshtRain") > 0.2f);
             if (hud) PlaceSounds.Install(mainCamera, () => hud.GameMinutes, () => Posht.Graphics.Seasons.Now == Posht.Graphics.Season.Summer, () => Shader.GetGlobalFloat("_PoshtRain") > 0.2f);
             if (hud) DayShift.Install(mainCamera, () => hud.GameMinutes, npcDirector, atmosphere ? atmosphere.blobs : null);
             Seat = SeatView.Install(mainCamera, playerInput, playerMotor, playerCamera);
