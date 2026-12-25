@@ -29,6 +29,11 @@ namespace Posht.App
 
         public StallBusiness Biz { get; private set; }
         public CartUpgrades Upgrades { get; private set; }
+        /// <summary>Партия, которую собирают на оптовке или уже везут.</summary>
+        public StockRun Run { get; private set; }
+        /// <summary>Помощник нанят: привозит партию сам, за доставку +12% (Career может снять плату).</summary>
+        public bool Helper { get; set; }
+        public float HelperFee { get; set; } = 1.12f;
         public bool Visible => _panel && _panel.gameObject.activeSelf;
         public Transform Site => _site;
 
@@ -39,8 +44,12 @@ namespace Posht.App
             var store = new PlayerPrefsStore();
             m.Biz = new StallBusiness(store, o.SavePrefix);
             m.Upgrades = new CartUpgrades(store, o.SavePrefix);
-            if (o.SavePrefix.Contains("smoke")) { m.Biz.Reset(); m.Upgrades.Reset(); }
+            m.Run = new StockRun(store, o.SavePrefix);
+            if (o.SavePrefix.Contains("smoke")) { m.Biz.Reset(); m.Upgrades.Reset(); m.Run.Reset(); }
+            int back = m.Run.Recover(o.Progress);
+            if (back > 0) Debug.Log($"[MyStall] партия осталась в пути — вернули {back}");
             var g = GameObject.Find("[MyStall]"); m._site = g ? g.transform : null;
+            if (m._site) OrderSpots.Set(OrderTable.Spots.MyStall, m._site.TransformPoint(0f, 0f, 3.4f));
             m._k0 = cart.stiffness; m._d0 = cart.damping; m._r0 = cart.rollingResistance; m._s0 = ctl.slowdownPerKg; m._g0 = cart.antiRollStiffness;
             m.Upgrades.Changed += m.ApplyCart;
             m.ApplyCart(); m.ApplyLook(); m.Build();
@@ -84,27 +93,32 @@ namespace Posht.App
             Ui.Label(card, "МОЯ ЛАВКА", 42, TextAnchor.MiddleCenter, UiSkin.Gold, TC, TC, new Vector2(0, -38), new Vector2(700, 56), true);
             _head = Ui.Label(card, "", 25, TextAnchor.MiddleCenter, UiSkin.Cream, TC, TC, new Vector2(0, -96), new Vector2(1200, 40));
             float y = -150;
-            for (int i = 0; i < PerPage; i++, y -= 104)
+            for (int i = 0; i < PerPage; i++, y -= 90)
             {
                 int k = i;
-                var row = Ui.Rect(card, "Row" + i, TL, TL, new Vector2(60, y), new Vector2(1240, 96)); row.gameObject.AddComponent<Image>().color = new Color(1, 1, 1, 0.06f);
-                var info = Ui.Label(row, "", 25, TextAnchor.MiddleLeft, Color.white, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(20, 0), new Vector2(470, 90));
+                var row = Ui.Rect(card, "Row" + i, TL, TL, new Vector2(60, y), new Vector2(1240, 84)); row.gameObject.AddComponent<Image>().color = new Color(1, 1, 1, 0.06f);
+                var info = Ui.Label(row, "", 25, TextAnchor.MiddleLeft, Color.white, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(20, 0), new Vector2(560, 80));
                 Vector2 R = new(1, 0.5f);
-                var b10 = Ui.Button(row, "+10", UiSkin.Leaf, () => Buy(At(k), 10), R, R, new Vector2(-12, 0), new Vector2(110, 70), 26);
-                var b1 = Ui.Button(row, "+5", UiSkin.Leaf, () => Buy(At(k), 5), R, R, new Vector2(-132, 0), new Vector2(110, 70), 26);
+                var b10 = Ui.Button(row, "+3", UiSkin.Leaf, () => Load(At(k), 3), R, R, new Vector2(-12, 0), new Vector2(96, 66), 26);
+                var b1 = Ui.Button(row, "+1", UiSkin.Leaf, () => Load(At(k), 1), R, R, new Vector2(-116, 0), new Vector2(96, 66), 26);
                 Ui.Button(row, "+", UiSkin.Blue, () => { Biz.ChangeMarkup(At(k), 5); Refresh(); }, R, R, new Vector2(-270, 0), new Vector2(64, 64), 32);
                 var price = Ui.Label(row, "", 24, TextAnchor.MiddleCenter, UiSkin.Gold, R, R, new Vector2(-344, 0), new Vector2(240, 84));
                 Ui.Button(row, "−", UiSkin.Blue, () => { Biz.ChangeMarkup(At(k), -5); Refresh(); }, R, R, new Vector2(-594, 0), new Vector2(64, 64), 32);
                 _rows.Add((info, price, b1, b10));
             }
-            y -= 6;
+            y -= 4;
+            _way = Ui.Button(card, "ТАЧКА", UiSkin.Blue, NextTransport, TL, TL, new Vector2(60, y), new Vector2(300, 70), 24); _wayLabel = _way.GetComponentInChildren<Text>();
+            _empty = Ui.Button(card, "УБРАТЬ", UiSkin.Brick, Empty, TL, TL, new Vector2(372, y), new Vector2(170, 70), 24); _emptyLabel = _empty.GetComponentInChildren<Text>();
+            _send = Ui.Button(card, "ПОМОЩНИК", UiSkin.Teal, SendHelper, TR, TR, new Vector2(-60, y), new Vector2(330, 70), 24); _sendLabel = _send.GetComponentInChildren<Text>();
+            _haul = Ui.Button(card, "ВЕЗТИ", UiSkin.Leaf, Haul, TR, TR, new Vector2(-402, y), new Vector2(404, 70), 25); _haulLabel = _haul.GetComponentInChildren<Text>();
+            y -= 82;
             _till = Ui.Button(card, "КАССА", UiSkin.Gold, () => { int t = Biz.Collect(_o.Progress); if (t > 0) { UiSound.Coin(1.2f); _events.Publish(new HintMessage($"Из кассы: +{PlayerProgress.FormatSum(t)}")); } Refresh(); }, TL, TL, new Vector2(60, y), new Vector2(600, 76), 27);
             _tillLabel = _till.GetComponentInChildren<Text>();
             _up = Ui.Button(card, "ОТКРЫТЬ", UiSkin.Teal, Upgrade, TR, TR, new Vector2(-60, y), new Vector2(600, 76), 27);
             _upLabel = _up.GetComponentInChildren<Text>();
-            y -= 96;
+            y -= 86;
             Ui.Label(card, "УЛУЧШЕНИЯ ТАЧКИ", 26, TextAnchor.MiddleLeft, UiSkin.Gold, TL, TL, new Vector2(64, y), new Vector2(600, 36), true);
-            y -= 42;
+            y -= 40;
             for (int i = 0; i < 3; i++)
             {
                 var part = (CartUpgrades.Part)i;
@@ -142,13 +156,61 @@ namespace Posht.App
 
         public void Toggle() { _panel.gameObject.SetActive(!Visible); Refresh(); }
 
-        /// <summary>Издалека партию привозит носильщик — дороже на 12%.</summary>
-        float Fee => OrderSpots.Get(OrderTable.Spots.Wholesale, Vector3.zero) is var w && (w - _player.position).sqrMagnitude < 45f * 45f ? 1f : 1.12f;
+        // ------------------------------------------------------------------ партия: собрал, заплатил, повёз
+        Button _way, _empty, _send, _haul; Text _wayLabel, _emptyLabel, _sendLabel, _haulLabel;
+        TransportRef _by = TransportRef.Cart;
 
-        void Buy(int g, int n)
+        bool Arava => _o.Progress.Owns(OwnedTransport.Arava);
+        int Slots => StockRun.Slots(_by, Arava);
+        bool OnTheWay => _o.State == ChorsuOrders.Phase.Active && _o.Order is { OwnStall: true };
+        bool Has(TransportRef t) => t switch { TransportRef.Donkey => _o.Progress.Owns(OwnedTransport.Donkey), TransportRef.Van => _o.Progress.Owns(OwnedTransport.Van), _ => true };
+
+        /// <summary>Чем везти: следующий свой транспорт. Лишние ящики не влезут — партия собирается заново.</summary>
+        public void NextTransport()
         {
-            int got = Biz.Buy(_o.Progress, g, n, _hud.GameMinutes, Fee);
-            _events.Publish(new HintMessage(got > 0 ? $"Куплено: {StallBusiness.Goods[g].Name} × {got}" : "Не хватает денег или места"));
+            if (OnTheWay) return;
+            var order = new[] { TransportRef.Cart, TransportRef.Donkey, TransportRef.Van }; int i = System.Array.IndexOf(order, _by);
+            do i = (i + 1) % 3; while (!Has(order[i]));
+            _by = order[i];
+            if (Run.Crates > Slots) Run.Clear();
+            Refresh();
+        }
+
+        public int Load(int good, int crates)
+        {
+            int n = OnTheWay ? 0 : Run.Add(Biz, _o.Progress, good, crates, Slots);
+            if (n == 0) _events.Publish(new HintMessage(OnTheWay ? "Сначала довези партию" : Run.Crates >= Slots ? "Больше не увезти" : "В лавке нет места"));
+            Refresh();
+            return n;
+        }
+
+        void Empty()
+        {
+            if (OnTheWay) { int back = _o.AbandonHaul(); _events.Publish(new HintMessage($"Оптовик забрал партию: вернул {PlayerProgress.FormatSum(back)}")); }
+            else Run.Clear();
+            Refresh();
+        }
+
+        /// <summary>Заплатить и везти самому: старт у оптовки.</summary>
+        public void Haul()
+        {
+            if (_o.State == ChorsuOrders.Phase.Active) { _events.Publish(new HintMessage("Сначала довези заказ")); return; }
+            if (Run.Crates == 0) { _events.Publish(new HintMessage("Добавь ящики кнопками +1 и +3")); return; }
+            if (!Run.Pay(Biz, _o.Progress, _hud.GameMinutes)) { _events.Publish(new HintMessage("Не хватает денег")); return; }
+            _panel.gameObject.SetActive(false);
+            UiSound.Coin(0.8f);
+            _o.StartHaul(Run, Biz, _by);
+        }
+
+        /// <summary>Помощник привозит партию сам: сразу на прилавок, но дороже.</summary>
+        public void SendHelper()
+        {
+            if (!Helper || OnTheWay || Run.Crates == 0) return;
+            if (!_o.Progress.CanAfford(Run.Cost(Biz, _hud.GameMinutes, HelperFee))) { _events.Publish(new HintMessage("Не хватает денег")); return; }
+            int got = 0;
+            for (int g = 0; g < StallBusiness.Goods.Length; g++) if (Run.Of(g) > 0) got += Biz.Buy(_o.Progress, g, Run.Of(g) * StockRun.CrateUnits, _hud.GameMinutes, HelperFee);
+            Run.Clear(); UiSound.Coin(1f);
+            _events.Publish(new HintMessage($"Помощник привёз товар: {got}"));
             Refresh();
         }
 
@@ -164,7 +226,7 @@ namespace Posht.App
         {
             if (!Visible) return;
             var p = _o.Progress; float min = _hud.GameMinutes;
-            _head.text = $"В кошельке: {PlayerProgress.FormatSum(p.Money)} · место {Biz.Used}/{StallBusiness.Capacity[Biz.Level]}{(Fee > 1f ? " · с доставкой +12%" : " · ты на оптовке: без доставки")}";
+            _head.text = $"В кошельке: {PlayerProgress.FormatSum(p.Money)} · место {Biz.Used}/{Biz.Room} · в ящике {StockRun.CrateUnits}";
             Pick();
             _more.gameObject.SetActive(_shown.Count > PerPage);
             for (int n = 0; n < _rows.Count; n++)
@@ -175,10 +237,18 @@ namespace Posht.App
                 int i = At(n); var g = StallBusiness.Goods[i];
                 bool sale = SeasonMarket.OnSale(g, Biz.Season);
                 bool open = p.Level >= g.MinLevel;
-                r.info.text = open ? $"{g.Name}: {Biz.Stock[i]} {g.Unit}\n{(sale ? $"опт {PlayerProgress.FormatSum(Mathf.RoundToInt(StallBusiness.BuyPrice(i, min, Biz.Season) * Fee / 100f) * 100)}" : "не сезон")}{(SeasonMarket.InSeason(g, Biz.Season) ? " · разгар сезона" : g.SpoilPerHour > 0 ? " · портится" : "")}" : $"{g.Name}\nс ур. {g.MinLevel}";
+                r.info.text = open ? $"{g.Name}: {Biz.Stock[i]} {g.Unit}{(Run.Of(i) > 0 ? $" · в партии ящиков: {Run.Of(i)}" : "")}\n{(sale ? $"опт {PlayerProgress.FormatSum(Mathf.RoundToInt(Biz.UnitPrice(i, min) / 100f) * 100)}" : "не сезон")}{(SeasonMarket.InSeason(g, Biz.Season) ? " · разгар сезона" : g.SpoilPerHour > 0 ? " · портится" : "")}" : $"{g.Name}\nс ур. {g.MinLevel}";
                 r.price.text = $"{PlayerProgress.FormatSum(Biz.SellPrice(i))}\nнаценка {Biz.Markup[i]:+0;−0;0}%";
-                r.b1.interactable = r.b10.interactable = open && sale && Biz.Level > 0;
+                r.b1.interactable = r.b10.interactable = open && sale && Biz.Level > 0 && !OnTheWay;
             }
+            bool way = OnTheWay; int cost = Run.Cost(Biz, min);
+            _wayLabel.text = $"{(_by == TransportRef.Van ? "МИКРОВЭН" : _by == TransportRef.Donkey ? Arava ? "АРАВА" : "ИШАК" : "ТАЧКА")} {Run.Crates}/{Slots}";
+            _way.interactable = !way && (Has(TransportRef.Donkey) || Has(TransportRef.Van));
+            _emptyLabel.text = way ? "БРОСИТЬ" : "УБРАТЬ"; _empty.interactable = way || Run.Crates > 0;
+            _haulLabel.text = way ? "ПАРТИЯ В ПУТИ" : Run.Crates == 0 ? "СОБЕРИ ПАРТИЮ" : $"ВЕЗТИ САМОМУ {PlayerProgress.FormatSum(cost)}";
+            _haul.interactable = !way && Run.Crates > 0 && p.CanAfford(cost);
+            _sendLabel.text = !Helper ? "ПОМОЩНИКА НЕТ" : Run.Crates == 0 ? "ПОМОЩНИК ЖДЁТ" : $"ПОМОЩНИК {PlayerProgress.FormatSum(Run.Cost(Biz, min, HelperFee))}";
+            _send.interactable = Helper && !way && Run.Crates > 0;
             _tillLabel.text = $"ЗАБРАТЬ ИЗ КАССЫ {PlayerProgress.FormatSum(Biz.Till)}";
             _till.interactable = Biz.Till > 0;
             _upLabel.text = Biz.Level == 0 ? $"ОТКРЫТЬ ЛАВКУ {PlayerProgress.FormatSum(Biz.NextPrice)}" : Biz.Level < 3 ? $"РАСШИРИТЬ {PlayerProgress.FormatSum(Biz.NextPrice)}" : "САМАЯ БОЛЬШАЯ ЛАВКА";

@@ -36,8 +36,15 @@ namespace Posht.Gameplay.Economy
         public bool Melts;
         public string Intro;          // реплика продавца при выдаче
         public string Thanks;         // реплика покупателя
-        public bool Tutorial => Index < OrderTable.TutorialCount;
+        /// <summary>Своя партия с оптовки в свою лавку: никто не платит, потерянное — свои деньги.</summary>
+        public bool OwnStall;
+        /// <summary>Как выглядит и ведёт себя груз на тачке.</summary>
+        public CargoLook Look;
+        public bool Tutorial => !OwnStall && Index < OrderTable.TutorialCount;
     }
+
+    /// <summary>Вид груза на тачке: дыни, ящик, мешок, корзина с хлебом, посуда, шёлк.</summary>
+    public enum CargoLook { Melon, Crate, Sack, Basket, Pottery, Silk }
 
     /// <summary>
     /// Таблица заказов: 3 учебных уровня вертикального среза (растущая сложность: близко → через толпу, хрупкое → на ишаке, срочно),
@@ -67,6 +74,7 @@ namespace Posht.Gameplay.Economy
             public const string Bakery = "bakery";          // нонвойхона (восток, за хлебными рядами)
             public const string FoodRow = "food";           // ряд уличной еды (юго-восток)
             public const string Domes = "domes";            // малые купола (запад)
+            public const string MyStall = "mystall";        // своя лавка (место узнаёт App/MyStall)
         }
 
         public static OrderDef Get(int index, bool ownsDonkey = false, bool ownsArava = false, bool ownsVan = false, bool morning = false)

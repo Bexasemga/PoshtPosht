@@ -195,20 +195,23 @@ namespace Posht.App
             switch (Order.Transport)
             {
                 case TransportRef.Cart:
-                    foreach (var (body, pos, rot) in _startPoses)
+                    var shift = CartStart(Order);
+                    foreach (var (body, pos0, rot0) in _startPoses)
                     {
+                        Vector3 pos = shift.MultiplyPoint3x4(pos0); Quaternion rot = shift.rotation * rot0;
                         body.transform.SetParent(null, true);
                         body.position = pos; body.rotation = rot;
                         body.transform.SetPositionAndRotation(pos, rot);
                         if (!body.isKinematic) { body.linearVelocity = Vector3.zero; body.angularVelocity = Vector3.zero; }
                     }
-                    foreach (var m in _melons) if (m) { if (!m.gameObject.activeSelf) m.gameObject.SetActive(true); m.ResetState(); _cargo.Track(m); }
+                    LoadCart(Order);
                     _cargo.ResetHold();
                     break;
                 case TransportRef.Donkey when _riding && _riding.Donkey:
                     if (ride.Riding == null)
                     {
-                        ResetDonkey(ChorsuRiding.DonkeyPos, ChorsuRiding.DonkeyYaw);
+                        if (Order.OwnStall) ResetDonkey(OrderSpots.Get(Order.GiverSpot, _metro), 90f);
+                        else ResetDonkey(ChorsuRiding.DonkeyPos, ChorsuRiding.DonkeyYaw);
                         PutPlayer(_riding.Donkey.MountPoint - _riding.Donkey.transform.right * 1.3f);
                     }
                     _riding.Donkey.GetComponent<DonkeyRide>().Brain.Tense = true; // в важной доставке ишак не капризничает
@@ -234,7 +237,7 @@ namespace Posht.App
             if (_hud) _hud.SetMapTarget(Target);
             PlaceCustomer(Target, from);
             State = Phase.Active;
-            _events?.Publish(new HintMessage($"Заказ принят: {Order.Amount} → {Order.Customer}"));
+            _events?.Publish(new HintMessage(Order.OwnStall ? "Партия твоя. Вези к лавке!" : $"Заказ принят: {Order.Amount} → {Order.Customer}"));
             Accepted?.Invoke(Order);
             RefreshQuest();
         }
@@ -282,7 +285,7 @@ namespace Posht.App
             if (_customerSeller && !_customerEngaged && Flat(player - Target).magnitude < 7f) { _customerSeller.Engage(_playerRb.transform); _customerEngaged = true; }
 
             if (dist < radius && speed < stop) { Complete(false); return; }
-            if (Elapsed > 1.5f * Limit) { Complete(true); return; }
+            if (!Order.OwnStall && Elapsed > 1.5f * Limit) { Complete(true); return; }
 
             var cam = Camera.main;
             float bearing = 0f;
@@ -292,7 +295,8 @@ namespace Posht.App
                 if (f.sqrMagnitude > 1e-4f && to.sqrMagnitude > 1e-4f) bearing = Vector3.SignedAngle(f, to, Vector3.up);
             }
             string cargo = Order.Transport == TransportRef.Cart ? $"{_cargo.Count()}/{Order.Units}" : $"груз {Condition * 100f:0}%";
-            _ui.SetStrip($"{Order.Customer} · {Clock(Elapsed)} / {Clock(Limit)} · {dist:0} м · {cargo}", bearing, Elapsed > Limit);
+            if (Order.OwnStall) _ui.SetStrip($"{Order.Customer} · {dist:0} м · {cargo}", bearing, false);
+            else _ui.SetStrip($"{Order.Customer} · {Clock(Elapsed)} / {Clock(Limit)} · {dist:0} м · {cargo}", bearing, Elapsed > Limit);
         }
 
         bool Carrier(out Vector3 pos, out Vector3 vel, out float radius, out float stop)
@@ -350,6 +354,7 @@ namespace Posht.App
 
         void Complete(bool late)
         {
+            if (Order.OwnStall) { CompleteHaul(); return; }
             int units = Order.Units, delivered, lost;
             float avg;
             if (Order.Transport == TransportRef.Cart)
@@ -397,6 +402,107 @@ namespace Posht.App
             RefreshQuest();
         }
 
+        // ------------------------------------------------------------ своя партия с оптовки
+
+        StockRun _run; StallBusiness _biz;
+
+        /// <summary>Повезти оплаченную партию с оптовки к своей лавке. Другой заказ в пути — нельзя.</summary>
+        public bool StartHaul(StockRun run, StallBusiness biz, TransportRef transport)
+        {
+            if (State == Phase.Active || run == null || run.Paid <= 0) return false;
+            _run = run; _biz = biz;
+            Order = new OrderDef
+            {
+                Index = Progress.Completed, OwnStall = true, Title = "Товар для лавки", Giver = "Оптовик", Customer = "Моя лавка",
+                GiverSpot = OrderTable.Spots.Wholesale, TargetSpot = OrderTable.Spots.MyStall, Goods = "ящик", GoodsFew = "ящика", GoodsPlural = "ящиков",
+                Units = run.Crates, Kind = OrderKind.Normal, Transport = transport, Look = CargoLook.Crate,
+            };
+            State = Phase.Offer; PriceMultiplier = 1f;
+            _ui.HideResult();
+            Accept();
+            return true;
+        }
+
+        /// <summary>Бросить свою партию: оптовик вернёт половину денег.</summary>
+        public int AbandonHaul()
+        {
+            if (State != Phase.Active || !Order.OwnStall) return 0;
+            int back = _run.Abandon(Progress);
+            EndTrip();
+            ShowOffer(Progress.Completed);
+            return back;
+        }
+
+        void CompleteHaul()
+        {
+            bool cart = Order.Transport == TransportRef.Cart; int units = _run.Units, paid = _run.Paid;
+            float Whole(int slot) => !cart ? Condition : slot < _melons.Length && _melons[slot] is { } m && m && m.gameObject.activeInHierarchy && !m.IsCarried && _cargo.Contains(m.transform.position) ? 1f - m.Damage : 0f;
+            int got = _run.Unload(_biz, Whole, out int lost), stars = StockRun.Stars(got, units), level = Progress.Level;
+            Progress.AddXp(StockRun.Xp(stars));
+            LastStars = stars; LastPay = 0; LastDelivered = got;
+            EndTrip();
+            if (cart) foreach (var m in _melons) if (m) m.gameObject.SetActive(false);        // ящики разобрали на прилавок
+            State = Phase.Result;
+            var body = new System.Text.StringBuilder();
+            body.AppendLine($"На прилавке: {got} из {units}");
+            body.AppendLine($"Партия стоила {PlayerProgress.FormatSum(paid)}");
+            body.AppendLine(lost > 0 ? $"Побилось в дороге на {PlayerProgress.FormatSum(lost)}: это твои деньги" : "Ничего не побил — вся прибыль твоя");
+            body.AppendLine($"+{StockRun.Xp(stars)} опыта");
+            if (Progress.Level > level) body.AppendLine($"НОВЫЙ УРОВЕНЬ {Progress.Level}!");
+            _ui.ShowResult(stars == 0 ? "Всё разбил…" : "Товар в лавке!", stars, body.ToString().TrimEnd(), true);
+            Finished?.Invoke(Order, stars);
+            RefreshQuest();
+        }
+
+        void EndTrip()
+        {
+            State = Phase.Result;
+            _ui.HideStrip();
+            HideBeacon();
+            if (Order.Transport == TransportRef.Donkey && _riding && _riding.Donkey) _riding.Donkey.GetComponent<DonkeyRide>().Brain.Tense = false;
+        }
+
+        /// <summary>Груз по заказу: сколько мест, какой вид. Лишние тела спрятаны.</summary>
+        void LoadCart(OrderDef o)
+        {
+            for (int i = 0; i < _melons.Length; i++)
+            {
+                var m = _melons[i]; if (!m) continue;
+                bool on = i < o.Units;
+                if (m.gameObject.activeSelf != on) m.gameObject.SetActive(on);
+                m.ResetState();
+                if (!on) continue;
+                if (CargoSkins.Current) CargoSkins.Current.Dress(m, o.Look, o.OwnStall ? _run.GoodAt(i) : -1);
+                _cargo.Track(m);
+            }
+        }
+
+        /// <summary>Сдвиг стартовой расстановки (игрок, тачка, груз): у метро — как в сцене, иначе — свободное место у точки, носом к дороге.</summary>
+        Matrix4x4 CartStart(OrderDef o)
+        {
+            if (o.GiverSpot == OrderTable.Spots.Metro || _startPoses.Count < 2) return Matrix4x4.identity;
+            var from = OrderSpots.Get(o.GiverSpot, _metro); var to = OrderSpots.Get(o.TargetSpot, _metro);
+            var (_, cp, cr) = _startPoses[1];
+            float baseGround = cp.y; if (Physics.Raycast(cp + Vector3.up, Vector3.down, out var h0, 4f, 1 << ProjectLayers.Environment, QueryTriggerInteraction.Ignore)) baseGround = h0.point.y;
+            var path = new UnityEngine.AI.NavMeshPath();
+            for (int ring = 0; ring < 7; ring++)
+                for (int a = 0; a < (ring == 0 ? 1 : 8); a++)
+                {
+                    var p = from + Quaternion.Euler(0f, 45f * a, 0f) * Vector3.forward * (1.5f * ring);
+                    if (!UnityEngine.AI.NavMesh.SamplePosition(p, out var hit, 1f, UnityEngine.AI.NavMesh.AllAreas)) continue;
+                    p = hit.position; Ground(ref p);
+                    var dir = Flat(to - p);
+                    if (UnityEngine.AI.NavMesh.CalculatePath(p, to, UnityEngine.AI.NavMesh.AllAreas, path) && path.corners.Length > 1) dir = Flat(path.corners[1] - p);
+                    if (dir.sqrMagnitude < 0.01f) continue;
+                    var rot = Quaternion.LookRotation(dir);
+                    if (Physics.CheckBox(p + Vector3.up * 0.95f - rot * Vector3.forward * 0.5f, new Vector3(0.65f, 0.6f, 1.7f), rot, 1 << ProjectLayers.Environment, QueryTriggerInteraction.Ignore)) continue;
+                    var turn = rot * Quaternion.Inverse(Quaternion.Euler(0f, cr.eulerAngles.y, 0f));
+                    return Matrix4x4.TRS(new Vector3(p.x, p.y + cp.y - baseGround, p.z), turn, Vector3.one) * Matrix4x4.Translate(-cp);
+                }
+            Debug.LogWarning($"[ChorsuOrders] у точки {o.GiverSpot} нет места для тачки — старт у метро");
+            return Matrix4x4.identity;
+        }
+
         /// <summary>Отказаться от предложенного заказа (после неудачного торга) — следующий по списку.</summary>
         public void Skip() { if (State == Phase.Offer && Order != null) ShowOffer(Order.Index + 1); }
         public void Next() { if (State == Phase.Result) ShowOffer(Progress.Completed); }
@@ -426,6 +532,7 @@ namespace Posht.App
             _customerEngaged = false;
             if (_customer && _customer.name != "SaidAka") Destroy(_customer);
             _customer = null; _customerSeller = null;
+            if (Order.OwnStall) return;
             if (Order.TargetSpot == OrderTable.Spots.SaidStall && _crowd)
             {
                 var said = _crowd.transform.Find("SaidAka");
@@ -509,10 +616,11 @@ namespace Posht.App
 
         void RefreshQuest()
         {
-            if (_questTitle) _questTitle.text = Order == null ? "ЗАКАЗ" : Order.Tutorial ? $"УРОВЕНЬ {Order.Index + 1} ИЗ {OrderTable.TutorialCount}" : $"ЗАКАЗ {Order.Index + 1}";
+            if (_questTitle) _questTitle.text = Order == null ? "ЗАКАЗ" : Order.OwnStall ? "ТОВАР ДЛЯ ЛАВКИ" : Order.Tutorial ? $"УРОВЕНЬ {Order.Index + 1} ИЗ {OrderTable.TutorialCount}" : $"ЗАКАЗ {Order.Index + 1}";
             if (_questBody && Order != null)
                 _questBody.text = State switch
                 {
+                    Phase.Active when Order.OwnStall => "Вези ящики к своей лавке. Что разобьёшь — твой убыток.",
                     Phase.Active => $"Вези {Order.Amount}: {Order.Customer}. Иди к золотому столбу.",
                     Phase.Result => "Готово! Жми «Дальше».",
                     _ => _ui.OfferCollapsed ? $"{Order.Giver} ждёт. Жми «Заказ» справа." : $"{Order.Giver} даёт заказ. Жми «Взять заказ».",

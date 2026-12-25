@@ -32,7 +32,7 @@ namespace Posht.App
         }
 
         /// <summary>Гонка — каждый третий заказ на тачке после обучения.</summary>
-        public static bool IsRace(OrderDef d) => d != null && !d.Tutorial && d.Transport == TransportRef.Cart && (d.Index - OrderTable.TutorialCount) % 3 == 1;
+        public static bool IsRace(OrderDef d) => d != null && !d.Tutorial && !d.OwnStall && d.Transport == TransportRef.Cart && (d.Index - OrderTable.TutorialCount) % 3 == 1;
 
         void OnAccepted(OrderDef d)
         {

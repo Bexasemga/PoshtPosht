@@ -68,7 +68,7 @@ namespace Posht.App
         // ------------------------------------------------------------------ события
         void Delivered(OrderDef o, int stars)
         {
-            if (!Counting || stars <= 0) return;
+            if (!Counting || stars <= 0 || o.OwnStall) return;
             _delivered++; _seasonMoney += _o.LastPay;
             Goals.Add(GoalKind.Deliver);
             if (stars == 3) Goals.Add(GoalKind.Perfect);

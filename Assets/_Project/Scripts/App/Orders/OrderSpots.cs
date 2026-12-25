@@ -41,6 +41,8 @@ namespace Posht.App
         };
 
         static readonly Dictionary<string, Vector3> Cache = new();
+        /// <summary>Место, которое знает только сцена (своя лавка).</summary>
+        public static void Set(string spot, Vector3 p) { if (NavMesh.SamplePosition(p, out var hit, 3f, NavMesh.AllAreas)) p = hit.position; Cache[spot] = p; }
 
         /// <summary>Точка в мире. Metro — старт игрока (его передаёт ChorsuOrders), остальное — из таблицы + NavMesh.</summary>
         public static Vector3 Get(string spot, Vector3 metro)
