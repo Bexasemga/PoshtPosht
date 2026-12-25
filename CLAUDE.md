@@ -240,6 +240,8 @@ cd "$P/BlenderScripts" && $B -b -P render_previews.py -- scene  # превью (
 - Какое небо — `Weather.Sky` (`SkyLook`: облачность, тип, перистые) по `DayWeather`; `Overcast` по-прежнему только про осадки.
 - Тень — «печенье» солнца вокруг камеры (только в игре; в редакторе вне игры солнце не трогаем). Свой шейдер с `UniversalFragmentPBR` обязан иметь `_LIGHT_COOKIES`; с голым `GetMainLight(shadowCoord)` — умножить на `PoshtCloudShadow(posWS)`.
 - Подбор без пересборки — `variants.txt`: `DayCycle.cloudCover/cloudType/cloudThick/cloudSize/cloudSpeed/cloudShade/cloudAhead`. Снимки — `-hallshots папка sky_`; из редактора они ложатся в `~/Library/Application Support/Posht/POSHT-POSHT! Chorsu/hall_shots`.
+- Цвет неба — одна функция `PoshtSky` (`PoshtSky.hlsl`): её зовут и небо, и вода с лужами. Отражение — `PoshtReflect.hlsl`: сначала экран, потом небо; где луч упирается в крышу (`RoofMap`), остаётся проба. Шейдер задаёт `POSHT_SKY_NOISE` до подключения.
+- Молния: `Weather.Lightning` → `Atmosphere.Strike` → `CloudSky.Strike` (свет в тучах считается один раз на удар, дальше только мигает). Числа — `DayCycle.boltGlow/boltRadius/stormDark`. Для съёмки — поля вида `Bolt` (застывший миг) и `After` (полные лужи).
 - Сезон, выбранный в меню: погода по дням внутри сезона (`YearCycle.DayWithin`); у `AutoRun.FixedSeason` — всегда короткий ливень.
 
 ## Микровэн (25.12.2026)

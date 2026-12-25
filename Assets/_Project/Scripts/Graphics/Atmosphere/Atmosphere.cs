@@ -86,6 +86,7 @@ namespace Posht.Graphics
             _fall = _rain ? FallField.Create(transform, _rain.Roofs) : null;
             Wind = WindField.Create(transform, _rain ? _rain.Roofs : null, smokeMat);
             Seasons = Seasons.Install(transform, Weather, _rain ? _rain.Roofs : null, GroundPlan(), FixedSeason);
+            Weather.Lightning += Strike;
             if (blobs) blobs.Init(blobMat, 1 << Posht.Core.ProjectLayers.Environment, cam);
             foreach (var e in emitters)
                 if (e) _live.Add((e, BuildEmitter(e)));
@@ -96,6 +97,15 @@ namespace Posht.Graphics
             GraphicsProfileService.Changed += Apply;
             Apply(GraphicsProfileService.Current);
             _grade.Init();
+        }
+
+        /// <summary>Молния в тучах: чаще там, куда смотрят, — иначе половину вспышек никто бы не увидел.</summary>
+        void Strike(float distance)
+        {
+            var cam = _cam ? _cam : Camera.main;
+            if (!day || !cam) return;
+            float a = Random.value, turn = a < 0.7f ? Random.Range(-38f, 38f) : Random.Range(-180f, 180f);
+            day.Clouds.Strike(day.Eye, Quaternion.Euler(0f, turn, 0f) * cam.transform.forward, distance, Weather.BoltPower, distance < 2100f && Random.value < 0.45f, Random.value);
         }
 
         /// <summary>План земли (натоптанные дорожки) — у материала площади; снегу нужно знать, где его утоптали.</summary>
@@ -158,7 +168,7 @@ namespace Posht.Graphics
             if (Seasons) Seasons.Tick(minutes);
             Weather.Tick(minutes, Time.deltaTime);
             float rain = Weather.Rain, wet = Weather.Wet, over = Weather.Overcast;
-            if (day) { day.Overcast = over; day.Rain = rain; day.Snow = Weather.Snow; day.Mist = Mathf.Max(Weather.Mist, Weather.Dust * 0.55f); day.Dusty = Weather.Dust; day.Flash = Weather.Flash; day.Indoor = Indoor; day.Sky = Weather.Sky; day.CloudWind = 1f + Weather.WindGain + 1.2f * Weather.Gust; day.Eye = cam.transform.position; }
+            if (day) { day.Overcast = over; day.Rain = rain; day.Snow = Weather.Snow; day.Mist = Mathf.Max(Weather.Mist, Weather.Dust * 0.55f); day.Dusty = Weather.Dust; day.Flash = Weather.Flash; day.Storm = Weather.Storm; day.BoltHold = Weather.HoldBolt; day.Indoor = Indoor; day.Sky = Weather.Sky; day.CloudWind = 1f + Weather.WindGain + 1.2f * Weather.Gust; day.Eye = cam.transform.position; }
             SunShaftsFeature.Strength = _shaftTier * (day ? Mathf.Lerp(0.35f, 1f, day.Clouds.SunSeen) : 1f) * (1f - over) * (1f - (day ? day.Night : 0f));
             Shader.SetGlobalFloat(WetId, wet);
             Shader.SetGlobalFloat(RainId, rain);

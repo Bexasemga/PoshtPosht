@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using Posht.Graphics;
+using UnityEngine;
 
 namespace Posht.Tests
 {
@@ -89,6 +90,25 @@ namespace Posht.Tests
             Assert.Greater(w.Sky.Cover, 0.9f, "ливень — небо закрыто");
             w.Snap(false); w.Tick(600, 0.1f);
             Assert.Greater(w.Sky.Cover, 0.6f, "Snap сразу даёт небо дня");
+        }
+
+        [Test]
+        public void Lightning_OnlyInThunder_AndGlowsFarAwayBeforeRain()
+        {
+            foreach (var kind in new[] { DayWeather.Thunder, DayWeather.Shower })
+            {
+                var w = new Weather(); w.SetDay(kind, (15 * 60f, 16 * 60f));
+                int far = 0, near = 0; float top = 0f;
+                w.Lightning += d => { if (d > 2100f) far++; else near++; };
+                for (int i = 0; i < 6000; i++)                                     // полтора часа до дождя и сам дождь
+                {
+                    w.Tick(14 * 60f + 20f + i * 0.015f, 0.05f);
+                    top = Mathf.Max(top, w.Flash);
+                    Assert.That(w.Flash, Is.InRange(0f, 1f));
+                }
+                if (kind == DayWeather.Thunder) { Assert.Greater(far, 0, "зарницы до дождя"); Assert.Greater(near, 0, "молнии в дождь"); Assert.Greater(top, 0.4f); }
+                else { Assert.AreEqual(0, far + near, "в обычный ливень молний нет"); Assert.AreEqual(0f, w.Storm); }
+            }
         }
     }
 }

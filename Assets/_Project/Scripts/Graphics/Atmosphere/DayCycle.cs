@@ -53,6 +53,11 @@ namespace Posht.Graphics
         public float Dusty { get; set; }
         /// <summary>0..1: вспышка молнии (ставит Atmosphere).</summary>
         public float Flash { get; set; }
+        /// <summary>Гроза 0..1: тучи темнее, чем в обычный ливень (ставит Atmosphere).</summary>
+        public float Storm { get; set; }
+        /// <summary>Съёмка: миг вспышки, с после удара.</summary>
+        public float? BoltHold { get; set; }
+        [System.NonSerialized] public float boltGlow = 11f, boltRadius = 260f, stormDark = 0.42f;
 
         // весна — исходный вид; лето: солнце выше и белее, воздух в пыли; осень: низкое золотое солнце, прозрачно и синё; зима: короткий день, бледное небо
         static readonly float[] RiseAt = { 340f, 318f, 382f, 425f }, SetAt = { 1190f, 1215f, 1108f, 1072f }, MaxEl = { 64f, 70f, 44f, 31f };
@@ -180,6 +185,7 @@ namespace Posht.Graphics
             }
 
             var grey = new Color(0.5f, 0.54f, 0.58f);
+            grey *= 1f - stormDark * Storm; grey.a = 1f;
             Color zen = Color.Lerp(Eval(ZenC, el), grey * 0.85f, ov), hor = Color.Lerp(Eval(HorC, el), grey * 1.15f, ov);
             float clear = (1f - ov) * dayK;
             zen = Color.Lerp(zen, C(0.24f, 0.44f, 0.78f), 0.35f * sw.y * clear);
@@ -196,7 +202,9 @@ namespace Posht.Graphics
             if (Flash > 0.001f)
             {
                 var bolt = C(0.75f, 0.84f, 1.05f) * (Flash * (1f - 0.7f * Indoor));
-                RenderSettings.ambientSkyColor += bolt; RenderSettings.ambientEquatorColor += bolt * 0.6f; zen += bolt * 0.5f; hor += bolt * 0.8f;
+                RenderSettings.ambientSkyColor += bolt; RenderSettings.ambientEquatorColor += bolt * 0.6f;
+                float all = Clouds.Ready ? 0.12f : 1f;                    // тучи светятся изнутри сами, небо целиком лишь чуть бледнеет
+                zen += bolt * (0.5f * all); hor += bolt * (0.8f * all);
             }
             // снег подсвечивает снизу холодным, лето — тёплой пылью
             RenderSettings.ambientGroundColor = Color.Lerp(Color.Lerp(Eval(AmbGr, el), C(0.42f, 0.34f, 0.24f), 0.4f * sw.y * dayK), C(0.5f, 0.55f, 0.64f), 0.75f * sw.w * dayK);

@@ -33,6 +33,8 @@ namespace Posht.App
             public Dish? Cook; public float CookFor;   // мини-игра: повар играет сам CookFor секунд, потом кадр
             public string Gift;            // подарок знакомого (baker, smith, elder) или «things» — все вещи из поручений
             public Posht.Graphics.DayWeather? Sky; public float Wait;   // вид погоды дня; сколько ещё ждать до кадра (облака плывут)
+            public bool After;             // ливень только что прошёл: сухо в воздухе, лужи полные
+            public float? Bolt;            // молния: сколько секунд прошло от удара — вспышка застывает в этот миг
             public int Van;                // 1 — микровэн снаружи, 2 — из салона (Pos и Look — в осях машины)
             public string Track;           // имя объекта: Pos и Look — смещения от него (канатоходец ходит)
         }
@@ -111,6 +113,7 @@ namespace Posht.App
                 if (v.Sky is { } kind) { inst.Atmosphere.Weather.SetDay(kind, kind == Posht.Graphics.DayWeather.Thunder ? (v.Minutes + 5f, v.Minutes + 60f) : null); jump = true; }
                 else if (_skySet) inst.Atmosphere.Seasons.Replan();
                 _skySet = v.Sky.HasValue;
+                inst.Atmosphere.Weather.HoldBolt = v.Bolt; inst.Atmosphere.Weather.HoldWet = v.After ? 1f : null;
                 if (v.Wait <= 0f) inst.Atmosphere.Weather.Snap(v.Rain);
                 brain.enabled = v.Player;
                 // игрока ставим к месту съёмки и в свободных видах: от него зависят толпа, фонари и звуки
@@ -155,7 +158,7 @@ namespace Posht.App
                 }
                 var crowd = FindAnyObjectByType<Posht.Gameplay.NPC.NpcDirector>();
                 if (put) { FindAnyObjectByType<HallDressing>()?.Share(); crowd.Restock(3f); }   // толпу — сразу сюда
-                float ms = 0f; int n = 0;
+                float ms = 0f; int n = 0; bool struck = false;
                 float wait = v.Wait > 0f ? v.Wait : v.Sky != null ? 2f : jump ? 7f : v.Player ? 6f : 3f;                     // люди успевают разойтись по прилавкам
                 float walk = v.From != null ? Vector3.Distance(at, goal) / 4.5f : 0f;
                 wait += walk;
@@ -165,6 +168,11 @@ namespace Posht.App
                     if (v.Player) { if (orbit) { orbit.HorizontalAxis.Value = v.Look.y; orbit.VerticalAxis.Value = v.Look.x; } }
                     else Aim();
                     if (walk > 0f) body.transform.position = body.position = Vector3.Lerp(at, goal, (t - wait + walk) / walk) + Vector3.up * (body.position.y - at.y);
+                    if (v.Bolt.HasValue && !struck && t > wait - 1f)
+                    {   // разряд правее середины кадра: рядом — с ветвью до земли, дальний — только в тучах
+                        struck = true; bool near = v.Name.Contains("line"); var fw = Quaternion.Euler(0f, 9f, 0f) * cam.transform.forward;
+                        inst.Atmosphere.day.Clouds.Strike(cam.transform.position, fw, near ? 900f : 1300f, 1f, near, 0.37f);
+                    }
                     Draw();
                     yield return null;
                     if (t > wait - 1f) { ms += Time.unscaledDeltaTime * 1000f; n++; }
@@ -407,6 +415,29 @@ namespace Posht.App
                 yield return S("drizzle", 11 * 60, north, Posht.Graphics.DayWeather.Drizzle, Posht.Graphics.Season.Autumn);
                 yield return S("frost", 12 * 60, north, Posht.Graphics.DayWeather.Frost, Posht.Graphics.Season.Winter);
                 yield return S("sun", 10 * 60, new Vector3(100f, 105f, 66f), Posht.Graphics.DayWeather.Clear, Posht.Graphics.Season.Spring);
+                View B(string n, float at, float m, Vector3 pos, Vector3 look, bool rain) => new() { Name = "bolt_" + n, Minutes = m, Pos = pos, Look = look, Sky = Posht.Graphics.DayWeather.Thunder, Season = Posht.Graphics.Season.Summer, Rain = rain, Bolt = at };
+                yield return B("off", 5f, 15 * 60, at, north, true);
+                yield return B("cloud", 0.03f, 15 * 60, at, north, true);
+                yield return B("cloud_second", 0.2f, 15 * 60, at, north, true);
+                yield return B("line", 0.03f, 15 * 60, at, north, true);
+                yield return B("line_evening", 0.03f, 21 * 60, at, north, true);
+                yield return B("line_square", 0.03f, 20 * 60, new Vector3(6f, 1.8f, 98f), new Vector3(0f, 9f, 40f), true);
+                yield return B("line_canal", 0.03f, 20 * 60, ParkLife.Origin + new Vector3(-26f, 1.9f, -9f), ParkLife.Origin + new Vector3(20f, 3f, -10.5f), true);
+                // вода и молнии: -hallshots water water_ ; -hallshots bolt bolt_
+                var spr = Posht.Graphics.Season.Spring; var park = ParkLife.Origin;
+                View W(string n, float m, Vector3 pos, Vector3 look, Posht.Graphics.DayWeather k = Posht.Graphics.DayWeather.Clear, bool rain = false) => new() { Name = "water_" + n, Minutes = m, Pos = pos, Look = look, Sky = k, Season = spr, Rain = rain };
+                View A(string n, float m, Vector3 pos, Vector3 look) { var v = W("puddle" + n, m, pos, look); v.After = true; return v; }
+                yield return A("", 11 * 60, new Vector3(9.5f, 1.5f, 80f), new Vector3(7.2f, 0f, 74.6f));
+                yield return A("_low", 17 * 60, new Vector3(32f, 0.75f, 90f), new Vector3(29.4f, 0.1f, 84.5f));
+                yield return A("_open", 13 * 60, new Vector3(2.5f, 1.45f, 48.6f), new Vector3(0.6f, 0.1f, 54f));
+                yield return A("_dome", 17 * 60, new Vector3(-0.5f, 0.9f, 59f), new Vector3(1.2f, 1.6f, 52f));
+                yield return A("_sunset", 19 * 60 + 5, new Vector3(34f, 1.2f, 87f), new Vector3(28f, 0f, 85.6f));
+                yield return A("_night", 22 * 60, new Vector3(9.5f, 1.5f, 80f), new Vector3(7.2f, 0f, 74.6f));
+                yield return W("canal", 11 * 60, park + new Vector3(-17f, 2.1f, -4.2f), park + new Vector3(6f, 0.8f, -11f));
+                yield return W("canal_long", 16 * 60, park + new Vector3(-26f, 1.9f, -9f), park + new Vector3(20f, 0.2f, -10.5f));
+                yield return W("canal_sunset", 19 * 60 + 5, park + new Vector3(24f, 2.2f, -5f), park + new Vector3(-10f, 1f, -11f));
+                yield return W("canal_night", 22 * 60, park + new Vector3(-17f, 2.1f, -4.2f), park + new Vector3(6f, 0.8f, -11f));
+                yield return W("canal_storm", 15 * 60, park + new Vector3(-17f, 2.1f, -4.2f), park + new Vector3(6f, 0.8f, -11f), Posht.Graphics.DayWeather.Shower, true);
                 yield return new View { Name = "sky_ground", Minutes = 13 * 60, Pos = new Vector3(0f, 60f, 165f), Look = new Vector3(0f, 0f, 40f), Sky = Posht.Graphics.DayWeather.Clear, Season = Posht.Graphics.Season.Spring };
                 yield return new View { Name = "sky_snow", Minutes = 12 * 60, Pos = new Vector3(0f, 60f, 165f), Look = new Vector3(0f, 0f, 40f), Sky = Posht.Graphics.DayWeather.Clear, Season = Posht.Graphics.Season.Winter };
                 yield return new View { Name = "sky_walk", Minutes = 11 * 60, Player = true, Pos = new Vector3(6f, 0.1f, 98f), Look = new Vector3(8f, 180f, 0f), Sky = Posht.Graphics.DayWeather.Clear, Season = Posht.Graphics.Season.Spring };

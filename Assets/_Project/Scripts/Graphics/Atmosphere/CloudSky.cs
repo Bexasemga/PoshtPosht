@@ -19,6 +19,7 @@ namespace Posht.Graphics
         static readonly int VolId = Id("_PoshtCloudVol"), EyeId = Id("_PoshtCloudEye"), WindId = Id("_PoshtCloudWind"), SkyId = Id("_PoshtCloudSky"), LayerId = Id("_PoshtCloudLayer"),
             MapA = Id("_PoshtCloudMapA"), MapB = Id("_PoshtCloudMapB"), ShiftA = Id("_PoshtCloudShiftA"), ShiftB = Id("_PoshtCloudShiftB"), MixId = Id("_PoshtCloudMix"), LightId = Id("_PoshtCloudLight"),
             SliceId = Id("_CloudSlice"), SizeId = Id("_CloudMapSize"), SunId = Id("_CloudSunDir"),
+            BoltMapId = Id("_PoshtBoltMap"), BoltId = Id("_PoshtBolt"), BoltAtId = Id("_PoshtBoltAt"), BoltA = Id("_CloudBoltA"), BoltB = Id("_CloudBoltB"),
             ShO = Id("_CloudShadowO"), ShR = Id("_CloudShadowR"), ShU = Id("_CloudShadowU"), ShL = Id("_CloudShadowL"),
             ShadowId = Id("_PoshtCloudShadow"), ShadowX = Id("_PoshtCloudShadowX"), ShadowY = Id("_PoshtCloudShadowY"), ShadowOn = Id("_PoshtCloudShadowOn");
 
@@ -26,7 +27,7 @@ namespace Posht.Graphics
 
         Material _mat;
         CommandBuffer _cmd;
-        RenderTexture _vol, _shadow;
+        RenderTexture _vol, _shadow, _bolt;
         Shot _old, _new, _next;
         Texture _cookieWas;
         Light _lit;
@@ -55,6 +56,37 @@ namespace Posht.Graphics
             Drop(ref _old.Map); Drop(ref _new.Map); Drop(ref _next.Map);
             _ready = false;
         }
+
+        const int BoltSize = 640;
+        Vector3 _boltA, _boltB; Vector4 _boltAt; float _boltSeed, _boltAge = 9f, _boltPower; bool _boltNew, _boltLine;
+
+        /// <summary>
+        /// Молния: два разряда внутри туч на таком расстоянии (м) в сторону dir. line — виден ли сам разряд до земли.
+        /// Свет по складкам туч считается один раз, дальше <see cref="Flicker"/> только мигает им.
+        /// </summary>
+        public void Strike(Vector3 eye, Vector3 dir, float distance, float power, bool line, float seed)
+        {
+            dir.y = 0f; dir = dir.sqrMagnitude > 1e-4f ? dir.normalized : Vector3.forward;
+            var side = new Vector3(dir.z, 0f, -dir.x);
+            _boltA = new Vector3(eye.x, Base + Thick * 0.16f, eye.z) + dir * distance;
+            _boltB = _boltA + side * (Mathf.Lerp(240f, 520f, seed) * (seed > 0.5f ? 1f : -1f)) + dir * 160f + Vector3.up * (Thick * 0.16f);
+            _boltAt = new Vector4(dir.x, dir.z, distance, Base - eye.y);
+            _boltSeed = 1f + seed * 97f; _boltPower = power; _boltLine = line; _boltAge = 0f; _boltNew = true;
+        }
+
+        /// <summary>Удар, провал, угасание — и так дважды, второй разряд отстаёт.</summary>
+        public static float Pulse(float age) => age < 0f ? 0f : age < 0.07f ? 1f : age < 0.12f ? 0.15f : age < 1f ? 0.8f * Mathf.Exp(-(age - 0.12f) * 7f) : 0f;
+
+        void Flicker(float dt, float? hold)
+        {
+            _boltAge = hold ?? _boltAge + dt;
+            float a = Pulse(_boltAge) + 0.45f * Pulse(_boltAge - 0.34f), b = 0.75f * Pulse(_boltAge - 0.16f) + 0.3f * Pulse(_boltAge - 0.55f);
+            Shader.SetGlobalVector(BoltId, new Vector4(a, b, 0f, 0f) * (_boltPower * boltGlow) + new Vector4(0f, 0f, _boltLine ? a * a * _boltPower : 0f, _boltSeed));
+            Shader.SetGlobalVector(BoltAtId, _boltAt);
+        }
+
+        /// <summary>Сила света молнии в тучах (подбор — variants.txt через DayCycle.boltGlow).</summary>
+        float boltGlow = 5f;
 
         bool Prepare()
         {
@@ -156,6 +188,17 @@ namespace Posht.Graphics
             _cmd.SetGlobalVector(WindId, new Vector4(_wind.x, _wind.y, dir.x, dir.y));
             _cmd.SetGlobalVector(SkyId, look4);
             Shadow(day.Sun, data, eye, light, shade);
+            if (_boltNew)
+            {
+                _boltNew = false;
+                if (!_bolt || !_bolt.IsCreated()) { Drop(ref _bolt); _bolt = Make(BoltSize, RenderTextureFormat.RGHalf, "PoshtCloudBolt"); }
+                _cmd.SetGlobalVector(BoltA, new Vector4(_boltA.x, _boltA.y, _boltA.z, BoltSize)); _cmd.SetGlobalVector(BoltB, new Vector4(_boltB.x, _boltB.y, _boltB.z, day.boltRadius));
+                _cmd.SetRenderTarget(_bolt);
+                _cmd.DrawProcedural(Matrix4x4.identity, _mat, 3, MeshTopology.Triangles, 3);
+                Shader.SetGlobalTexture(BoltMapId, _bolt);
+            }
+            boltGlow = day.boltGlow;
+            Flicker(dt, day.BoltHold);
             Run();
 
             Shader.SetGlobalTexture(MapA, _old.Map); Shader.SetGlobalTexture(MapB, _new.Map);
@@ -231,9 +274,9 @@ namespace Posht.Graphics
 
         public void Release()
         {
-            Shader.SetGlobalVector(MixId, Vector4.zero); Shader.SetGlobalFloat(ShadowOn, 0f);
+            Shader.SetGlobalVector(MixId, Vector4.zero); Shader.SetGlobalVector(BoltId, Vector4.zero); Shader.SetGlobalFloat(ShadowOn, 0f);
             if (_lit) { _lit.cookie = _cookieWas; _lit = null; }
-            Drop(ref _old.Map); Drop(ref _new.Map); Drop(ref _next.Map); Drop(ref _vol); Drop(ref _shadow);
+            Drop(ref _old.Map); Drop(ref _new.Map); Drop(ref _next.Map); Drop(ref _vol); Drop(ref _shadow); Drop(ref _bolt);
             CoreUtils.Destroy(_mat); _mat = null; _ready = false;
             _cmd?.Release(); _cmd = null;
         }

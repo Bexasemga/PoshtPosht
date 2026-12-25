@@ -1,4 +1,4 @@
-// Рисует облака не на экран, а в карты (CloudSky): 0 — слой объёмного шума (один раз при запуске), 1 — карта облаков всего неба, 2 — тень облаков на земле.
+// Рисует облака не на экран, а в карты (CloudSky): 0 — слой объёмного шума (один раз при запуске), 1 — карта облаков всего неба, 2 — тень облаков на земле, 3 — свет молнии внутри туч.
 // Карта неба хранит не цвет, а свет: R — солнечный, G — рассеянный, B — расстояние (дымка), A — непрозрачность. Красит их Posht/SkyClouds.
 Shader "Hidden/Posht/CloudMap"
 {
@@ -147,6 +147,47 @@ Shader "Hidden/Posht/CloudMap"
                 float T = exp(-tau * ds * _PoshtCloudSky.z * 0.55);
                 float edge = 1.0 - smoothstep(0.40, 0.495, max(abs(q.x), abs(q.y)));
                 return lerp(1.0, T, _CloudShadowL.w * edge).xxxx;
+            }
+            ENDHLSL
+        }
+
+        // Молния: два точечных разряда внутри туч. Луч идёт сквозь облако, как в карте неба, но свет в каждой точке — от разряда:
+        // слабеет с расстоянием и гаснет в толще, поэтому на небе проступают складки, а не ровное пятно.
+        Pass
+        {
+            Name "Bolt"
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            float4 _CloudBoltA, _CloudBoltB;   // xyz — разряд, w — размер карты / радиус света, м
+
+            float Glow(float3 p, float3 b, float R)
+            {
+                float3 v = b - p; float r = length(v), tau = 0;
+                [loop] for (int k = 0; k < 3; k++) tau += CloudDensity(p + v * ((k + 0.5) / 3.0), false);
+                tau *= min(r, 420.0) / 3.0 * _PoshtCloudSky.z;
+                return (0.70 * exp(-tau * 0.40) + 0.30 * exp(-tau * 0.09)) / (1.0 + r * r / (R * R)) * exp(-r / (R * 5.0));
+            }
+
+            float4 frag(float4 sp : SV_POSITION) : SV_Target
+            {
+                float3 d = CloudDecode(sp.xy / _CloudBoltA.w);
+                float lo = _PoshtCloudLayer.x - _PoshtCloudEye.y, R = _CloudBoltB.w;
+                float t0 = CloudHit(d, lo), t1 = min(CloudHit(d, lo + _PoshtCloudLayer.y), 7000.0);
+                float ds = (t1 - t0) / 40.0, T = 1;
+                float t = t0 + ds * frac(52.9829189 * frac(dot(floor(sp.xy), float2(0.06711056, 0.00583715))));
+                float2 sum = 0;
+                [loop] for (int k = 0; k < 40 && T > 0.02; k++, t += ds)
+                {
+                    float3 p = _PoshtCloudEye.xyz + d * t;
+                    float den = CloudDensity(p, true);
+                    if (den <= 0.001) continue;
+                    den = saturate(den * 1.7);
+                    float dT = exp(-den * _PoshtCloudSky.z * ds), w = T * (1.0 - dT);
+                    sum += w * float2(Glow(p, _CloudBoltA.xyz, R), Glow(p, _CloudBoltB.xyz, R));
+                    T *= dT;
+                }
+                return float4(sum * smoothstep(0.0, 0.03, d.y), 0, 1);
             }
             ENDHLSL
         }

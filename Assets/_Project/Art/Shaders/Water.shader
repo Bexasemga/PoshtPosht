@@ -1,5 +1,5 @@
 // Стилизованная вода (арыки, фонтанчики): мягкие волны вершинами, бегущая рябь из шума, френель,
-// отражение запечённой пробы рынка, блик солнца (гаснет в тени), оттенок по глубине и пена у берега.
+// отражение неба с облаками и всего, что на экране (PoshtReflect.hlsl), блик солнца (гаснет в тени), оттенок по глубине и пена у берега.
 // Глубину по буферу глубины считаем только когда он есть (_PoshtWaterDepth = 1: HIGH/ULTRA), иначе — постоянная мелкая вода.
 // Дождь (_PoshtRain) добавляет мелкую рябь. Шум — T_CloudNoise (бесшовный).
 Shader "Posht/Water"
@@ -31,7 +31,6 @@ Shader "Posht/Water"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
             #include "PoshtCloudShadow.hlsl"
 
             TEXTURE2D(_Noise); SAMPLER(sampler_Noise);
@@ -41,7 +40,9 @@ Shader "Posht/Water"
                 float4 _Flow;
                 float _DepthMeters, _WaveHeight;
             CBUFFER_END
-            float _PoshtWaterDepth, _PoshtRain, _PoshtNight;
+            float _PoshtRain;
+            #define POSHT_SKY_NOISE _Noise
+            #include "PoshtReflect.hlsl"
 
             struct A { float4 pos : POSITION; float2 uv : TEXCOORD0; };
             struct V { float4 pos : SV_POSITION; float3 w : TEXCOORD0; float4 scr : TEXCOORD1; float fog : TEXCOORD2; };
@@ -73,12 +74,13 @@ Shader "Posht/Water"
                 const float e = 0.03;
                 float2 p = i.w.xz;
                 float h0 = H(p), hx = H(p + float2(e, 0)), hz = H(p + float2(0, e));
-                float k = 0.55 + _PoshtRain * 0.8;
+                float3 Vd = _WorldSpaceCameraPos - i.w; float dist = length(Vd); Vd /= dist;
+                // вдали волны мельче точки экрана: рябь гаснет, остаётся вытянутое отражение, а не серая каша
+                float k = (0.24 + _PoshtRain * 0.9) * lerp(1.0, 0.25, saturate(dist / 40.0)) * lerp(0.3, 1.0, saturate(Vd.y * 2.0));
                 float3 N = normalize(float3((h0 - hx) * k / e * 0.05, 1, (h0 - hz) * k / e * 0.05));
 
-                float3 Vd = normalize(_WorldSpaceCameraPos - i.w);
                 float NdotV = saturate(dot(N, Vd));
-                float fres = 0.03 + 0.97 * pow(1 - NdotV, 5);
+                float fres = 0.10 + 0.90 * pow(1 - NdotV, 3.4);          // чуть зеркальнее настоящей: облака читаются и с мостика
 
                 // глубина под водой: из буфера глубины (если есть) или постоянная
                 float2 suv = i.scr.xy / i.scr.w;
@@ -100,6 +102,7 @@ Shader "Posht/Water"
                 float3 R = reflect(-Vd, N);
                 half3 env = GlossyEnvironmentReflection(R, i.w, 0.04h, 1.0h);
                 env = lerp(env, SampleSH(R) * 1.2, _PoshtNight);                      // пробы сняты днём: ночью отражается ночное небо
+                env = PoshtWaterReflection(i.w, R, env, i.pos.xy);
                 half3 col = lerp(lit, env, fres);
 
                 // блик солнца: острый + мягкий ореол, только на свету

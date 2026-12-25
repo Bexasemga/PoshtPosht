@@ -88,7 +88,15 @@ namespace Posht.Graphics
         public (float from, float to)? DefaultShower => (14 * 60 + 40, 15 * 60 + 20);
         /// <summary>Молния 0..1: вспышка в грозу; гром следом играет App.</summary>
         public float Flash { get; private set; }
+        /// <summary>Гроза 0..1: насколько тучи чернее обычного ливня.</summary>
+        public float Storm { get; private set; }
         public event System.Action<float> Lightning;      // расстояние, м
+        /// <summary>Съёмка: вспышка застыла через столько секунд после удара.</summary>
+        public float? HoldBolt { get; set; }
+        /// <summary>Съёмка: мокро, как сразу после ливня.</summary>
+        public float? HoldWet { get; set; }
+        /// <summary>Сила последней молнии: дальняя зарница слабее удара над базаром.</summary>
+        public float BoltPower { get; private set; } = 1f;
         float _nextBolt = 4f, _boltAge = 9f;
 
         /// <summary>План дня: вид погоды и окно осадков; null — сухо.</summary>
@@ -104,12 +112,17 @@ namespace Posht.Graphics
         void TickBolt(float dt)
         {
             _boltAge += dt;
-            // двойная вспышка: короткий удар, провал и угасание
-            Flash = _boltAge < 0.07f ? 1f : _boltAge < 0.12f ? 0.15f : _boltAge < 0.6f ? 0.8f * Mathf.Exp(-(_boltAge - 0.12f) * 9f) : 0f;
-            if (Kind != DayWeather.Thunder || Cold || Rain < 0.5f || (_nextBolt -= dt) > 0f) return;
+            // короткий удар, провал и угасание — в такт свету в тучах (CloudSky)
+            Flash = CloudSky.Pulse(HoldBolt ?? _boltAge) * BoltPower;
+            Storm = Kind == DayWeather.Thunder && !Cold ? Overcast : 0f;
+            // до дождя, пока тучи только собираются, вдали уже играют зарницы
+            bool rain = Rain >= 0.5f, far = !rain && Sky.Type > 0.85f;
+            if (HoldBolt.HasValue || Kind != DayWeather.Thunder || Cold || !(rain || far) || (_nextBolt -= dt) > 0f) return;
             float n = Mathf.PerlinNoise(_clock * 3.7f, 8.1f);
             _nextBolt = 5f + 14f * n; _boltAge = 0f;
-            Lightning?.Invoke(300f + 1500f * Mathf.PerlinNoise(_clock * 5.1f, 2.4f));
+            float d = far ? Mathf.Lerp(2200f, 3400f, n) : 450f + 1500f * Mathf.PerlinNoise(_clock * 5.1f, 2.4f);
+            BoltPower = far ? 0.45f : Mathf.Lerp(1f, 0.7f, Mathf.InverseLerp(500f, 2000f, d));
+            Lightning?.Invoke(d);
         }
 
         void TickAir(float minutes, float dt, bool rain)
@@ -154,6 +167,7 @@ namespace Posht.Graphics
             Wet = Rain > 0.05f
                 ? Mathf.MoveTowards(Wet, 1f, dt * Rain / wetInSeconds)
                 : Mathf.MoveTowards(Wet, 0f, dt / drySeconds);
+            if (HoldWet is { } hw) Wet = hw;
             TickAir(gameMinutes, dt, rain);
             TickSky(gameMinutes, dt);
             TickBolt(dt);
