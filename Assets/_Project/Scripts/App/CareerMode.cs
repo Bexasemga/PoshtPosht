@@ -172,7 +172,7 @@ namespace Posht.App
             ShowEnd();
             for (float t = 0f; EndVisible && t < 40f && !(AutoRun.On && t > 1.5f); t += Time.unscaledDeltaTime) { salute.Tick(); yield return null; }
             FinalePlaying = false;
-            _o.ShowOffer(_o.Progress.Completed);
+            if (_o.State != ChorsuOrders.Phase.Active) _o.ShowOffer(_o.Progress.Completed); else _o.RefreshGoal();
             yield return new WaitForSeconds(4f);
             if (guest) Destroy(guest);
             Destroy(salute.gameObject);

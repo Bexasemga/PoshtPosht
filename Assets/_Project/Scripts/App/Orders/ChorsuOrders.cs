@@ -189,7 +189,7 @@ namespace Posht.App
             _ui.HideOffer();
             var ride = _riding ? _riding.Ride : null;
             var wanted = WantedVehicle(Order);
-            if (ride != null && ride.Riding != null && ride.Riding != wanted) ride.Dismount();
+            if (ride != null && ride.Riding != null && (ride.Riding != wanted || Order.OwnStall)) ride.Dismount();   // своя партия всегда стартует от оптовки, даже если уже сидишь верхом у лавки
             _cartCtl.ForceReset();
 
             switch (Order.Transport)
