@@ -4,7 +4,7 @@ namespace Posht.App
     public static class PersonaTable
     {
         public enum Kind { Carry, Cook }
-        public enum Thing { None, Flour, Coal, Basket, Hook, Shoes, Lantern, Teapot, Bundle }
+        public enum Thing { None, Flour, Coal, Basket, Hook, Shoes, Lantern, Teapot, Bundle, Silk, Herbs, Dutar, Jar }
 
         /// <summary>From и To — персонаж или место (см. Personas.Where); Seconds — срок, 0 — без срока.</summary>
         public sealed class Step
@@ -12,7 +12,7 @@ namespace Posht.App
             public string Title, Ask, Task, Reply, From, To; public Kind Kind; public Thing Thing; public Dish Dish; public float Seconds; public int Pay;
         }
 
-        public sealed class Persona { public string Id, Name; public Step[] Steps; }
+        public sealed class Persona { public string Id, Name; public Step[] Steps; /* сколько уважения нужно, чтобы он заговорил */ public int Respect; }
 
         public static readonly Persona[] All =
         {
@@ -72,6 +72,63 @@ namespace Posht.App
                     Ask = "В этом узле — шёлк, который моя Зухра хранила пятьдесят лет. Отнеси на свадебную площадку. Самому мне не дойти: ноги старые, а сердце там.",
                     Task = "Отнеси узел с подарком на свадебную площадку",
                     Reply = "Невеста плакала от счастья. Хошим-бобо накрыл для тебя дастархан у чайханы: приходи в любой день." },
+            } },
+            new() { Id = "tailor", Name = "Мухаббат-опа, швея", Respect = Posht.Gameplay.Economy.RespectPerks.Tailor, Steps = new Step[]
+            {
+                new() { Title = "Отрез из Маргилана", Kind = Kind.Carry, Thing = Thing.Silk, From = "donkey", To = "tailor", Seconds = 0f, Pay = 9000,
+                    Ask = "Люди говорят, на тебя можно положиться. Мой атлас приехал из Маргилана и лежит у стоянки ишака. Принеси, пока солнце цвет не съело!",
+                    Task = "Принеси рулон атласа от стоянки ишака к швее",
+                    Reply = "Посмотри, как играет! Мастер год узор держал в голове." },
+                new() { Title = "Обед швеям", Kind = Kind.Carry, Thing = Thing.Basket, From = "baker", To = "tailor", Seconds = 300f, Pay = 11000,
+                    Ask = "Девочки мои с утра иголок не выпускают. Тохир-ака обещал горячих лепёшек. Успеешь, пока тёплые?",
+                    Task = "Принеси швеям горячие лепёшки от пекаря",
+                    Reply = "Тише, девочки, всем хватит! Рахмат, ука, спас нас." },
+                new() { Title = "Халат для хафиза", Kind = Kind.Carry, Thing = Thing.Bundle, From = "tailor", To = "singer", Seconds = 0f, Pay = 12000,
+                    Ask = "Толиб-бобо сорок лет поёт в одном халате. Мы сшили новый, всем рядом. Отнеси ему, только не говори, сколько стоит: обидится.",
+                    Task = "Отнеси узел с халатом Толибу-бобо",
+                    Reply = "Мне? Новый? Да в таком халате и петь страшно… Передай рядам: спою так, что купол услышит." },
+                new() { Title = "Платье, которое ждало", Kind = Kind.Carry, Thing = Thing.Silk, From = "tailor", To = "doctor", Seconds = 0f, Pay = 22000,
+                    Ask = "Тридцать лет назад Санобар-хола не взяла с меня ни сума, когда выходила мою дочь. Этот шёлк я берегла для неё. Отнеси. Пусть знает: я помню.",
+                    Task = "Отнеси шёлк травнице Санобар-хола",
+                    Reply = "Мухаббат… Та девочка с жаром теперь сама мама. Скажи: лучшей платы у меня не было. А у рядов тканей тебя ждёт подарок." },
+            } },
+            new() { Id = "singer", Name = "Толиб-бобо, хафиз", Respect = Posht.Gameplay.Economy.RespectPerks.Singer, Steps = new Step[]
+            {
+                new() { Title = "Дутар без голоса", Kind = Kind.Carry, Thing = Thing.Dutar, From = "singer", To = "smith", Seconds = 0f, Pay = 10000,
+                    Ask = "Слышал, ты слово держишь. У дутара моего колки сорваны, молчит уже год. Отнеси Карим-усте. Он железу язык развязывает, может, и дереву сумеет.",
+                    Task = "Отнеси дутар кузнецу",
+                    Reply = "Колки я выточу. А струны… струны он пусть сам натянет, тут моя рука грубая." },
+                new() { Title = "Первая нота", Kind = Kind.Carry, Thing = Thing.Dutar, From = "smith", To = "singer", Seconds = 0f, Pay = 12000,
+                    Ask = "Карим прислал мальчишку: готово! Руки дрожат, сам не дойду. Принеси мне его, сынок.",
+                    Task = "Забери дутар у кузнеца и принеси Толибу-бобо",
+                    Reply = "Слышишь? Это ля. Год её не слышал. Посиди минуту, не говори ничего." },
+                new() { Title = "Плов для старых голосов", Kind = Kind.Cook, Dish = Dish.Plov, From = "", To = "singer", Seconds = 0f, Pay = 13000,
+                    Ask = "Соберутся старики, с кем я пел на свадьбах. Нас пятеро было, трое осталось. Свари нам плов, как варили тогда.",
+                    Task = "Приготовь плов для старых музыкантов хотя бы на две звезды",
+                    Reply = "За первой ложкой молчали, за второй запели. Значит, плов настоящий." },
+                new() { Title = "Песня под куполом", Kind = Kind.Carry, Thing = Thing.Dutar, From = "singer", To = "elder", Seconds = 0f, Pay = 25000,
+                    Ask = "Хошим-бобо просил: спой у чайханы, пока оба живы. Дутар тяжёлый стал. Донеси, а я следом, потихоньку.",
+                    Task = "Отнеси дутар в чайхану к Хошим-бобо",
+                    Reply = "Пришёл всё-таки! Мы с ним не говорили двадцать лет, из-за одной песни. Сегодня споём её вместе." },
+            } },
+            new() { Id = "doctor", Name = "Санобар-хола, травница", Respect = Posht.Gameplay.Economy.RespectPerks.Doctor, Steps = new Step[]
+            {
+                new() { Title = "Травы с гор", Kind = Kind.Carry, Thing = Thing.Herbs, From = "wholesale", To = "doctor", Seconds = 0f, Pay = 12000,
+                    Ask = "Весь базар о тебе хорошо говорит, вот и я позову. С Чимгана привезли травы, сгрузили на оптовке. Принеси, пока роса не высохла.",
+                    Task = "Принеси связку горных трав с оптовки",
+                    Reply = "Чувствуешь? Чабрец, зверобой, мята. Целая гора в одной связке." },
+                new() { Title = "Мёд для кузнеца", Kind = Kind.Carry, Thing = Thing.Jar, From = "doctor", To = "smith", Seconds = 0f, Pay = 13000,
+                    Ask = "Карим кашляет от дыма, а лечиться стыдится. Скажи, что это просто мёд. Горный. Просто так.",
+                    Task = "Отнеси горшочек мёда кузнецу",
+                    Reply = "Просто мёд, говоришь? Хитрая Санобар… Скажи ей: каждый вечер буду пить." },
+                new() { Title = "Отвар для голоса", Kind = Kind.Carry, Thing = Thing.Teapot, From = "doctor", To = "singer", Seconds = 300f, Pay = 15000,
+                    Ask = "Толиб охрип перед песней. Отвар помогает, только пока горячий: пять минут, не больше. Беги!",
+                    Task = "Отнеси горячий отвар Толибу-бобо",
+                    Reply = "Горький! Значит, поможет. А-а-а… слышишь? Возвращается." },
+                new() { Title = "Рецепт на память", Kind = Kind.Carry, Thing = Thing.Bundle, From = "doctor", To = "tailor", Seconds = 0f, Pay = 28000,
+                    Ask = "Глаза уже не те, а рецепты мои записать некому. Внучка Мухаббат просится в ученицы. В узле мои тетради. Отнеси ей. Пятьдесят лет несёшь, ука.",
+                    Task = "Отнеси узел с тетрадями Мухаббат-опе",
+                    Reply = "Внучка прижала тетради и не отпускает. Теперь на базаре будет кому лечить. Санобар-хола приготовила тебе стол у трав, загляни." },
             } },
         };
     }

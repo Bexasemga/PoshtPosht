@@ -56,6 +56,27 @@ namespace Posht.App
             Add("baker", ovens && ovens.childCount > 1 ? ovens.GetChild(1) : null, bake, new Vector3(1.5f, 0f, 3.0f), new Vector3(-6.9f, 0f, 4.7f), 0f);
             Add("smith", craft ? craft.Find("People_Craft_Smith/Smith_Actor") : null, craft, new Vector3(-2.6f, 0f, 2.7f), new Vector3(-3.25f, 0f, 2.75f), 0f);
             Add("elder", elder ? elder.GetComponentInChildren<FaceAnimator>(true)?.transform : null, elder, new Vector3(0.1f, 0f, 1.5f), new Vector3(2.1f, 0f, 0.55f), 0f);
+            // новые знакомые стоят у края прохода, спиной к прилавкам: дорогу тачке не перегораживают
+            var crowd = FindAnyObjectByType<NpcDirector>();
+            void Stand(string id, string model, string spot, Vector3 shift)
+            {
+                var mid = OrderSpots.Get(spot, Vector3.zero) + shift; var pf = crowd ? Array.Find(crowd.prefabs, x => x && x.name.EndsWith(model)) : null;
+                if (!pf) { Add(id, null, null, default, default, 0f); return; }
+                if (UnityEngine.AI.NavMesh.SamplePosition(mid, out var on, 4f, UnityEngine.AI.NavMesh.AllAreas)) mid = on.position;
+                var at = mid; var look = Vector3.forward;
+                if (UnityEngine.AI.NavMesh.FindClosestEdge(mid, out var edge, UnityEngine.AI.NavMesh.AllAreas) && edge.distance > 0.3f)
+                { look = mid - edge.position; look.y = 0f; look.Normalize(); at = edge.position + look * 0.15f; }
+                var place = new GameObject("Friend_" + id).transform; place.SetParent(p.transform, false); at.y = Ground(at); place.SetPositionAndRotation(at, Quaternion.LookRotation(look));
+                var a = Instantiate(pf.gameObject, at, place.rotation, place); a.name = pf.name;
+                var npc = a.GetComponent<MarketNpc>(); if (npc) npc.enabled = false;
+                var ag = a.GetComponent<UnityEngine.AI.NavMeshAgent>(); if (ag) ag.enabled = false;
+                foreach (var c in a.GetComponentsInChildren<Collider>()) c.enabled = false;
+                Add(id, a.transform, place, new Vector3(0f, 0f, 1.1f), new Vector3(1.35f, 0f, 0.15f), 0f);
+            }
+            Stand("tailor", "_Opa", Posht.Gameplay.Economy.OrderTable.Spots.Textiles, new Vector3(0f, 0f, 5f));
+            Stand("singer", "_ElderWhite", Posht.Gameplay.Economy.OrderTable.Spots.Domes, new Vector3(3f, 0f, 3f));
+            Stand("doctor", "_Granny", Posht.Gameplay.Economy.OrderTable.Spots.FruitRows, new Vector3(5f, 0f, 0f));
+            p._where["wholesale"] = OrderSpots.Get(Posht.Gameplay.Economy.OrderTable.Spots.Wholesale, Vector3.zero) + new Vector3(2f, 0f, 0f);
             if (food) p._where["flour"] = food.TransformPoint(9.6f, 0f, 2.9f);
             if (bake) p._where["coal"] = bake.TransformPoint(7.0f, 0f, 4.2f);
             p._where["donkey"] = ChorsuRiding.DonkeyPos + new Vector3(1.6f, 0f, 0f); p._where["feast"] = new Vector3(-6.5f, 0f, 81.5f);
@@ -91,6 +112,11 @@ namespace Posht.App
             var w = _who.Find(x => x.P.Id == id); if (w == null || w.Done >= w.P.Steps.Length) return;
             if (_busy == w && _cooked) { Complete(); return; }
             var s = w.P.Steps[w.Done];
+            if (Locked(w))
+            {
+                Card(w, w.P.Name, "Ассалому алейкум. Мы с тобой мало знакомы, ука. Поработай, пусть люди о тебе расскажут, тогда и поговорим.", $"Нужно уважение: {_orders.Progress.Respect}/{w.P.Respect}", ("ХОП, ЗАЙДУ ПОЗЖЕ", UiSkin.Blue, Close));
+                return;
+            }
             if (_busy != null && _busy != w) { Hint("Сначала закончи начатое поручение"); return; }
             string details = $"Поручение {w.Done + 1} из {w.P.Steps.Length} · Награда {Sum(s.Pay)} сум" + (s.Seconds > 0f ? $" · Срок {ChorsuOrders.Clock(s.Seconds)}" : "") + "\n" + s.Task;
             if (_busy == w) Card(w, s, s.Ask, details, ("ПОМОГУ!", UiSkin.Leaf, Close));
@@ -101,7 +127,12 @@ namespace Posht.App
         public void Take(string id) { var w = _who.Find(x => x.P.Id == id); if (w != null && w.Done < w.P.Steps.Length) Begin(w); }
         public void CloseCard() => Close();
 
-        void Card(Who w, PersonaTable.Step s, string words, string details, params (string, Color, Action)[] buttons)
+        /// <summary>Пока не заслужил уважения — здоровается, но дел не доверяет. Начатую цепочку не закрываем.</summary>
+        bool Locked(Who w) => w.Done == 0 && _busy != w && _orders.Progress.Respect < w.P.Respect;
+
+        void Card(Who w, PersonaTable.Step s, string words, string details, params (string, Color, Action)[] buttons) => Card(w, Loc.T(w.P.Name) + " · " + Loc.T(s.Title), words, details, buttons);
+
+        void Card(Who w, string title, string words, string details, params (string, Color, Action)[] buttons)
         {
             if (!_ui)
             {
@@ -109,7 +140,7 @@ namespace Posht.App
                 if (SpeakerPortrait.Current) _ui.SetPortrait(SpeakerPortrait.Current.Picture);
             }
             if (_orders.Ui.OfferVisible) _orders.Ui.CollapseOffer();
-            _talk = w; _ui.ShowOffer(Loc.T(w.P.Name) + " · " + Loc.T(s.Title), "«" + Loc.T(words) + "»", details, buttons);
+            _talk = w; _ui.ShowOffer(Loc.T(title), "«" + Loc.T(words) + "»", details, buttons);
         }
 
         void Close() { if (_ui) _ui.HideOffer(); }
@@ -179,7 +210,7 @@ namespace Posht.App
             var w = _who.Find(x => x.P.Id == id); if (w != null) { Reward(w); return; }
             if (id != "things") return;
             var table = ClothTable(new Vector3(62f, 0f, -29f), 0f, 3.0f, 0.8f, -1); int i = 0;
-            foreach (Thing t in Enum.GetValues(typeof(Thing))) if (t != Thing.None) { var g = new GameObject("Show_" + t).transform; g.SetParent(table, false); g.localPosition = new Vector3(-1.26f + 0.36f * i++, CargoFactory.MelonRadius, 0f); Make(t, g); }
+            foreach (Thing t in Enum.GetValues(typeof(Thing))) if (t != Thing.None) { var g = new GameObject("Show_" + t).transform; g.SetParent(table, false); g.localPosition = new Vector3(-1.32f + 0.235f * i++, CargoFactory.MelonRadius, 0f); Make(t, g); }
         }
 
         void Reward(Who w) { if (!w.Reward) w.Reward = Gift(w); }

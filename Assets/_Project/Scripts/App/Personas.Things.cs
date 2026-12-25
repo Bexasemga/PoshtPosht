@@ -24,7 +24,64 @@ namespace Posht.App
                 case Thing.Shoes: Shoes(t); break;
                 case Thing.Lantern: ForgedLantern(t, Vector3.zero, 0.85f); break;
                 case Thing.Bundle: Bundle(t); break;
+                case Thing.Silk: SilkRoll(t, V(0f, 0.075f, 0f), 0f, 3); break;
+                case Thing.Herbs: Herbs(t, Vector3.zero, 1f); break;
+                case Thing.Dutar: Dutar(t, Vector3.zero, Quaternion.Euler(0f, 20f, 8f)); break;
+                case Thing.Jar: Jar(t, Vector3.zero, 1f); break;
             }
+        }
+
+        /// <summary>Рулон ткани на деревянной палке, край чуть отвёрнут.</summary>
+        void SilkRoll(Transform parent, Vector3 at, float yaw, int silk)
+        {
+            var r = new GameObject("SilkRoll").transform; r.SetParent(parent, false); r.localPosition = at; r.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            Piece("Roll", TubeOf("Quest_Roll", k => k < 0.02f || k > 0.98f ? 0.055f : 0.072f, 28, 20, V(-0.30f, 0f, 0f), V(0f, 0f, 0f), V(0.30f, 0f, 0f)), SilkMat(silk), r, Vector3.zero, Quaternion.identity);
+            Piece("RollRod", TubeOf("Quest_RollRod", k => 0.013f, 10, 2, V(-0.36f, 0f, 0f), V(0.36f, 0f, 0f)), Walnut(), r, Vector3.zero, Quaternion.identity);
+        }
+
+        /// <summary>Связка горных трав: стебли, листья и метёлки, перехваченные шёлковой лентой.</summary>
+        void Herbs(Transform parent, Vector3 at, float scale)
+        {
+            var r = new GameObject("Herbs").transform; r.SetParent(parent, false); r.localPosition = at; r.localScale = Vector3.one * scale;
+            Material stem = LitMat("herb_stem", null, new Color(0.30f, 0.40f, 0.16f), 0.25f), lilac = LitMat("herb_lilac", null, new Color(0.50f, 0.34f, 0.62f), 0.2f), yellow = LitMat("herb_yellow", null, new Color(0.86f, 0.66f, 0.16f), 0.2f);
+            var stalk = TubeOf("Quest_Stalk", k => 0.0045f - 0.002f * k, 6, 8, V(0f, 0f, 0f), V(0.004f, 0.16f, 0f), V(0.035f, 0.40f, 0f));
+            var head = Thrown("Quest_Head", 0f, 0f, 0f, 0.012f, 0.008f, 0.017f, 0.030f, 0.013f, 0.060f, 0.006f, 0.085f, 0f, 0.095f);
+            var leaf = Thrown("Quest_Leaf", 0f, 0f, 0f, 0.011f, 0.018f, 0.013f, 0.034f, 0.006f, 0.058f, 0f, 0.068f);
+            for (int i = 0; i < 22; i++)
+            {
+                float a = i * 137.5f, out01 = Mathf.Sqrt((i + 0.5f) / 22f), k = 0.86f + 0.14f * Mathf.Sin(i * 2.3f); var q = Quaternion.Euler(0f, a, 0f) * Quaternion.Euler(0f, 0f, -11f * out01);
+                var s = new GameObject("Stalk").transform; s.SetParent(r, false); s.localPosition = Quaternion.Euler(0f, a, 0f) * V(0.030f * out01, 0f, 0f); s.localRotation = q; s.localScale = V(1f, k, 1f);
+                Piece("Stem", stalk, stem, s, Vector3.zero, Quaternion.identity); Piece("Head", head, i % 3 == 0 ? yellow : lilac, s, V(0.034f, 0.39f, 0f), Quaternion.Euler(0f, 0f, -8f));
+                for (int j = 0; j < 2; j++) Piece("Leaf", leaf, stem, s, V(0.012f + 0.006f * j, 0.22f + 0.07f * j, 0f), Quaternion.Euler(0f, 180f * j, -52f)).transform.localScale = V(1f, 1f, 0.3f);
+            }
+            Piece("Tie", Thrown("Quest_Tie", 0f, 0.036f, 0.118f, 0.044f, 0.124f, 0.045f, 0.146f, 0.037f, 0.152f), SilkMat(1), r, Vector3.zero, Quaternion.identity);
+        }
+
+        /// <summary>Дутар: грушевидный корпус, светлая дека, длинный гриф, две струны и колки.</summary>
+        void Dutar(Transform parent, Vector3 at, Quaternion q)
+        {
+            var r = new GameObject("Dutar").transform; r.SetParent(parent, false); r.localPosition = at; r.localRotation = q; r.localScale = Vector3.one * 0.86f;
+            var deck = LitMat("dutar_deck", null, new Color(0.80f, 0.60f, 0.36f), 0.55f); var bone = LitMat("dutar_bone", null, new Color(0.93f, 0.89f, 0.78f), 0.6f);
+            var body = Thrown("Quest_DutarBody", 0f, 0f, 0f, 0.055f, 0.012f, 0.098f, 0.060f, 0.112f, 0.120f, 0.096f, 0.190f, 0.056f, 0.270f, 0.022f, 0.340f, 0f, 0.345f);
+            Piece("DBody", body, Walnut(), r, Vector3.zero, Quaternion.identity).transform.localScale = V(1f, 1f, 0.72f);
+            Piece("DDeck", body, deck, r, V(0f, 0.006f, 0.022f), Quaternion.identity).transform.localScale = V(0.93f, 0.965f, 0.60f);
+            Piece("DNeck", TubeOf("Quest_DutarNeck", k => 0.0155f - 0.003f * k, 14, 4, V(0f, 0.30f, 0.012f), V(0f, 0.70f, 0.012f), V(0f, 1.06f, 0.006f)), Walnut(), r, Vector3.zero, Quaternion.identity);
+            var fret = TubeOf("Quest_DutarFret", k => 0.0022f, 6, 2, V(-0.0165f, 0f, 0f), V(0.0165f, 0f, 0f)); for (int i = 0; i < 11; i++) Piece("DFret", fret, bone, r, V(0f, 0.36f + 0.60f * (1f - Mathf.Pow(0.9f, i)), 0.026f), Quaternion.identity);
+            var str = TubeOf("Quest_DutarString", k => 0.0011f, 5, 2, V(0f, 0.055f, 0.098f), V(0f, 0.30f, 0.052f), V(0f, 1.00f, 0.024f));
+            for (int s = -1; s <= 1; s += 2)
+            {
+                Piece("DString", str, Brass(), r, V(0.006f * s, 0f, 0f), Quaternion.identity);
+                Piece("DPeg", TubeOf("Quest_DutarPeg", k => 0.005f + 0.005f * k, 8, 3, V(0f, 0f, 0f), V(0.055f, 0f, 0f)), bone, r, V(0f, 1.00f + 0.035f * s, 0.008f), Quaternion.Euler(0f, s > 0 ? 0f : 180f, 0f));
+            }
+            Piece("DBridge", TubeOf("Quest_DutarBridge", k => 0.004f, 6, 2, V(-0.022f, 0f, 0f), V(0.022f, 0f, 0f)), bone, r, V(0f, 0.075f, 0.092f), Quaternion.identity);
+        }
+
+        /// <summary>Глазурованный горшочек мёда под полотняной крышкой.</summary>
+        void Jar(Transform parent, Vector3 at, float scale)
+        {
+            var r = new GameObject("HoneyJar").transform; r.SetParent(parent, false); r.localPosition = at; r.localScale = Vector3.one * scale;
+            Piece("JarBody", Thrown("Quest_Jar", 0f, 0f, 0f, 0.070f, 0f, 0.078f, 0.010f, 0.108f, 0.070f, 0.112f, 0.120f, 0.092f, 0.175f, 0.070f, 0.200f, 0.074f, 0.215f, 0f, 0.215f), GlazeBand(1), r, Vector3.zero, Quaternion.identity);
+            Piece("JarCloth", Thrown("Quest_JarCloth", 0f, 0.098f, 0.180f, 0.090f, 0.196f, 0.080f, 0.212f, 0.076f, 0.226f, 0.040f, 0.234f, 0f, 0.236f), SilkMat(1), r, Vector3.zero, Quaternion.identity);
         }
 
         void Shoes(Transform t)
@@ -74,7 +131,7 @@ namespace Posht.App
 
         void Star(Who w, float dt)
         {
-            bool on = w.Done < w.P.Steps.Length && (_busy == null || _busy == w && _cooked) && !Talking && !(_cook && _cook.Playing) && w.Actor.gameObject.activeInHierarchy && (_cam.transform.position - w.Actor.position).sqrMagnitude < 45f * 45f;
+            bool on = w.Done < w.P.Steps.Length && !Locked(w) && (_busy == null || _busy == w && _cooked) && !Talking && !(_cook && _cook.Playing) && w.Actor.gameObject.activeInHierarchy && (_cam.transform.position - w.Actor.position).sqrMagnitude < 45f * 45f;
             if (!w.Star)
             {
                 if (!on) return;
@@ -105,6 +162,16 @@ namespace Posht.App
                     ForgedLantern(post, V(0.36f, 1.80f, 0f), 1.05f);
                     var l = new GameObject("Light").AddComponent<Light>(); l.transform.SetParent(post, false); l.transform.localPosition = V(0.36f, 1.93f, 0f); l.type = LightType.Point; l.color = new Color(1f, 0.68f, 0.34f); l.range = 5f; l.intensity = 1.6f; l.shadows = LightShadows.None;
                 }
+                return root.gameObject;
+            }
+            if (w.P.Id is "tailor" or "singer" or "doctor")
+            {   // небольшой стол у края прохода: шёлк, дутар с фонарём или травы с мёдом
+                bool silk = w.P.Id == "tailor", song = w.P.Id == "singer";
+                var small = ClothTable(w.Gift, w.GiftYaw, 1.15f, 0.55f, silk ? -1 : song ? 3 : 2); small.SetParent(root, true);
+                if (silk) for (int i = 0; i < 6; i++) SilkRoll(small, V(-0.12f + 0.24f * (i % 2), 0.075f + 0.125f * (i / 3), -0.15f + 0.15f * (i % 3) + (i > 2 ? 0.03f : 0f)), i % 2 * 4f - 2f, i % 4);
+                else if (song) { Dutar(small, V(-0.42f, 0.10f, 0f), Quaternion.Euler(-90f, 0f, 0f) * Quaternion.Euler(0f, 0f, -90f)); ForgedLantern(small, V(0.40f, 0f, -0.14f), 0.8f); Teapot(small, V(0.30f, 0f, 0.16f), 30f, 0.95f, GlazeBand(0), GlazeBand(1)); Piala(small, V(0.08f, 0f, 0.19f), 1f, GlazeBand(1)); }
+                else { for (int i = 0; i < 3; i++) Herbs(small, V(-0.38f + 0.20f * i, 0f, -0.10f + 0.05f * (i % 2)), 0.72f); for (int i = 0; i < 3; i++) Jar(small, V(0.20f + 0.15f * i, 0f, 0.02f - 0.12f * (i % 2)), 0.62f + 0.08f * (i % 2)); }
+                var solid = new GameObject("Body") { layer = Posht.Core.ProjectLayers.Environment }; solid.transform.SetParent(small, false); solid.transform.localPosition = V(0f, -0.43f, 0f); solid.AddComponent<BoxCollider>().size = V(1.15f, 0.86f, 0.57f);
                 return root.gameObject;
             }
             bool bread = w.P.Id == "baker";
