@@ -55,6 +55,14 @@ namespace Posht.App
             return d;
         }
 
+        /// <summary>Громкость самого громкого отрезка длиной sec.</summary>
+        public static float Loudest(float[] d, float sec)
+        {
+            int w = (int)(sec * Rate) * 2; float best = 0f;
+            for (int a = 0; a + w <= d.Length; a += w / 4) { double s = 0; for (int i = a; i < a + w; i++) s += d[i] * d[i]; best = MathF.Max(best, (float)Math.Sqrt(s / w)); }
+            return best;
+        }
+
         static float[] Finish(float[] d, float rms) { Level(d, rms); for (int i = 0; i < d.Length; i++) d[i] = MathF.Tanh(d[i] * 1.1f) * 0.9f; return d; }
 
         /// <summary>Ливень вокруг: ровный шелест, тысячи мелких шлепков по плитке и редкие «бульки» в лужах.</summary>
@@ -148,9 +156,15 @@ namespace Posht.App
                     d[i * 2 + c] = hp;
                 }
             }
-            float peak = 1e-5f; foreach (var v in d) peak = MathF.Max(peak, MathF.Abs(v));
-            float drive = 2.6f / peak;                                          // мягкая перегрузка: обертоны слышны и на маленьких динамиках
-            for (int i = 0; i < n; i++) { float fade = MathF.Min(1f, (n - i) / (Rate * 2.5f)); for (int c = 0; c < 2; c++) d[i * 2 + c] = MathF.Tanh(d[i * 2 + c] * drive) * 0.92f * fade * fade; }
+            // Громкость — по самой громкой половине секунды, а не по пику: у близкого удара один щелчок съел бы весь запас, и грохот вышел бы тише дальнего.
+            // Мягкая перегрузка сама убавляет громкость, поэтому усиление подбирается по готовому звуку
+            float want = 0.27f + 0.12f * near, drive = want / MathF.Max(1e-6f, Loudest(d, 0.5f)); var probe = new float[d.Length];
+            for (int k = 0; k < 8; k++)
+            {
+                for (int i = 0; i < d.Length; i++) probe[i] = MathF.Tanh(d[i] * drive) * 0.88f;
+                drive *= Math.Clamp(want / MathF.Max(1e-6f, Loudest(probe, 0.5f)), 0.5f, 2f);
+            }
+            for (int i = 0; i < n; i++) { float fade = MathF.Min(1f, (n - i) / (Rate * 2.5f)); for (int c = 0; c < 2; c++) d[i * 2 + c] = MathF.Tanh(d[i * 2 + c] * drive) * 0.88f * fade * fade; }
             return d;
         }
     }

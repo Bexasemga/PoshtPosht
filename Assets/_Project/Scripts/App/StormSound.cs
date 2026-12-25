@@ -13,7 +13,7 @@ namespace Posht.App
     {
         public static StormSound Current { get; private set; }
         /// <summary>Громкости — открытыми полями, для подбора через variants.txt.</summary>
-        [System.NonSerialized] public float rainVol = 0.62f, roofVol = 0.6f, domeVol = 0.5f, windVol = 0.4f, thunderVol = 1f;
+        [System.NonSerialized] public float rainVol = 0.62f, roofVol = 0.6f, domeVol = 0.38f, windVol = 0.4f, thunderVol = 0.72f;
         public int Thunders { get; private set; }
         public bool Ready => _work == null && _rain;
 
@@ -102,7 +102,7 @@ namespace Posht.App
             float rain = w.Cold ? 0f : Mathf.Pow(Mathf.Clamp01(w.Rain), 0.6f);
             Set(_rain, rainVol * rain * air * Mathf.Lerp(1f, _cabin > 0.5f ? 0.35f : 0.62f, cover) + rainVol * rain * hall * 0.10f * (1f - _deep), dt);
             _rainCut.cutoffFrequency = Mathf.Lerp(Mathf.Lerp(18000f, _cabin > 0.5f ? 1500f : 5200f, cover), 1400f, hall);
-            Set(_roof, roofVol * rain * air * cover, dt);
+            Set(_roof, roofVol * rain * air * cover * (1f - 0.25f * _cabin), dt);
             Set(_dome, domeVol * rain * hall * (1f - _deep), dt);
             Set(_splash, 0.4f * rain * hall * (1f - _deep), dt);
             Set(_wind, windVol * Mathf.Clamp01(0.5f * w.Gust + 0.35f * w.WindGain) * air * (1f - 0.5f * cover), dt);

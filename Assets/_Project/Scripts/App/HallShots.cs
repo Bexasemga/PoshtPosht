@@ -60,6 +60,25 @@ namespace Posht.App
             go.AddComponent<HallShots>();
         }
 
+        /// <summary>Ближайший к near навес, под который можно зайти с открытого места: откуда идти и докуда.</summary>
+        static bool UnderAwning(Posht.Graphics.RoofMap roofs, Vector3 near, out Vector3 from, out Vector3? to)
+        {
+            from = near; to = null; float best = 1e9f;
+            float Share(Vector3 p, float lo, float hi) { int n = 0; for (int i = 0; i < 9; i++) { float h = roofs.Height(p.x + (i % 3 - 1) * 1.3f, p.z + (i / 3 - 1) * 1.3f); if (h >= lo && h <= hi) n++; } return n / 9f; }
+            for (int i = 0; i < 3600; i++)
+            {
+                var p = new Vector3(near.x + (i % 60 - 30) * 0.8f, 1.7f, near.z + (i / 60 - 30) * 0.8f); float d2 = (p - near).sqrMagnitude;
+                if (d2 >= best || Share(p, 2.3f, 5f) < 1f || roofs.Trees(p.x, p.z) > 0.05f) continue;
+                for (int k = 0; k < 8; k++)
+                {
+                    var q = p + Quaternion.Euler(0f, k * 45f, 0f) * Vector3.forward * 6.5f;
+                    if (Share(q, -1f, 0.6f) < 1f || Physics.CheckSphere(p, 0.3f) || Physics.Linecast(q, p)) continue;
+                    best = d2; from = q; to = p; break;
+                }
+            }
+            return to.HasValue;
+        }
+
         static void Wav(string path, List<float> pcm)
         {
             using var w = new BinaryWriter(File.Create(path)); int hz = AudioSettings.outputSampleRate, bytes = pcm.Count * 2;
@@ -202,6 +221,8 @@ namespace Posht.App
                     Time.captureDeltaTime = v.Step;
                     bool sound = v.Step < 0.1f; var pcm = new List<float>();   // звук — тот самый, что слышит игрок
                     while (StormSound.Current && !StormSound.Current.Ready) yield return null;
+                    var start = v.Pos; var dest = v.To; float eye = v.Pos.y;
+                    if (v.Name.Contains("awning") && !UnderAwning(inst.Atmosphere.Roofs, v.Pos, out start, out dest)) log.AppendLine($"{v.Name}: навеса с подходом не нашлось");
                     if (sound) AudioRenderer.Start();
                     void Hear()
                     {
@@ -214,13 +235,22 @@ namespace Posht.App
                     for (int f = 0; f < v.Film; f++)
                     {
                         inst.Hud.SetGameMinutes(v.Minutes);
+                        if (v.Name.Contains("close") && f == 18 && StormSound.Current) StormSound.Current.Strike(400f, cam.transform.right);   // самый громкий случай
                         if (v.Name.Contains("storm"))
                         {   // два удара: близкий с разрядом до земли и дальний внутри туч — в настоящем темпе
                             if (f is 18 or 78 && StormSound.Current) StormSound.Current.Strike(f == 18 ? 900f : 1300f, Quaternion.Euler(0f, f == 18 ? 8f : -10f, 0f) * cam.transform.forward);
                             if (f is 18 or 78) inst.Atmosphere.day.Clouds.Strike(cam.transform.position, Quaternion.Euler(0f, f == 18 ? 8f : -10f, 0f) * cam.transform.forward, f == 18 ? 900f : 1300f, 1f, f == 18, f == 18 ? 0.37f : 0.71f);
                             inst.Atmosphere.Weather.HoldBolt = f < 18 ? 9f : (f - (f < 78 ? 18 : 78)) * v.Step;
                         }
-                        void Frame() { Aim(); if (v.To is { } to) cam.transform.position = Vector3.Lerp(v.Pos, to, Mathf.SmoothStep(0f, 1f, f / (v.Film - 1f))); }
+                        void Frame()
+                        {
+                            Aim(); if (dest is not { } to) return;
+                            var at = Vector3.Lerp(start, to, Mathf.SmoothStep(0f, 1f, f / (v.Film - 1f)));
+                            if (v.Name.Contains("metro") && Physics.Raycast(at + Vector3.up * (eye - at.y - 0.6f), Vector3.down, out var step, 6f, 1 << Posht.Core.ProjectLayers.Environment, QueryTriggerInteraction.Ignore))
+                                at.y = eye = Mathf.Lerp(eye, step.point.y + 1.7f, 0.25f);       // по ступеням вниз
+                            cam.transform.position = at;
+                            if (v.Name.Contains("awning")) cam.transform.rotation = Quaternion.LookRotation(to - start + Vector3.up * 0.5f);
+                        }
                         Frame(); yield return null; Hear(); Frame(); Draw();
                         RenderTexture.active = rt; tex.ReadPixels(new Rect(0, 0, W, H), 0, 0); RenderTexture.active = null;
                         File.WriteAllBytes(Path.Combine(reel, $"f{f:0000}.jpg"), tex.EncodeToJPG(92));
@@ -472,6 +502,11 @@ namespace Posht.App
                 yield return M("storm_canal", 21 * 60, ParkLife.Origin + new Vector3(-26f, 1.9f, -9f), ParkLife.Origin + new Vector3(20f, 5f, -10.5f), Posht.Graphics.DayWeather.Thunder, true, 1f / 30f, 330);
                 var walk = M("walk_in", 15 * 60, new Vector3(0f, 1.75f, 54f), new Vector3(0f, 2.6f, 0f), Posht.Graphics.DayWeather.Shower, true, 1f / 30f, 300);
                 walk.To = new Vector3(0f, 1.75f, 24f); yield return walk;
+                yield return M("awning", 15 * 60, new Vector3(66f, 1.7f, 32.5f), new Vector3(66f, 1.7f, 40f), Posht.Graphics.DayWeather.Shower, true, 1f / 30f, 210);
+                var cab = M("van", 15 * 60, new Vector3(0.05f, 1.55f, -0.2f), new Vector3(-0.1f, 1.25f, 1.6f), Posht.Graphics.DayWeather.Shower, true, 1f / 30f, 150); cab.Van = 2; cab.Track = "Minivan"; yield return cab;
+                yield return M("close", 15 * 60, new Vector3(0f, 1.75f, 54f), new Vector3(0f, 2.6f, 0f), Posht.Graphics.DayWeather.Shower, true, 1f / 30f, 120);
+                var down = M("metro", 15 * 60, new Vector3(25.72f, 1.75f, 97f), new Vector3(25.4f, -5f, 125f), Posht.Graphics.DayWeather.Shower, true, 1f / 30f, 300);
+                down.To = new Vector3(25.72f, 1.75f, 117f); yield return down;
                 // вода и молнии: -hallshots water water_ ; -hallshots bolt bolt_
                 var spr = Posht.Graphics.Season.Spring; var park = ParkLife.Origin;
                 View W(string n, float m, Vector3 pos, Vector3 look, Posht.Graphics.DayWeather k = Posht.Graphics.DayWeather.Clear, bool rain = false) => new() { Name = "water_" + n, Minutes = m, Pos = pos, Look = look, Sky = k, Season = spr, Rain = rain };

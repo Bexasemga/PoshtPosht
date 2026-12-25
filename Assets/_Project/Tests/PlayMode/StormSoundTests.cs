@@ -27,6 +27,7 @@ namespace Posht.Tests
         {
             float[] near = StormSynth.Thunder(350f, 505), far = StormSynth.Thunder(2600f, 513); int s = StormSynth.Rate * 2;
             Assert.Greater(Bright(near, s), 2f * Bright(far, s), "близкий гром звонче дальнего");
+            Assert.GreaterOrEqual(StormSynth.Loudest(near, 0.5f), StormSynth.Loudest(far, 0.5f), "близкий не тише дальнего");
             Assert.Greater(Rms(near, 0, s), 2f * Rms(near, 5 * s, s), "близкий бьёт сразу и затихает");
             Assert.Less(Rms(far, far.Length - s / 4, s / 4), 0.01f, "раскат кончается тишиной");
         }
