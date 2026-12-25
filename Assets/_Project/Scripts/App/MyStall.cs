@@ -34,6 +34,9 @@ namespace Posht.App
         /// <summary>Помощник нанят: привозит партию сам, за доставку +12% (Career может снять плату).</summary>
         public bool Helper { get; set; }
         public float HelperFee { get; set; } = 1.12f;
+        /// <summary>Нанять помощника (ставит CareerMode); HireBlock — почему нельзя.</summary>
+        public System.Func<bool> Hire { get; set; }
+        public System.Func<string> HireBlock { get; set; }
         public bool Visible => _panel && _panel.gameObject.activeSelf;
         public Transform Site => _site;
 
@@ -205,7 +208,8 @@ namespace Posht.App
         /// <summary>Помощник привозит партию сам: сразу на прилавок, но дороже.</summary>
         public void SendHelper()
         {
-            if (!Helper || OnTheWay || Run.Crates == 0) return;
+            if (!Helper) { if (Hire == null || !Hire()) _events.Publish(new HintMessage(HireBlock?.Invoke() ?? "Не хватает денег")); Refresh(); return; }
+            if (OnTheWay || Run.Crates == 0) return;
             if (!_o.Progress.CanAfford(Run.Cost(Biz, _hud.GameMinutes, HelperFee))) { _events.Publish(new HintMessage("Не хватает денег")); return; }
             int got = 0;
             for (int g = 0; g < StallBusiness.Goods.Length; g++) if (Run.Of(g) > 0) got += Biz.Buy(_o.Progress, g, Run.Of(g) * StockRun.CrateUnits, _hud.GameMinutes, HelperFee);
@@ -247,8 +251,8 @@ namespace Posht.App
             _emptyLabel.text = way ? "БРОСИТЬ" : "УБРАТЬ"; _empty.interactable = way || Run.Crates > 0;
             _haulLabel.text = way ? "ПАРТИЯ В ПУТИ" : Run.Crates == 0 ? "СОБЕРИ ПАРТИЮ" : $"ВЕЗТИ САМОМУ {PlayerProgress.FormatSum(cost)}";
             _haul.interactable = !way && Run.Crates > 0 && p.CanAfford(cost);
-            _sendLabel.text = !Helper ? "ПОМОЩНИКА НЕТ" : Run.Crates == 0 ? "ПОМОЩНИК ЖДЁТ" : $"ПОМОЩНИК {PlayerProgress.FormatSum(Run.Cost(Biz, min, HelperFee))}";
-            _send.interactable = Helper && !way && Run.Crates > 0;
+            _sendLabel.text = !Helper ? HireBlock?.Invoke() is { } block ? $"ПОМОЩНИК {block}" : $"НАНЯТЬ ЖАСУРА {PlayerProgress.FormatSum(Career.HelperPrice)}" : Run.Crates == 0 ? "ПОМОЩНИК ЖДЁТ" : $"ПОМОЩНИК {PlayerProgress.FormatSum(Run.Cost(Biz, min, HelperFee))}";
+            _send.interactable = Helper ? !way && Run.Crates > 0 : HireBlock?.Invoke() == null && p.CanAfford(Career.HelperPrice);
             _tillLabel.text = $"ЗАБРАТЬ ИЗ КАССЫ {PlayerProgress.FormatSum(Biz.Till)}";
             _till.interactable = Biz.Till > 0;
             _upLabel.text = Biz.Level == 0 ? $"ОТКРЫТЬ ЛАВКУ {PlayerProgress.FormatSum(Biz.NextPrice)}" : Biz.Level < 3 ? $"РАСШИРИТЬ {PlayerProgress.FormatSum(Biz.NextPrice)}" : "САМАЯ БОЛЬШАЯ ЛАВКА";

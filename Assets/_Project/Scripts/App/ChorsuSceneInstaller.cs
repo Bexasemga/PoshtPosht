@@ -67,6 +67,7 @@ namespace Posht.App
         public PhotoMode Photo { get; private set; }
         public MyStall Stall { get; private set; }
         public StallBuyers Buyers { get; private set; }
+        public CareerMode Career { get; private set; }
         public Rival Rival { get; private set; }
         public Festival Festival { get; private set; }
         public StreetPlaces Places { get; private set; }
@@ -204,6 +205,7 @@ namespace Posht.App
             Cook = Cooking.Install(mainCamera, atmosphere, playerMotor.transform, Seat, _footContext, events, Orders);
             Friends = Personas.Install(mainCamera, atmosphere, playerMotor.transform, Seat, _footContext, events, Orders, cartController, hud, Cook);
             if (Stall) Buyers = StallBuyers.Install(Stall, Orders, events, playerMotor.transform, cartController, hud, Seat, _footContext);
+            if (Orders) Career = CareerMode.Install(Orders, Stall, Buyers, Rival, Friends, events, hud, playerMotor.transform, cartController, cart, npcDirector, Seat, _footContext, TalkCard.Install(Orders));
             LiveReflections.Install(mainCamera);
             HeatHaze.Install(mainCamera);
 

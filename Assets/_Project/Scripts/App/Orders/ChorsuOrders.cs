@@ -178,7 +178,7 @@ namespace Posht.App
             var from = OrderSpots.Get(o.GiverSpot, _metro);
             var to = OrderSpots.Get(o.TargetSpot, _metro);
             dist = OrderSpots.PathLength(from, to, o.Transport == TransportRef.Van);
-            limit = DeliveryPay.TimeLimit(dist, o.Units, o.Transport);
+            limit = DeliveryPay.TimeLimit(dist, o.Units, o.Transport) * LevelPerks.Time(Progress.Level);
         }
 
         // ------------------------------------------------------------ старт заказа
@@ -229,7 +229,7 @@ namespace Posht.App
             var from = OrderSpots.Get(Order.GiverSpot, _metro);
             Target = OrderSpots.Get(Order.TargetSpot, _metro);
             Distance = OrderSpots.PathLength(from, Target, Order.Transport == TransportRef.Van);
-            Limit = DeliveryPay.TimeLimit(Distance, Order.Units, Order.Transport);
+            Limit = DeliveryPay.TimeLimit(Distance, Order.Units, Order.Transport) * LevelPerks.Time(Progress.Level);
             Elapsed = 0f;
             Condition = 1f;
             _lastSpeed = 0f;
@@ -369,12 +369,12 @@ namespace Posht.App
                 delivered = units - lost;
             }
             int stars = late ? 0 : DeliveryPay.Stars(Elapsed, Limit, delivered, units, avg);
-            float tip = stars == 3 ? 0.05f + (Progress.Respect >= 10 ? 0.05f : 0f) : 0f;
+            float tip = stars == 3 ? 0.05f + (Progress.Respect >= RespectPerks.Tips ? 0.05f : 0f) + LevelPerks.Tip(Progress.Level) : 0f;
             var pay = DeliveryPay.Compute(Distance, units, Order.Transport, Order.Kind, Elapsed, avg, lost, WholesaleNow(Order),
                                           Order.Tutorial ? 0.5f : 1f, tip, PriceMultiplier);
             int total = late || delivered == 0 ? 0 : pay.Total;
-            int levelBefore = Progress.Level;
-            Progress.RecordOrder(Order.Index, stars, total);
+            int levelBefore = Progress.Level, moreXp = LevelPerks.OrderXp(levelBefore, stars);
+            Progress.RecordOrder(Order.Index, stars, total, moreXp);
             LastStars = stars; LastPay = total; LastDelivered = delivered;
             State = Phase.Result;
             _ui.HideStrip();
@@ -395,8 +395,8 @@ namespace Posht.App
                 if (pay.Tip > 0) body.Append($" + чаевые {Num(pay.Tip)}");
                 body.AppendLine(")");
             }
-            body.AppendLine($"Кошелёк: {PlayerProgress.FormatSum(Progress.Money)} · Ур. {Progress.Level} (+{PlayerProgress.XpForDelivery(stars)} опыта)");
-            if (Progress.Level > levelBefore) body.AppendLine($"НОВЫЙ УРОВЕНЬ {Progress.Level}!");
+            body.AppendLine($"Кошелёк: {PlayerProgress.FormatSum(Progress.Money)} · Ур. {Progress.Level} (+{PlayerProgress.XpForDelivery(stars) + moreXp} опыта)");
+            if (Progress.Level > levelBefore) body.AppendLine($"НОВЫЙ УРОВЕНЬ {Progress.Level}! {LevelPerks.Of(Progress.Level)}");
             _ui.ShowResult(title, stars, body.ToString().TrimEnd(), stars > 0);
             Finished?.Invoke(Order, stars);
             RefreshQuest();
@@ -448,7 +448,7 @@ namespace Posht.App
             body.AppendLine($"Партия стоила {PlayerProgress.FormatSum(paid)}");
             body.AppendLine(lost > 0 ? $"Побилось в дороге на {PlayerProgress.FormatSum(lost)}: это твои деньги" : "Ничего не побил — вся прибыль твоя");
             body.AppendLine($"+{StockRun.Xp(stars)} опыта");
-            if (Progress.Level > level) body.AppendLine($"НОВЫЙ УРОВЕНЬ {Progress.Level}!");
+            if (Progress.Level > level) body.AppendLine($"НОВЫЙ УРОВЕНЬ {Progress.Level}! {LevelPerks.Of(Progress.Level)}");
             _ui.ShowResult(stars == 0 ? "Всё разбил…" : "Товар в лавке!", stars, body.ToString().TrimEnd(), true);
             Finished?.Invoke(Order, stars);
             RefreshQuest();
@@ -623,8 +623,28 @@ namespace Posht.App
                     Phase.Active when Order.OwnStall => "Вези ящики к своей лавке. Что разобьёшь — твой убыток.",
                     Phase.Active => $"Вези {Order.Amount}: {Order.Customer}. Иди к золотому столбу.",
                     Phase.Result => "Готово! Жми «Дальше».",
-                    _ => _ui.OfferCollapsed ? $"{Order.Giver} ждёт. Жми «Заказ» справа." : $"{Order.Giver} даёт заказ. Жми «Взять заказ».",
+                    _ => _ui.OfferCollapsed ? $"{Order.Giver} ждёт. Жми «Заказ» справа." : GoalLine() ?? $"{Order.Giver} даёт заказ. Жми «Взять заказ».",
                 };
+        }
+
+        /// <summary>Пока заказ не взят, на табло — большая цель.</summary>
+        string GoalLine() => !Order.Tutorial && CareerMode.Current && CareerMode.Current.Path.Now is { } s ? $"Большая цель: {s.Title}" : null;
+        public void RefreshGoal() => RefreshQuest();
+
+        /// <summary>Финал: игрок и первая тачка — там, где всё начиналось.</summary>
+        public void PutAtStart()
+        {
+            var ride = _riding ? _riding.Ride : null;
+            if (ride != null && ride.Riding != null) ride.Dismount();
+            _cartCtl.ForceReset();
+            foreach (var m in _melons) if (m) m.gameObject.SetActive(false);
+            for (int i = 0; i < 2 && i < _startPoses.Count; i++)
+            {
+                var (body, pos, rot) = _startPoses[i];
+                body.position = pos; body.rotation = rot; body.transform.SetPositionAndRotation(pos, rot);
+                if (!body.isKinematic) { body.linearVelocity = Vector3.zero; body.angularVelocity = Vector3.zero; }
+            }
+            Physics.SyncTransforms();
         }
 
         void RefreshStats()

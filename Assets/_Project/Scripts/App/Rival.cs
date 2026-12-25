@@ -56,16 +56,19 @@ namespace Posht.App
         }
 
         /// <summary>Тачка соперника — только видимые меши настоящей тачки, без физики.</summary>
-        void AddCart()
+        void AddCart() => GhostCart(_cart, _body.transform);
+
+        /// <summary>То же для ученика героя.</summary>
+        public static void GhostCart(CartPhysics cart, Transform owner)
         {
             var root = new GameObject("RivalCart").transform;
-            root.SetParent(_body.transform, false); root.localPosition = new Vector3(0, 0, 1.35f);
-            foreach (var r in _cart.GetComponentsInChildren<MeshRenderer>())
+            root.SetParent(owner, false); root.localPosition = new Vector3(0, 0, 1.35f);
+            foreach (var r in cart.GetComponentsInChildren<MeshRenderer>())
             {
                 if (!r.enabled || r.GetComponentInParent<Posht.Gameplay.Items.CargoItem>() || !r.TryGetComponent<MeshFilter>(out var f)) continue;
                 var g = new GameObject(r.name, typeof(MeshFilter), typeof(MeshRenderer)).transform;
                 g.SetParent(root, false);
-                g.localPosition = _cart.transform.InverseTransformPoint(r.transform.position); g.localRotation = Quaternion.Inverse(_cart.transform.rotation) * r.transform.rotation; g.localScale = r.transform.lossyScale;
+                g.localPosition = cart.transform.InverseTransformPoint(r.transform.position); g.localRotation = Quaternion.Inverse(cart.transform.rotation) * r.transform.rotation; g.localScale = r.transform.lossyScale;
                 g.GetComponent<MeshFilter>().sharedMesh = f.sharedMesh; g.GetComponent<MeshRenderer>().sharedMaterials = r.sharedMaterials;
             }
         }

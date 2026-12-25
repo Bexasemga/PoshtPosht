@@ -162,10 +162,11 @@ namespace Posht.App
         {
             var w = _busy; var s = Active; DropItem(); _busy = null; _cooked = false; _until = 0f;
             w.Done++; PlayerPrefs.SetInt(Key(w.P.Id), w.Done); PlayerPrefs.Save();
-            _orders.Progress.AddMoney(s.Pay); UiSound.Coin(1.1f);
+            bool last = w.Done >= w.P.Steps.Length; int xp = last ? 120 : 50, respect = last ? 4 : 2;
+            _orders.Progress.AddMoney(s.Pay); _orders.Progress.AddXp(xp); _orders.Progress.AddRespect(respect); UiSound.Coin(1.1f);
             if (_ui) _ui.HideStrip();
             var by = _who.Find(x => x.P.Id == s.To) ?? w;
-            string details = $"Получено: {Sum(s.Pay)} сум и уважение" + (w.Done >= w.P.Steps.Length ? $"\nЗнакомые на базаре: {Finished} из {PersonaTable.All.Length}" : "");
+            string details = $"Получено: {Sum(s.Pay)} сум · +{xp} опыта · обрў +{respect}" + (w.Done >= w.P.Steps.Length ? $"\nЗнакомые на базаре: {Finished} из {PersonaTable.All.Length}" : "");
             Card(by, s, s.Reply, details, ("НА ЗДОРОВЬЕ!", UiSkin.Leaf, Close));
             var face = by.Actor.GetComponentInChildren<FaceAnimator>(); if (face) { face.Express(FaceAnimator.Mood.Smile, 6f); face.Speak(3f); }
             if (w.Done >= w.P.Steps.Length) Reward(w);

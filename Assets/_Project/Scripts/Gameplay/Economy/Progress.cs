@@ -74,13 +74,13 @@ namespace Posht.Gameplay.Economy
         public bool Owns(OwnedTransport t) => _store.GetInt(_p + "own." + t, 0) == 1;
 
         /// <summary>Записать итог заказа: деньги, опыт, обрў, звёзды. Провал (0 звёзд) не двигает заказ вперёд.</summary>
-        public void RecordOrder(int orderIndex, int stars, int pay)
+        public void RecordOrder(int orderIndex, int stars, int pay, int bonusXp = 0)
         {
             Money += Math.Max(0, pay);
-            Xp += XpForDelivery(stars);
+            Xp += XpForDelivery(stars) + Math.Max(0, bonusXp);
             Respect = Math.Max(0, Respect + (stars >= 3 ? 2 : stars >= 2 ? 1 : stars == 0 ? -1 : 0));
             if (stars > BestStars(orderIndex)) _store.SetInt(_p + "stars." + orderIndex, stars);
-            if (stars > 0 && orderIndex == Completed) Completed++;
+            if (stars > 0 && orderIndex >= Completed) Completed = orderIndex + 1;     // «другой заказ» пропустил номер — счёт идёт от сданного
             Persist();
         }
 
@@ -100,14 +100,21 @@ namespace Posht.Gameplay.Economy
             Persist();
         }
 
-        /// <summary>Отладка/смоук: добавить денег.</summary>
+        /// <summary>Деньги вне заказов: касса, премии, награды.</summary>
         public void AddMoney(int v)
         {
             Money = Math.Max(0, Money + v);
             Persist();
         }
 
-        /// <summary>Отладка/смоук: добавить опыта.</summary>
+        /// <summary>Обрў: за помощь людям и большие дела.</summary>
+        public void AddRespect(int v)
+        {
+            Respect = Math.Max(0, Respect + v);
+            Persist();
+        }
+
+        /// <summary>Опыт за дела вне заказов: поручения, готовка, своя лавка, большие цели.</summary>
         public void AddXp(int v)
         {
             Xp = Math.Max(0, Xp + v);

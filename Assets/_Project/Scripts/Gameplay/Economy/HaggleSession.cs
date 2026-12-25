@@ -35,7 +35,7 @@ namespace Posht.Gameplay.Economy
             _rng = new Random(seed);
             float rep = Math.Min(10, Math.Max(0, level - 1)) * 0.012f + Math.Min(30, Math.Max(0, respect)) * 0.003f;
             Ceiling = 0.10f + (float)_rng.NextDouble() * 0.22f + rep;
-            Patience = Math.Min(MaxPatience, 3 + (respect >= 10 ? 1 : 0) + (_rng.NextDouble() < 0.4 ? 1 : 0));
+            Patience = Math.Min(MaxPatience, 3 + (respect >= 10 ? 1 : 0) + (_rng.NextDouble() < 0.4 ? 1 : 0) + LevelPerks.Patience(level));
         }
 
         public void Play(HaggleMove move)
