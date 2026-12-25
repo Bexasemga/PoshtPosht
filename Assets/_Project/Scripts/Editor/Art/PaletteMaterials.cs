@@ -26,6 +26,9 @@ namespace Posht.EditorTools.Art
 
         public static string PathFor(string key) => $"{Folder}/{Prefix}{key}.mat";
 
+        /// <summary>То же для -executeMethod (там нельзя параметры).</summary>
+        public static void BuildBatch() => BuildAndFixModels();
+
         /// <summary>
         /// Строит палитру и переимпортирует только те модели, у которых остались пустые/чужие материалы
         /// (их импортировали раньше, чем появился новый цвет палитры). Возвращает число переимпортированных.
@@ -67,7 +70,7 @@ namespace Posht.EditorTools.Art
                 string path = PathFor(e.key);
                 var m = AssetDatabase.LoadAssetAtPath<Material>(path);
                 bool created = m == null;
-                var sh = e.key.StartsWith("Window") ? Shader.Find("Posht/Window") : IsSkin(e.key) ? Shader.Find("Posht/Skin") : shader;   // окна домов: комната за стеклом
+                var sh = e.key.StartsWith("Window") ? Shader.Find("Posht/Window") : IsSkin(e.key) ? Shader.Find("Posht/Skin") : e.key is "CarPaint" or "CarGlass" ? Shader.Find("Posht/" + e.key) : shader;   // окна домов: комната за стеклом
                 if (created) m = new Material(sh);
                 else if (m.shader != sh) m.shader = sh;
 
@@ -79,8 +82,10 @@ namespace Posht.EditorTools.Art
                 if (IsSkin(e.key)) m.SetFloat("_Parallax", Wetness(e.key));
                 m.enableInstancing = true;
                 if (e.key == "GlassClear") Glass(m, c);
+                if (e.key == "CarGlass") m.SetColor("_BaseColor", new Color(c.r, c.g, c.b, 0.2f));
+                if (e.key == "CarPaint") { m.SetFloat("_Smoothness", 0.5f); m.SetFloat("_Parallax", 0.6f); m.SetFloat("_BumpScale", 1f); }
                 if (e.key.StartsWith("Window")) { m.SetFloat("_Smoothness", 0.94f); m.SetColor("_EmissionColor", Color.black); }
-                else if (e.key == "GlassClear") m.SetColor("_EmissionColor", Color.black);
+                else if (e.key is "GlassClear" or "CarPaint" or "CarGlass") m.SetColor("_EmissionColor", Color.black);
                 else if (e.emission > 0)
                 {
                     m.EnableKeyword("_EMISSION");

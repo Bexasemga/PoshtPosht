@@ -11,23 +11,23 @@ namespace Posht.UI
     /// </summary>
     public static class ControlSlots
     {
-        public static readonly Vector2 Main = new(-220, 220);
-        public static readonly Vector2 Brake = new(-490, 130);
-        public static readonly Vector2 Shout = new(-480, 370);
-        public static readonly Vector2 Extra = new(-230, 480);
-        public static readonly Vector2 Exit = new(-100, 640);
-        public static readonly Vector2 View = new(-100, 770);
+        public static readonly Vector2 Main = new(-190, 190);
+        public static readonly Vector2 Brake = new(-405, 140);
+        public static readonly Vector2 Shout = new(-365, 335);
+        public static readonly Vector2 Extra = new(-170, 405);
+        public static readonly Vector2 Exit = new(-92, 560);
+        public static readonly Vector2 View = new(-92, 684);
 
-        public const float MainSize = 240, BrakeSize = 170, ShoutSize = 180, ExtraSize = 140, SmallSize = 110;
+        public const float MainSize = 204, BrakeSize = 160, ShoutSize = 144, ExtraSize = 132, SmallSize = 104;
 
         /// <summary>Где стоит стик, пока палец не коснулся экрана.</summary>
-        public static readonly Vector2 StickHome = new(260, 260);
-        public const float StickSize = 280, StickRange = 110;
+        public static readonly Vector2 StickHome = new(236, 226);
+        public const float StickSize = 256, StickRange = 92, KnobSize = 108;
         /// <summary>Зона плавающего стика — доли экрана от левого нижнего угла (не задевает панель задания и инвентарь).</summary>
         public static readonly Vector2 StickZoneMax = new(0.36f, 0.5f);
 
-        public static readonly Vector2 ArrowLeft = new(170, 190), ArrowRight = new(420, 190);
-        public const float ArrowSize = 210;
+        public static readonly Vector2 ArrowLeft = new(150, 176), ArrowRight = new(362, 176);
+        public const float ArrowSize = 180;
 
         // Пути виртуального геймпада: экранные кнопки пишут туда же, куда реальный геймпад.
         public const string PathMain = "<Gamepad>/buttonSouth";

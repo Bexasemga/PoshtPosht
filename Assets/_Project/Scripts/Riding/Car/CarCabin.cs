@@ -243,9 +243,13 @@ namespace Posht.Riding
 
         // ------------------------------------------------------------ видимость салона
 
+        bool _shot, _shotLight;
+        /// <summary>Для съёмки: показать подробный салон (или вид снаружи) и свет без водителя.</summary>
+        public void ForShot(bool inside, bool light) { _shot = inside; _shotLight = light; HeadMode = light ? 1 : 0; Dome = light && inside; ApplyVisibility(); }
+
         void ApplyVisibility()
         {
-            bool inside = _fp && _car.Controlled;
+            bool inside = _shot || _fp && _car.Controlled;
             InteriorVisible = inside;
             foreach (var r in _interior) if (r) r.enabled = inside;
             foreach (var r in _shell) if (r) r.shadowCastingMode = inside ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
@@ -537,6 +541,7 @@ namespace Posht.Riding
 
         void UpdateHeadLight(bool ctl)
         {
+            ctl |= _shotLight;
             bool want = ctl && HeadMode > 0;
             if (want && !_head)
             {
@@ -564,12 +569,12 @@ namespace Posht.Riding
             {
                 var go = new GameObject("DomeLight");
                 go.transform.SetParent(transform, false);
-                go.transform.localPosition = CarRig.V(_rig.dome) - Vector3.up * 0.08f;
+                go.transform.localPosition = CarRig.V(_rig.dome) - Vector3.up * 0.36f;   // у самой обивки точечный свет выжигает потолок
                 _domeLight = go.AddComponent<Light>();
                 _domeLight.type = LightType.Point;
                 _domeLight.shadows = LightShadows.None;
-                _domeLight.range = 1.6f;
-                _domeLight.intensity = 0.7f;
+                _domeLight.range = 2.2f;
+                _domeLight.intensity = 0.4f;
                 _domeLight.color = new Color(1f, 0.88f, 0.68f);
             }
             if (_domeLight) _domeLight.enabled = dome;

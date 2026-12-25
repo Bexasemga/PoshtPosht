@@ -12,7 +12,7 @@ namespace Posht.DevTools
     /// </summary>
     public sealed class PhysicsDebugOverlay : MonoBehaviour
     {
-        [SerializeField] bool visible = true;
+        bool visible;      // по умолчанию скрыт: строка отладки поверх игры мешала смотреть на экран
 
         readonly List<IDebugInfoSource> _sources = new();
         readonly StringBuilder _sb = new();
@@ -23,12 +23,6 @@ namespace Posht.DevTools
 
         public int ActiveBodies => _active;
         public int TotalBodies => _bodies.Length;
-
-        void Awake()
-        {
-            // В релизной сборке (телефон) оверлей скрыт: там нет F3, чтобы его убрать. В редакторе и dev-сборке — виден.
-            if (!Application.isEditor && !Debug.isDebugBuild) visible = false;
-        }
 
         public void Register(IDebugInfoSource source)
         {

@@ -68,12 +68,11 @@ namespace Posht.Riding
             var rt = (RectTransform)go.transform;
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0f);
             rt.pivot = new Vector2(0, 0);
-            rt.anchoredPosition = new Vector2(x, 12f);
-            rt.sizeDelta = new Vector2(w, 50f);
+            rt.anchoredPosition = new Vector2(x, 14f);
+            rt.sizeDelta = new Vector2(w, 46f);
             x += w + 6f;
             var img = go.GetComponent<Image>();
-            var fill = Color.Lerp(UiSkin.Ink, color, 0.3f); fill.a = 0.8f;
-            UiSkin.DressButton(img, fill);
+            UiSkin.DressChip(img, 46f);
             go.GetComponent<UnityEngine.UI.Button>().onClick.AddListener(() => { if (CarCabin.Active) act(CarCabin.Active); });
             var lg = new GameObject("Label", typeof(RectTransform), typeof(Text));
             lg.transform.SetParent(go.transform, false);
@@ -81,7 +80,7 @@ namespace Posht.Riding
             lrt.anchorMin = Vector2.zero; lrt.anchorMax = Vector2.one; lrt.offsetMin = lrt.offsetMax = Vector2.zero;
             var t = lg.GetComponent<Text>();
             t.font = _font; t.fontSize = 18; t.fontStyle = FontStyle.Bold; t.alignment = TextAnchor.MiddleCenter;
-            t.color = Color.Lerp(UiSkin.Cream, color, 0.35f); t.text = text; t.raycastTarget = false;
+            t.color = Color.Lerp(UiSkin.Cream, color, 0.5f); t.text = text; t.raycastTarget = false;
             return t;
         }
     }

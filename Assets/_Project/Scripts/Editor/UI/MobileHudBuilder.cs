@@ -13,8 +13,8 @@ namespace Posht.EditorTools.UI
     /// Этап 8 визуального брифа: мобильный HUD из настоящих Unity UI-компонентов (Canvas/Image/RawImage/Text/Mask).
     /// Раскладка (эталон 1920×1080, landscape, масштаб по высоте; всё внутри безопасной зоны):
     ///  слева сверху — круглая мини-карта со временем; слева посередине — задание наставника;
-    ///  слева снизу — большой стик; справа — ДЕЙСТВИЕ, ПОШТ!, ФОТО (+ дополнительная «Тачка»);
-    ///  справа сверху — сумы, обрў, уровень, аватар; снизу по центру — инвентарь и информационная полоса.
+    ///  слева снизу — большой стик; справа — контекстная ГЛАВНАЯ и ПОШТ!;
+    ///  справа сверху — сумы, обрў, уровень, аватар; снизу по центру — груз. Плашки даты, лавки и заказа ставит App (OrderUi.Safe).
     /// Перезапуск пересобирает префаб P_MobileHud, PNG-ассеты перезаписываются (GUID сохраняются).
     /// </summary>
     public static class MobileHudBuilder
@@ -36,10 +36,10 @@ namespace Posht.EditorTools.UI
         // ---- палитра брифа
         static readonly Color Turquoise = Hex(0x168C91), Gold = Hex(0xE7C64B), Cream = Hex(0xF0E7D5), Terracotta = Hex(0xB96C42),
             Olive = Hex(0x657B4D), MarketBlue = Hex(0x397D9B), WarmOrange = Hex(0xD88735), DarkWood = Hex(0x493426);
-        static readonly Color PanelDark = new(0.08f, 0.065f, 0.05f, 0.62f);
+        static readonly Color PanelDark = new(0.055f, 0.075f, 0.115f, 0.8f), Hair = new(0.96f, 0.92f, 0.83f, 0.3f);      // тёмное стекло и ободок — как у кнопок
 
         static Font _font;
-        static Sprite _panel, _circle, _ring, _bar;
+        static Sprite _panel, _circle, _ring, _bar, _hair, _thin;
 
         [MenuItem("Tools/Posht/Build Mobile HUD")]
         public static void BuildMenu()
@@ -59,6 +59,8 @@ namespace Posht.EditorTools.UI
             _circle = UiArtGenerator.Get("UI_Circle");
             _ring = UiArtGenerator.Get("UI_Ring");
             _bar = UiArtGenerator.Get("UI_Bar");
+            _hair = UiArtGenerator.Get("UI_Hair");
+            _thin = UiArtGenerator.Get("UI_RingThin");
 
             var root = new GameObject("P_MobileHud", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             root.layer = LayerMask.NameToLayer("UI");
@@ -88,7 +90,6 @@ namespace Posht.EditorTools.UI
             BuildQuest(info);
             BuildStats(info);
             BuildInventory(info, hud);
-            BuildInfoBar(info, hud);
             Set(hud, "stick", BuildStick(controls));
             Set(hud, "actionButton", BuildButtons(controls));
 
@@ -122,10 +123,17 @@ namespace Posht.EditorTools.UI
             return prefab;
         }
 
+        /// <summary>Панель из тёмного стекла: заливка и волосяной ободок.</summary>
+        static void Glass(RectTransform rt)
+        {
+            Img(rt, _panel, PanelDark, sliced: true);
+            Img(Rt("Hair", rt, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero), _hair, Hair, sliced: true);
+        }
+
         // ----------------------------------------------------------------- мини-карта
         static void BuildMiniMap(Transform parent, MobileHud hud)
         {
-            const float d = 264;
+            const float d = 232;
             var block = Rt("MiniMap", parent, new Vector2(0, 1), new Vector2(0, 1), new Vector2(36, -28), new Vector2(d, d + 26));
             block.pivot = new Vector2(0, 1);
             block.gameObject.AddComponent<HudLayoutBlock>();
@@ -144,7 +152,7 @@ namespace Posht.EditorTools.UI
             var vignette = Rt("Vignette", maskRt, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             Img(vignette, _ring, new Color(0, 0, 0, 0.35f));
             var ring = Rt("Ring", disc, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            Img(ring, _ring, Gold);
+            Img(ring, _thin, Gold);
 
             // ориентиры: иконка в цветном кружке
             var markersRoot = Rt("Markers", maskRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
@@ -164,10 +172,13 @@ namespace Posht.EditorTools.UI
             Img(north, _circle, DarkWood);
             Label(Rt("N", north, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero), 20, Gold, FontStyle.Bold).text = "С";
 
-            var pill = Rt("Clock", block, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 22), new Vector2(124, 44));
-            Img(pill, _bar, new Color(0.08f, 0.065f, 0.05f, 0.85f), sliced: true);
-            var clock = Label(Rt("Text", pill, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero), 26, Color.white, FontStyle.Bold);
+            var pill = Rt("Clock", block, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 20), new Vector2(178, 40));
+            Img(pill, _bar, new Color(0.055f, 0.075f, 0.115f, 0.92f), sliced: true);
+            var clock = Label(Rt("Text", pill, Vector2.zero, new Vector2(0.5f, 1), new Vector2(6, 0), Vector2.zero), 24, Color.white, FontStyle.Bold);
             clock.text = "07:35";
+            var phase = Label(Rt("Phase", pill, new Vector2(0.5f, 0), Vector2.one, new Vector2(-4, 0), Vector2.zero), 20, Cream);
+            phase.text = "Утро";
+            Set(hud, "barPhase", phase);
 
             var mm = block.gameObject.AddComponent<HudMiniMap>();
             Set(mm, "map", map);
@@ -198,19 +209,19 @@ namespace Posht.EditorTools.UI
         // ----------------------------------------------------------------- задание
         static void BuildQuest(Transform parent)
         {
-            var block = Rt("QuestPanel", parent, new Vector2(0, 1), new Vector2(0, 1), new Vector2(36, -350), new Vector2(430, 150));
+            var block = Rt("QuestPanel", parent, new Vector2(0, 1), new Vector2(0, 1), new Vector2(36, -362), new Vector2(400, 128));
             block.pivot = new Vector2(0, 1);
             block.gameObject.AddComponent<HudLayoutBlock>();
-            Img(block, _panel, PanelDark, sliced: true);
-            var accent = Rt("Accent", block, new Vector2(0, 0), new Vector2(0, 1), new Vector2(6, 0), new Vector2(6, -28));
+            Glass(block);
+            var accent = Rt("Accent", block, new Vector2(0, 0), new Vector2(0, 1), new Vector2(14, 0), new Vector2(4, -44));
             Img(accent, _bar, Gold, sliced: true);
 
-            var icon = Rt("Icon", block, new Vector2(0, 1), new Vector2(0, 1), new Vector2(44, -32), new Vector2(34, 34));
+            var icon = Rt("Icon", block, new Vector2(0, 1), new Vector2(0, 1), new Vector2(42, -28), new Vector2(26, 26));
             Img(icon, UiArtGenerator.Get("Icon_Flag"), Gold);
-            var title = Label(Rt("Title", block, new Vector2(0, 1), new Vector2(1, 1), new Vector2(38, -32), new Vector2(-96, 34)), 22, Gold, FontStyle.Bold);
+            var title = Label(Rt("Title", block, new Vector2(0, 1), new Vector2(1, 1), new Vector2(32, -28), new Vector2(-84, 30)), 20, Gold, FontStyle.Bold);
             title.alignment = TextAnchor.MiddleLeft;
             title.text = "ЗАДАНИЕ НАСТАВНИКА";
-            var body = Label(Rt("Body", block, new Vector2(0, 0), new Vector2(1, 1), new Vector2(8, -20), new Vector2(-56, -62)), 25, Color.white);
+            var body = Label(Rt("Body", block, new Vector2(0, 0), new Vector2(1, 1), new Vector2(8, -21), new Vector2(-46, -58)), 23, Color.white);
             body.alignment = TextAnchor.UpperLeft;
             body.horizontalOverflow = HorizontalWrapMode.Wrap;
             body.lineSpacing = 1.05f;
@@ -225,7 +236,7 @@ namespace Posht.EditorTools.UI
             block.gameObject.AddComponent<HudLayoutBlock>();
 
             var bg = Rt("Bg", block, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(-50, 0), new Vector2(-100, 100));
-            Img(bg, _panel, PanelDark, sliced: true);
+            Glass(bg);
 
             var money = Row(block, "Money", "Icon_Coin", Gold, "150 000 сум", new Vector2(24, 22), 30);
             money.fontStyle = FontStyle.Bold;
@@ -244,7 +255,7 @@ namespace Posht.EditorTools.UI
             face.texture = AssetDatabase.LoadAssetAtPath<Texture2D>(AvatarPath);
             face.color = face.texture ? Color.white : MarketBlue;
             face.raycastTarget = false;
-            Img(Rt("Ring", avatar, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero), _ring, Gold);
+            Img(Rt("Ring", avatar, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero), _thin, Gold);
         }
 
         static Text Row(Transform parent, string name, string icon, Color iconColor, string text, Vector2 pos, int size)
@@ -259,26 +270,25 @@ namespace Posht.EditorTools.UI
         }
 
         // ----------------------------------------------------------------- инвентарь и информационная полоса
-        const float Slot = 72, SlotGap = 8, SlotPad = 9;
-        static readonly float InventoryWidth = 6 * Slot + 5 * SlotGap + 2 * SlotPad;
+        const float Slot = 66, SlotGap = 8, SlotPad = 10;
+        static readonly float InventoryWidth = 4 * Slot + 3 * SlotGap + 2 * SlotPad;
 
         static void BuildInventory(Transform parent, MobileHud hud)
         {
-            var block = Rt("Inventory", parent, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 52), new Vector2(InventoryWidth, Slot + 2 * SlotPad - 4));
+            var block = Rt("Inventory", parent, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 22), new Vector2(InventoryWidth, Slot + 2 * SlotPad));
             block.pivot = new Vector2(0.5f, 0);
             block.gameObject.AddComponent<HudLayoutBlock>();
-            Img(block, _panel, PanelDark, sliced: true);
+            Glass(block);
 
-            string[] icons = { "Icon_Melon", "Icon_Pomegranate", "Icon_Sack", null, null, "Icon_Backpack" };
-            string[] names = { "Melon", "Pomegranate", "Sack", "Empty1", "Empty2", "Backpack" };
-            Color[] tints = { Hex(0xB8D46A), Hex(0xE2574C), Hex(0xD5B98C), Color.white, Color.white, Gold };
+            string[] icons = { "Icon_Melon", "Icon_Pomegranate", "Icon_Sack", "Icon_Backpack" };
+            string[] names = { "Melon", "Pomegranate", "Sack", "Backpack" };
+            Color[] tints = { Hex(0xB8D46A), Hex(0xE2574C), Hex(0xD5B98C), Gold };
             for (int i = 0; i < icons.Length; i++)
             {
                 float x = -InventoryWidth / 2 + SlotPad + Slot / 2 + i * (Slot + SlotGap);
                 var slot = Rt("Slot_" + names[i], block, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x, 0), new Vector2(Slot, Slot));
                 bool backpack = names[i] == "Backpack";
                 Img(slot, _panel, backpack ? new Color(Gold.r, Gold.g, Gold.b, 0.22f) : new Color(1, 1, 1, 0.09f), sliced: true);
-                if (icons[i] == null) continue;
                 var icon = Img(Rt("Icon", slot, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 3), new Vector2(46, 46)), UiArtGenerator.Get(icons[i]), backpack ? Gold : tints[i]);
                 if (backpack) continue;
                 var count = Label(Rt("Count", slot, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-12, 12), new Vector2(40, 24)), 20, Color.white, FontStyle.Bold);
@@ -295,28 +305,6 @@ namespace Posht.EditorTools.UI
             }
         }
 
-        static void BuildInfoBar(Transform parent, MobileHud hud)
-        {
-            var block = Rt("InfoBar", parent, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 10), new Vector2(InventoryWidth, 36));
-            block.pivot = new Vector2(0.5f, 0);
-            block.gameObject.AddComponent<HudLayoutBlock>();
-            Img(block, _bar, new Color(0.08f, 0.065f, 0.05f, 0.7f), sliced: true);
-
-            Img(Rt("SunIcon", block, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(30, 0), new Vector2(28, 28)), UiArtGenerator.Get("Icon_Sun"), Gold);
-            var clock = Label(Rt("Clock", block, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(90, 0), new Vector2(80, 36)), 24, Color.white, FontStyle.Bold);
-            clock.text = "07:35";
-            var phase = Label(Rt("Phase", block, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(180, 0), new Vector2(100, 36)), 22, Cream);
-            phase.alignment = TextAnchor.MiddleLeft;
-            phase.text = "Утро";
-            // вместо «Wi-Fi» — где мы (сеть и смена графики тут не нужны: графика — в настройках меню)
-            var place = Label(Rt("Place", block, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-110, 0), new Vector2(200, 36)), 22, Gold);
-            place.alignment = TextAnchor.MiddleRight;
-            place.text = "Чорсу, Ташкент";
-
-            Set(hud, "barClock", clock);
-            Set(hud, "barPhase", phase);
-        }
-
         // ----------------------------------------------------------------- управление
         /// <summary>
         /// Плавающий стик (FloatingStick): прозрачная зона левого нижнего угла, кольцо появляется под пальцем.
@@ -329,7 +317,7 @@ namespace Posht.EditorTools.UI
 
             var stickBase = Rt("Stick", zone, Vector2.zero, Vector2.zero, ControlSlots.StickHome, Vector2.one * ControlSlots.StickSize);
             stickBase.gameObject.AddComponent<HudLayoutBlock>();
-            var knob = Rt("Knob", stickBase, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(130, 130));
+            var knob = Rt("Knob", stickBase, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * ControlSlots.KnobSize);
             var stick = zone.gameObject.AddComponent<FloatingStick>();
             stick.Base = stickBase;
             stick.Knob = knob;
@@ -355,7 +343,7 @@ namespace Posht.EditorTools.UI
             rt.gameObject.AddComponent<HudLayoutBlock>();
             rt.gameObject.AddComponent<OnScreenButton>().controlPath = path;
             var gb = rt.gameObject.AddComponent<GameButton>();
-            gb.Setup(fill, icon, text, kind, withOrnament: kind == GameButton.Kind.Big, buildOnAwake: true);
+            gb.Setup(fill, icon, text, kind, buildOnAwake: true);
             return gb;
         }
 

@@ -20,12 +20,11 @@ namespace Posht.Riding
     {
         public enum Btn { Boost, Horn, Camera, Mount, Grab, Gas, Brake, Drift }
 
-        static Sprite _circle, _ring, _arrow;
         Font _font;
         readonly Dictionary<Btn, (GameObject go, GameButton btn)> _buttons = new();
         Image _beatRing;
         Text _status, _hint;
-        RectTransform _carrotRow;
+        RectTransform _carrotRow, _safe, _statusChip;
         readonly List<Image> _carrots = new();
         float _beat, _hintTimer;
         GameObject _look, _stick, _arrows;
@@ -72,7 +71,13 @@ namespace Posht.Riding
             _ => GameIcon.Action,
         };
 
-        public void SetStatus(string text) => _status.text = text;
+        public void SetStatus(string text)
+        {
+            if (_status.text == text) return;
+            _status.text = text;
+            _statusChip.sizeDelta = new Vector2(Mathf.Max(150f, _status.preferredWidth + 44f), 40f);
+            _statusChip.gameObject.SetActive(!_minimal && !string.IsNullOrEmpty(text));
+        }
 
         /// <summary>
         /// Пешком на базаре: свой стик и кнопки у HUD базара (садятся контекстной ГЛАВНОЙ) — здесь только вспышки.
@@ -83,7 +88,7 @@ namespace Posht.Riding
             _minimal = minimal;
             _look.SetActive(!minimal);
             ApplyLeft();
-            _status.gameObject.SetActive(!minimal);
+            _statusChip.gameObject.SetActive(!minimal && !string.IsNullOrEmpty(_status.text));
             if (minimal) _carrotRow.gameObject.SetActive(false);
             foreach (var (b, x) in _buttons)
                 x.go.SetActive(!minimal && x.go.activeSelf);
@@ -127,8 +132,8 @@ namespace Posht.Riding
             _carrotRow.gameObject.SetActive(max > 0 && !_minimal);
             while (_carrots.Count < max)
             {
-                var img = Img(_carrotRow, "Carrot", _circle, new Color(1f, 0.55f, 0.1f));
-                ((RectTransform)img.transform).sizeDelta = new Vector2(46, 46);
+                var img = Img(_carrotRow, "Carrot", GameButtonArt.Icon(GameIcon.Carrot), new Color(1f, 0.55f, 0.1f));
+                ((RectTransform)img.transform).sizeDelta = new Vector2(34, 34);
                 _carrots.Add(img);
             }
             for (int i = 0; i < _carrots.Count; i++)
@@ -155,7 +160,6 @@ namespace Posht.Riding
 
         void Build()
         {
-            MakeSprites();
             var canvas = gameObject.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 100;
@@ -165,21 +169,25 @@ namespace Posht.Riding
             scaler.matchWidthOrHeight = 1f;
             gameObject.AddComponent<GraphicRaycaster>();
 
+            // всё — внутри безопасной зоны, как у HUD: кнопки не уходят под вырез
+            _safe = new GameObject("Safe", typeof(RectTransform), typeof(SafeAreaFitter)).GetComponent<RectTransform>();
+            _safe.SetParent(transform, false);
+
             // зона обзора — правая половина (под кнопками)
-            var look = Img(transform, "LookArea", null, new Color(0, 0, 0, 0));
+            var look = Img(_safe, "LookArea", null, new Color(0, 0, 0, 0));
             look.raycastTarget = true;
             Anchor(look.rectTransform, new Vector2(0.42f, 0), new Vector2(1, 0.85f), Vector2.zero, Vector2.zero);
             look.gameObject.AddComponent<LookForwarder>().Owner = this;
             _look = look.gameObject;
 
             // стик: прозрачная зона левого нижнего угла, кольцо — под пальцем (FloatingStick)
-            var zone = Img(transform, "StickZone", null, new Color(0, 0, 0, 0));
+            var zone = Img(_safe, "StickZone", null, new Color(0, 0, 0, 0));
             zone.raycastTarget = true;
             Anchor(zone.rectTransform, Vector2.zero, ControlSlots.StickZoneMax, Vector2.zero, Vector2.zero);
             var stickBase = Img(zone.transform, "StickBase", null, new Color(0, 0, 0, 0));
             Place(stickBase.rectTransform, Vector2.zero, ControlSlots.StickHome, Vector2.one * ControlSlots.StickSize);
             var knob = Img(stickBase.transform, "Knob", null, new Color(0, 0, 0, 0));
-            knob.rectTransform.sizeDelta = new Vector2(130, 130);
+            knob.rectTransform.sizeDelta = Vector2.one * ControlSlots.KnobSize;
             zone.gameObject.SetActive(false);
             _floating = zone.gameObject.AddComponent<FloatingStick>();
             _floating.Base = stickBase.rectTransform;
@@ -191,7 +199,7 @@ namespace Posht.Riding
 
             // стрелки ◀ ▶ (машина) — пишут в крестовину виртуального геймпада
             var arrows = new GameObject("Arrows", typeof(RectTransform));
-            arrows.transform.SetParent(transform, false);
+            arrows.transform.SetParent(_safe, false);
             Anchor((RectTransform)arrows.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             Arrow(arrows.transform, "Left", ControlSlots.ArrowLeft, ControlSlots.PathLeft, 180f);
             Arrow(arrows.transform, "Right", ControlSlots.ArrowRight, ControlSlots.PathRight, 0f);
@@ -199,8 +207,8 @@ namespace Posht.Riding
             _arrows.SetActive(false);
 
             // кнопки справа — по слотам
-            _beatRing = Img(transform, "BeatRing", GameButtonArt.Ring, new Color(0.86f, 0.7f, 0.36f, 0.2f));
-            Place(_beatRing.rectTransform, new Vector2(1, 0), ControlSlots.Main, Vector2.one * (ControlSlots.MainSize + 36));
+            _beatRing = Img(_safe, "BeatRing", GameButtonArt.Ring, new Color(0.86f, 0.7f, 0.36f, 0.2f));
+            Place(_beatRing.rectTransform, new Vector2(1, 0), ControlSlots.Main, Vector2.one * (ControlSlots.MainSize + 34));
             _beatRing.raycastTarget = false;
             var orange = ControlSlots.ColUrge;
             MakeButton(Btn.Boost, "ПОДГОНЯТЬ", ControlSlots.PathMain, ControlSlots.Main, ControlSlots.MainSize, orange);
@@ -214,15 +222,21 @@ namespace Posht.Riding
             foreach (var b in new[] { Btn.Gas, Btn.Brake, Btn.Drift }) _buttons[b].go.SetActive(false);
 
             // строка состояния, морковки, вспышка
-            _status = Label(transform, "", 30, TextAnchor.UpperCenter);
-            Anchor(_status.rectTransform, new Vector2(0.25f, 1), new Vector2(0.75f, 1), new Vector2(0, -150), new Vector2(0, -80));
+            var chip = Img(_safe, "Status", null, Color.white);
+            UiSkin.DressChip(chip, 40f);
+            _statusChip = chip.rectTransform;
+            Place(_statusChip, new Vector2(0.5f, 1), new Vector2(0, -112), new Vector2(300, 40));
+            _status = Label(_statusChip, "", 22, TextAnchor.MiddleCenter);
+            _status.fontStyle = FontStyle.Bold; _status.color = UiSkin.Cream;
+            Anchor(_status.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            _statusChip.gameObject.SetActive(false);
             var row = new GameObject("Carrots", typeof(RectTransform), typeof(HorizontalLayoutGroup));
-            row.transform.SetParent(transform, false);
+            row.transform.SetParent(_safe, false);
             _carrotRow = (RectTransform)row.transform;
-            Anchor(_carrotRow, new Vector2(0.4f, 1), new Vector2(0.6f, 1), new Vector2(0, -210), new Vector2(0, -155));
+            Anchor(_carrotRow, new Vector2(0.4f, 1), new Vector2(0.6f, 1), new Vector2(0, -236), new Vector2(0, -204));
             var hl = row.GetComponent<HorizontalLayoutGroup>();
-            hl.childAlignment = TextAnchor.MiddleCenter; hl.spacing = 12; hl.childControlWidth = hl.childControlHeight = false;
-            _hint = Label(transform, "", 64, TextAnchor.MiddleCenter);
+            hl.childAlignment = TextAnchor.MiddleCenter; hl.spacing = 8; hl.childControlWidth = hl.childControlHeight = false;
+            _hint = Label(_safe, "", 64, TextAnchor.MiddleCenter);
             _hint.fontStyle = FontStyle.Bold;
             Anchor(_hint.rectTransform, new Vector2(0.2f, 0.6f), new Vector2(0.8f, 0.75f), Vector2.zero, Vector2.zero);
             _hint.gameObject.AddComponent<Outline>().effectDistance = new Vector2(3, -3);
@@ -231,13 +245,13 @@ namespace Posht.Riding
         void MakeButton(Btn b, string text, string path, Vector2 pos, float size, Color color)
         {
             var go = new GameObject(b.ToString(), typeof(RectTransform));
-            go.transform.SetParent(transform, false);
+            go.transform.SetParent(_safe, false);
             Place((RectTransform)go.transform, new Vector2(1, 0), pos, new Vector2(size, size));
             go.SetActive(false);
             go.AddComponent<OnScreenButton>().controlPath = path;
             var kind = size >= ControlSlots.MainSize ? GameButton.Kind.Big : size <= ControlSlots.SmallSize ? GameButton.Kind.Small : GameButton.Kind.Normal;
             var gb = go.AddComponent<GameButton>();
-            gb.Setup(color, IconFor(b, text), text, kind, withOrnament: kind == GameButton.Kind.Big);
+            gb.Setup(color, IconFor(b, text), text, kind);
             gb.Build();
             go.SetActive(true);
             _buttons[b] = (go, gb);
@@ -254,53 +268,6 @@ namespace Posht.Riding
             gb.Setup(ControlSlots.ColArrow, angle > 90f ? GameIcon.ArrowLeft : GameIcon.ArrowRight, "", GameButton.Kind.Small);
             gb.Build();
             go.SetActive(true);
-        }
-
-        static void MakeSprites()
-        {
-            if (_circle) return;
-            _circle = MakeDisc(1f);
-            _ring = MakeDisc(0.82f);
-            _arrow = MakeTriangle();
-        }
-
-        /// <summary>Треугольник остриём вправо (стрелка ▶), сглаженные края.</summary>
-        static Sprite MakeTriangle()
-        {
-            const int n = 64;
-            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-            var px = new Color32[n * n];
-            for (int y = 0; y < n; y++)
-                for (int x = 0; x < n; x++)
-                {
-                    float u = (x + 0.5f) / n, v = (y + 0.5f) / n;
-                    // ширина треугольника на высоте u: 1 у основания (u=0.1), 0 у острия (u=0.9)
-                    float half = Mathf.Clamp01((0.9f - u) / 0.8f) * 0.5f;
-                    float d = Mathf.Min(half - Mathf.Abs(v - 0.5f), u - 0.1f) * n;
-                    px[y * n + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(d + 0.5f) * 255));
-                }
-            tex.SetPixels32(px);
-            tex.Apply();
-            return Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f);
-        }
-
-        static Sprite MakeDisc(float inner)
-        {
-            const int n = 128;
-            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-            var px = new Color32[n * n];
-            float r = n / 2f - 1f;
-            for (int y = 0; y < n; y++)
-                for (int x = 0; x < n; x++)
-                {
-                    float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(n / 2f, n / 2f));
-                    float a = Mathf.Clamp01(r - d + 0.5f);
-                    if (inner < 1f) a *= Mathf.Clamp01(d - r * inner + 0.5f);
-                    px[y * n + x] = new Color32(255, 255, 255, (byte)(a * 255));
-                }
-            tex.SetPixels32(px);
-            tex.Apply();
-            return Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f);
         }
 
         Image Img(Transform parent, string name, Sprite sprite, Color color)

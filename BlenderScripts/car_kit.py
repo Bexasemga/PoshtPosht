@@ -187,20 +187,19 @@ def _spec_sedan():
 
 
 def _spec_van():
-    s = NS(name="Minivan", title="Карвон", paint="Porcelain", seat_key="Leather", seat_ins="WoodDark",
+    """Микровэн: форма и салон — в car_van.py; здесь размеры, которые нужны Unity и общим деталям (приборы, дворники, зеркало)."""
+    s = NS(name="Minivan", title="Карвон", paint="CarPaint", seat_key="TrimBeige", seat_ins="CapGrey",
            zf=1.72, zr=-1.72, r=0.27, tw=0.17, wx=0.6, wz=1.06,
-           top=[(1.72, 1.0), (1.70, 1.02), (0.0, 1.02), (-1.66, 1.02), (-1.72, 1.0)],
+           top=[(1.72, 1.0), (1.60, 1.02), (0.0, 1.02), (-1.66, 1.02), (-1.72, 1.0)],
            bot=[(1.72, 0.40), (1.6, 0.37), (0.0, 0.36), (-1.6, 0.37), (-1.72, 0.40)],
-           halfw=[(1.72, 0.64), (1.66, 0.68), (-1.66, 0.68), (-1.72, 0.65)],
-           crown=0.015, cowl=1.70, rear=-1.66,
-           rf=1.34, rr=-1.69, roof=[(1.34, 1.88), (0.0, 1.91), (-1.69, 1.89)], wr=0.645,
-           opens=[((1.60, 1.30), (0.66, 0.66)), ((0.54, 0.54), (-0.44, -0.44)), ((-0.56, -0.56), (-1.56, -1.58))],
-           seams=[1.64, 0.60, 0.58, -0.48], doors=[(1.64, 0.60), (0.58, -0.48)], handles=[0.60 - 0.16, -0.48 + 0.1],
-           head="rect", grille="van", tail="van",
+           halfw=[(1.72, 0.64), (1.66, 0.69), (-1.66, 0.69), (-1.72, 0.65)],
+           crown=0.015, cowl=1.60, rear=-1.70,
+           rf=1.27, rr=-1.62, roof=[(1.27, 1.80), (1.0, 1.862), (0.0, 1.89), (-1.62, 1.86)], wr=0.61,
+           opens=[], seams=[], doors=[], handles=[], head="van2", grille="van", tail="van2",
            floor=0.47, cushion=0.68, seat_z=0.42, eye=(-0.33, 1.50, 0.42), seat_x=0.33,
            steer=(-0.33, 1.10, 1.12), steer_axis=(0.0, 0.5, -0.866), steer_r=0.175,
-           cluster=(-0.33, 1.15, 1.36), dash_rear=1.30, rear_seat_z=-0.75, shelf=False,
-           speed_max=140, rpm_max=7, crank=True, trim="TrimGrey")
+           cluster=(-0.33, 1.15, 1.36), dash_rear=1.245, rear_seat_z=-0.50, shelf=False,
+           speed_max=140, rpm_max=7, crank=True, trim="TrimBeige")
     return s
 
 
@@ -537,6 +536,12 @@ def build_details(d, s, lod):
 def lamp_list(s):
     """[(часть, центр, нормаль, (ширина, высота))] — по паре слева/справа."""
     out = []
+    if s.name == "Minivan":  # стёкла строит car_van.lamps, здесь — центры для pivot и света фар
+        for sx in (-1, 1):
+            b = "lamp_blinkL" if sx < 0 else "lamp_blinkR"
+            out += [("lamp_head", (sx * .425, .838, 1.68), (0, 0, 1), (.11, .11)), (b, (sx * .553, .835, 1.66), (0, 0, 1), (.07, .11)),
+                    ("lamp_tail", (sx * .65, .90, -1.70), (0, 0, -1), (.08, .2)), ("lamp_rev", (sx * .65, .69, -1.70), (0, 0, -1), (.08, .06))]
+        return out
     zf, zr = s.zf, s.zr
     for sx in (-1, 1):
         if s.head == "round":
@@ -633,6 +638,14 @@ def build_steer(d, s, lod):
 
 
 def windshield_frame(s):
+    if s.name == "Minivan":
+        import car_van as VN
+        bl, br = VN.front(-.55, 1.09)[0], VN.front(.55, 1.09)[0]
+        along = (VN.front(-.50, 1.70)[0] - bl).normalized()
+        across = (br - bl).normalized()
+        along = (along - across * along.dot(across)).normalized()
+        n = across.cross(along).normalized()
+        return bl, br, along, across, n if n.z > 0 else -n
     bl, br = belt_pt(s, s.cowl, -1), belt_pt(s, s.cowl, 1)
     tl = top_pt(s, s.rf, -1)
     along = (tl - bl).normalized()
@@ -648,6 +661,10 @@ def wiper_pivots(s):
     width = (br - bl).length
     lp = bl + across * width * 0.22 + along * 0.05 + n * 0.012
     rp = bl + across * width * 0.62 + along * 0.05 + n * 0.012
+    if s.name == "Minivan":  # стекло выгнуто: точки поводков — на самой поверхности
+        import car_van as VN
+        lp = VN.front(-.30, 1.055)[0] + n * .012
+        rp = VN.front(.12, 1.055)[0] + n * .012
     return lp, rp, across, along, n, width
 
 
@@ -768,6 +785,8 @@ def radio_frame(s):
     z = s.dash_rear - 0.012
     c = Vector((x0, y, z))
     n = (Vector((s.eye[0] * 0.5, s.eye[1], s.eye[2])) - c).normalized()
+    if s.name == "Minivan":
+        n = Vector((0, 0.24, -1)).normalized()       # консоль смотрит прямо назад
     return c, n
 
 
@@ -1023,6 +1042,9 @@ def pivots(s, lod):
 
 def build(d, s):
     """Вызывается по разу на часть (d.part), как остальные модели с оживлением."""
+    if s.name == "Minivan":
+        import car_van
+        return car_van.build(d, s)
     part = getattr(d, "part", None)
     lod = d.lod
 

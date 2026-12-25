@@ -72,8 +72,8 @@ namespace Posht.App
 
         void Build()
         {
-            var open = _o.Ui.MakeButton(_o.Ui.Root, "МОЯ ЛАВКА", UiSkin.Teal, Toggle, 26);
-            OrderUi.Place((RectTransform)open.transform, Vector2.one, new Vector2(-298f, -160f), new Vector2(250f, 62f), Vector2.one);
+            var open = _o.Ui.MakeChip(_o.Ui.Safe, "МОЯ ЛАВКА", GameIcon.Stall, new Color(0.42f, 0.86f, 0.8f), Toggle, 21);
+            OrderUi.Place((RectTransform)open.transform, Vector2.one, new Vector2(-268f, -168f), new Vector2(222f, 52f), Vector2.one);
             var root = Ui.Canvas("MyStallCanvas", 40, transform);
             var dim = Ui.Fill(root, "Dim", new Color(0, 0, 0, 0.7f), true);
             _panel = dim;

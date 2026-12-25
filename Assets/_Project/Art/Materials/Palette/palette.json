@@ -1140,6 +1140,27 @@
    "roughness": 0.55,
    "metallic": 0.0,
    "emission": 0.0
+  },
+  {
+   "key": "CarPaint",
+   "hex": "#EDEFEA",
+   "roughness": 0.22,
+   "metallic": 0.0,
+   "emission": 0.01
+  },
+  {
+   "key": "CarGlass",
+   "hex": "#1A2929",
+   "roughness": 0.05,
+   "metallic": 0.0,
+   "emission": 0.01
+  },
+  {
+   "key": "VanLeather",
+   "hex": "#D6CAB4",
+   "roughness": 0.55,
+   "metallic": 0.0,
+   "emission": 0.0
   }
  ]
 }

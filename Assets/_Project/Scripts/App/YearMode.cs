@@ -123,9 +123,9 @@ namespace Posht.App
         // ------------------------------------------------------------------ экран
         void Build()
         {
-            var b = _o.Ui.MakeButton(_o.Ui.Root, "ГОД", Tint[0], Toggle, 24);
-            OrderUi.Place((RectTransform)b.transform, Vector2.one, new Vector2(-562f, -160f), new Vector2(250f, 62f), Vector2.one);
-            _badge = b.GetComponentInChildren<Text>(); _badgeBack = b.GetComponent<Image>();
+            var b = _o.Ui.MakeChip(_o.Ui.Safe, "ГОД", GameIcon.Season, Tint[0], Toggle, 21);
+            OrderUi.Place((RectTransform)b.transform, new Vector2(0, 1), new Vector2(36f, -300f), new Vector2(236f, 48f), new Vector2(0, 1));
+            _badge = b.GetComponentInChildren<Text>(); _badgeBack = b.transform.Find("Icon").GetComponent<Image>();
             var root = Ui.Canvas("YearCanvas", 41, transform);
             Vector2 C = new(0.5f, 0.5f), TL = new(0, 1), TR = Vector2.one, TC = new(0.5f, 1), BC = new(0.5f, 0);
             _panel = Ui.Fill(root, "Dim", new Color(0, 0, 0, 0.7f), true);
@@ -191,7 +191,7 @@ namespace Posht.App
             if (!_badge) return;
             int s = (int)Seasons.Now;
             _badge.text = $"{DateLine()} · {(Temperature < 0 ? "−" : "")}{Mathf.Abs(Temperature)}°";
-            _badgeBack.color = Tint[s];
+            _badgeBack.color = Color.Lerp(Tint[s], Color.white, 0.35f);
             if (!Visible) return;
             _title.text = Seasons.ByCalendar ? $"{Names[s]} · день {YearCycle.DayInSeason(Seasons.Day, Seasons.Length)} из {Seasons.Length} · год {YearCycle.YearOf(Seasons.Day, Seasons.Length)}" : $"{Names[s]} · время года выбрано в меню";
             _today.text = Seasons.ByCalendar ? $"Сегодня: {Forecast(Seasons.Today)}" : "Календарь стоит";

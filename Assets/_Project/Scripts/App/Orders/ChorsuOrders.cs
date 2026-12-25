@@ -268,6 +268,7 @@ namespace Posht.App
         void Update()
         {
             DevKeys();
+            if (_hud) _hud.ShowShout(!_ui.OfferVisible);
             if (State != Phase.Active) { AnimateBeacon(); return; }
             Elapsed += Time.deltaTime;
             AnimateBeacon();
@@ -548,8 +549,8 @@ namespace Posht.App
 
         void BuildShop()
         {
-            var open = _ui.MakeButton(_ui.Root, "ТРАНСПОРТ", OrderUi.Blue, ToggleShop, 26);
-            OrderUi.Place((RectTransform)open.transform, new Vector2(1f, 1f), new Vector2(-36f, -160f), new Vector2(250f, 62f), new Vector2(1f, 1f));
+            var open = _ui.MakeChip(_ui.Safe, "ТРАНСПОРТ", Posht.UI.GameIcon.Cart, new Color(0.52f, 0.74f, 0.95f), ToggleShop, 21);
+            OrderUi.Place((RectTransform)open.transform, new Vector2(1f, 1f), new Vector2(-36f, -168f), new Vector2(222f, 52f), new Vector2(1f, 1f));
 
             var dim = _ui.Box(_ui.Root, "TransportShop", new Color(0f, 0f, 0f, 0.45f));
             OrderUi.Stretch(dim, Vector2.zero, Vector2.zero);

@@ -92,6 +92,7 @@ namespace Posht.UI
             actionButton.SetLabel(text);
             actionButton.SetIcon(icon);
             actionButton.SetDimmed(blocked);
+            actionButton.SetIdle(!blocked && text == "ДЕЙСТВИЕ");
         }
 
         /// <summary>Метка цели заказа на мини-карте (null — убрать).</summary>
@@ -103,6 +104,19 @@ namespace Posht.UI
         public int MapPlacesShown => miniMap ? miniMap.PlacesShown : 0;
 
         public string ActionLabel => actionButton ? actionButton.Caption : null;
+
+        CanvasGroup _shout;
+        /// <summary>Пока раскрыта карточка заказа, «ПОШТ!» под ней не видна и не нажимается.</summary>
+        public void ShowShout(bool on)
+        {
+            if (!_shout)
+            {
+                var t = controlsRoot ? controlsRoot.transform.Find("Btn_Posht") : null;
+                if (!t) return;
+                _shout = t.gameObject.AddComponent<CanvasGroup>();
+            }
+            _shout.alpha = on ? 1f : 0f; _shout.blocksRaycasts = on;
+        }
 
         /// <summary>Стик под пальцем (true) или на месте (false).</summary>
         public void SetFloatingStick(bool floating)

@@ -53,6 +53,7 @@ namespace Posht.App
             menu.SetPause(true); yield return Shot("05_pause", 0.4f); menu.SetPause(false);
 
             if (System.Environment.GetCommandLineArgs().Contains("year")) { yield return Year(g, hud); Finish(lang0); yield break; }
+            if (System.Environment.GetCommandLineArgs().Contains("hud")) { yield return HudTour(g, hud); Finish(lang0); yield break; }
             if (System.Environment.GetCommandLineArgs().Contains("friends")) { yield return Friends(g, hud); Finish(lang0); yield break; }
             if (OnlyPeople) { yield return People(menu, cam, hud, g.Festival); Finish(lang0); yield break; }
 
@@ -122,6 +123,32 @@ namespace Posht.App
         }
 
         /// <summary>Карточки знакомых и мини-игры с надписями: -v4shots friends.</summary>
+        /// <summary>Экран игрока во всех режимах: -v4shots hud (вместе с -touchui, иначе на компьютере кнопок нет).</summary>
+        IEnumerator HudTour(ChorsuSceneInstaller g, MobileHud hud)
+        {
+            var body = g.CartController.GetComponent<Rigidbody>(); var ride = g.Riding.Ride; var input = Posht.Riding.RideInput.Instance;
+            void At(Vector3 p, float yaw) { body.position = p; body.transform.SetPositionAndRotation(p, Quaternion.Euler(0f, yaw, 0f)); body.rotation = Quaternion.Euler(0f, yaw, 0f); body.linearVelocity = Vector3.zero; Physics.SyncTransforms(); }
+            Log($"экран {Screen.width}×{Screen.height}, зона {Screen.safeArea}; устройство {UnityEngine.Device.Screen.width}×{UnityEngine.Device.Screen.height}, зона {UnityEngine.Device.Screen.safeArea}, {UnityEngine.Device.SystemInfo.deviceModel}");
+            hud.SetGameMinutes(10 * 60);
+            yield return Shot("hud_01_offer", 2f);
+            g.Orders.Ui.CollapseOffer(); At(new Vector3(8f, 0.1f, 98f), 180f); yield return Shot("hud_02_idle", 3f);
+            Log($"главная без дела: «{hud.ActionLabel}»");
+            var stick = FindAnyObjectByType<FloatingStick>(); var ped = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current) { pointerId = 77, position = new Vector2(Screen.height * 0.22f, Screen.height * 0.21f) };
+            stick.OnPointerDown(ped); ped.position += new Vector2(0.07f, 0.055f) * Screen.height; stick.OnDrag(ped); yield return Shot("hud_03_stick", 0.8f); stick.OnPointerUp(ped);
+            var cart = g.Cart.transform; At(cart.position - cart.forward * 1.25f, cart.eulerAngles.y); yield return Shot("hud_04_cart", 1.5f); Log($"у тачки: «{hud.ActionLabel}»");
+            g.FootContext.Press(); yield return Shot("hud_05_harness", 1.5f); Log($"в тачке: «{hud.ActionLabel}»"); g.FootContext.Press(); yield return null;
+            g.Orders.Accept(); yield return Shot("hud_06_active", 1.5f);
+            foreach (var l in new[] { Loc.Language.Uz, Loc.Language.En }) { Loc.Current = l; yield return Shot("hud_07_" + l, 0.8f); }
+            Loc.Current = Loc.Language.Ru;
+            At(g.Riding.Donkey.MountPoint - g.Riding.Donkey.transform.right * 1.2f, 90f); yield return Shot("hud_08_mount", 1.2f); Log($"у ишака: «{hud.ActionLabel}»");
+            ride.Mount(g.Riding.Donkey); yield return Shot("hud_09_donkey", 2f);
+            for (float t = 0; t < 5f && !g.Riding.Donkey.CanDismount; t += Time.deltaTime) yield return null;
+            ride.Dismount(); yield return null; yield return null;
+            At(g.Riding.Van.MountPoint - g.Riding.Van.transform.right * 0.5f, 90f); yield return null; ride.Mount(g.Riding.Van); yield return Shot("hud_10_car", 2.5f);
+            for (float t = 0; t < 1f; t += Time.deltaTime) yield return null;
+            ride.Dismount(); yield return null; hud.SetGameMinutes(20 * 60 + 8); At(new Vector3(8f, 0.1f, 98f), 180f); yield return Shot("hud_11_night", 4f);
+        }
+
         /// <summary>Год: панель на трёх языках, лавка с товаром сезона, гроза, снегопад со следами, ночь до утра, смена сезона, салют.</summary>
         IEnumerator Year(ChorsuSceneInstaller g, MobileHud hud)
         {

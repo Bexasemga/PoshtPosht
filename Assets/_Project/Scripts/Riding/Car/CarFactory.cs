@@ -28,7 +28,7 @@ namespace Posht.Riding
             visual.SetParent(root.transform, false);
             visual.localPosition = Vector3.zero;
             visual.localRotation = Quaternion.identity;
-            if (glass)
+            if (glass && rig.name != "Minivan")   // у микровэна стекло своё, прозрачнее: за ним подробный салон
                 foreach (var r in visual.GetComponentsInChildren<Renderer>(true))
                     if (r.name.StartsWith("glass")) r.sharedMaterials = System.Array.ConvertAll(r.sharedMaterials, _ => glass);
 

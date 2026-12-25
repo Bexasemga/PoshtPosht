@@ -4,9 +4,8 @@ using UnityEngine.UI;
 namespace Posht.UI
 {
     /// <summary>
-    /// Внешний вид стика в стиле кнопок (2026-12-13): еле заметная площадка, тонкое светлое кольцо,
-    /// бледная звезда-гирих и четыре точки, которые золотятся в сторону отклонения; ручка — светлый диск
-    /// с золотым кольцом. Строит визуал под <see cref="FloatingStick.Base"/> и <see cref="FloatingStick.Knob"/>.
+    /// Внешний вид стика в стиле кнопок (2026-12-25): тёмное стекло с волосяным ободком, четыре уголка и ручка
+    /// цвета слоновой кости. В покое стик полупрозрачный; под пальцем проявляется, а по краю загорается дуга — куда идём. Строит визуал под <see cref="FloatingStick.Base"/> и <see cref="FloatingStick.Knob"/>.
     /// </summary>
     [RequireComponent(typeof(FloatingStick))]
     public sealed class GameStickSkin : MonoBehaviour
@@ -14,6 +13,7 @@ namespace Posht.UI
         [SerializeField] bool autoBuild = true;
         FloatingStick _stick;
         readonly Image[] _chevrons = new Image[4];
+        Image _arc; CanvasGroup _group;
         bool _built;
 
         void Awake() { if (autoBuild) Build(); }
@@ -30,34 +30,43 @@ namespace Posht.UI
 
             float size = _stick.Base.rect.width > 1 ? _stick.Base.rect.width : _stick.Base.sizeDelta.x;
             var ivory = new Color(0.96f, 0.92f, 0.83f);
-            Img("Pad", _stick.Base, GameButtonArt.Flat, new Color(0.07f, 0.07f, 0.12f, 0.22f), size, Vector2.zero).transform.SetSiblingIndex(0);
-            Img("Ring", _stick.Base, GameButtonArt.Ring, new Color(ivory.r, ivory.g, ivory.b, 0.55f), size, Vector2.zero).transform.SetSiblingIndex(1);
-            Img("Star", _stick.Base, GameButtonArt.Star, new Color(0.86f, 0.7f, 0.36f, 0.35f), size * 0.7f, Vector2.zero).transform.SetSiblingIndex(2);
-            float r = size * 0.42f;
+            var seat = _stick.Base;
+            _group = seat.GetComponent<CanvasGroup>(); if (!_group) _group = seat.gameObject.AddComponent<CanvasGroup>();
+            _group.alpha = Rest;
+            Img("Shadow", seat, GameButtonArt.Shadow, new Color(0.01f, 0.02f, 0.05f, 0.34f), size * 1.3f, Vector2.zero);
+            Img("Pad", seat, GameButtonArt.Flat, new Color(0.05f, 0.07f, 0.11f, 0.62f), size, Vector2.zero);
+            Img("Gloss", seat, GameButtonArt.Gloss, new Color(1f, 1f, 1f, 0.1f), size, Vector2.zero);
+            Img("Ring", seat, GameButtonArt.Ring, new Color(ivory.r, ivory.g, ivory.b, 0.7f), size, Vector2.zero);
+            _arc = Img("Arc", seat, GameButtonArt.ArcRight, Color.clear, size, Vector2.zero);
             for (int i = 0; i < 4; i++)
             {
-                float a = i * 90f;
-                var dir = new Vector2(Mathf.Cos(a * Mathf.Deg2Rad), Mathf.Sin(a * Mathf.Deg2Rad));
-                var c = Img("Dot" + i, _stick.Base, GameButtonArt.Flat, new Color(ivory.r, ivory.g, ivory.b, 0.5f), size * 0.035f, dir * r);
-                c.transform.SetSiblingIndex(3 + i);
-                _chevrons[i] = c;
+                float a = i * 90f * Mathf.Deg2Rad;
+                _chevrons[i] = Img("Chevron" + i, seat, GameButtonArt.Icon(GameIcon.ArrowRight), Color.white, size * 0.085f, new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * size * 0.4f);
+                _chevrons[i].rectTransform.localRotation = Quaternion.Euler(0, 0, i * 90f);
             }
 
-            float k = _stick.Knob.sizeDelta.x > 1 ? _stick.Knob.sizeDelta.x : size * 0.46f;
-            Img("Fill", _stick.Knob, GameButtonArt.Flat, new Color(ivory.r, ivory.g, ivory.b, 0.85f), k * 0.8f, Vector2.zero);
-            Img("Ring", _stick.Knob, GameButtonArt.Ring, new Color(0.86f, 0.7f, 0.36f, 0.9f), k, Vector2.zero);
+            float k = _stick.Knob.sizeDelta.x > 1 ? _stick.Knob.sizeDelta.x : size * 0.42f;
+            Img("Shadow", _stick.Knob, GameButtonArt.Shadow, new Color(0.01f, 0.02f, 0.05f, 0.5f), k * 1.45f, new Vector2(0, -k * 0.05f));
+            Img("Fill", _stick.Knob, GameButtonArt.Flat, new Color(0.87f, 0.82f, 0.72f, 0.95f), k, Vector2.zero);
+            Img("Gloss", _stick.Knob, GameButtonArt.Gloss, new Color(1f, 1f, 1f, 0.75f), k, Vector2.zero);
+            Img("Ring", _stick.Knob, GameButtonArt.Ring, new Color(1f, 0.97f, 0.9f, 1f), k, Vector2.zero);
             _stick.Knob.SetAsLastSibling();
         }
+
+        const float Rest = 0.74f;
 
         void Update()
         {
             if (!_built) return;
             Vector2 v = _stick.Knob.anchoredPosition / Mathf.Max(1f, _stick.Range);
+            float push = Mathf.Clamp01(v.magnitude);
+            _group.alpha = Mathf.MoveTowards(_group.alpha, _stick.Held || push > 0.02f ? 1f : Rest, Time.unscaledDeltaTime * 4f);
+            _arc.color = new Color(0.95f, 0.8f, 0.48f, push);
+            if (push > 0.02f) _arc.rectTransform.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(v.y, v.x) * Mathf.Rad2Deg);
             for (int i = 0; i < 4; i++)
             {
                 var dir = new Vector2(Mathf.Cos(i * Mathf.PI / 2f), Mathf.Sin(i * Mathf.PI / 2f));
-                float lit = Mathf.Clamp01(Vector2.Dot(v, dir));
-                _chevrons[i].color = Color.Lerp(new Color(0.96f, 0.92f, 0.83f, 0.5f), new Color(0.86f, 0.7f, 0.36f, 1f), lit);
+                _chevrons[i].color = Color.Lerp(new Color(0.96f, 0.92f, 0.83f, 0.5f), new Color(0.95f, 0.8f, 0.48f, 1f), Mathf.Clamp01(Vector2.Dot(v, dir)));
             }
         }
 

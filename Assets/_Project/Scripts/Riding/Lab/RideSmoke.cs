@@ -174,7 +174,11 @@ namespace Posht.Riding
             _r.AppendLine().AppendLine(_fails == 0 ? "**Ошибок нет**" : $"**Ошибок: {_fails}**");
             File.WriteAllText(Path.Combine(Application.persistentDataPath, "ride_smoke.md"), _r.ToString());
             Debug.Log("[RIDESMOKE] done, fails=" + _fails);
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.Exit(0);      // прогон из редактора (PlayShots): Application.Quit там не работает
+#else
             Application.Quit();
+#endif
         }
     }
 }

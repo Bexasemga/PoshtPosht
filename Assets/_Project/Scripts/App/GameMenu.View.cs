@@ -36,7 +36,9 @@ namespace Posht.App
         {
             _root = Ui.Canvas("MenuCanvas", 500, transform);
             _scaler = _root.GetComponent<CanvasScaler>();
-            _pauseButton = (RectTransform)Ui.Button(_root, "II", new Color(0.1f, 0.12f, 0.17f, 0.8f), () => SetPause(true), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -14), new Vector2(84, 60), 28).transform;
+            _pauseButton = Ui.Rect(_root, "Btn_Pause", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -16), new Vector2(68, 68));
+            var pause = _pauseButton.gameObject.AddComponent<GameButton>(); pause.Setup(ControlSlots.ColView, GameIcon.Pause, "", GameButton.Kind.Small); pause.Build();
+            _pauseButton.gameObject.AddComponent<Button>().onClick.AddListener(() => { UiSound.Click(); SetPause(true); });
 
             _dark = Ui.Fill(_root, "SceneFade", Color.clear, false).GetComponent<Image>();
             _menu = Ui.Fill(_root, "Menu", Color.clear, true);

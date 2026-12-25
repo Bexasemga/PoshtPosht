@@ -689,8 +689,9 @@ def _tex_rules(name, part=None, lod=0):
         elif name == "Car_Sedan":
             r["Bordo"] = sp("Velour")
         else:
+            r["CapGrey"] = sp("SeatCloth")
             r["Leather"] = sp("Leather")
-            r["WoodDark"] = Spec("Wood", "DarkOld", (0.5, 0.25), long_u=True)
+            r["WoodDark"] = Spec("Wood", "Walnut", (0.5, 0.25), long_u=True)
         return r
     r = {}
     if name in carts:
@@ -753,7 +754,11 @@ def build(col, name, lod, flat=False):
         ob.location = L.U(*(pp - par))
     if name in CAR_SPEC:  # машины: сглаживание по углу — кузов не «гранёный», рёбра остаются острыми
         for ob in objs.values():
-            L.shade(ob, 32)
+            if name == "Car_Van":
+                import car_van
+                car_van.smooth(ob)
+            else:
+                L.shade(ob, 32)
     elif name != "Minivan":  # животные: шкура гладкая, попона и сбруя — с рёбрами
         for ob in objs.values():
             L.shade(ob, 48)
