@@ -220,6 +220,7 @@ namespace Posht.App
             bool placesOk = true;
             yield return PlacesSteps(installer, places, ok => placesOk &= ok);
             yield return FriendSteps(installer, places, ok => placesOk &= ok);
+            yield return CareerSteps(installer, places, ok => placesOk &= ok);
 
             _report.AppendLine($"# Smoke test — {Application.platform}");
             _report.AppendLine();
@@ -712,6 +713,44 @@ namespace Posht.App
                     if (f.DoneOf(p.Id) != k + 1) break;
                 }
             Check(f.Finished == PersonaTable.All.Length, $"цепочки пройдены: {f.Finished} из {PersonaTable.All.Length}");
+        }
+
+        /// <summary>Своя лавка от оптовки до покупателя и финал с местом под куполом.</summary>
+        IEnumerator CareerSteps(ChorsuSceneInstaller installer, StringBuilder r, System.Action<bool> result)
+        {
+            void Check(bool ok, string what) { r.AppendLine($"- {(ok ? "✅" : "❌")} {what}"); if (!ok) result(false); Log($"career {(ok ? "OK" : "FAIL")} {what}"); }
+            string dir = Application.persistentDataPath;
+            var o = installer.Orders; var stall = installer.Stall; var career = installer.Career; var buyers = installer.Buyers;
+            Check(career && stall && buyers, "большая цель, лавка и покупатели подключены");
+            Check(RealSounds.Current && RealSounds.Current.Loaded >= 15, $"живых записей загружено: {(RealSounds.Current ? RealSounds.Current.Loaded : 0)}");
+            if (!career || !stall || !buyers) yield break;
+            if (o.State == ChorsuOrders.Phase.Result) o.Next();
+            installer.Hud.SetGameMinutes(10f * 60f); o.Progress.AddMoney(2_000_000);
+            if (stall.Biz.Level == 0) stall.Biz.Upgrade(o.Progress);
+            int hauls = stall.Run.Hauls, was = stall.Biz.Used, put = stall.Load(0, 3);
+            stall.Haul(); yield return new WaitForSeconds(1.5f);
+            Check(put > 0 && o.State == ChorsuOrders.Phase.Active && o.Order.OwnStall, $"партия куплена: ящиков {put}, везём «{o.Order?.Title}», путь {o.Distance:0} м");
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "smoke_haul.png")); yield return null; yield return null;
+            o.TeleportCarrierToTarget();
+            for (float t = 0; t < 6f && o.State == ChorsuOrders.Phase.Active; t += Time.deltaTime) yield return null;
+            Check(o.State == ChorsuOrders.Phase.Result && stall.Run.Hauls == hauls + 1 && stall.Biz.Used > was, $"партия в лавке: на прилавке {stall.Biz.Used}, звёзд {o.LastStars}");
+            if (o.State == ChorsuOrders.Phase.Result) o.Next();
+            int money = o.Progress.Money, deals = buyers.Deals;
+            bool came = buyers.Invite(5); buyers.Open(); yield return null; buyers.Play(Posht.Gameplay.Economy.SellMove.Praise); yield return null;
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "smoke_buyer.png")); yield return null; yield return null;
+            buyers.Deal(); Check(came && buyers.Deals == deals + 1 && o.Progress.Money > money, $"покупатель у прилавка: +{o.Progress.Money - money} сум");
+            career.Talk(); yield return null; ScreenCapture.CaptureScreenshot(Path.Combine(dir, "smoke_said_goal.png")); yield return null; yield return null; TalkCard.Current.Close();
+            career.Path.SkipToPlace(); o.Progress.AddMoney(Posht.Gameplay.Economy.Career.PlacePrice); money = o.Progress.Money;
+            Check(career.Finale() && o.Progress.Money == money - Posht.Gameplay.Economy.Career.PlacePrice, "место под куполом выкуплено, финал пошёл");
+            bool talked = false, end = false;
+            for (float t = 0; career.FinalePlaying && t < 60f; t += Time.unscaledDeltaTime)
+            {
+                if (!talked && TalkCard.Current.Talking) { talked = true; yield return new WaitForSeconds(0.5f); ScreenCapture.CaptureScreenshot(Path.Combine(dir, "smoke_finale.png")); }
+                if (!end && career.EndVisible) { end = true; yield return null; ScreenCapture.CaptureScreenshot(Path.Combine(dir, "smoke_finale_end.png")); }
+                yield return null;
+            }
+            career.CloseEnd();
+            Check(talked && end && !career.FinalePlaying && career.Path.Finished && career.Pupil, "финал доигран: разговор, итоги, ученик с тачкой");
         }
 
         IEnumerator LivelySteps(ChorsuSceneInstaller installer, StringBuilder r, System.Action<bool> result)
