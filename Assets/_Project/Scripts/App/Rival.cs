@@ -31,8 +31,8 @@ namespace Posht.App
             return r;
         }
 
-        /// <summary>Гонка — каждый третий заказ на тачке после обучения.</summary>
-        public static bool IsRace(OrderDef d) => d != null && !d.Tutorial && !d.OwnStall && d.Transport == TransportRef.Cart && (d.Index - OrderTable.TutorialCount) % 3 == 1;
+        /// <summary>Гонка — на заказах с тачкой после обучения: каждый третий и каждый восьмой (когда есть ишак, тачка едет реже).</summary>
+        public static bool IsRace(OrderDef d) => d != null && !d.Tutorial && !d.OwnStall && d.Transport == TransportRef.Cart && d.Index - OrderTable.TutorialCount is > 0 and var k && (k % 3 == 1 || k % 8 == 0);
 
         void OnAccepted(OrderDef d)
         {

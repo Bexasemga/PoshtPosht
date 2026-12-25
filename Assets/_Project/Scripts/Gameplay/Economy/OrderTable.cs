@@ -40,6 +40,8 @@ namespace Posht.Gameplay.Economy
         public bool OwnStall;
         /// <summary>Как выглядит и ведёт себя груз на тачке.</summary>
         public CargoLook Look;
+        /// <summary>Заказ уважаемого человека платит больше обычного.</summary>
+        public float PayFactor = 1f;
         public bool Tutorial => !OwnStall && Index < OrderTable.TutorialCount;
     }
 
@@ -77,7 +79,7 @@ namespace Posht.Gameplay.Economy
             public const string MyStall = "mystall";        // своя лавка (место узнаёт App/MyStall)
         }
 
-        public static OrderDef Get(int index, bool ownsDonkey = false, bool ownsArava = false, bool ownsVan = false, bool morning = false)
+        public static OrderDef Get(int index, bool ownsDonkey = false, bool ownsArava = false, bool ownsVan = false, bool morning = false, int level = 1, int respect = 0)
         {
             switch (index)
             {
@@ -109,7 +111,7 @@ namespace Posht.Gameplay.Economy
                         Thanks = "Вовремя, ука! Зира пахнет — значит, плов будет.",
                     };
             }
-            return Generated(index, ownsDonkey, ownsArava, ownsVan, morning);
+            return Generated(index, ownsDonkey, ownsArava, ownsVan, morning, level, respect);
         }
 
         static readonly (string spot, string customer)[] CartTargets =
@@ -138,6 +140,31 @@ namespace Posht.Gameplay.Economy
              "Под малыми куполами ждут курагу. Шесть ящиков — не рассыпь по дороге!", "Сладкая, как мёд! Рахмат, болам."),
         };
 
+        /// <summary>Тачка: не только дыни. Мешок не бьётся, но тяжёлый; посуда боится тряски; шёлк — пыли; хлеб — опоздания. level — с какого уровня дают.</summary>
+        static readonly (bool vip, int level, string title, string giver, string customer, string from, string to, string one, string few, string many, int units, int price, OrderKind kind, CargoLook look, string intro, string thanks)[] CartGoods =
+        {
+            (false, 1, "Мешки с рисом", "Карим-ака", "Ҳасан-бобо", Spots.Wholesale, Spots.SaidStall, "мешок риса", "мешка риса", "мешков риса", 7, 15_000, OrderKind.Normal, CargoLook.Sack,
+             "Рис под купол! Мешки не бьются, зато тяжёлые: разгонишься — не остановишь.", "Зёрнышко к зёрнышку. Рахмат, ука!"),
+            (false, 1, "Хлеб к обеду", "Шерзод-тандирчи", "Нигора-хола", Spots.Bakery, Spots.FruitRows, "корзина лепёшек", "корзины лепёшек", "корзин лепёшек", 6, 12_000, OrderKind.Urgent, CargoLook.Basket,
+             "Шесть корзин, только из тандыра! Фруктовые ряды сидят голодные. Бегом!", "Тёплые! Весь ряд тебе спасибо говорит."),
+            (false, 1, "Ящики с персиками", "Карим-ака", "Анвар-ака", Spots.Wholesale, Spots.Textiles, "ящик персиков", "ящика персиков", "ящиков персиков", 8, 14_000, OrderKind.Fragile, CargoLook.Crate,
+             "Персик помнит каждый камень на дороге. Вези так, будто спит ребёнок.", "Ни одного пятнышка! Как ты это делаешь?"),
+            (false, 4, "Посуда из Риштана", "Гончар Риштана", "Саид-ака", Spots.Dishes, Spots.SaidStall, "стопка блюд", "стопки блюд", "стопок блюд", 6, 40_000, OrderKind.Fragile, CargoLook.Pottery,
+             "Полгода расписывал. Уронишь стопку — полгода моих уронишь. Тише, тише!", "Звенит чисто — значит, целая. Мастер!"),
+            (false, 4, "Рулоны хан-атласа", "Анвар-ака", "Мавлюда-хола", Spots.Textiles, Spots.Mahalla, "тюк шёлка", "тюка шёлка", "тюков шёлка", 6, 55_000, OrderKind.Normal, CargoLook.Silk,
+             "Шёлк лёгкий, только пыль ему — смерть. Не дай ни одному тюку упасть!", "Переливается! Невестка от радости заплачет."),
+            (false, 1, "Мешки с зирой", "Карим-ака", "Уста Темир", Spots.Wholesale, Spots.Crafts, "мешок зиры", "мешка зиры", "мешков зиры", 8, SpiceWholesale, OrderKind.Urgent, CargoLook.Sack,
+             "Мастера плов затеяли, а зиры нет! Восемь мешков, и поживее.", "Чувствуешь? Весь ряд запах учуял."),
+            (false, 6, "Касы для чайханы", "Гончар Риштана", "Ҳасан-бобо", Spots.Dishes, Spots.Kukeldash, "стопка кас", "стопки кас", "стопок кас", 8, 30_000, OrderKind.Fragile, CargoLook.Pottery,
+             "Чайхана у медресе ждёт новые касы. Путь длинный, не спеши.", "Теперь каждому гостю своя каса. Рахмат!"),
+            (true, 1, "Дастархан для устоза", "Саид-ака", "Домла Рахим", Spots.SaidStall, Spots.Kukeldash, "корзина хлеба", "корзины хлеба", "корзин хлеба", 9, 14_000, OrderKind.Normal, CargoLook.Basket,
+             "Домла собирает учеников на хлеб. Такое чужому не поручу, а тебя люди знают.", "Хлеб из уважаемых рук вкуснее. Барака топ!"),
+            (true, 1, "Сервиз на юбилей", "Гончар Риштана", "Раис-ака", Spots.Dishes, Spots.Mahalla, "стопка блюд", "стопки блюд", "стопок блюд", 9, 45_000, OrderKind.Fragile, CargoLook.Pottery,
+             "Старосте махалли семьдесят! Лучший мой сервиз. Просил, чтобы привёз именно ты.", "Семьдесят лет живу, а красоты такой не видел!"),
+            (true, 1, "Приданое невесты", "Анвар-ака", "Бахтиёр-ака", Spots.Textiles, Spots.Kukeldash, "тюк приданого", "тюка приданого", "тюков приданого", 9, 60_000, OrderKind.Normal, CargoLook.Silk,
+             "Приданое доверяют только своим. Вся родня будет смотреть, как ты везёшь.", "Привёз, как родной! Садись с нами за стол."),
+        };
+
         /// <summary>Утренние заказы нонвойхоны (до 10:00): хлеб развозят, пока горячий, муку везут к печам.</summary>
         static readonly (string title, string giver, string customer, string spot, string one, string few, string many, int units, int price, OrderKind kind, bool melts, string intro, string thanks)[] Morning =
         {
@@ -156,7 +183,7 @@ namespace Posht.Gameplay.Economy
         /// Повторяемые заказы после обучения: каждый третий — на машине (если куплена), каждый второй — на ишаке (если есть),
         /// иначе тачка. Чем дальше — тем чаще хрупкое и срочное.
         /// </summary>
-        static OrderDef Generated(int index, bool ownsDonkey, bool ownsArava, bool ownsVan, bool morning)
+        static OrderDef Generated(int index, bool ownsDonkey, bool ownsArava, bool ownsVan, bool morning, int level, int respect)
         {
             int k = index - TutorialCount;
             var kind = (k % 4) switch { 1 => OrderKind.Fragile, 3 => OrderKind.Urgent, _ => OrderKind.Normal };
@@ -170,9 +197,10 @@ namespace Posht.Gameplay.Economy
                     Thanks = "Плов будет на всю махаллю! Рахмат!",
                 };
             // особый груз на ишаке: каждый четвёртый заказ — хлеб, блюда, ковры, лёд (ишака дают, если своего нет)
-            if (k % 4 == 2)
+            if (k % 4 == 2 || k % 4 == 3 && (ownsDonkey || ownsArava))
             {
-                var c4 = morning ? Morning[(k / 4) % Morning.Length] : Cargo[(k / 4) % Cargo.Length];
+                int n4 = k / 4 + (k % 4 == 3 ? 3 : 0);                                      // своему ишаку особый груз дают вдвое чаще
+                var c4 = morning && k % 4 == 2 ? Morning[n4 % Morning.Length] : Cargo[n4 % Cargo.Length];
                 return new OrderDef
                 {
                     Index = index, Title = $"Заказ {index + 1} · {c4.title}", Giver = c4.giver, Customer = c4.customer,
@@ -193,6 +221,23 @@ namespace Posht.Gameplay.Economy
                     Intro = $"{t.customer} ждёт {units} мешков. Садись на ишака и вези!",
                     Thanks = "Рахмат, ука!",
                 };
+            }
+            // каждый третий — дыни, остальное — другой товар с другим характером, из других рядов; уважаемым людям возят уважаемые
+            bool vip = respect >= RespectPerks.Vip && k % 8 == 4;
+            if (vip || k % 3 != 0)
+            {
+                int fit = 0; foreach (var g in CartGoods) if (g.vip == vip && level >= g.level) fit++;
+                int pick = (k * 5 / 3 + k / 7) % fit;
+                foreach (var g in CartGoods)
+                {
+                    if (g.vip != vip || level < g.level || pick-- != 0) continue;
+                    return new OrderDef
+                    {
+                        Index = index, Title = $"Заказ {index + 1} · {g.title}", Giver = g.giver, Customer = g.customer, GiverSpot = g.from, TargetSpot = g.to,
+                        Goods = g.one, GoodsFew = g.few, GoodsPlural = g.many, Units = g.units, WholesalePrice = g.price, Kind = g.kind, Transport = TransportRef.Cart,
+                        Look = g.look, PayFactor = vip ? 1.33f : 1f, Intro = g.intro, Thanks = g.thanks,
+                    };
+                }
             }
             var c = CartTargets[k % CartTargets.Length];
             return new OrderDef

@@ -144,7 +144,7 @@ namespace Posht.App
         public void ShowOffer(int index)
         {
             Order = OrderTable.Get(index, Progress.Owns(OwnedTransport.Donkey), Progress.Owns(OwnedTransport.Arava), Progress.Owns(OwnedTransport.Van),
-                                   _hud && _hud.GameMinutes is > 5 * 60 and < 10 * 60);
+                                   _hud && _hud.GameMinutes is > 5 * 60 and < 10 * 60, Progress.Level, Progress.Respect);
             State = Phase.Offer;
             PriceMultiplier = 1f;
             _ui.HideResult();
@@ -161,10 +161,10 @@ namespace Posht.App
         public string OfferDetails(OrderDef o, float priceMultiplier = 1f)
         {
             EstimateRoute(o, out float dist, out float limit);
-            var est = DeliveryPay.Compute(dist, o.Units, o.Transport, o.Kind, limit, 1f, 0, WholesaleNow(o), 0.5f, 0f, priceMultiplier);
+            var est = DeliveryPay.Compute(dist, o.Units, o.Transport, o.Kind, limit, 1f, 0, WholesaleNow(o), 0.5f, 0f, priceMultiplier * o.PayFactor);
             string kind = o.Kind switch { OrderKind.Fragile => " · хрупкое", OrderKind.Urgent => " · срочно", OrderKind.Bulk => " · крупный", _ => "" };
             string how = o.Transport switch { TransportRef.Donkey => o.LentTransport ? "ишак (дают на время)" : "ишак", TransportRef.Van => "микровэн", _ => "тачка" };
-            return $"{o.Amount} → {o.Customer} · ~{dist:0} м · срок {Clock(limit)} · {how}{kind}\nОплата в срок: ~{PlayerProgress.FormatSum(est.Total)}{WholesaleNote()}";
+            return $"{o.Amount} → {o.Customer} · ~{dist:0} м · срок {Clock(limit)} · {how}{kind}{(o.PayFactor > 1f ? " · уважаемый заказчик" : "")}\nОплата в срок: ~{PlayerProgress.FormatSum(est.Total)}{WholesaleNote()}";
         }
 
         string WholesaleNote()
@@ -371,7 +371,7 @@ namespace Posht.App
             int stars = late ? 0 : DeliveryPay.Stars(Elapsed, Limit, delivered, units, avg);
             float tip = stars == 3 ? 0.05f + (Progress.Respect >= RespectPerks.Tips ? 0.05f : 0f) + LevelPerks.Tip(Progress.Level) : 0f;
             var pay = DeliveryPay.Compute(Distance, units, Order.Transport, Order.Kind, Elapsed, avg, lost, WholesaleNow(Order),
-                                          Order.Tutorial ? 0.5f : 1f, tip, PriceMultiplier);
+                                          Order.Tutorial ? 0.5f : 1f, tip, PriceMultiplier * Order.PayFactor);
             int total = late || delivered == 0 ? 0 : pay.Total;
             int levelBefore = Progress.Level, moreXp = LevelPerks.OrderXp(levelBefore, stars);
             Progress.RecordOrder(Order.Index, stars, total, moreXp);
@@ -391,6 +391,7 @@ namespace Posht.App
             {
                 body.Append($"Оплата: +{PlayerProgress.FormatSum(total)}  (база {Num(pay.Base)} × скорость {pay.KSpeed:0.00} × качество {pay.Q:0.00}");
                 if (Mathf.Abs(PriceMultiplier - 1f) > 0.001f) body.Append($" × торг {PriceMultiplier:0.00}");
+                if (Order.PayFactor > 1f) body.Append($" × почёт {Order.PayFactor:0.00}");
                 if (pay.Penalty > 0) body.Append($" − штраф {Num(pay.Penalty)}");
                 if (pay.Tip > 0) body.Append($" + чаевые {Num(pay.Tip)}");
                 body.AppendLine(")");
