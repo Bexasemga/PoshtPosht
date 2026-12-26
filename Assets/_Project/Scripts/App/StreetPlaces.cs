@@ -128,7 +128,7 @@ namespace Posht.App
 
         void Update()
         {
-            if (_music) _music.volume = GameMenu.MusicVolume * 0.7f;
+            if (_music) _music.volume = GameMenu.MusicVolume * 0.7f * MetroStation.StreetHeard;
             Dig();
             if (Time.time < _next) return;
             _next = Time.time + 0.4f;

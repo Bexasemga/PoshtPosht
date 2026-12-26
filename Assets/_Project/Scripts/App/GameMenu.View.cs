@@ -27,7 +27,7 @@ namespace Posht.App
         CanvasGroup _group, _pageGroup;
         Image _veil, _dark, _dim;
         RawImage _pattern;
-        Text _note, _tip;
+        Text _note, _tip, _name;
         readonly List<Item> _items = new();
         int _tab, _sel, _tipIndex;
         float _cursorY, _tipAt;
@@ -56,7 +56,7 @@ namespace Posht.App
             _safe.gameObject.AddComponent<SafeAreaFitter>();
             _tabsRow = Ui.Rect(_safe, "Tabs", TL, TL, new Vector2(Edge, -44), new Vector2(1000, 58));
 
-            Ui.Label(_safe, "POSHT-POSHT!", 84, TextAnchor.MiddleLeft, UiSkin.Gold, TL, TL, new Vector2(Edge - 4, -138), new Vector2(760, 110), true);
+            _name = Ui.Label(_safe, "POSHT-POSHT!", 84, TextAnchor.MiddleLeft, UiSkin.Gold, TL, TL, new Vector2(Edge - 4, -138), new Vector2(760, 110), true);
             Ui.Label(_safe, "C H O R S U", 40, TextAnchor.MiddleLeft, UiSkin.Cream, TL, TL, new Vector2(Edge, -244), new Vector2(420, 54), true);
             Ornament(_safe, new Vector2(Edge, -322), ListW);
 

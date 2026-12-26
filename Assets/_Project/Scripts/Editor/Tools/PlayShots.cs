@@ -15,7 +15,8 @@ namespace Posht.EditorTools.Tools
         {
             EditorSceneManager.OpenScene("Assets/_Project/Scenes/Chorsu.unity");
             UnityEditor.ShaderUtil.allowAsyncCompilation = false;      // иначе первые кадры голубые: шейдер ещё собирается
-            Debug.Log("[PlayShots] вход в игру");
+            Debug.Log($"[PlayShots] вход в игру; звук редактора был заглушён: {EditorUtility.audioMasterMute}");
+            EditorUtility.audioMasterMute = false;                     // звук пишем и слушаем; тишину просят ключом -mute
             if (!Application.isBatchMode)      // снимки с интерфейсом (-v4shots, -smoketest) берутся из окна игры: оно должно быть открыто
             {
                 var game = (EditorWindow)ScriptableObject.CreateInstance(System.Type.GetType("UnityEditor.GameView,UnityEditor"));

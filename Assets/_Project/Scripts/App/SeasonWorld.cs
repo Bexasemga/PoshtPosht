@@ -30,13 +30,11 @@ namespace Posht.App
         ParticleSystem _powder, _leaves, _drops;
         Material _leafMat; Texture2D _dot;
         float _scan, _nextGrip, _nextDrip;
-        readonly List<(float at, float dist)> _thunder = new();
 
         public TrackField Tracks => _tracks;
         /// <summary>Сцепление под игроком 0..1.</summary>
         public float Grip { get; private set; } = 1f;
         public int Drips { get; private set; }
-        public int Thunders { get; private set; }
 
         public static SeasonWorld Install(Camera cam, Atmosphere atm, Transform player, PlayerMotor motor, CartPhysics cart, ChorsuRiding riding)
         {
@@ -54,7 +52,6 @@ namespace Posht.App
             if (w._car) foreach (float x in new[] { -0.7f, 0.7f }) foreach (float z in new[] { -1.15f, 1.15f }) w._wheels.Add(new Wheel { Body = w._car.transform, At = new Vector3(x, 0f, z), Half = 0.1f });
             var hoofs = w._donkey ? w._donkey.GetComponentInChildren<DonkeyAnimator>() : null;
             if (hoofs) hoofs.Footfall += w.Hoof;
-            atm.Weather.Lightning += d => w._thunder.Add((Time.time + Mathf.Min(d / 340f, 5f), d));
             return w;
         }
 
@@ -75,7 +72,6 @@ namespace Posht.App
         {
             float dt = Time.deltaTime; if (dt <= 0f) return;
             var y = Seasons.State;
-            Thunder();
             if (Time.time >= _nextGrip)
             {
                 _nextGrip = Time.time + 0.15f;
@@ -188,17 +184,6 @@ namespace Posht.App
             var y = Seasons.State;
             if (y.Snow > 0.12f) s.Play((y.Melt > 0.4f ? "slush" : "crunch") + Random.Range(0, 2), at, vol * (0.5f + 0.5f * y.Snow), 0.92f + 0.16f * Random.value, 14f);
             else if (_atm.Roofs != null && _atm.Roofs.Trees(at.x, at.z) > 0.12f && y.Litter > 0.15f) s.Play("rustle" + Random.Range(0, 2), at, vol * 0.8f * y.Litter, 0.9f + 0.2f * Random.value, 12f);
-        }
-
-        void Thunder()
-        {
-            for (int i = _thunder.Count - 1; i >= 0; i--)
-            {
-                if (Time.time < _thunder[i].at) continue;
-                float k = Mathf.InverseLerp(1800f, 300f, _thunder[i].dist);
-                _thunder.RemoveAt(i); Thunders++;
-                if (PlaceSounds.Current) PlaceSounds.Current.Play("thunder", _cam.transform.position + Vector3.up * 6f, Mathf.Lerp(0.35f, 0.95f, k), Mathf.Lerp(0.7f, 1.05f, k), 60f);
-            }
         }
 
         /// <summary>Капель: ищем рядом с камерой край крыши — клетку под навесом, соседнюю с открытой, — и роняем с неё каплю.</summary>

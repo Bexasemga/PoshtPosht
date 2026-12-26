@@ -92,7 +92,7 @@ namespace Posht.App
                 if (!_salute) _salute = Fireworks.Create(transform);
                 _salute.Tick();
             }
-            _src.volume = GameMenu.MusicVolume * (Now == Kind.Wedding ? 0.9f : 0.75f);
+            _src.volume = GameMenu.MusicVolume * (Now == Kind.Wedding ? 0.9f : 0.75f) * MetroStation.StreetHeard;
             if (Time.time < _next) return;
             _next = Time.time + 1f;
             Set(At(_hud.GameMinutes));

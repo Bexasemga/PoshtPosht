@@ -31,6 +31,8 @@ namespace Posht.App
         public static MetroStation Current { get; private set; }
         /// <summary>0 — на улице, 1 — внизу.</summary>
         public float Depth { get; private set; }
+        /// <summary>Сколько уличной музыки доходит до слушателя: 1 — наверху, 0 — на станции и в тоннеле.</summary>
+        public static float StreetHeard => Current ? 1f - Current.Depth : 1f;
         public bool TrainHere => _train && _train.gameObject.activeSelf;
         public IReadOnlyList<Stop> Stops => _stops;
         public Transform Train => _train;
