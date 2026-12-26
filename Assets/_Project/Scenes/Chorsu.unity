@@ -162815,7 +162815,7 @@ Transform:
   m_GameObject: {fileID: 302324881}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 14, y: 0, z: 75}
+  m_LocalPosition: {x: 8.6, y: 0, z: 75}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -392221,7 +392221,7 @@ Transform:
   m_GameObject: {fileID: 772034498}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 22.4, y: 0, z: 75.2}
+  m_LocalPosition: {x: 15.6, y: 0, z: 75.2}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -702535,8 +702535,6 @@ MonoBehaviour:
   maxElevation: 64
   azimuthRise: 78
   azimuthSet: 282
-  wind: {x: 2.2, y: 0.9}
-  cookieSize: 150
   VolumetricDensity: 1
   Overcast: 0
   moonIntensity: 0.32
@@ -705657,7 +705655,7 @@ Transform:
   m_GameObject: {fileID: 1374150925}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 20, y: 0, z: 74.6}
+  m_LocalPosition: {x: 16, y: 0, z: 74.9}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -766821,7 +766819,7 @@ Transform:
   m_GameObject: {fileID: 1489653616}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0.1736482, z: 0, w: 0.9848078}
-  m_LocalPosition: {x: 7.4, y: 0, z: 77.4}
+  m_LocalPosition: {x: 4.2, y: 0, z: 77.6}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -829250,7 +829248,7 @@ Transform:
   m_GameObject: {fileID: 1609482799}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0.1736482, z: 0, w: 0.9848078}
-  m_LocalPosition: {x: 24.4, y: 0, z: 79}
+  m_LocalPosition: {x: 25.8, y: 0, z: 78.6}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -836467,7 +836465,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7c7c60cb673c0b6459de1ee1530f8982, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Posht.DevTools::Posht.DevTools.PhysicsDebugOverlay
-  visible: 1
 --- !u!4 &1623426007
 Transform:
   m_ObjectHideFlags: 0

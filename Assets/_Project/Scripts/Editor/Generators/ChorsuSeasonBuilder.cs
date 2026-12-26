@@ -37,6 +37,34 @@ namespace Posht.EditorTools.Generators
             return t;
         }
 
+        /// <summary>
+        /// Подвинуть уже стоящие предметы сезонов на места из этого файла, не пересобирая сцену: на их пар и огни ссылается Atmosphere.
+        /// Место занято чужим — предмет остаётся, в логе ошибка.
+        /// </summary>
+        public static void NudgeSeasonsBatch()
+        {
+            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(ChorsuSceneGenerator.ChorsuScenePath, UnityEditor.SceneManagement.OpenSceneMode.Single);
+            var root = GameObject.Find("[Seasons]").transform;
+            var moves = new (string group, string model, Vector2 from, Vector2 to, Vector2 half)[]
+            {
+                ("Autumn", "MelonHeap", new(20f, 74.6f), new(16f, 74.9f), new(2.9f, 1.8f)), ("Winter", "Archa", new(14f, 75f), new(8.6f, 75f), new(2.7f, 2.7f)),
+                ("Winter", "Snowman", new(7.4f, 77.4f), new(4.2f, 77.6f), new(0.9f, 0.9f)), ("Winter", "WinterPlov", new(22.4f, 75.2f), new(15.6f, 75.2f), new(2.9f, 1.5f)),
+                ("Summer", "WatermelonHeap", new(24.4f, 79f), new(25.8f, 78.6f), new(2.9f, 1.8f)),
+            };
+            int done = 0;
+            foreach (var m in moves)
+            {
+                var t = root.Find(m.group).Cast<Transform>().FirstOrDefault(c => c.name == m.model && Vector2.Distance(new Vector2(c.position.x, c.position.z), m.from) < 0.3f);
+                if (!t && root.Find(m.group).Cast<Transform>().Any(c => c.name == m.model && Vector2.Distance(new Vector2(c.position.x, c.position.z), m.to) < 0.1f)) continue;   // уже там
+                var busy = Physics.OverlapBox(new Vector3(m.to.x, 1.3f, m.to.y), new Vector3(m.half.x, 1f, m.half.y), Quaternion.identity, ~0, QueryTriggerInteraction.Ignore)
+                    .Where(h => !h.transform.IsChildOf(root)).Select(h => h.name).Distinct().ToArray();
+                if (!t || busy.Length > 0) { Debug.LogError($"[Seasons] {m.model}: {(t ? "место занято: " + string.Join(",", busy) : "не найден")}"); continue; }
+                t.position = new Vector3(m.to.x, t.position.y, m.to.y); done++;
+            }
+            Debug.Log($"[Seasons] подвинуто {done} из {moves.Length}");
+            if (done > 0) UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene);
+        }
+
         static void SeasonTree(Transform g, string model, float x, float z, float scale)
         {
             if (Physics.OverlapBox(new Vector3(x, 1.3f, z), new Vector3(0.7f, 1f, 0.7f), Quaternion.identity, ~0, QueryTriggerInteraction.Ignore)
@@ -71,7 +99,7 @@ namespace Posht.EditorTools.Generators
                 var t = Put(g, "WatermelonHeap", x, z, yaw, heap, waterBody);
                 if (t && seller != null) Scene(t, "Trade", MarketScene.Kind.Bargain, (seller, new Vector3(-2.75f, 0, -0.2f), 0), (buyer, new Vector3(-2.5f, 0, 2.3f), 175));
             }
-            Melons(20f, 74.6f, 0, "ElderWhite", "Tourist");
+            Melons(16f, 74.9f, 0, "ElderWhite", "Tourist");      // не ближе: дорога от старта к куполу проходит через x 20.6, камера упиралась в кучу
             Tarvuz(au, 9f, 74.6f, 0, "Vendor2", "BuyerF");
             Put(au, "PumpkinHeap", 2.6f, 75.4f, 8, new(1.9f, 1.4f), new(3f, 1f, 2.1f));
             Put(au, "AutumnCrates", 24.8f, 79.4f, -28, small, new(1.9f, 0.9f, 1.4f), 1f, new(0, 0, -0.4f));
@@ -86,16 +114,16 @@ namespace Posht.EditorTools.Generators
                 Put(au, "LeafPile", x, z, x * 31f, new(1.2f, 1f), Vector3.zero, 0.85f + Mathf.Abs(x * 0.37f % 1f) * 0.4f);
 
             // ------------------------------------------------ зима: арча, снеговики, плов на морозе, сугробы, сосульки
-            var archa = Put(wi, "Archa", 14f, 75f, 0, new(2.7f, 2.7f), new(3.6f, 3f, 3.6f), 1.5f);
+            var archa = Put(wi, "Archa", 8.6f, 75f, 0, new(2.7f, 2.7f), new(3.6f, 3f, 3.6f), 1.5f);
             if (archa)
             {
                 var l = Spot(archa, "Light", new Vector3(0, 2.6f, 2.6f)).gameObject.AddComponent<Light>();
                 l.type = LightType.Point; l.color = new Color(1f, 0.72f, 0.42f); l.intensity = 5f; l.range = 9f; l.shadows = LightShadows.None;
                 Scene(archa, "Kids", MarketScene.Kind.Chat, ("Girl", new Vector3(1.5f, 0, 3.7f), 200), ("Boy2", new Vector3(0.4f, 0, 4.1f), 170), ("Kelin", new Vector3(2.4f, 0, 4.4f), 215));
             }
-            var man = Put(wi, "Snowman", 7.4f, 77.4f, 20, new(0.9f, 0.9f), new(1.1f, 1.8f, 1.1f));
+            var man = Put(wi, "Snowman", 4.2f, 77.6f, 20, new(0.9f, 0.9f), new(1.1f, 1.8f, 1.1f));
             if (man) Scene(man, "Kid", MarketScene.Kind.Chat, ("Boy", new Vector3(0.5f, 0, 1.9f), 195));
-            var osh = Put(wi, "WinterPlov", 22.4f, 75.2f, 0, new(2.9f, 1.5f), new(3.4f, 1.2f, 2.4f), 1f, new(0.9f, 0, 0));
+            var osh = Put(wi, "WinterPlov", 15.6f, 75.2f, 0, new(2.9f, 1.5f), new(3.4f, 1.2f, 2.4f), 1f, new(0.9f, 0, 0));
             if (osh)
             {
                 Scene(osh, "Trade", MarketScene.Kind.Bargain, ("Restaurateur", new Vector3(0.9f, 0, -1.5f), 5), ("Worker", new Vector3(1.6f, 0, 2.1f), 185), ("Uncle", new Vector3(2.6f, 0, 2.2f), 205));
@@ -115,7 +143,7 @@ namespace Posht.EditorTools.Generators
             if (iceCream) Scene(iceCream, "Trade", MarketScene.Kind.Bargain, ("Opa", new Vector3(0.1f, 0, -1.05f), 0), ("Girl", new Vector3(-0.1f, 0, 1.5f), 180), ("Boy", new Vector3(0.6f, 0, 1.7f), 195), ("YoungWoman", new Vector3(1.4f, 0, 1.9f), 215));
             foreach (var (x, z) in new[] { (3f, 73f), (4.4f, 78.2f), (72f, 18f), (103f, 18f), (36f, 93.4f), (78f, 81f), (-60f, 13f), (43.5f, 108f), (69f, -27.4f) })
                 Put(su, "SummerTable", x, z, x * 17f, new(1.6f, 1.6f), new(1.2f, 0.8f, 1.2f));
-            Tarvuz(su, 24.4f, 79f, -20); Tarvuz(su, 80f, 18f, 0, "Aka", "BuyerM"); Tarvuz(su, -87f, 54f, -90); Tarvuz(su, -87f, 48.5f, -90);
+            Tarvuz(su, 25.8f, 78.6f, -20); Tarvuz(su, 80f, 18f, 0, "Aka", "BuyerM"); Tarvuz(su, -87f, 54f, -90); Tarvuz(su, -87f, 48.5f, -90);
             var ice2 = Put(su, "IceCream", 95f, 18f, 0, new(1.3f, 1.2f), new(1.4f, 1.4f, 1f));
             if (ice2) Scene(ice2, "Trade", MarketScene.Kind.Bargain, ("Vendor2", new Vector3(0.1f, 0, -1.05f), 0), ("Boy2", new Vector3(0.2f, 0, 1.6f), 185));
             Put(su, "Kvass", 114f, -27f, 30, new(1.4f, 2.2f), new(1.3f, 1.8f, 3.2f), 1f, new(0, 0, 0.2f));

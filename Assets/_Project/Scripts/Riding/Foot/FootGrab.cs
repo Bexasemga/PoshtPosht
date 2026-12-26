@@ -144,6 +144,35 @@ namespace Posht.Riding
             Haptics.Pulse(12, 0.4f);
         }
 
+        /// <summary>
+        /// Свободное место у точки взгляда: под всем предметом есть опора (не край стола) и рядом не лежит другой предмет —
+        /// иначе физика расталкивает их и предмет слетает на землю. Нет такого места в 0.45 м — кладём куда смотрели.
+        /// </summary>
+        static Vector3 ClearSpot(Vector3 p, Grabbable item)
+        {
+            float r = item.Radius;
+            bool Fits(Vector3 q)
+            {
+                for (int i = 0; i < 8; i++)
+                    if (!Physics.Raycast(q + Quaternion.Euler(0f, 45f * i, 0f) * Vector3.forward * (r * 0.8f) + Vector3.up * 0.1f, Vector3.down, 0.2f, PlaceMask, QueryTriggerInteraction.Ignore)) return false;
+                foreach (var g in Grabbable.All)
+                {
+                    if (g == item || g.Held) continue;
+                    var d = g.Center - q;
+                    if (Mathf.Abs(d.y) < 0.4f && new Vector2(d.x, d.z).magnitude < r + g.Radius + 0.01f) return false;
+                }
+                return true;
+            }
+            if (Fits(p)) return p;
+            for (int ring = 1; ring <= 5; ring++)
+                for (int i = 0; i < 12; i++)
+                {
+                    var q = p + Quaternion.Euler(0f, 30f * i, 0f) * Vector3.forward * (0.09f * ring);
+                    if (Fits(q)) return q;
+                }
+            return p;
+        }
+
         void PutDown(bool forceFeet)
         {
             var g = _held;
@@ -172,6 +201,7 @@ namespace Posht.Riding
                     how += $"; под концом луча → {d.collider.name} (y {d.point.y:0.00})";
                 }
             }
+            if (hit && !forceFeet && h.normal.y > 0.6f) h.point = ClearSpot(h.point, g);
             if (forceFeet || (hit && h.normal.y > 0.6f))
                 g.Put(GrabLogic.PlacePoint(hit, hit ? h.point : default, hit ? h.normal : Vector3.up, g.HalfHeight, feet), rot, Vector3.zero);
             else

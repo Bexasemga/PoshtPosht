@@ -549,6 +549,10 @@ namespace Posht.App
             var eye = new Vector3(-0.33f, 1.5f, 0.42f);
             yield return Car("front", 10 * 60, 1, new Vector3(2.5f, 1.55f, 3.7f), new Vector3(0f, 0.85f, 0.2f));
             yield return Car("back", 10 * 60, 1, new Vector3(-2.5f, 1.7f, -3.8f), new Vector3(0f, 0.85f, -0.2f));
+            foreach (var (n, sky) in new[] { ("clouds", Posht.Graphics.DayWeather.Shower), ("sun", Posht.Graphics.DayWeather.Clear) })      // лак и стекло: тень облаков против чистого солнца
+            {
+                var car = Car(n, 14 * 60, 1, new Vector3(2.5f, 1.55f, 3.7f), new Vector3(0f, 0.95f, 0.2f)); car.Sky = sky; yield return car;
+            }
             yield return Car("side", 16 * 60, 1, new Vector3(-4.2f, 1.3f, 0.3f), new Vector3(0f, 0.9f, 0f));
             yield return Car("nose", 10 * 60, 1, new Vector3(1.15f, 1.15f, 2.9f), new Vector3(0.1f, 0.8f, 1.5f));
             yield return Car("drive", 10 * 60, 2, eye, new Vector3(-0.2f, 1.2f, 1.5f));

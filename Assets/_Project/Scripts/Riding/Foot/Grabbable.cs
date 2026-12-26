@@ -58,6 +58,8 @@ namespace Posht.Riding
         {
             transform.SetParent(null, true);
             transform.SetPositionAndRotation(pos, rot);
+            _rb.position = pos; _rb.rotation = rot;            // иначе тело падает оттуда, где была рука
+            Physics.SyncTransforms();
             foreach (var c in _cols) if (c) c.enabled = true;
             foreach (var r in _rs) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             _rb.isKinematic = false;

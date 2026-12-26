@@ -183,7 +183,11 @@ namespace Posht.Riding
             _player.SetParent(null, true);
             var exit = v.ExitPoint;
             if (Physics.Raycast(exit + Vector3.up * 2f, Vector3.down, out var hit, 5f, ~0, QueryTriggerInteraction.Ignore)) exit.y = hit.point.y;
-            _player.SetPositionAndRotation(exit, Quaternion.Euler(0f, v.CameraTarget.Body.eulerAngles.y, 0f));
+            var facing = Quaternion.Euler(0f, v.CameraTarget.Body.eulerAngles.y, 0f);
+            _player.SetPositionAndRotation(exit, facing);
+            // тело физики — туда же и сразу: иначе коллайдер включается ещё внутри кузова, и машину подбрасывает
+            _playerRb.position = exit; _playerRb.rotation = facing;
+            Physics.SyncTransforms();
             _playerCol.enabled = true;
             _playerRb.isKinematic = false;
             _playerRb.interpolation = RigidbodyInterpolation.Interpolate;

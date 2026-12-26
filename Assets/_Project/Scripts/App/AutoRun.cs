@@ -17,7 +17,7 @@ namespace Posht.App
 #endif
         }
 
-        static readonly string[] Flags = { "-smoketest", "-perfab", "-trailer", "-scenic", "-cinematic", "-showreel", "-ridesmoke", "-hallshots", "-hudshot", "-cargoprobe", "-runtests", "-nomenu" };
+        static readonly string[] Flags = { "-smoketest", "-perfab", "-trailer", "-scenic", "-cinematic", "-showreel", "-ridesmoke", "-hallshots", "-hudshot", "-cargoprobe", "-haulprobe", "-runtests", "-nomenu" };
         static bool? _on;
         /// <summary>Запуск без звука — только ключом -mute: звук проверяем так же, как картинку.</summary>
         public static bool Silent => _silent ??= Has("-mute");

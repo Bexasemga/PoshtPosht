@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Posht.Core;
 using Posht.EditorTools.Generators;
 using UnityEditor;
@@ -23,26 +24,35 @@ namespace Posht.EditorTools.Art
         static readonly List<string> Fails = new();
         static readonly List<string> Report = new();
 
+        /// <summary>Глубина ниш барабана: NICHE_D в generate_chorsu.py.</summary>
+        const float NicheDepth = 0.32f;
+
         static readonly Vector3[] PathTargets =
         {
-            new(0, 0, 0), new(17.7f, 0, 17.7f), new(-75, 0, 70), new(-80, 1.2f, 99), new(75, 0.15f, 52), new(-40, 0, -50),
+            new(12.5f, 0, 0), new(17.7f, 0, 17.7f), new(-75, 0, 70), new(-80, 1.2f, 99), new(75, 0.15f, 52), new(-40, 0, -50),
         };
 
         public static void RunBatch() => EditorApplication.Exit(Run() ? 0 : 1);
 
         [MenuItem("Tools/Posht/Art/Validate Chorsu Scene + Screenshots")]
-        public static bool Run()
+        public static bool Run() => Run(true);
+
+        /// <summary>Batch: только проверки готовой сцены — без перегенерации и снимков, сцена не сохраняется.</summary>
+        public static void CheckOnlyBatch() => EditorApplication.Exit(Run(false) ? 0 : 1);
+
+        static bool Run(bool rebuild)
         {
             Fails.Clear();
             Report.Clear();
-            ChorsuSceneGenerator.GenerateChorsu();
+            if (rebuild) ChorsuSceneGenerator.GenerateChorsu();
             var scene = EditorSceneManager.OpenScene(ChorsuSceneGenerator.ChorsuScenePath, OpenSceneMode.Single);
 
             CheckDome();
+            CheckSeasonRoad();
             CheckMetro();
             CheckPaths();
             CountScene();
-            Shoot();
+            if (rebuild) Shoot();
             EditorSceneManager.MarkSceneDirty(scene); // проверки не сохраняем
 
             foreach (var r in Report) Debug.Log("[ChorsuArtCheck] " + r);
@@ -81,7 +91,19 @@ namespace Posht.EditorTools.Art
                 var rot = Quaternion.Euler(0, a, 0);
                 var c = rot * Vector3.forward * (r + 1f) + Vector3.up * 2.05f;
                 var half = new Vector3(3.2f, 1.95f, 2.5f);
-                if (Physics.CheckBox(c, half, rot, env, QueryTriggerInteraction.Ignore))
+                // столбики в проёме стоят нарочно (тачке и машине в зал нельзя); пешему между ними должно хватать места
+                bool Post(Collider h) => h.name.StartsWith("Bollards_") || h.transform.parent && h.transform.parent.name.StartsWith("Bollards_");
+                int gaps = 0; bool was = false;
+                for (float x = -3.6f; x <= 3.6f; x += 0.1f)
+                {
+                    var foot = rot * new Vector3(x, 0f, r - 1.5f) + Vector3.up * 0.55f;
+                    bool free = !Physics.CapsuleCast(foot, foot + Vector3.up * 1.1f, 0.35f, rot * Vector3.forward, 5f, env, QueryTriggerInteraction.Ignore);
+                    if (free && !was) gaps++;
+                    was = free;
+                }
+                Report.Add($"портал {a}: просветов для пешего {gaps}");
+                if (gaps < 3) Fails.Add($"портал {a}: пешему не пройти между столбиками (просветов {gaps})");
+                if (Physics.OverlapBox(c, half, rot, env, QueryTriggerInteraction.Ignore).Any(h => !Post(h)))
                     Fails.Add($"портал {a}: проход занят коллайдером: {string.Join(", ", System.Linq.Enumerable.Select(Physics.OverlapBox(c, half, rot, env, QueryTriggerInteraction.Ignore), x => $"{x.name} {x.bounds.center} {x.bounds.size}"))}");
                 if (Physics.CheckBox(c, half, rot, art, QueryTriggerInteraction.Ignore))
                     Fails.Add($"портал {a}: проход перекрыт видимой моделью");
@@ -101,7 +123,8 @@ namespace Posht.EditorTools.Art
                 bool ha = Physics.Raycast(from, -dir, out var hitA, 12f, art, QueryTriggerInteraction.Ignore);
                 rays++;
                 if (!hc || !ha) { bad++; Fails.Add($"барабан {a}°: луч не попал (коллайдер {hc}, модель {ha})"); continue; }
-                float d = Mathf.Abs(hitC.distance - hitA.distance);
+                float d = hitA.distance - hitC.distance;                    // плюс — модель глубже коллайдера
+                if (d > 0f && d < NicheDepth + 0.05f) d = 0f; else d = Mathf.Abs(d);      // стрельчатая ниша барабана
                 worst = Mathf.Max(worst, d);
                 if (d > 0.15f) { bad++; Fails.Add($"барабан {a}°: модель и коллайдер расходятся на {d:F2} м"); }
             }
@@ -120,6 +143,24 @@ namespace Posht.EditorTools.Art
             Object.DestroyImmediate(probe);
         }
 
+        /// <summary>Предметы времён года не жмутся к дороге от старта к куполу: иначе камера прыгает к затылку.</summary>
+        static void CheckSeasonRoad()
+        {
+            var root = GameObject.Find("[Seasons]");
+            if (!root) { Fails.Add("нет корня [Seasons]"); return; }
+            Vector3 a = ChorsuGreyboxBuilder.SpawnPosition, b = a * (45f / a.magnitude);
+            foreach (Transform g in root.transform)
+            {
+                bool on = g.gameObject.activeSelf; g.gameObject.SetActive(true); Physics.SyncTransforms();
+                var near = Physics.OverlapCapsule(a + Vector3.up * 1.6f, b + Vector3.up * 1.6f, 1.1f, ~0, QueryTriggerInteraction.Ignore)
+                    .Where(h => h.transform.IsChildOf(g)).Select(h => $"{h.name}@({h.bounds.center.x:0.0},{h.bounds.center.z:0.0})").Distinct().ToArray();
+                g.gameObject.SetActive(on);
+                if (near.Length > 0) Fails.Add($"дорога к куполу, {g.name}: у самой дороги {string.Join(", ", near)}");
+            }
+            Physics.SyncTransforms();
+            Report.Add("дорога к куполу: сезонные предметы проверены");
+        }
+
         static void CheckMetro()
         {
             var c = ChorsuArtDresser.MetroCenter;
@@ -130,8 +171,17 @@ namespace Posht.EditorTools.Art
             var half = new Vector3(2.1f, 0.95f, 1.8f);
             if (Physics.CheckBox(center, half, Quaternion.identity, 1 << ProbeLayer, QueryTriggerInteraction.Ignore))
                 Fails.Add("метро: вход перекрыт видимой моделью (колонны/знак?)");
-            if (Physics.CheckBox(center, half, Quaternion.identity, 1 << ProjectLayers.Environment, QueryTriggerInteraction.Ignore))
-                Fails.Add("метро: вход перекрыт коллайдером");
+            // столбики у входа держат тачку и фургон — пеший (капсула игрока 0.3 м) между ними проходит
+            int steps = 0;
+            for (float x = -1.8f; x <= 1.8f; x += 0.05f)
+            {
+                var foot = c + new Vector3(x, 0.5f, -5.2f);
+                if (!Physics.CapsuleCast(foot, foot + Vector3.up * 1.15f, 0.3f, Vector3.forward, 3f, 1 << ProjectLayers.Environment, QueryTriggerInteraction.Ignore)) steps++;
+            }
+            if (steps == 0) Fails.Add("метро: пешему не пройти между столбиками");
+            var block = Physics.OverlapBox(center, half, Quaternion.identity, 1 << ProjectLayers.Environment, QueryTriggerInteraction.Ignore).Where(h => h.name != "Pavilion_U_Post").ToArray();
+            if (block.Length > 0)
+                Fails.Add("метро: вход перекрыт коллайдером: " + string.Join(", ", block.Select(h => $"{h.transform.parent?.name}/{h.name} {h.bounds.min:F2}…{h.bounds.max:F2}")));
             Report.Add("метро: вход свободен");
             Object.DestroyImmediate(probe);
         }

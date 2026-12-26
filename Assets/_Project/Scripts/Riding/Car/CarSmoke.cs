@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections;
 using UnityEngine;
 
@@ -119,10 +120,13 @@ namespace Posht.Riding
             input.ScriptMove = Vector2.zero;
             for (float t = 0; t < 4f && Mathf.Abs(car.Speed) > 0.5f; t += Time.deltaTime) yield return null;
             t0 = Time.time;
+            var door = spawner.Mount.ExitPoint; var parked = car.transform.position;
+            var around = string.Join(", ", Physics.OverlapSphere(door + Vector3.up, 0.6f, ~0, QueryTriggerInteraction.Ignore).Select(h => h.name).Distinct());
             lab.Dismount();
             yield return new WaitForSeconds(0.4f);
             float side = Vector3.Dot(lab.Player.position - car.transform.position, car.transform.right);
-            s.Check(lab.Riding == null && side < -0.8f && lab.Player.position.y > -0.5f, $"вышел налево (сбоку {side:0.0} м)");
+            s.Check(Vector3.Distance(parked, car.transform.position) < 0.3f, $"при высадке машину не подбросило (сдвиг {Vector3.Distance(parked, car.transform.position):0.00} м)");
+            s.Check(lab.Riding == null && side < -0.8f && lab.Player.position.y > -0.5f, $"вышел налево (сбоку {side:0.0} м; дверь {door:F1}, у двери [{around}], герой {lab.Player.position:F1}, машина {parked:F1} → {car.transform.position:F1})");
             if (lab.Cam.FirstPerson) lab.Cam.ToggleView();
             yield return new WaitForSeconds(0.8f);
             s.Shot("c6_exit");

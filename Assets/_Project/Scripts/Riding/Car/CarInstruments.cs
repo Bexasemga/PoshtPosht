@@ -8,7 +8,7 @@ namespace Posht.Riding
         public float Value, Vel;
 
         /// <summary>freq — собственная частота, Гц; damping 1 — без перелёта, меньше — с качанием.</summary>
-        public float Step(float target, float dt, float freq, float damping)
+        public float Step(float target, float dt, float freq, float damping, float targetVel = 0f)
         {
             float w = 2f * Mathf.PI * Mathf.Max(0.1f, freq);
             // полунеявный Эйлер, шаги не больше 1/120 с — устойчиво при любом кадре
@@ -16,7 +16,7 @@ namespace Posht.Riding
             float h = dt / n;
             for (int i = 0; i < n; i++)
             {
-                Vel += (w * w * (target - Value) - 2f * damping * w * Vel) * h;
+                Vel += (w * w * (target - Value) + 2f * damping * w * (targetVel - Vel)) * h;
                 Value += Vel * h;
             }
             return Value;

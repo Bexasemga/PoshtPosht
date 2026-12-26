@@ -33,7 +33,7 @@ namespace Posht.App
         }
 
         const float SecondsPerTier = 6f;
-        readonly List<string> _errors = new();
+        readonly List<string> _errors = new(), _editorErrors = new();
         readonly StringBuilder _report = new();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -41,9 +41,9 @@ namespace Posht.App
         {
             var args = System.Environment.GetCommandLineArgs().Select(a => a.Trim().ToLowerInvariant()).ToArray();
             _scenicOnly = args.Contains("-scenic") && !args.Contains("-smoketest");
-            _cargoProbe = args.Contains("-cargoprobe");
+            _cargoProbe = args.Contains("-cargoprobe"); _haulProbe = args.Contains("-haulprobe");
             _hudShot = args.Contains("-hudshot");
-            if (!args.Contains("-smoketest") && !_scenicOnly && !_cargoProbe && !_hudShot) return;
+            if (!args.Contains("-smoketest") && !_scenicOnly && !_cargoProbe && !_haulProbe && !_hudShot) return;
             Application.runInBackground = true; // запуск из терминала/adb: окно может быть не в фокусе
             var go = new GameObject("[SmokeRunner]");
             DontDestroyOnLoad(go);
@@ -56,13 +56,18 @@ namespace Posht.App
         void OnLog(string msg, string stack, LogType type)
         {
             if (type is LogType.Error or LogType.Exception or LogType.Assert && !msg.StartsWith("[SMOKE]"))
-                _errors.Add(msg.Split('\n')[0]);
+                (EditorOnly(stack) ? _editorErrors : _errors).Add(msg.Split('\n')[0] + (type == LogType.Exception ? " ← " + stack.Split('\n')[0].Trim() : ""));
         }
+
+        /// <summary>Сбой самого редактора (его окна и панели): в стеке есть UnityEditor и нет ни строчки игры. В отчёт идёт отдельно, итог не портит.</summary>
+        internal static bool EditorOnly(string stack) => !string.IsNullOrEmpty(stack) && stack.Contains("UnityEditor.") && !stack.Contains("Posht.");
 
         /// <summary>Только снимки видов (<c>-scenic</c>): быстрая проверка графики без полного автопрогона.</summary>
         static bool _scenicOnly;
         /// <summary><c>-cargoprobe</c>: тачка с дынями бегом от метро — где и когда падает груз (лог [SMOKE]).</summary>
         static bool _cargoProbe;
+        /// <summary><c>-haulprobe</c>: только своя партия с оптовки, лавка и финал (≈2 мин; лог [SMOKE]).</summary>
+        static bool _haulProbe;
         /// <summary><c>-hudshot</c>: два снимка HUD как его видит игрок (обучение, подсказка клавиш, мини-карта).</summary>
         static bool _hudShot;
 
@@ -98,6 +103,14 @@ namespace Posht.App
                     Debug.Log($"[SMOKE] life 19:40: ряды открыты {hi.Life.RowsOpen}, реплик {hi.Life.Lines}");
                 }
                 AutoRun.Quit(0);
+                yield break;
+            }
+            if (_haulProbe)
+            {
+                ChorsuSceneInstaller inst = null; bool good = true; var log = new StringBuilder();
+                for (float w = 0; (inst = FindAnyObjectByType<ChorsuSceneInstaller>()) == null && w < 60f; w += Time.unscaledDeltaTime) yield return null;
+                if (inst) { yield return new WaitForSeconds(2f); yield return CareerSteps(inst, log, ok => good &= ok); }
+                AutoRun.Quit(inst && good ? 0 : 1);
                 yield break;
             }
             if (_cargoProbe)
@@ -230,6 +243,8 @@ namespace Posht.App
             _report.AppendLine($"- Сломанные (розовые) материалы: {pink}{(pink > 0 ? " — " + pinkList : "")}");
             _report.AppendLine($"- Ошибок в логе: {_errors.Count}");
             foreach (var e in _errors.Distinct().Take(10)) _report.AppendLine($"  - {e}");
+            if (_editorErrors.Count > 0) _report.AppendLine($"- Сбои самого редактора Unity (не игры): {_editorErrors.Count}");
+            foreach (var e in _editorErrors.Distinct().Take(5)) _report.AppendLine($"  - {e}");
             _report.AppendLine();
             _report.AppendLine("| Профиль | Кадр, мс | FPS без ограничения | p95, мс | Цель FPS в игре | Скриншот |");
             _report.AppendLine("|---|---|---|---|---|---|");
@@ -715,6 +730,83 @@ namespace Posht.App
             Check(f.Finished == PersonaTable.All.Length, $"цепочки пройдены: {f.Finished} из {PersonaTable.All.Length}");
         }
 
+        /// <summary>
+        /// Дорога для тачки (полуширина с запасом 0.75 м) по сетке 1 м: дорожки толпы у́же — столбики между рядами тачку не пускают.
+        /// null — проезда нет вовсе, и это уже ошибка базара, а не автопрогона.
+        /// </summary>
+        static List<Vector3> CartRoad(Vector3 from, Vector3 to)
+        {
+            const int Env = 1 << ProjectLayers.Environment;
+            var free = new Dictionary<Vector2Int, bool>();
+            bool Free(Vector2Int c)
+            {
+                if (free.TryGetValue(c, out var f)) return f;
+                var p = new Vector3(c.x, 0f, c.y);
+                f = !Physics.CheckBox(p + Vector3.up * 0.75f, new Vector3(0.75f, 0.4f, 0.75f), Quaternion.identity, Env, QueryTriggerInteraction.Ignore)
+                    && Physics.Raycast(p + Vector3.up * 1.2f, Vector3.down, out var h, 2f, Env, QueryTriggerInteraction.Ignore) && h.point.y > -0.12f;      // не в арык
+                return free[c] = f;
+            }
+            Vector2Int Cell(Vector3 p) => new(Mathf.RoundToInt(p.x), Mathf.RoundToInt(p.z));
+            Vector2Int a = Cell(from), b = Cell(to), end = a; bool found = false;
+            var prev = new Dictionary<Vector2Int, Vector2Int> { [a] = a }; var cost = new Dictionary<Vector2Int, float> { [a] = 0f };
+            var open = new SortedSet<(float f, int x, int y)> { (0f, a.x, a.y) };
+            while (open.Count > 0 && cost.Count < 60000)
+            {
+                var top = open.Min; open.Remove(top); var c = new Vector2Int(top.x, top.y);
+                if ((c - b).sqrMagnitude <= 2) { end = c; found = true; break; }
+                for (int i = 0; i < 9; i++)
+                {
+                    var n = c + new Vector2Int(i % 3 - 1, i / 3 - 1); if (n == c) continue;
+                    if (!Free(n) || !Free(new Vector2Int(n.x, c.y)) || !Free(new Vector2Int(c.x, n.y))) continue;
+                    float g = cost[c] + Vector2.Distance(n, c); if (cost.TryGetValue(n, out var was) && was <= g) continue;
+                    cost[n] = g; prev[n] = c; open.Add((g + Vector2.Distance(n, b), n.x, n.y));
+                }
+            }
+            if (!found) return null;
+            var road = new List<Vector3>();
+            for (var c = end; ; c = prev[c]) { road.Add(new Vector3(c.x, 0f, c.y)); if (c == a) break; }
+            road.Reverse(); road.Add(to);
+            return road;
+        }
+
+        /// <summary>Партия своим ходом: тачка стоит ровно, герой впрягается и шагом везёт её по дорожкам до лавки.</summary>
+        IEnumerator HaulOnFoot(ChorsuSceneInstaller installer, int crates, System.Action<bool, string> check)
+        {
+            var o = installer.Orders; var cart = installer.Cart; var ctl = installer.CartController;
+            var zone = cart.GetComponent<CartCargoZone>(); var motor = FindAnyObjectByType<PlayerMotor>();
+            float nose = Mathf.DeltaAngle(0f, cart.transform.eulerAngles.x);                    // плюс — нос вниз
+            var at = zone.Tracked.Where(m => m && m.gameObject.activeInHierarchy).Select(m => cart.transform.InverseTransformPoint(m.transform.position).z);
+            check(nose < 6f && zone.Count() == crates, $"неполная партия: тачка не клюёт носом (наклон носа {nose:0.0}°, минус — на ножках), ящиков в кузове {zone.Count()} из {crates}, вдоль кузова [{string.Join("; ", at.Select(z => z.ToString("0.00")))}]");
+            var input = new ScriptedInput { WalkHeld = true };
+            motor.Init(input, null);
+            ctl.ToggleHarness(); yield return new WaitForSeconds(1f);
+            var road = CartRoad(motor.transform.position, o.Target);
+            check(road != null, $"от оптовки до лавки есть проезд для тачки{(road != null ? $": {road.Count} м" : "")}");
+            if (road == null) yield break;
+            float limit = road.Count / 0.9f + 25f, t = 0f, tick = 0f; int torn = 0, corner = 1;
+            var goal = o.Target; Vector3 last = cart.transform.position; float still = 0f;
+            for (; t < limit && still < 12f && o.State == ChorsuOrders.Phase.Active; t += Time.deltaTime)
+            {
+                yield return null;
+                if (!ctl.IsHarnessed) { input.Move = Vector2.zero; torn++; if (torn > 6) break; ctl.ToggleHarness(); yield return new WaitForSeconds(1f); t += 1f; continue; }
+                Vector3 me = motor.transform.position, box = cart.transform.position;
+                if (Vector3.Distance(Flat(box), Flat(goal)) < 1.5f) { input.Move = Vector2.zero; continue; }        // стоим: заказ засчитывается на остановке
+                if ((tick -= Time.deltaTime) <= 0f)
+                {
+                    tick = 1f;
+                    still = Vector3.Distance(Flat(box), Flat(last)) < 0.15f ? still + 1f : 0f; last = box;
+                }
+                while (corner < road.Count - 1 && Vector3.Distance(Flat(me), Flat(road[corner])) < 1.2f) corner++;
+                var to = road[corner];
+                if (Vector3.Distance(Flat(me), Flat(goal)) < 0.8f) to = me + (goal - box);                          // герой уже у лавки — подтянуть тачку
+                var d = to - me; d.y = 0f; d.Normalize();
+                input.Move = new Vector2(d.x, d.z);
+            }
+            input.Move = Vector2.zero;
+            check(o.State == ChorsuOrders.Phase.Result, $"партия своим ходом: {o.Distance:0} м за {t:0} с, тачка срывалась {torn} раз, ящиков в кузове {zone.Count()} из {crates}" +
+                (o.State == ChorsuOrders.Phase.Result ? "" : $", застряла у {cart.transform.position:F1}, цель {goal:F1}"));
+        }
+
         /// <summary>Своя лавка от оптовки до покупателя и финал с местом под куполом.</summary>
         IEnumerator CareerSteps(ChorsuSceneInstaller installer, StringBuilder r, System.Action<bool> result)
         {
@@ -733,7 +825,8 @@ namespace Posht.App
             stall.Haul(); yield return new WaitForSeconds(1.5f);
             Check(put > 0 && o.State == ChorsuOrders.Phase.Active && o.Order.OwnStall, $"партия куплена: ящиков {put}, везём «{o.Order?.Title}», путь {o.Distance:0} м");
             ScreenCapture.CaptureScreenshot(Path.Combine(dir, "smoke_haul.png")); yield return null; yield return null;
-            o.TeleportCarrierToTarget();
+            yield return HaulOnFoot(installer, put, Check);
+            if (o.State == ChorsuOrders.Phase.Active) o.TeleportCarrierToTarget();      // не доехал (уже записано ❌) — остальные шаги всё равно проверяем
             for (float t = 0; t < 6f && o.State == ChorsuOrders.Phase.Active; t += Time.deltaTime) yield return null;
             Check(o.State == ChorsuOrders.Phase.Result && stall.Run.Hauls == hauls + 1 && stall.Biz.Used > was, $"партия в лавке: на прилавке {stall.Biz.Used}, звёзд {o.LastStars}");
             if (o.State == ChorsuOrders.Phase.Result) o.Next();

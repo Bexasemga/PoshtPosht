@@ -48,6 +48,7 @@ namespace Posht.Riding
         public bool InteriorVisible { get; private set; }
         public AudioSource RadioSource => _radio;
 
+        float _kmh;
         readonly NeedleSpring _speed = new(), _rpm = new(), _fuel = new(), _temp = new();
         readonly Pendulum _plushP = new();
 
@@ -406,7 +407,8 @@ namespace Posht.Riding
             // стрелки (считаются всегда у машины игрока — автопрогон сверяет показания)
             if (_car.Controlled || _speed.Value > 0.5f)
             {
-                _speed.Step(Mathf.Abs(v) * 3.6f, dt, f.needleFreq, f.needleDamping);
+                float kmh = Mathf.Abs(v) * 3.6f, rise = Mathf.Clamp((kmh - _kmh) / dt, -60f, 60f); _kmh = kmh;
+                _speed.Step(kmh, dt, f.needleFreq * 1.5f, f.needleDamping, rise);      // скорость роста — чтобы на ровном разгоне стрелка не отставала
                 float rpmT = _car.Controlled ? GaugeMath.Rpm(_car.Rpm01, v, _car.Throttle, _rig.rpmMax) : 0f;
                 _rpm.Step(rpmT, dt, f.needleFreq * 1.4f, f.needleDamping * 0.8f);
                 _fuel.Step(Fuel, dt, 0.4f, 1f);
