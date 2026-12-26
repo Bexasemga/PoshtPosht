@@ -300,7 +300,7 @@ namespace Posht.App
             if (_murmur)
             {
                 float inside = Mathf.Clamp01(1f - (Vector3.Distance(_player.position, DomeCenter) - DomeRadius) / 30f);
-                _murmur.volume = Mathf.Lerp(0.05f, 0.42f, inside) * BazaarClock.CrowdFactor(minutes) * (_rowsOpen ? 1f : 0.35f);
+                _murmur.volume = Mathf.Lerp(0.05f, 0.42f, inside) * BazaarClock.CrowdFactor(minutes) * (_rowsOpen ? 1f : 0.35f) * (RealSounds.Current ? 0.35f : 1f);   // под живой записью — только подклад
                 _murmur.transform.position = _player.position + Vector3.up * 2f;
             }
         }

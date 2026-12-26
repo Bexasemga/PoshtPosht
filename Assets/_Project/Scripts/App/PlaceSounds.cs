@@ -35,6 +35,7 @@ namespace Posht.App
             ["ladle"] = new() { Vol = 0.34f, Range = 16f, Gap = 6f, Burst = 3, Beat = 0.75f, Clips = new[] { "ladle" } },
             ["tea"] = new() { Vol = 0.35f, Range = 9f, Gap = 11f, Clips = new[] { "tea" } },
             ["coo"] = new() { Vol = 0.30f, Range = 46f, Gap = 6f, Burst = 2, Beat = 1.5f, Time = When.Always, Clips = new[] { "coo0", "coo1", "coo2" } },
+            ["dove"] = new() { Vol = 0.34f, Range = 34f, Gap = 16f, Time = When.Morning, Clips = new[] { "dove0", "dove1", "dove2" } },
             ["wings"] = new() { Vol = 0.4f, Range = 40f, Gap = 34f, Time = When.Always, Clips = new[] { "wings" } },
             ["sparrows"] = new() { Vol = 0.24f, Range = 26f, Loop = true, Time = When.Morning, Clips = new[] { "sparrows" } },
             ["crickets"] = new() { Vol = 0.16f, Range = 24f, Loop = true, Time = When.SummerEvening, Clips = new[] { "crickets" } },
@@ -111,6 +112,7 @@ namespace Posht.App
                 return a;
             }
             _one = Pool(14, false); _loops = Pool(6, true); _goal = new float[_loops.Length];
+            foreach (var n in new[] { "dove0", "dove1", "dove2" }) { var c = Resources.Load<AudioClip>("Audio/" + n); if (c) _clips[n] = c; }   // живая горлица
             Collect();
             _work = Task.Run(Make);
         }
@@ -186,6 +188,7 @@ namespace Posht.App
                     {
                         Put(tree % 4 == 1 ? "sparrows" : "crickets", at + Vector3.up * (tree % 4 == 1 ? 4f : 0f));
                         Put("cicadas", at + Vector3.up * 5f);
+                        if (tree % 6 == 1 && Clip("dove0")) Put("dove", at + Vector3.up * 5f);
                     }
                 }
             }

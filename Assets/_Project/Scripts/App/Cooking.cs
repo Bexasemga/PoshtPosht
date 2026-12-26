@@ -126,8 +126,8 @@ namespace Posht.App
             if (stars < 0) { done?.Invoke(-1); return; }
             if (done == null && stars > 0 && _orders)
             {
-                int pay = stars * 2500; _orders.Progress.AddMoney(pay);
-                _events.Publish(new HintMessage($"+{pay:N0} сум за помощь у огня".Replace(',', ' ')));
+                int pay = stars * 2500; _orders.Progress.AddMoney(pay); _orders.Progress.AddXp(stars * 12);
+                _events.Publish(new HintMessage($"+{pay:N0} сум и {stars * 12} опыта за помощь у огня".Replace(',', ' ')));
             }
             Finished?.Invoke(dish, stars);
             done?.Invoke(stars);

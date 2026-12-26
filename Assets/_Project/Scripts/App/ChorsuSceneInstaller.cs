@@ -66,6 +66,8 @@ namespace Posht.App
         public GameMenu Menu { get; private set; }
         public PhotoMode Photo { get; private set; }
         public MyStall Stall { get; private set; }
+        public StallBuyers Buyers { get; private set; }
+        public CareerMode Career { get; private set; }
         public Rival Rival { get; private set; }
         public Festival Festival { get; private set; }
         public StreetPlaces Places { get; private set; }
@@ -166,6 +168,7 @@ namespace Posht.App
             // Заказы (Ф9): старая зона доставки у Саид-аки больше не нужна — сдачу считает ChorsuOrders
             deliveryZone.enabled = false;
             Traffic = StreetTraffic.Install(events, 0, 0, 3); // по дорогам ездят маршрутки «Карвон», вечером с фарами; Матиз и Кобальт убраны (20.12)
+            CargoSkins.Install();   // груз на тачке: ящики, мешки, посуда, шёлк
             Orders = ChorsuOrders.Install(events, cart, initialCargo, cartController, Riding, npcDirector, hud);
             if (Orders) Haggle = OrderHaggle.Install(Orders);
             FirstMinuteTutorial.Install(events, hud, playerMotor.transform, Orders);
@@ -193,6 +196,7 @@ namespace Posht.App
             Menu = GameMenu.Install(this, playerInput, mainCamera);
             Festival = Festival.Install(hud, events, playerMotor.transform, mainCamera, atmosphere);
             Places = StreetPlaces.Install(hud, events, playerMotor.transform, mainCamera, Orders, atmosphere ? atmosphere.smokeMat : null);
+            if (hud) RealSounds.Install(events, playerMotor.transform, cart, () => hud.GameMinutes, () => Shader.GetGlobalFloat("_PoshtRain") > 0.2f);
             if (hud) PlaceSounds.Install(mainCamera, () => hud.GameMinutes, () => Posht.Graphics.Seasons.Now == Posht.Graphics.Season.Summer, () => Shader.GetGlobalFloat("_PoshtRain") > 0.2f);
             if (hud) DayShift.Install(mainCamera, () => hud.GameMinutes, npcDirector, atmosphere ? atmosphere.blobs : null);
             Seat = SeatView.Install(mainCamera, playerInput, playerMotor, playerCamera);
@@ -201,6 +205,8 @@ namespace Posht.App
             FineProps.Install(mainCamera, atmosphere);
             Cook = Cooking.Install(mainCamera, atmosphere, playerMotor.transform, Seat, _footContext, events, Orders);
             Friends = Personas.Install(mainCamera, atmosphere, playerMotor.transform, Seat, _footContext, events, Orders, cartController, hud, Cook);
+            if (Stall) Buyers = StallBuyers.Install(Stall, Orders, events, playerMotor.transform, cartController, hud, Seat, _footContext);
+            if (Orders) Career = CareerMode.Install(Orders, Stall, Buyers, Rival, Friends, events, hud, playerMotor.transform, cartController, cart, npcDirector, Seat, _footContext, TalkCard.Install(Orders));
             LiveReflections.Install(mainCamera);
             HeatHaze.Install(mainCamera);
 

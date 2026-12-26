@@ -130,7 +130,7 @@ namespace Posht.Gameplay.Cart
                 {
                     near.Release(slot.Value, _cart.transform.rotation, placedByPlayer: true);
                     _cargoZone.Track(near);
-                    Hint($"Дыня в тачке ({_cargoZone.Count()})");
+                    Hint(near.itemId == "melon" ? $"Дыня в тачке ({_cargoZone.Count()})" : $"Груз в тачке ({_cargoZone.Count()})");
                     return;
                 }
             }

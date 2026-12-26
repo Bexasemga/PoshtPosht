@@ -45,6 +45,9 @@ namespace Posht.App
                     Add("НАХОДКИ", "Редкости с блошиного рынка.", null, FindsPage);
                     Add("ФОТОЗАДАНИЯ", "За каждый удачный кадр платят один раз.", null, PhotosPage);
                     Add("МОЁ ХОЗЯЙСТВО", "Лавка, транспорт и заработок.", null, EstatePage);
+                    Add("БОЛЬШАЯ ЦЕЛЬ", "От чужой тачки до места под куполом.", null, CareerPage);
+                    Add("УРОВНИ", "Что откроется дальше.", null, LevelsPage);
+                    Add("УВАЖЕНИЕ", "Кто и что ждёт уважаемого человека.", null, RespectPage);
                     break;
                 default:
                     Add("ГРАФИКА", "Качество целиком или каждый пункт отдельно.", null, GraphicsPage);
@@ -332,11 +335,11 @@ namespace Posht.App
         // ------------------------------------------------------------------ коллекция
         void Entry(int i, string name, string right, bool done, float h)
         {
-            float y = -92f - i * h;
-            var st = Ui.Rect(_page, "Mark", TL, TL, new Vector2(44, y - h * 0.5f + 16f), new Vector2(32, 32)).gameObject.AddComponent<Image>();
+            float y = -92f - i * h, m = Mathf.Min(32f, h - 12f); int font = h < 60f ? 23 : 28;      // длинные списки — мельче
+            var st = Ui.Rect(_page, "Mark", TL, TL, new Vector2(44, y - h * 0.5f + m * 0.5f), new Vector2(m, m)).gameObject.AddComponent<Image>();
             st.sprite = UiSkin.StarMark; st.color = done ? UiSkin.Gold : new Color(1, 1, 1, 0.22f); st.raycastTarget = false;
-            Say(_page, name, 28, done ? UiSkin.Cream : new Color(1, 1, 1, 0.5f), new Vector2(98, y), new Vector2(640, h - 4));
-            Ui.Label(_page, Loc.T(right), 26, TextAnchor.MiddleRight, done ? UiSkin.Gold : new Color(1, 1, 1, 0.5f), TR, TR, new Vector2(-44, y), new Vector2(320, h - 4));
+            Say(_page, name, font, done ? UiSkin.Cream : new Color(1, 1, 1, 0.5f), new Vector2(98, y), new Vector2(640, h - 4));
+            Ui.Label(_page, Loc.T(right), font - 2, TextAnchor.MiddleRight, done ? UiSkin.Gold : new Color(1, 1, 1, 0.5f), TR, TR, new Vector2(-44, y), new Vector2(320, h - 4));
             Bar(_page, new Vector2(40, y - h + 2f), new Vector2(980, 1f), new Color(1, 1, 1, 0.08f));
         }
 
@@ -362,6 +365,34 @@ namespace Posht.App
             int i = 0, have = 0;
             foreach (var (name, reward, done) in _scene.Photo.TaskList) { Entry(i++, name, done ? "снято" : PlayerProgress.FormatSum(reward), done, 74f); if (done) have++; }
             Ui.Label(_page, $"{have} / {i}", 34, TextAnchor.MiddleRight, UiSkin.Cream, TR, TR, new Vector2(-44, -22), new Vector2(200, 50), true);
+        }
+
+        void CareerPage()
+        {
+            Sheet("БОЛЬШАЯ ЦЕЛЬ", 60f);
+            var c = CareerMode.Current; if (!c) return;
+            var f = c.Facts();
+            for (int i = 0; i < Career.Steps.Length; i++)
+            {
+                var s = Career.Steps[i]; var (have, need) = s.Of(f); bool done = i < c.Path.Index;
+                Entry(i, s.Title, done ? "сделано" : need > 1 ? $"{Mathf.Min(have, need)}/{need}" : i == c.Path.Index ? "сейчас" : "", done, 48f);
+            }
+        }
+
+        void LevelsPage()
+        {
+            Sheet("УРОВНИ", 60f);
+            var p = _scene.Orders ? _scene.Orders.Progress : null; if (p == null) return;
+            Ui.Label(_page, $"{p.Xp} XP", 30, TextAnchor.MiddleRight, UiSkin.Cream, TR, TR, new Vector2(-44, -22), new Vector2(300, 50), true);
+            for (int l = 2; l < LevelPerks.Text.Length; l++) Entry(l - 2, LevelPerks.Text[l], l.ToString(), p.Level >= l, 36f);
+        }
+
+        void RespectPage()
+        {
+            Sheet("УВАЖЕНИЕ", 60f);
+            var p = _scene.Orders ? _scene.Orders.Progress : null; if (p == null) return;
+            Ui.Label(_page, p.Respect.ToString(), 34, TextAnchor.MiddleRight, UiSkin.Cream, TR, TR, new Vector2(-44, -22), new Vector2(200, 50), true);
+            for (int i = 0; i < RespectPerks.All.Length; i++) Entry(i, RespectPerks.All[i].text, RespectPerks.All[i].at.ToString(), p.Respect >= RespectPerks.All[i].at, 80f);
         }
 
         void EstatePage()

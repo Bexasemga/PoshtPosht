@@ -737,3 +737,324 @@ E / F / Пробел | E / F / Probel | E / F / Space
 {#0} декабря | {0}-dekabr | December {0}
 {#0} января | {0}-yanvar | January {0}
 {#0} февраля | {0}-fevral | February {0}
+# --- своя лавка: партия и покупатели
+УБРАТЬ | OLIB TASHLASH | CLEAR
+ПОМОЩНИК | YORDAMCHI | HELPER
+ВЕЗТИ | OLIB KETISH | HAUL
+БРОСИТЬ | TASHLASH | ABANDON
+ТОРГОВАТЬСЯ | SAVDOLASHISH | HAGGLE
+ЛАДНО | MAYLI | OKAY
+УСТУПИТЬ | YON BERISH | GIVE A LITTLE
+ДЕРЖАТЬ ЦЕНУ | NARXDA TURISH | HOLD THE PRICE
+ПОХВАЛИТЬ ТОВАР | MOLNI MAQTASH | PRAISE THE GOODS
+ОТДАТЬ ЗА {0} | {0}GA BERISH | SELL FOR {0}
+ПАРТИЯ В ПУТИ | YUK YO'LDA | LOAD ON ITS WAY
+СОБЕРИ ПАРТИЮ | YUKNI YIG' | BUILD A LOAD
+ВЕЗТИ САМОМУ {0} | O'ZIM OLIB KETAMAN {0} | HAUL IT MYSELF {0}
+ПОМОЩНИК ЖДЁТ | YORDAMCHI KUTYAPTI | HELPER IS WAITING
+НАНЯТЬ ЖАСУРА {0} | JASURNI YOLLASH {0} | HIRE JASUR {0}
+ПОМОЩНИК {0} | YORDAMCHI {0} | HELPER {0}
+уже работает | allaqachon ishlayapti | already working
+Сначала довези партию | Avval yukni yetkaz | Deliver the current load first
+Больше не увезти | Bundan ortiq olib ketib bo'lmaydi | You can't haul any more
+В лавке нет места | Do'konda joy yo'q | No room at the stall
+Добавь ящики кнопками +1 и +3 | +1 va +3 tugmalari bilan yashik qo'sh | Add crates with +1 and +3
+Оптовик забрал партию: вернул {0} | Ulgurjichi yukni qaytarib oldi: {0} qaytardi | The wholesaler took the load back: refunded {0}
+Помощник привёз товар: {#0} | Yordamchi mol keltirdi: {0} | The helper brought goods: {0}
+место {#0}/{#1} | joy {0}/{1} | space {0}/{1}
+в ящике {#0} | yashikda {0} | {0} per crate
+в партии ящиков: {#0} | yukda yashik: {0} | crates in load: {0}
+Партия твоя. Вези к лавке! | Yuk seniki. Do'konga olib bor! | The load is yours. Take it to your stall!
+Товар для лавки | Do'kon uchun mol | Goods for the stall
+ТОВАР ДЛЯ ЛАВКИ | DO'KON UCHUN MOL | GOODS FOR THE STALL
+Товар в лавке! | Mol do'konda! | Goods delivered!
+Всё разбил… | Hammasini sindirding… | All of it broken…
+Вези ящики к своей лавке. Что разобьёшь — твой убыток. | Yashiklarni do'koningga olib bor. Singani — o'z zararing. | Take the crates to your stall. Whatever you break is your loss.
+Оптовик | Ulgurjichi | Wholesaler
+Моя лавка | Mening do'konim | My stall
+{#0} ящиков | {0} yashik | {0} crates
+{#0} ящика | {0} yashik | {0} crates
+{#0} ящик | {0} yashik | {0} crate
+На прилавке: {#0} из {#1} | Peshtaxtada: {0} / {1} | On the counter: {0} of {1}
+Партия стоила {0} | Yuk narxi {0} | The load cost {0}
+Побилось в дороге на {0}: это твои деньги | Yo'lda {0}lik mol sindi: bu sening puling | Broken on the way: {0} of your own money
+Ничего не побил — вся прибыль твоя | Hech narsa sinmadi — butun foyda seniki | Nothing broken — all the profit is yours
++{#0} опыта | +{0} tajriba | +{0} xp
+НОВЫЙ УРОВЕНЬ {#0}! {1} | YANGI DARAJA {0}! {1} | LEVEL UP: {0}! {1}
+К твоей лавке подошёл покупатель | Do'koningga xaridor keldi | A customer has come to your stall
+Покупатель | Xaridor | Customer
+Покупатель ушёл. | Xaridor ketdi. | The customer left.
+Терпение | Sabr | Patience
+Даёт: {0} | Beryapti: {0} | Offers: {0}
+твоя цена: {0} | sening narxing: {0} | your price: {0}
+За всё: {0} | Hammasiga: {0} | For all: {0}
+Продано: +{0} | Sotildi: +{0} | Sold: +{0}
+Груз в тачке ({0}) | Aravadagi yuk ({0}) | Cargo in the cart ({0})
+Ассалому алейкум! Почём отдашь? | Assalomu alaykum! Qanchadan berasan? | Assalomu alaykum! How much?
+Хороший товар. А цена хорошая будет? | Yaxshi mol. Narxi ham yaxshi bo'ladimi? | Good stuff. Will the price be good too?
+Возьму сразу несколько, если уступишь. | Yon bersang, bir nechta olaman. | I'll take several if you come down.
+Дорого! В соседнем ряду дешевле. | Qimmat! Qo'shni qatorda arzonroq. | Too much! It's cheaper in the next row.
+Э, хозяин, побойся людей! | E, xo'jayin, insof bilan-da! | Hey, boss, have a heart!
+Чуть добавлю. Но и ты уступи. | Ozgina qo'shaman. Lekin sen ham yon ber. | I'll add a bit. But you give a little too.
+Последнее слово. Дальше ухожу! | Oxirgi so'zim. Bo'lmasa ketaman! | My last word. Otherwise I'm off!
+Мне ещё полбазара обойти. Решай! | Hali yarim bozorni aylanishim kerak. Hal qil! | I've half the bazaar left to see. Decide!
+Вот это разговор! | Mana bu gap! | Now we're talking!
+Уже ближе. Ещё немного? | Yaqinlashdik. Yana ozgina? | Getting closer. A little more?
+М-м, пахнет и правда хорошо. | M-m, hidi rostdan yaxshi. | Mm, it does smell good.
+Попробовал — сладко! Ладно, добавлю. | Tatib ko'rdim — shirin! Mayli, qo'shaman. | Tasted it — sweet! Fine, I'll add some.
+Хвалить все умеют. Цену говори! | Maqtashni hamma biladi. Narxini ayt! | Anyone can brag. Name the price!
+По рукам! Барака топинг! | Kelishdik! Baraka toping! | Deal! Baraka toping!
+Хоп, беру. Приду ещё! | Xo'p, oldim. Yana kelaman! | All right, I'll take it. I'll be back!
+Нет, хозяин. Пойду дальше. | Yo'q, xo'jayin. Men ketdim. | No, boss. I'll move on.
+Базар большой, найду дешевле. | Bozor katta, arzonrog'ini topaman. | It's a big bazaar, I'll find it cheaper.
+# --- большая цель
+БОЛЬШАЯ ЦЕЛЬ | KATTA MAQSAD | THE BIG GOAL
+От чужой тачки до места под куполом. | Begona aravadan gumbaz ostidagi joygacha. | From someone else's cart to a place under the dome.
+УРОВНИ | DARAJALAR | LEVELS
+Что откроется дальше. | Keyin nimalar ochiladi. | What unlocks next.
+УВАЖЕНИЕ | HURMAT | RESPECT
+Кто и что ждёт уважаемого человека. | Hurmatli odamni kim va nima kutadi. | Who and what awaits a respected person.
+сделано | bajarildi | done
+сейчас | hozir | now
+Большая цель: {0} | Katta maqsad: {0} | Big goal: {0}
+Уровень {#0}: {1} | {0}-daraja: {1} | Level {0}: {1}
+Обрў {#0}: {1} | Obro' {0}: {1} | Respect {0}: {1}
+Обрў +{#0} | Obro' +{0} | Respect +{0}
+обрў +{#0} | obro' +{0} | respect +{0}
+Получено: {#0} сум | Olindi: {0} so'm | Received: {0} soums
++{#0} сум и {#1} опыта за помощь у огня | Olov yonidagi yordam uchun +{0} so'm va {1} tajriba | +{0} soums and {1} xp for helping at the fire
+Жасур теперь работает в твоей лавке | Jasur endi sening do'koningda ishlaydi | Jasur now works at your stall
+САИД-АКА | SAID AKA | SAID-AKA
+Цель {#0} из {#1}: {2} | {1} tadan {0}-maqsad: {2} | Goal {0} of {1}: {2}
+ПОНЯЛ, УСТОЗ! | TUSHUNDIM, USTOZ! | GOT IT, USTOZ!
+РАХМАТ, УСТОЗ! | RAHMAT, USTOZ! | THANK YOU, USTOZ!
+Место под куполом твоё | Gumbaz ostidagi joy seniki | The place under the dome is yours
+Место под куполом выкуплено | Gumbaz ostidagi joy sotib olindi | The place under the dome is bought
+Место под куполом: {0} | Gumbaz ostidagi joy: {0} | Place under the dome: {0}
+ПО РУКАМ, УСТОЗ! | KELISHDIK, USTOZ! | DEAL, USTOZ!
+ДАЙ ПОДУМАТЬ | O'YLAB KO'RAY | LET ME THINK
+НАКОПЛЮ! | YIG'AMAN! | I'LL SAVE UP!
+Прихожу иногда посидеть. Не за прилавком, просто так. Хорошо у тебя, уста. | Ba'zan o'tirgani kelaman. Peshtaxta ortida emas, shunchaki. Joying yaxshi, usta. | I drop by to sit sometimes. Not behind the counter, just so. It's good here, usta.
+Вечером того же дня. Выход из метро, где всё началось… | O'sha kuni kechqurun. Hammasi boshlangan metro chiqishi… | That same evening. The metro exit where it all began…
+С этой тачки ты начал. Помнишь первые дыни? Девять штук, и руки тряслись. Теперь место под куполом твоё. | Shu aravadan boshlagansan. Birinchi qovunlar esingdami? To'qqizta edi, qo'ling titragan. Endi gumbaz ostidagi joy seniki. | You started with this cart. Remember the first melons? Nine of them, and your hands were shaking. Now the place under the dome is yours.
+ПОМНЮ, УСТОЗ | ESIMDA, USTOZ | I REMEMBER, USTOZ
+Сардор, ученик | Sardor, shogird | Sardor, apprentice
+Ассалому алейкум, уста! Мне сказали, вы ищете того, кто не боится вставать до солнца. С чего начать? | Assalomu alaykum, usta! Quyoshdan oldin turishdan qo'rqmaydigan odam qidiryapsiz, deyishdi. Nimadan boshlay? | Assalomu alaykum, usta! They say you want someone who isn't afraid to rise before the sun. Where do I start?
+Передай ему первую тачку | Unga birinchi aravangni topshir | Hand him your first cart
+КРИЧИ «ПОШТ!» ГРОМЧЕ | «POSHT!» DEB BALANDROQ BAQIR | SHOUT "POSHT!" LOUDER
+БЕРЕГИ ДЫНИ | QOVUNLARNI ASRA | MIND THE MELONS
+УВАЖАЙ ЛЮДЕЙ | ODAMLARNI HURMAT QIL | RESPECT PEOPLE
+Запомню! Пошт-пошт! Дорогу, люди, у меня устоз строгий! | Eslab qolaman! Posht-posht! Yo'l bering, ustozim qattiqqo'l! | I'll remember! Posht-posht! Make way, people, my ustoz is strict!
+Тачка в хороших руках | Arava yaxshi qo'llarda | The cart is in good hands
+В ДОБРЫЙ ПУТЬ! | OQ YO'L! | SAFE TRAVELS!
+Заказов довёз: {#0} | Yetkazilgan buyurtmalar: {0} | Orders delivered: {0}
+Партий для лавки: {#0} | Do'kon uchun yuklar: {0} | Loads for the stall: {0}
+Сделок у прилавка: {#0} | Peshtaxtadagi savdolar: {0} | Deals at the counter: {0}
+Обогнал Ойбека: {#0} | Oybekdan o'zdi: {0} | Beat Oybek: {0}
+Помог знакомым: {#0} | Yordam bergan tanishlar: {0} | Friends helped: {0}
+Обрў: {#0} | Obro': {0} | Respect: {0}
+Базар живёт дальше: теперь товар в лавку возит твой ученик. | Bozor davom etadi: endi do'konga molni shogirding tashiydi. | The bazaar lives on: now your apprentice hauls goods to the stall.
+УСТА ЧОРСУ | CHORSU USTASI | MASTER OF CHORSU
+ЖИТЬ ДАЛЬШЕ | DAVOM ETAMIZ | LIFE GOES ON
+Открой свою лавку | O'z do'koningni och | Open your own stall
+Чужие дыни возить — хлеб. А свой прилавок — дом. Накопи и открой лавку, место у дороги я тебе придержал. | Begona qovunni tashish — non. O'z peshtaxtang esa — uy. Pul yig'ib do'kon och, yo'l bo'yidan joy olib qo'yganman. | Hauling other people's melons is bread. Your own counter is a home. Save up and open a stall, I've kept you a spot by the road.
+Привези в лавку три партии | Do'konga uch marta yuk keltir | Haul three loads to your stall
+Прилавок без товара — доска. Бери на оптовке сам и вези сам: что разобьёшь, то твоё. | Molsiz peshtaxta — taxta. Ulgurjidan o'zing ol, o'zing tashi: singani o'zingniki. | A counter without goods is a plank. Buy at wholesale and haul it yourself: what you break is yours.
+Купи своего ишака | O'z eshagingni sotib ol | Buy your own donkey
+Спина у тебя одна, ука. Возьми ишака: упрямый, зато честный. | Beling bitta, uka. Eshak ol: qaysar, lekin halol. | You've only one back, uka. Get a donkey: stubborn, but honest.
+Сторгуйся с десятью покупателями | O'nta xaridor bilan savdolash | Strike deals with ten customers
+Кто не торгуется, того базар не помнит. Постой у прилавка сам, поговори с людьми. | Savdolashmaganni bozor eslamaydi. Peshtaxta oldida o'zing tur, odamlar bilan gaplash. | The bazaar forgets those who don't haggle. Stand at the counter yourself, talk to people.
+Расширь лавку | Do'konni kengaytir | Expand the stall
+Тесно у тебя стало — хороший знак. Расширяйся. | Joying torlik qilyapti — yaxshi belgi. Kengay. | It's getting cramped — a good sign. Expand.
+Обгони Ойбека три раза | Oybekdan uch marta o'z | Beat Oybek three times
+Ойбек хвастает, что быстрее его тачки нет. Мальчик добрый, но нос задрал. Покажи ему. | Oybek aravamdan tezi yo'q deb maqtanadi. Yaxshi bola, lekin burni ko'tarilgan. Ko'rsatib qo'y. | Oybek brags no cart is faster than his. A kind boy, but his nose is in the air. Show him.
+Найми помощника | Yordamchi yolla | Hire a helper
+Один хозяин — полхозяина. Жасур ищет работу, парень толковый. Возьми его в лавку. | Yolg'iz xo'jayin — yarim xo'jayin. Jasur ish qidiryapti, uddaburon yigit. Do'koningga ol. | One owner alone is half an owner. Jasur is looking for work, a bright lad. Take him on.
+Купи араву | Arava sotib ol | Buy an arava
+Ишаку скучно с пустой спиной. Арава — вот что ему нужно. | Eshak bo'sh yelka bilan zerikadi. Unga arava kerak. | The donkey is bored with an empty back. An arava is what he needs.
+Помоги до конца трём знакомым | Uch tanishingga oxirigacha yordam ber | See three friends' stories through
+Деньги считают вечером, а людей — всю жизнь. Кому ты помог до конца? | Pulni kechqurun sanaydilar, odamlarni — umr bo'yi. Kimga oxirigacha yordam berding? | Money is counted in the evening, people — all your life. Whom have you helped to the end?
+Построй павильон | Pavilyon qur | Build a pavilion
+Пора строить настоящий павильон. Чтобы из метро видно было! | Haqiqiy pavilyon qurish vaqti keldi. Metrodan ko'rinib tursin! | Time to build a real pavilion. One you can see from the metro!
+Купи «Карвон» | «Karvon» sotib ol | Buy the Karvon
+Свадьбы ждать не любят. С машиной и двадцать мешков — одна дорога. | To'ylar kutishni yoqtirmaydi. Mashina bilan yigirma qop ham — bir yo'l. | Weddings don't like to wait. With a van even twenty sacks are one trip.
+Заслужи уважение 60 | 60 obro' qozon | Earn 60 respect
+Товар можно купить. Уважение — нельзя. Его на базаре взвешивают каждый день. | Molni sotib olsa bo'ladi. Hurmatni — yo'q. Bozorda uni har kuni tarozida tortadilar. | Goods can be bought. Respect cannot. The bazaar weighs it every day.
+Стань мастером: уровень 20 | Usta bo'l: 20-daraja | Become a master: level 20
+Осталось немного, ука. Работай, как работал. Я подожду. | Oz qoldi, uka. Avvalgidek ishlayver. Men kutaman. | Not long now, uka. Keep working as you have. I'll wait.
+Выкупи место Саид-аки под куполом | Said akaning gumbaz ostidagi joyini sotib ol | Buy Said-aka's place under the dome
+Сорок лет я стою под этим куполом. Ноги просят покоя, а место просит хозяина. Хочу, чтобы это был ты. | Qirq yildan beri shu gumbaz ostida turaman. Oyoqlarim orom, joy esa egasini so'raydi. Bu sen bo'lishingni istayman. | Forty years I've stood under this dome. My legs ask for rest, and the place asks for an owner. I want it to be you.
+# --- награды уровней и уважения
+На оптовке продают гранаты и орехи | Ulgurjida anor va yong'oq sotiladi | Wholesale now sells pomegranates and nuts
+Можно купить ишака; в лавку — курагу | Eshak olish mumkin; do'konga — turshak | You can buy a donkey; dried apricots for the stall
+Заказы с посудой и шёлком | Idish va ipak buyurtmalari | Orders with pottery and silk
+В лавку можно возить специи | Do'konga ziravor keltirish mumkin | You can stock spices
+В торге терпят на один ход дольше | Savdoda bir yurish ko'proq sabr qilishadi | One more round of patience when haggling
+Можно купить араву | Arava olish mumkin | You can buy an arava
+Можно нанять помощника в лавку | Do'konga yordamchi yollash mumkin | You can hire a stall helper
+Чаевые за отличную доставку +3% | A'lo yetkazish uchun choychaqa +3% | Tips for a perfect delivery +3%
+Чаевые за отличную доставку +5% | A'lo yetkazish uchun choychaqa +5% | Tips for a perfect delivery +5%
+Можно купить микровэн «Карвон» | «Karvon» mikroveni sotuvda | You can buy the Karvon microvan
+Оптовые цены для тебя −3% | Sen uchun ulgurji narx −3% | Wholesale prices for you −3%
+Навес от солнца: товар портится медленнее | Quyoshdan ayvon: mol sekinroq buziladi | Sun awning: goods spoil more slowly
+Чаевые ещё +2% | Choychaqa yana +2% | Tips another +2%
+Оптовые цены ещё −3% | Ulgurji narx yana −3% | Wholesale prices another −3%
+Оптовые цены ещё −4% | Ulgurji narx yana −4% | Wholesale prices another −4%
+Покупателей в лавке +15% | Do'konda xaridorlar +15% | Stall customers +15%
+Покупателей в лавке ещё +15% | Do'konda xaridorlar yana +15% | Stall customers another +15%
+На каждый заказ дают больше времени | Har buyurtmaga ko'proq vaqt beriladi | More time for every order
+Груз на тачке держится крепче | Aravadagi yuk mahkamroq turadi | Cargo sits firmer in the cart
+Саид-ака готов передать место под куполом | Said aka gumbaz ostidagi joyni topshirishga tayyor | Said-aka is ready to hand over his place under the dome
+Мухаббат-опа из тканей заговорит с тобой | Gazlama qatoridagi Muhabbat opa sen bilan gaplashadi | Muhabbat-opa of the textile rows will talk to you
+Заказы уважаемых людей: платят на треть больше | Hurmatli odamlar buyurtmalari: uchdan bir ko'proq to'lashadi | Orders from respected people: a third more pay
+Толиб-бобо, старый хафиз, доверит тебе дела | Keksa hofiz Tolib bobo senga ishonadi | Tolib-bobo, the old singer, will trust you
+Оптовик знает тебя в лицо: цены −4% | Ulgurjichi seni taniydi: narx −4% | The wholesaler knows your face: prices −4%
+Сосед пустит в кладовую: ещё 40 мест в лавке | Qo'shni omborini beradi: do'konga yana 40 joy | A neighbour lends his storeroom: 40 more stall spaces
+Санобар-хола позовёт в свой травяной ряд | Sanobar xola giyohlar qatoriga chaqiradi | Sanobar-hola will invite you to her herb row
+О тебе говорит весь базар: покупателей +20% | Butun bozor sen haqingda gapiradi: xaridorlar +20% | The whole bazaar talks about you: customers +20%
+# --- новые заказы
+уважаемый заказчик | hurmatli buyurtmachi | respected customer
+Мешки с рисом | Guruch qoplari | Sacks of rice
+{#0} мешков риса | {0} qop guruch | {0} sacks of rice
+{#0} мешка риса | {0} qop guruch | {0} sacks of rice
+{#0} мешок риса | {0} qop guruch | {0} sack of rice
+Рис под купол! Мешки не бьются, зато тяжёлые: разгонишься — не остановишь. | Gumbaz ostiga guruch! Qop sinmaydi, lekin og'ir: tezlashsang — to'xtata olmaysan. | Rice for under the dome! Sacks don't break, but they're heavy: get going and you won't stop.
+Зёрнышко к зёрнышку. Рахмат, ука! | Donasi donasiga. Rahmat, uka! | Every grain in place. Thanks, uka!
+Хлеб к обеду | Tushlikka non | Bread for lunch
+{#0} корзин лепёшек | {0} savat non | {0} baskets of bread
+{#0} корзины лепёшек | {0} savat non | {0} baskets of bread
+{#0} корзина лепёшек | {0} savat non | {0} basket of bread
+Шесть корзин, только из тандыра! Фруктовые ряды сидят голодные. Бегом! | Olti savat, tandirdan hozir uzildi! Meva qatorlari och o'tiribdi. Yugur! | Six baskets, fresh from the tandoor! The fruit rows are hungry. Run!
+Тёплые! Весь ряд тебе спасибо говорит. | Iliq! Butun qator senga rahmat aytyapti. | Still warm! The whole row thanks you.
+Ящики с персиками | Shaftoli yashiklari | Crates of peaches
+{#0} ящиков персиков | {0} yashik shaftoli | {0} crates of peaches
+{#0} ящика персиков | {0} yashik shaftoli | {0} crates of peaches
+{#0} ящик персиков | {0} yashik shaftoli | {0} crate of peaches
+Персик помнит каждый камень на дороге. Вези так, будто спит ребёнок. | Shaftoli yo'ldagi har bir toshni eslab qoladi. Bola uxlayotgandek olib bor. | A peach remembers every stone on the road. Drive as if a baby were asleep.
+Ни одного пятнышка! Как ты это делаешь? | Bitta ham dog' yo'q! Qanday uddalaysan? | Not a single bruise! How do you do it?
+Посуда из Риштана | Rishton idishlari | Pottery from Rishton
+{#0} стопок блюд | {0} taxlam lagan | {0} stacks of platters
+{#0} стопки блюд | {0} taxlam lagan | {0} stacks of platters
+{#0} стопка блюд | {0} taxlam lagan | {0} stack of platters
+Полгода расписывал. Уронишь стопку — полгода моих уронишь. Тише, тише! | Yarim yil naqsh soldim. Bir taxlamni tushirsang — yarim yilimni tushirasan. Sekin, sekin! | Half a year of painting. Drop a stack and you drop my half a year. Easy, easy!
+Звенит чисто — значит, целая. Мастер! | Jarangi toza — demak butun. Ustasan! | It rings clear, so it's whole. A master!
+Рулоны хан-атласа | Xonatlas toylari | Bales of khan-atlas
+{#0} тюков шёлка | {0} toy ipak | {0} bales of silk
+{#0} тюка шёлка | {0} toy ipak | {0} bales of silk
+{#0} тюк шёлка | {0} toy ipak | {0} bale of silk
+Шёлк лёгкий, только пыль ему — смерть. Не дай ни одному тюку упасть! | Ipak yengil, lekin chang unga — o'lim. Bitta ham toy tushmasin! | Silk is light, but dust is death to it. Don't let a single bale fall!
+Переливается! Невестка от радости заплачет. | Tovlanyapti! Kelin xursandlikdan yig'laydi. | How it shimmers! My daughter-in-law will cry for joy.
+Мешки с зирой | Zira qoplari | Sacks of cumin
+{#0} мешков зиры | {0} qop zira | {0} sacks of cumin
+{#0} мешка зиры | {0} qop zira | {0} sacks of cumin
+{#0} мешок зиры | {0} qop zira | {0} sack of cumin
+Мастера плов затеяли, а зиры нет! Восемь мешков, и поживее. | Ustalar osh boshlashdi, zira esa yo'q! Sakkiz qop, tezroq. | The craftsmen started plov and there's no cumin! Eight sacks, and look lively.
+Чувствуешь? Весь ряд запах учуял. | Sezyapsanmi? Hidi butun qatorga yetdi. | Smell that? The whole row noticed.
+Касы для чайханы | Choyxonaga kosalar | Bowls for the teahouse
+{#0} стопок кас | {0} taxlam kosa | {0} stacks of bowls
+{#0} стопки кас | {0} taxlam kosa | {0} stacks of bowls
+{#0} стопка кас | {0} taxlam kosa | {0} stack of bowls
+Чайхана у медресе ждёт новые касы. Путь длинный, не спеши. | Madrasa yonidagi choyxona yangi kosalarni kutyapti. Yo'l uzoq, shoshma. | The teahouse by the madrasa is waiting for new bowls. It's a long way, don't rush.
+Теперь каждому гостю своя каса. Рахмат! | Endi har mehmonga o'z kosasi. Rahmat! | Now every guest has a bowl. Thank you!
+Дастархан для устоза | Ustoz uchun dasturxon | A dastarkhan for the teacher
+Домла Рахим | Domla Rahim | Domla Rahim
+{#0} корзин хлеба | {0} savat non | {0} baskets of bread
+{#0} корзины хлеба | {0} savat non | {0} baskets of bread
+{#0} корзина хлеба | {0} savat non | {0} basket of bread
+Домла собирает учеников на хлеб. Такое чужому не поручу, а тебя люди знают. | Domla shogirdlarini nonga yig'yapti. Buni begonaga topshirmayman, seni esa odamlar taniydi. | The domla is gathering his students for bread. I wouldn't trust a stranger with it, but people know you.
+Хлеб из уважаемых рук вкуснее. Барака топ! | Hurmatli qo'ldan non mazaliroq. Baraka top! | Bread from respected hands tastes better. Baraka top!
+Сервиз на юбилей | Yubiley uchun servis | A dinner set for the jubilee
+Раис-ака | Rais aka | Rais-aka
+Старосте махалли семьдесят! Лучший мой сервиз. Просил, чтобы привёз именно ты. | Mahalla oqsoqoli yetmishga kirdi! Eng yaxshi servisim. Aynan sen olib kelishingni so'radi. | The mahalla elder is seventy! My finest set. He asked for you by name.
+Семьдесят лет живу, а красоты такой не видел! | Yetmish yil yashab, bunday go'zallikni ko'rmaganman! | Seventy years I've lived and never seen such beauty!
+Приданое невесты | Kelin sepi | The bride's dowry
+{#0} тюков приданого | {0} toy sep | {0} bales of dowry
+{#0} тюка приданого | {0} toy sep | {0} bales of dowry
+{#0} тюк приданого | {0} toy sep | {0} bale of dowry
+Приданое доверяют только своим. Вся родня будет смотреть, как ты везёшь. | Sepni faqat o'zinikiga ishonishadi. Butun qarindosh-urug' qanday olib borishingga qaraydi. | A dowry is trusted only to one's own. The whole family will watch how you carry it.
+Привёз, как родной! Садись с нами за стол. | O'z odamimizdek olib kelding! Biz bilan dasturxonga o'tir. | You brought it like family! Sit down at our table.
+# --- Ойбек
+Ойбек | Oybek | Oybek
+Ойбек едет с тобой! Первому — премия 25%, второму — доля | Oybek sen bilan ketyapti! Birinchiga 25% mukofot, ikkinchiga — ulush | Oybek rides with you! 25% bonus for first, a share for second
+Чай уже поставил, догоняй! | Choyni qo'ydim, yetib ol! | Tea's already on, catch up!
+Давай, друг, поднажми! | Qani, do'stim, bo'l! | Come on, friend, push!
+Ойбек поделился выручкой: +{0} | Oybek daromadini bo'lishdi: +{0} | Oybek shared his earnings: +{0}
+Не хватает денег. Ойбек подойдёт ещё раз | Pul yetmaydi. Oybek yana keladi | Not enough money. Oybek will come again
+Ойбек теперь твой напарник: премия 25%, за второе место — доля | Oybek endi sheriging: mukofot 25%, ikkinchi o'ringa — ulush | Oybek is your partner now: 25% bonus, a share for second place
+Ремонт тачки: {0} | Aravani tuzatish: {0} | Cart repair: {0}
+Гонки с Ойбеком: побед {#0}, поражений {#1} | Oybek bilan poygalar: g'alaba {0}, mag'lubiyat {1} | Races with Oybek: {0} won, {1} lost
+Повезло тебе | Omading keldi | You got lucky
+ЕЩЁ УВИДИМСЯ | HALI KO'RISHAMIZ | SEE YOU AROUND
+Один раз и сломанные часы правы, ука. Я просто шнурок завязывал. Завтра посмотрим, кто на базаре первый! | Buzuq soat ham bir marta to'g'ri ko'rsatadi, uka. Men shunchaki bog'ichimni bog'layotgandim. Ertaga ko'ramiz, bozorda kim birinchi! | Even a broken clock is right once, uka. I was just tying my shoe. Tomorrow we'll see who's first in this bazaar!
+Кто тебя учил? | Kim o'rgatgan? | Who taught you?
+Опять ты! Я с шести лет в этих рядах, каждую яму знаю. Кто тебя так ездить научил, а? | Yana sen! Olti yoshimdan shu qatorlardaman, har bir chuqurni bilaman. Kim senga bunday haydashni o'rgatdi, a? | You again! I've been in these rows since I was six, I know every pothole. Who taught you to drive like that, eh?
+Не для хвастовства | Maqtanish uchun emas | Not for bragging
+НЕ ЗНАЛ. УДАЧИ! | BILMAGAN EKANMAN. OMAD! | I DIDN'T KNOW. GOOD LUCK!
+ВСЁ РАВНО ОБГОНЮ | BARIBIR O'ZIB KETAMAN | I'LL STILL BEAT YOU
+Думаешь, я ради смеха спешу? Мама болеет, дома трое младших. Каждая премия — это лекарства. Поэтому и злюсь, когда проигрываю. | Hazil uchun shoshyapman deb o'ylaysanmi? Onam kasal, uyda uchta ukam bor. Har mukofot — bu dori. Shuning uchun yutqazsam jahlim chiqadi. | Think I hurry for laughs? Mum is ill, and there are three little ones at home. Every bonus is medicine. That's why I get angry when I lose.
+Сломанное колесо | Singan g'ildirak | The broken wheel
+ПОЧИНИМ ВМЕСТЕ | BIRGA TUZATAMIZ | WE'LL FIX IT TOGETHER
+НЕ СЕЙЧАС | HOZIR EMAS | NOT NOW
+Колесо треснуло. Без тачки я никто, а просить не умею. Уста Темир берёт сорок тысяч. Верну, честное слово! | G'ildirak yorildi. Aravasiz men hech kimman, so'rashni esa bilmayman. Usta Temir qirq ming so'rayapti. Qaytaraman, chin so'zim! | The wheel cracked. Without a cart I'm nobody, and I don't know how to ask. Usta Temir charges forty thousand. I'll pay it back, honest!
+Напарники | Sheriklar | Partners
+ПО РУКАМ, ДРУГ! | KELISHDIK, DO'STIM! | DEAL, FRIEND!
+Маме лучше. Она сказала: приведи того, кто помог, я плов сварю. Давай так: гоняемся по-прежнему, а выручкой делимся. Напарники? | Onam tuzalyapti. Yordam bergan odamni olib kel, osh damlayman, dedi. Kel, shunday qilamiz: poyga avvalgidek, daromadni bo'lishamiz. Sherikmizmi? | Mum's better. She said: bring the one who helped, I'll cook plov. Here's the deal: we race as before and share the takings. Partners?
+# --- новые знакомые
+Ассалому алейкум. Мы с тобой мало знакомы, ука. Поработай, пусть люди о тебе расскажут, тогда и поговорим. | Assalomu alaykum. Hali yaxshi tanish emasmiz, uka. Ishla, odamlar sen haqingda aytishsin, keyin gaplashamiz. | Assalomu alaykum. We hardly know each other, uka. Work a while, let people speak of you, then we'll talk.
+Нужно уважение: {#0} | Kerakli obro': {0} | Respect needed: {0}
+ХОП, ЗАЙДУ ПОЗЖЕ | XO'P, KEYINROQ KELAMAN | ALL RIGHT, LATER
+Мухаббат-опа, швея | Muhabbat opa, tikuvchi | Muhabbat-opa, seamstress
+Отрез из Маргилана | Marg'ilondan mato | Cloth from Margilan
+Люди говорят, на тебя можно положиться. Мой атлас приехал из Маргилана и лежит у стоянки ишака. Принеси, пока солнце цвет не съело! | Odamlar senga ishonsa bo'ladi deyishadi. Atlasim Marg'ilondan keldi, eshak bekatida yotibdi. Quyosh rangini yemasdan olib kel! | People say you can be relied on. My atlas came from Margilan and is lying by the donkey stand. Bring it before the sun eats the colour!
+Принеси рулон атласа от стоянки ишака к швее | Eshak bekatidan atlasni tikuvchiga olib kel | Bring the roll of atlas from the donkey stand to the seamstress
+Посмотри, как играет! Мастер год узор держал в голове. | Qara, qanday tovlanadi! Usta naqshni bir yil xayolida saqlagan. | Look how it plays! The master kept this pattern in his head for a year.
+Обед швеям | Tikuvchilarga tushlik | Lunch for the seamstresses
+Девочки мои с утра иголок не выпускают. Тохир-ака обещал горячих лепёшек. Успеешь, пока тёплые? | Qizlarim ertalabdan ignani qo'ldan qo'yishmaydi. Tohir aka issiq non va'da qilgandi. Sovumasdan ulgurasanmi? | My girls haven't put their needles down since morning. Tohir-aka promised hot bread. Can you make it while it's warm?
+Принеси швеям горячие лепёшки от пекаря | Novvoydan tikuvchilarga issiq non olib kel | Bring the seamstresses hot bread from the baker
+Тише, девочки, всем хватит! Рахмат, ука, спас нас. | Sekin, qizlar, hammaga yetadi! Rahmat, uka, qutqarding. | Easy, girls, there's enough for all! Thanks, uka, you saved us.
+Халат для хафиза | Hofizga chopon | A robe for the singer
+Толиб-бобо сорок лет поёт в одном халате. Мы сшили новый, всем рядом. Отнеси ему, только не говори, сколько стоит: обидится. | Tolib bobo qirq yildan beri bitta choponda kuylaydi. Butun qator bo'lib yangisini tikdik. Olib bor, faqat narxini aytma: xafa bo'ladi. | Tolib-bobo has sung in the same robe for forty years. Our whole row sewed a new one. Take it to him, but don't say what it cost: he'd be hurt.
+Отнеси узел с халатом Толибу-бобо | Chopon tugunini Tolib boboga olib bor | Take the bundle with the robe to Tolib-bobo
+Мне? Новый? Да в таком халате и петь страшно… Передай рядам: спою так, что купол услышит. | Mengami? Yangi? Bunday choponda kuylashga ham qo'rqasan kishi… Qatorlarga ayt: gumbaz eshitadigan qilib kuylayman. | For me? New? I'd be afraid to sing in such a robe… Tell the rows: I'll sing so the dome hears me.
+Платье, которое ждало | Kutgan ko'ylak | The dress that waited
+Тридцать лет назад Санобар-хола не взяла с меня ни сума, когда выходила мою дочь. Этот шёлк я берегла для неё. Отнеси. Пусть знает: я помню. | O'ttiz yil oldin Sanobar xola qizimni oyoqqa turg'azib, bir so'm ham olmagan. Bu ipakni u uchun asraganman. Olib bor. Bilsin: esimda. | Thirty years ago Sanobar-hola nursed my daughter back and wouldn't take a soum. I've kept this silk for her. Take it. Let her know I remember.
+Отнеси шёлк травнице Санобар-хола | Ipakni giyohchi Sanobar xolaga olib bor | Take the silk to Sanobar-hola the herbalist
+Мухаббат… Та девочка с жаром теперь сама мама. Скажи: лучшей платы у меня не было. А у рядов тканей тебя ждёт подарок. | Muhabbat… Isitmasi chiqqan o'sha qizcha endi o'zi ona. Ayt: bundan yaxshi haq olmaganman. Gazlama qatorida seni sovg'a kutyapti. | Muhabbat… That feverish little girl is a mother herself now. Tell her I've never been paid better. And a gift awaits you at the textile rows.
+Толиб-бобо, хафиз | Tolib bobo, hofiz | Tolib-bobo, singer
+Дутар без голоса | Ovozsiz dutor | A dutar without a voice
+Слышал, ты слово держишь. У дутара моего колки сорваны, молчит уже год. Отнеси Карим-усте. Он железу язык развязывает, может, и дереву сумеет. | Eshitdim, so'zingda turarkansan. Dutorimning quloqlari sinib, bir yildan beri jim. Karim ustaga olib bor. U temirni gapirtiradi, balki yog'ochni ham uddalar. | I hear you keep your word. My dutar's pegs are stripped, it's been silent for a year. Take it to Karim-usta. He makes iron talk, maybe he can do it with wood.
+Отнеси дутар кузнецу | Dutorni temirchiga olib bor | Take the dutar to the blacksmith
+Колки я выточу. А струны… струны он пусть сам натянет, тут моя рука грубая. | Quloqlarini yasayman. Torlarini esa… o'zi tortsin, mening qo'lim qo'pol. | I'll turn the pegs. But the strings… let him string it himself, my hand is too rough.
+Первая нота | Birinchi nota | The first note
+Карим прислал мальчишку: готово! Руки дрожат, сам не дойду. Принеси мне его, сынок. | Karim bola yuboribdi: tayyor! Qo'llarim titraydi, o'zim borolmayman. Olib kel, o'g'lim. | Karim sent a boy: it's ready! My hands shake, I can't get there myself. Bring it to me, son.
+Забери дутар у кузнеца и принеси Толибу-бобо | Dutorni temirchidan olib, Tolib boboga keltir | Collect the dutar from the blacksmith and bring it to Tolib-bobo
+Слышишь? Это ля. Год её не слышал. Посиди минуту, не говори ничего. | Eshityapsanmi? Bu lya. Bir yil eshitmagandim. Bir daqiqa o'tir, hech narsa dema. | Hear that? That's an A. I haven't heard it for a year. Sit a minute, say nothing.
+Плов для старых голосов | Keksa ovozlarga osh | Plov for old voices
+Соберутся старики, с кем я пел на свадьбах. Нас пятеро было, трое осталось. Свари нам плов, как варили тогда. | To'ylarda birga kuylagan qariyalar yig'iladi. Besh kishi edik, uchtamiz qoldi. Bizga o'sha paytdagidek osh damla. | The old men I sang weddings with are gathering. There were five of us, three are left. Cook us plov the way it was cooked then.
+Приготовь плов для старых музыкантов хотя бы на две звезды | Keksa sozandalarga kamida ikki yulduzli osh damla | Cook plov for the old musicians, at least two stars
+За первой ложкой молчали, за второй запели. Значит, плов настоящий. | Birinchi qoshiqda jim edik, ikkinchisida kuylab yubordik. Demak, osh haqiqiy. | Silent at the first spoonful, singing by the second. So it's real plov.
+Песня под куполом | Gumbaz ostidagi qo'shiq | A song under the dome
+Хошим-бобо просил: спой у чайханы, пока оба живы. Дутар тяжёлый стал. Донеси, а я следом, потихоньку. | Hoshim bobo so'radi: ikkimiz tirikmiz, choyxona yonida kuylab ber. Dutor og'irlashib qoldi. Olib bor, men ortingdan sekin boraman. | Hoshim-bobo asked: sing by the teahouse while we're both alive. The dutar has grown heavy. Carry it, and I'll follow slowly.
+Отнеси дутар в чайхану к Хошим-бобо | Dutorni choyxonaga, Hoshim boboga olib bor | Take the dutar to Hoshim-bobo at the teahouse
+Пришёл всё-таки! Мы с ним не говорили двадцать лет, из-за одной песни. Сегодня споём её вместе. | Baribir keldi! Bitta qo'shiq deb yigirma yil gaplashmaganmiz. Bugun uni birga kuylaymiz. | So he came after all! We hadn't spoken for twenty years over one song. Tonight we'll sing it together.
+Санобар-хола, травница | Sanobar xola, giyohchi | Sanobar-hola, herbalist
+Травы с гор | Tog' giyohlari | Mountain herbs
+Весь базар о тебе хорошо говорит, вот и я позову. С Чимгана привезли травы, сгрузили на оптовке. Принеси, пока роса не высохла. | Butun bozor seni maqtaydi, men ham chaqiray dedim. Chimyondan giyoh keltirib, ulgurjiga tushirishdi. Shudringi qurimasdan olib kel. | The whole bazaar speaks well of you, so I'm calling you too. Herbs came from Chimgan and were unloaded at wholesale. Bring them before the dew dries.
+Принеси связку горных трав с оптовки | Ulgurjidan tog' giyohlari bog'ini olib kel | Bring the bunch of mountain herbs from wholesale
+Чувствуешь? Чабрец, зверобой, мята. Целая гора в одной связке. | Sezyapsanmi? Tog'jambil, dalachoy, yalpiz. Bitta bog'da butun tog'. | Smell it? Thyme, St John's wort, mint. A whole mountain in one bunch.
+Мёд для кузнеца | Temirchiga asal | Honey for the blacksmith
+Карим кашляет от дыма, а лечиться стыдится. Скажи, что это просто мёд. Горный. Просто так. | Karim tutundan yo'taladi, davolanishga esa uyaladi. Shunchaki asal, de. Tog'niki. Shunchaki. | Karim coughs from the smoke but is ashamed to be treated. Say it's just honey. From the mountains. Just because.
+Отнеси горшочек мёда кузнецу | Asal ko'zachasini temirchiga olib bor | Take the honey pot to the blacksmith
+Просто мёд, говоришь? Хитрая Санобар… Скажи ей: каждый вечер буду пить. | Shunchaki asal deysanmi? Ayyor Sanobar… Ayt: har kuni kechqurun ichaman. | Just honey, you say? Sly Sanobar… Tell her I'll take it every evening.
+Отвар для голоса | Ovoz uchun damlama | A brew for the voice
+Толиб охрип перед песней. Отвар помогает, только пока горячий: пять минут, не больше. Беги! | Tolib qo'shiq oldidan bo'g'ilib qoldi. Damlama issiqligida yordam beradi: besh daqiqa, ko'p emas. Yugur! | Tolib went hoarse before the song. The brew only helps while it's hot: five minutes, no more. Run!
+Отнеси горячий отвар Толибу-бобо | Issiq damlamani Tolib boboga olib bor | Take the hot brew to Tolib-bobo
+Горький! Значит, поможет. А-а-а… слышишь? Возвращается. | Achchiq! Demak, yordam beradi. A-a-a… eshityapsanmi? Qaytyapti. | Bitter! So it will help. A-a-ah… hear it? It's coming back.
+Рецепт на память | Esdalik retsept | A recipe to remember
+Глаза уже не те, а рецепты мои записать некому. Внучка Мухаббат просится в ученицы. В узле мои тетради. Отнеси ей. Пятьдесят лет несёшь, ука. | Ko'zlarim avvalgidek emas, retseptlarimni yozadigan odam yo'q. Muhabbatning nabirasi shogird bo'lmoqchi. Tugunda daftarlarim. Unga olib bor. Ellik yilni ko'taryapsan, uka. | My eyes aren't what they were, and there's no one to write down my recipes. Muhabbat's granddaughter wants to be my pupil. My notebooks are in the bundle. Take them to her. You're carrying fifty years, uka.
+Отнеси узел с тетрадями Мухаббат-опе | Daftarlar tugunini Muhabbat opaga olib bor | Take the bundle of notebooks to Muhabbat-opa
+Внучка прижала тетради и не отпускает. Теперь на базаре будет кому лечить. Санобар-хола приготовила тебе стол у трав, загляни. | Nabiram daftarlarni bag'riga bosib, qo'yib yubormayapti. Endi bozorda davolaydigan odam bo'ladi. Sanobar xola senga giyohlar yonida dasturxon tayyorladi, kirib o't. | My granddaughter hugs the notebooks and won't let go. Now the bazaar will have a healer. Sanobar-hola has set a table for you by the herbs, drop in.
+{0} × почёт {1} | {0} × hurmat {1} | {0} × honour {1}
+{#0} − штраф {#1} + чаевые {#2} | {0} − jarima {1} + choychaqa {2} | {0} − penalty {1} + tips {2}
+{#0} − штраф {#1} | {0} − jarima {1} | {0} − penalty {1}
+{#0} + чаевые {#1} | {0} + choychaqa {1} | {0} + tips {1}

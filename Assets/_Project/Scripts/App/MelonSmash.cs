@@ -48,7 +48,8 @@ namespace Posht.App
         {
             Smashed++;
             if (_hud) _hud.ShowToast("Дыня разбилась! Шмяк…");
-            AudioSource.PlayClipAtPoint(_splat, e.Position, 0.9f);
+            var real = RealSounds.Current ? RealSounds.Current.Pick("splat") : null;
+            AudioSource.PlayClipAtPoint(real ? real : _splat, e.Position, 0.9f);
             // лишние куски — самые старые уходят сразу
             while (_pieces.Count > MaxPieces - PiecesPerMelon) Recycle(0);
             var rng = new System.Random(Smashed * 31 + 5);

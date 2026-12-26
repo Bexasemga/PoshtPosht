@@ -250,3 +250,12 @@ cd "$P/BlenderScripts" && $B -b -P render_previews.py -- scene  # превью (
 - `Posht/CarPaint` — лак (отражение, блик солнца, пыль внизу), `Posht/CarGlass` — стекло (снаружи отражает, изнутри почти невидимо). Ключи палитры `CarPaint`, `CarGlass`; материалы ставит `PaletteMaterials`. Общее `M_CarGlass` на микровэн не кладётся (имя рига `Minivan`).
 - Экспорт одной модели: `generate_transport.py -- export Car_Van`; после новых ключей палитры — `export_assets.py -- palette_json`, потом `PaletteMaterials.BuildBatch`.
 - Снимки: `-hallshots van van_` (снаружи, салон, ночь с фарами; `CarCabin.ForShot` показывает салон без водителя). Езда — `-ridesmoke`.
+
+## Большая цель и своя лавка (26.12.2026, ветка `game-loop`)
+- **Партия для лавки** — `Economy/StockRun` (сбор, оплата, бой, возврат) + `ChorsuOrders.StartHaul`: это обычный заказ с `OrderDef.OwnStall` (без срока, гонки и записи в счёт заказов). Ящик = 4 единицы товара.
+- **Вид груза** — `OrderDef.Look` → `App/CargoSkins`: девять тел прежние, меняются облик, масса и хрупкость; `CargoItem.itemId` = имя вида, по нему `RealSounds` выбирает звук удара. Бьются с осколками только дыни.
+- **Торг у прилавка** — `BuyerSession` (логика) и `App/StallBuyers`. **Карточка разговора** для сюжета — `App/TalkCard` (одна на всех: Саид-ака, Ойбек, ученик).
+- **Большая цель** — `Economy/Career.Steps`: порядок шагов не менять, сохраняется номер. Награды: `LevelPerks` (2–20) и `RespectPerks`, применяет их `App/CareerMode.Apply`. Новая награда — строка в таблице и число там же.
+- **Заказы на тачку** — `OrderTable.CartGoods`: строка = заказ; `level` — с какого уровня, `vip` — только уважаемым. Гонку с Ойбеком выбирает `Rival.IsRace` по номеру заказа.
+- **Новые знакомые** — `PersonaTable` (добавлять только в конец), место у края прохода находит `Personas.Install.Stand`. Порог уважения проверяет разговор, `Take` автопрогона его обходит.
+- **Живые записи** — `App/RealSounds` + `Resources/Audio` (нарезка описана в `Audio/LICENSES.md`), настройки импорта — `AudioImportPostprocessor`.

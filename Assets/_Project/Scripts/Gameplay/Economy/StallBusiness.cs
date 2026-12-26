@@ -62,7 +62,36 @@ namespace Posht.Gameplay.Economy
         }
 
         public int Used { get { int n = 0; foreach (var v in Stock) n += v; return n; } }
-        public int Free => Capacity[Level] - Used;
+        /// <summary>Место с учётом кладовой соседа.</summary>
+        public int Room => Level == 0 ? 0 : Capacity[Level] + ExtraRoom;
+        public int Free => Room - Used;
+        /// <summary>Награды уровней, уважения и сюжета: ставит игра (App/Career).</summary>
+        public int ExtraRoom { get; set; }
+        public float Discount { get; set; }
+        public float SpoilBonus { get; set; } = 1f;
+        public float TrafficBonus { get; set; } = 1f;
+
+        /// <summary>Цена единицы на оптовке для этого хозяина: час, сезон, скидка, доставка.</summary>
+        public int UnitPrice(int good, float minutes, float fee = 1f) => (int)Math.Round(BuyPrice(good, minutes, Season) * (1f - Discount) * fee / 100.0) * 100;
+        public bool CanStock(PlayerProgress p, int good) => Level > 0 && p.Level >= Goods[good].MinLevel && SeasonMarket.OnSale(Goods[good], Season);
+
+        /// <summary>Разгрузить привезённое: сколько влезло.</summary>
+        public int AddStock(int good, int units)
+        {
+            int n = Math.Max(0, Math.Min(units, Free));
+            if (n > 0) { Stock[good] += n; Save(); }
+            return n;
+        }
+
+        /// <summary>Продать с рук после торга: деньги сразу хозяину.</summary>
+        public int SellByHand(PlayerProgress p, int good, int count, int unitPrice)
+        {
+            int n = Math.Min(count, Stock[good]);
+            if (n <= 0) return 0;
+            Stock[good] -= n; SoldTotal += n; Save();
+            p.AddMoney(n * unitPrice); Sold?.Invoke(good, n);
+            return n * unitPrice;
+        }
         public int NextPrice => Level < 3 ? LevelPrice[Level] : 0;
 
         public static int BuyPrice(int good, float minutes, int season = -1) => (int)Math.Round(Goods[good].Wholesale * BazaarClock.WholesaleFactor(minutes) * SeasonMarket.WholesaleFactor(Goods[good], season) / 100.0) * 100;
@@ -78,8 +107,8 @@ namespace Posht.Gameplay.Economy
         /// <summary>Сколько реально купил (хватило денег и места).</summary>
         public int Buy(PlayerProgress p, int good, int count, float minutes, float fee = 1f)
         {
-            if (Level == 0 || p.Level < Goods[good].MinLevel || !SeasonMarket.OnSale(Goods[good], Season)) return 0;
-            int price = (int)Math.Round(BuyPrice(good, minutes, Season) * fee / 100.0) * 100;
+            if (!CanStock(p, good)) return 0;
+            int price = UnitPrice(good, minutes, fee);
             int n = Math.Min(count, Math.Min(Free, price > 0 ? p.Money / price : 0));
             if (n <= 0 || !p.TrySpend(n * price)) return 0;
             Stock[good] += n; Save();
@@ -100,10 +129,10 @@ namespace Posht.Gameplay.Economy
             for (int i = 0; i < Goods.Length; i++)
             {
                 if (Stock[i] <= 0) { _saleAcc[i] = 0f; continue; }
-                _spoilAcc[i] += Stock[i] * Goods[i].SpoilPerHour * SeasonMarket.SpoilFactor(Season) * hours;
+                _spoilAcc[i] += Stock[i] * Goods[i].SpoilPerHour * SeasonMarket.SpoilFactor(Season) * SpoilBonus * hours;
                 int bad = Math.Min(Stock[i], (int)_spoilAcc[i]);
                 if (bad > 0) { _spoilAcc[i] -= bad; Stock[i] -= bad; SpoiledTotal += bad; dirty = true; }
-                _saleAcc[i] += Goods[i].Demand * SeasonMarket.DemandFactor(Goods[i], Season) * Traffic[Level] * crowd * PriceFactor(Markup[i]) * (1f + Math.Min(40, Math.Max(0, respect)) * 0.01f) * hours;
+                _saleAcc[i] += Goods[i].Demand * SeasonMarket.DemandFactor(Goods[i], Season) * Traffic[Level] * TrafficBonus * crowd * PriceFactor(Markup[i]) * (1f + Math.Min(40, Math.Max(0, respect)) * 0.01f) * hours;
                 int n = Math.Min(Stock[i], (int)_saleAcc[i]);
                 if (n <= 0) continue;
                 _saleAcc[i] -= n; Stock[i] -= n; Till += n * SellPrice(i); sold += n; SoldTotal += n; dirty = true; Sold?.Invoke(i, n);

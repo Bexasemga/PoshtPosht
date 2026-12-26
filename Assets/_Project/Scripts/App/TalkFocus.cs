@@ -44,7 +44,7 @@ namespace Posht.App
             _last = p;
             _still = speed < StillSpeed ? _still + dt : 0f;
             var prof = GraphicsProfileService.Current;
-            bool on = prof && prof.tier >= Posht.Graphics.GraphicsTier.High && (_orders.Ui && _orders.Ui.OfferVisible || Personas.Current && Personas.Current.Talking) && _still > StillFor
+            bool on = prof && prof.tier >= Posht.Graphics.GraphicsTier.High && (_orders.Ui && _orders.Ui.OfferVisible || Personas.Current && Personas.Current.Talking || TalkCard.Current && TalkCard.Current.Talking) && _still > StillFor
                       && !(GameMenu.Current && GameMenu.Current.TitleVisible);
             _vol.weight = Mathf.MoveTowards(_vol.weight, on ? 1f : 0f, dt * (on ? 1.6f : 3.5f));
             _vol.enabled = _vol.weight > 0.001f;

@@ -3,6 +3,7 @@ using Posht.Core.Events;
 using Posht.Gameplay.Cart;
 using Posht.Gameplay.Economy;
 using Posht.Gameplay.NPC;
+using Posht.UI;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -21,18 +22,23 @@ namespace Posht.App
         static readonly int SpeedId = Animator.StringToHash("Speed"), PushingId = Animator.StringToHash("Pushing"), DancingId = Animator.StringToHash("Dancing");
 
         public bool Racing => _racing;
-        public int Wins { get; private set; }
+        public int Wins => Story.Wins;
+        /// <summary>Его история: от насмешек до дружбы.</summary>
+        public RivalStory Story { get; private set; }
+        bool _tell; float _tellAt;
 
         public static Rival Install(ChorsuOrders o, EventBus events, NpcDirector crowd, CartPhysics cart, BazaarLife life)
         {
             var r = new GameObject("[Rival]").AddComponent<Rival>();
             r._o = o; r._events = events; r._crowd = crowd; r._cart = cart; r._life = life;
+            r.Story = new RivalStory(new PlayerPrefsStore(), o.SavePrefix);
+            if (o.SavePrefix.Contains("smoke")) r.Story.Reset();
             o.Accepted += r.OnAccepted; o.Finished += r.OnFinished;
             return r;
         }
 
-        /// <summary>Гонка — каждый третий заказ на тачке после обучения.</summary>
-        public static bool IsRace(OrderDef d) => d != null && !d.Tutorial && d.Transport == TransportRef.Cart && (d.Index - OrderTable.TutorialCount) % 3 == 1;
+        /// <summary>Гонка — на заказах с тачкой после обучения: каждый третий и каждый восьмой (когда есть ишак, тачка едет реже).</summary>
+        public static bool IsRace(OrderDef d) => d != null && !d.Tutorial && !d.OwnStall && d.Transport == TransportRef.Cart && d.Index - OrderTable.TutorialCount is > 0 and var k && (k % 3 == 1 || k % 8 == 0);
 
         void OnAccepted(OrderDef d)
         {
@@ -52,26 +58,30 @@ namespace Posht.App
             _agent.SetDestination(_o.Target);
             AddCart();
             _racing = true; _arrived = false; _nextLine = Time.time + 1.5f;
-            _events.Publish(new HintMessage("Ойбек везёт туда же! Приедешь первым — премия 15%"));
+            _events.Publish(new HintMessage(Story.Friend ? "Ойбек едет с тобой! Первому — премия 25%, второму — доля" : "Ойбек везёт туда же! Приедешь первым — премия 15%"));
         }
 
         /// <summary>Тачка соперника — только видимые меши настоящей тачки, без физики.</summary>
-        void AddCart()
+        void AddCart() => GhostCart(_cart, _body.transform);
+
+        /// <summary>То же для ученика героя.</summary>
+        public static void GhostCart(CartPhysics cart, Transform owner)
         {
             var root = new GameObject("RivalCart").transform;
-            root.SetParent(_body.transform, false); root.localPosition = new Vector3(0, 0, 1.35f);
-            foreach (var r in _cart.GetComponentsInChildren<MeshRenderer>())
+            root.SetParent(owner, false); root.localPosition = new Vector3(0, 0, 1.35f);
+            foreach (var r in cart.GetComponentsInChildren<MeshRenderer>())
             {
                 if (!r.enabled || r.GetComponentInParent<Posht.Gameplay.Items.CargoItem>() || !r.TryGetComponent<MeshFilter>(out var f)) continue;
                 var g = new GameObject(r.name, typeof(MeshFilter), typeof(MeshRenderer)).transform;
                 g.SetParent(root, false);
-                g.localPosition = _cart.transform.InverseTransformPoint(r.transform.position); g.localRotation = Quaternion.Inverse(_cart.transform.rotation) * r.transform.rotation; g.localScale = r.transform.lossyScale;
+                g.localPosition = cart.transform.InverseTransformPoint(r.transform.position); g.localRotation = Quaternion.Inverse(cart.transform.rotation) * r.transform.rotation; g.localScale = r.transform.lossyScale;
                 g.GetComponent<MeshFilter>().sharedMesh = f.sharedMesh; g.GetComponent<MeshRenderer>().sharedMaterials = r.sharedMaterials;
             }
         }
 
         void Update()
         {
+            if (_tell) Tell();
             if (!_racing || !_body) return;
             float sp = _agent.velocity.magnitude;
             if (_anim) { _anim.SetFloat(SpeedId, sp); _anim.SetBool(PushingId, !_arrived); }
@@ -85,7 +95,8 @@ namespace Posht.App
             if (Time.time > _nextLine)
             {
                 _nextLine = Time.time + 14f;
-                if (_arrived) Say("Sekin ekansan!", "Медленный ты!"); else Say("Yetolmaysan, uka!", "Не догонишь, ука!");
+                if (Story.Friend) { if (_arrived) Say("Choyni qo'ydim, kel!", "Чай уже поставил, догоняй!"); else Say("Qani, do'stim, bo'l!", "Давай, друг, поднажми!"); }
+                else if (_arrived) Say("Sekin ekansan!", "Медленный ты!"); else Say("Yetolmaysan, uka!", "Не догонишь, ука!");
             }
         }
 
@@ -94,17 +105,45 @@ namespace Posht.App
         void OnFinished(OrderDef d, int stars)
         {
             if (!_racing) return;
-            if (!_arrived && stars > 0)
+            bool won = !_arrived && stars > 0;
+            int bonus = stars > 0 ? Mathf.RoundToInt(_o.LastPay * Story.Share(won) / 100f) * 100 : 0;
+            if (stars > 0) Story.Finish(won);
+            if (!won && bonus > 0) { _o.Progress.AddMoney(bonus); _events.Publish(new HintMessage($"Ойбек поделился выручкой: +{PlayerProgress.FormatSum(bonus)}")); }
+            if (won)
             {
-                Wins++;
-                int bonus = Mathf.RoundToInt(_o.LastPay * 0.15f / 100f) * 100;
                 _o.Progress.AddMoney(bonus);
                 _events.Publish(new HintMessage($"Обогнал Ойбека! Премия +{PlayerProgress.FormatSum(bonus)}"));
             }
             _racing = false;
-            if (_body) Destroy(_body, 8f);
+            _tell = Story.Ready != null && !AutoRun.On && !_o.SavePrefix.Contains("smoke"); _tellAt = Time.time + 1f;
+            if (_body && !_tell) Destroy(_body, 8f);
         }
 
-        void Clear() { _racing = false; if (_body) Destroy(_body); _body = null; }
+        /// <summary>Итоги закрыты — Ойбек подходит поговорить.</summary>
+        void Tell()
+        {
+            if (Time.time < _tellAt || _o.State != ChorsuOrders.Phase.Offer || !TalkCard.Current || TalkCard.Current.Talking || CareerMode.Current && CareerMode.Current.FinalePlaying) return;
+            _tell = false; var c = Story.Ready; var cam = Camera.main; if (c == null || !cam) return;
+            if (_body)
+            {
+                var f = cam.transform.forward; f.y = 0f;
+                if (NavMesh.SamplePosition(cam.transform.position + f.normalized * 2.4f + Vector3.down * 1.5f, out var hit, 3f, NavMesh.AllAreas) && _agent && _agent.Warp(hit.position)) _body.transform.rotation = Quaternion.LookRotation(-f);
+                if (_anim) { _anim.SetBool(PushingId, false); _anim.SetBool(DancingId, false); _anim.SetFloat(SpeedId, 0f); }
+                Destroy(_body, 45f);
+            }
+            void Reply(bool yes)
+            {
+                bool paid = !yes || _o.Progress.CanAfford(c.Cost), closed = Story.Answer(yes, _o.Progress);
+                if (!paid) _events.Publish(new HintMessage("Не хватает денег. Ойбек подойдёт ещё раз"));
+                else if (closed && Story.Friend) { UiSound.Coin(1.2f); _events.Publish(new HintMessage("Ойбек теперь твой напарник: премия 25%, за второе место — доля")); }
+                else if (closed && yes && c.Respect > 0) { UiSound.Coin(1.1f); _events.Publish(new HintMessage($"Обрў +{c.Respect}")); }
+            }
+            string details = c.Cost > 0 ? $"Ремонт тачки: {PlayerProgress.FormatSum(c.Cost)}" : $"Гонки с Ойбеком: побед {Story.Wins}, поражений {Story.Losses}";
+            string title = Loc.T("Ойбек") + " · " + Loc.T(c.Title); var who = _body ? _body.transform : null;
+            if (c.No == null) TalkCard.Current.Show(who, title, c.Words, details, () => Reply(true), (c.Yes, UiSkin.Leaf, () => Reply(true)));
+            else TalkCard.Current.Show(who, title, c.Words, details, () => { if (!c.Waits) Reply(false); }, (c.Yes, UiSkin.Leaf, () => Reply(true)), (c.No, UiSkin.Blue, () => Reply(false)));
+        }
+
+        void Clear() { _racing = _tell = false; if (_body) Destroy(_body); _body = null; }
     }
 }

@@ -5,6 +5,7 @@
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "Posht.Core",
+        "Posht.App",
         "Posht.Gameplay.World",
         "Posht.Editor",
         "Unity.AI.Navigation",
