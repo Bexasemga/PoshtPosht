@@ -243,6 +243,7 @@ cd "$P/BlenderScripts" && $B -b -P render_previews.py -- scene  # превью (
 - Цвет неба — одна функция `PoshtSky` (`PoshtSky.hlsl`): её зовут и небо, и вода с лужами. Отражение — `PoshtReflect.hlsl`: сначала экран, потом небо; где луч упирается в крышу (`RoofMap`), остаётся проба. Шейдер задаёт `POSHT_SKY_NOISE` до подключения.
 - Молния: `Weather.Lightning` → `Atmosphere.Strike` → `CloudSky.Strike` (свет в тучах считается один раз на удар, дальше только мигает). Числа — `DayCycle.boltGlow/boltRadius/stormDark`. Для съёмки — поля вида `Bolt` (застывший миг) и `After` (полные лужи).
 - Звук непогоды — `App/StormSound` (громкости, укрытие, гром по расстоянию) и `App/StormSynth` (синтез, чистый C#). Громкости подбираются через `variants.txt`: `StormSound.rainVol/roofVol/domeVol/windVol/thunderVol`.
+- Уличная музыка под землёй глушится множителем `MetroStation.StreetHeard` (1 — наверху, 0 — на станции): новый громкий источник на площади умножать на него же.
 - Видео со звуком: `PlayShots.Run -hallshots film film_` **без `-batchmode`** — в batchmode звук записывается пустым. Каждый вид — папка `fNNNN.jpg` и `sound.wav` (пишет `AudioRenderer`, звук совпадает с кадрами).
 - Сезон, выбранный в меню: погода по дням внутри сезона (`YearCycle.DayWithin`); у `AutoRun.FixedSeason` — всегда короткий ливень.
 
