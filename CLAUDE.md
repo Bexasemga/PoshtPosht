@@ -262,3 +262,8 @@ cd "$P/BlenderScripts" && $B -b -P render_previews.py -- scene  # превью (
 - **Заказы на тачку** — `OrderTable.CartGoods`: строка = заказ; `level` — с какого уровня, `vip` — только уважаемым. Гонку с Ойбеком выбирает `Rival.IsRace` по номеру заказа.
 - **Новые знакомые** — `PersonaTable` (добавлять только в конец), место у края прохода находит `Personas.Install.Stand`. Порог уважения проверяет разговор, `Take` автопрогона его обходит.
 - **Живые записи** — `App/RealSounds` + `Resources/Audio` (нарезка описана в `Audio/LICENSES.md`), настройки импорта — `AudioImportPostprocessor`.
+
+## Вода под ногами, дальние дома, ганч (29.12.2026, ветка `dec24`)
+- **Лужи для кода** — `PuddleMap` (все диски с шейдером `Posht/Puddle`; порог формы повторяет шейдер — менять вместе). Следы, брызги, пыль — `App/SeasonWorld.Ground.cs`, меш следов — `WetPrints`.
+- **Дальние дома** — `generate_farcity.py` (атлас + `SM_Far_*`), `ChorsuBackdropDresser.FarCity`. UV2 у них — номер комнаты, поэтому импортёр не строит для `SM_Far_*` свою развёртку, а `palettize` хранит слой `Cell`.
+- **Группа `Cloth2`** и слой `Arch/GanchCarve` рисует `posht_tex_craft.py`; какая ткань на каком прилавке — `SKIRTS` в `generate_market.py`.

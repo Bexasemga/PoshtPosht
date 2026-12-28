@@ -334,3 +334,10 @@ HEVC ~8 Мбит/с, лежат в `Builds/trailer_parts` (не в git); реж�
 - Дни недели и итоги дня: в коде нет. Сезон длится 3 дня, дата прыгает почти на месяц за день, поэтому день недели считать от `Seasons.Day % 7`, а не от даты. В автопрогоне день закрепить. Строки — на трёх языках (`strings.txt`).
 
 **Грабли**: прогоны в редакторе переписывают `*.mat` ламп и `ProjectSettings` ProBuilder — после прогона `git checkout -- '*.mat' ProjectSettings` (если сам материалы не менял). `AC_Character.controller` и `InitTestScene*` не коммитить. После `transform.SetPositionAndRotation` у тела с интерполяцией ставить и `rb.position`.
+
+## 29.12.2026 — ветка `dec24`: пункт 2 (графика) ГОТОВ, дальше пункт 3 (геймплей)
+Подробности — конец DEVLOG. В `main` сливать только по слову пользователя.
+- Снимки пункта: `PlayShots.Run -mute -hallshots gfx gfx_` (поле вида `Drive` провозит тачку или машину по прямой). Дальние дома отдельно, без `GenerateAll` и пересъёмки проб: `Posht.EditorTools.Generators.ChorsuBackdropDresser.RebuildFarCity`.
+- Новая группа текстур: `TexturedMaterials.Build` сам заново импортирует модели, которым не хватало материала.
+- Разведка для пункта 3 — в разделе 27.12.
+- Параллельно идёт чат «Звуки в игре» (ветка `sound`, копия `PoshtPosht-sound`): правит `SeasonWorld.cs`, `PlaceSounds.cs`. Памяти на две Unity не хватает, запуски — через `lockf -k /private/tmp/claude-502/posht-unity.lock`.
