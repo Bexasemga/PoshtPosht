@@ -260,6 +260,17 @@ namespace Posht.App
         }
         /// <summary>Капля в лужу: пузырёк с быстро растущим тоном.</summary>
         public static float[] Drip() => Fill(0.16f, 72, (t, w) => Mathf.Sin(6.2832f * (900f * t + 5200f * t * t)) * Mathf.Exp(-t * 32f) + w * 0.12f * Mathf.Exp(-t * 200f));
+        /// <summary>Шлепок по луже: удар воды, шипение брызг и несколько пузырьков.</summary>
+        public static float[] Splash(int v)
+        {
+            float a = 0, b = 0, c = 0, d = 0; var r = new System.Random(90 + v); float ph = 0f, f = 0f, amp = 0f;
+            return Fill(0.45f, 74 + v, (t, w) =>
+            {
+                if (t > 0.05f && r.NextDouble() < 0.0006) { f = 700f + 900f * (float)r.NextDouble(); amp = 0.5f; }
+                f *= 1.00012f; amp *= 0.9985f; ph += 6.2832f * f / Rate;
+                return Band(w, 480f, 420f, ref a, ref b) * Mathf.Exp(-t * 26f) * 2f + Band(w, 3100f, 2600f, ref c, ref d) * Mathf.Min(1f, t * 60f) * Mathf.Exp(-t * 11f) + Mathf.Sin(ph) * amp * 0.25f;
+            });
+        }
         /// <summary>Цикады в полдень: сухой треск волнами.</summary>
         public static float[] Cicadas()
         {

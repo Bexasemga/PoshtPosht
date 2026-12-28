@@ -37,6 +37,7 @@ namespace Posht.App
             public bool After;             // ливень только что прошёл: сухо в воздухе, лужи полные
             public float? Bolt;            // молния: сколько секунд прошло от удара — вспышка застывает в этот миг
             public int Van;                // 1 — микровэн снаружи, 2 — из салона (Pos и Look — в осях машины)
+            public string Drive; public Vector3 DriveTo; public float DriveSpeed;   // «cart» или «van»: последние секунды едет от From к DriveTo через ближайшую лужу
             public string Track;           // имя объекта: Pos и Look — смещения от него (канатоходец ходит)
         }
 
@@ -177,7 +178,7 @@ namespace Posht.App
                 var at = v.Player ? v.Pos : new Vector3(v.Pos.x - ahead.x * 3f, 0.1f, v.Pos.z - ahead.z * 3f);   // за спиной камеры
                 var turn = v.Player ? Quaternion.Euler(0f, v.Look.y, 0f) : Quaternion.LookRotation(ahead + Vector3.forward * 1e-4f);
                 var goal = at;
-                if (v.From is { } from) at = from;
+                if (v.From is { } from && v.Drive == null) at = from;
                 if (put)
                 {
                     body.position = at; body.transform.SetPositionAndRotation(at, turn); body.rotation = turn;
@@ -188,13 +189,15 @@ namespace Posht.App
                 if (put) { FindAnyObjectByType<HallDressing>()?.Share(); crowd.Restock(3f); }   // толпу — сразу сюда
                 float ms = 0f; int n = 0; bool struck = false;
                 float wait = v.Wait > 0f ? v.Wait : v.Sky != null ? 2f : jump ? 7f : v.Player ? 6f : 3f;                     // люди успевают разойтись по прилавкам
-                float walk = v.From != null ? Vector3.Distance(at, goal) / 4.5f : 0f;
-                wait += walk;
+                float ride = v.Drive != null ? Vector3.Distance(v.From.Value, v.DriveTo) / v.DriveSpeed : 0f;
+                float walk = v.From != null && v.Drive == null ? Vector3.Distance(at, goal) / 4.5f : 0f;
+                wait += walk + ride; float rode = 0f;
                 for (float t = 0, f = 0; t < wait || f < 90; t += Mathf.Min(Time.unscaledDeltaTime, 0.1f), f++)
                 {
                     inst.Hud.SetGameMinutes(v.Minutes);
                     if (v.Player) { if (orbit) { orbit.HorizontalAxis.Value = v.Look.y; orbit.VerticalAxis.Value = v.Look.x; } }
                     else Aim();
+                    if (ride > 0f && t > wait - ride && inst.Ground) { inst.Ground.Drive(v.Drive == "van", v.From.Value, v.DriveTo, rode, v.DriveSpeed); rode += Time.deltaTime; }
                     if (walk > 0f) body.transform.position = body.position = Vector3.Lerp(at, goal, (t - wait + walk) / walk) + Vector3.up * (body.position.y - at.y);
                     if (v.Bolt.HasValue && !struck && t > wait - 1f)
                     {   // разряд правее середины кадра: рядом — с ветвью до земли, дальний — только в тучах
@@ -274,6 +277,7 @@ namespace Posht.App
                     Save(v.Name + "__" + name);
                     foreach (var u in undo) u();
                 }
+                if (v.Name.StartsWith("gfx_") && inst.Ground) log.AppendLine($"  брызг {inst.Ground.Splashes}, клубов пыли {inst.Ground.Puffs}, мокрых следов {inst.Ground.Prints.Count}, луж {inst.Ground.Puddles.Count}, лето {Posht.Graphics.Seasons.State.Weights.y:0.0}, влажность {inst.Atmosphere.Weather.Wet:0.00}");
                 log.AppendLine($"{v.Name}: {(n > 0 ? ms / n : 0f):0.0} мс, прохожих {people}, за стеной {crowd.Across().have}, в кадре {seen}, звук: петель {PlaceSounds.Current?.LoopsOn}, сыграно {PlaceSounds.Current?.Played}, выкриков {PlaceSounds.Current?.CallsMade}, камера {cam.transform.position}, солнце сквозь облака {inst.Atmosphere.day.Clouds.SunNow:0.00}, облака целиком {inst.Atmosphere.day.Clouds.Jumps}");
             }
             File.WriteAllText(Path.Combine(dir, "log.txt"), log.ToString());
@@ -529,6 +533,29 @@ namespace Posht.App
             // год по точкам: одно место от первых почек до оттепели — -hallshots year year_
             foreach (float u in new[] { 0.12f, 0.45f, 0.8f, 1.5f, 2.3f, 2.62f, 2.95f, 3.14f, 3.5f, 3.95f })
                 yield return new View { Name = $"year_{u * 100:000}", Minutes = 10 * 60, Pos = new Vector3(-30f, 1.9f, 100f), Look = new Vector3(-4f, 3.2f, 60f), Year = u, Season = (Posht.Graphics.Season)(int)u, Rain = u is > 3.1f and < 3.2f };
+            // вода и пыль под колёсами, дальние дома, ганч, ткани: -hallshots gfx gfx_
+            {
+                var hot = Posht.Graphics.Season.Summer; var clear = Posht.Graphics.DayWeather.Clear; var big = new Vector3(1f, 0f, 53f);
+                yield return new View { Name = "gfx_splash_van", Minutes = 11 * 60, Season = hot, Sky = clear, Drive = "van", From = big + new Vector3(-11f, 0f, 0.4f), DriveTo = big + new Vector3(0.6f, 0f, 0.1f), DriveSpeed = 8f, Pos = big + new Vector3(4.5f, 1.2f, 3.6f), Look = big + new Vector3(-0.6f, 0.3f, 0f) };
+                yield return new View { Name = "gfx_splash_cart", Minutes = 11 * 60, Season = hot, Sky = clear, Drive = "cart", From = big + new Vector3(-7f, 0f, 0.3f), DriveTo = big + new Vector3(0.3f, 0f, 0.1f), DriveSpeed = 3.5f, Pos = big + new Vector3(2.6f, 1.1f, 2.6f), Look = big + new Vector3(-0.3f, 0.2f, 0f) };
+                yield return new View { Name = "gfx_prints_wheel", Minutes = 11 * 60, Season = hot, Sky = clear, Drive = "cart", From = big + new Vector3(-3f, 0f, 0.3f), DriveTo = big + new Vector3(7f, 0f, 1.5f), DriveSpeed = 3f, Pos = big + new Vector3(7.5f, 1.7f, 4.6f), Look = big + new Vector3(4f, 0f, 0.8f) };
+                yield return new View { Name = "gfx_dust_van", Minutes = 12 * 60, Season = hot, Sky = clear, Drive = "van", From = new Vector3(-20f, 0f, 92f), DriveTo = new Vector3(6f, 0f, 92f), DriveSpeed = 9f, Pos = new Vector3(2f, 1.9f, 101f), Look = new Vector3(0f, 0.8f, 92f) };
+                yield return new View { Name = "gfx_dust_cart", Minutes = 12 * 60, Season = hot, Sky = clear, Drive = "cart", From = new Vector3(-10f, 0f, 96f), DriveTo = new Vector3(2f, 0f, 96f), DriveSpeed = 4f, Pos = new Vector3(2.5f, 1.4f, 100.5f), Look = new Vector3(0.8f, 0.4f, 96f) };
+                yield return new View { Name = "gfx_prints_hall", Minutes = 15 * 60, Season = Posht.Graphics.Season.Spring, Sky = clear, After = true, Wait = 24f, Pos = new Vector3(3f, 1.7f, 31f), Look = new Vector3(0.5f, 0f, 35.5f) };
+                yield return new View { Name = "gfx_prints_after", Minutes = 16 * 60, Season = Posht.Graphics.Season.Spring, Sky = clear, Wait = 9f, Pos = new Vector3(5f, 1.8f, 58f), Look = new Vector3(0f, 0f, 53f) };
+                yield return new View { Name = "gfx_far_day", Minutes = 11 * 60, Season = hot, Sky = clear, Pos = new Vector3(-40f, 26f, 40f), Look = new Vector3(80f, 14f, 250f) };
+                yield return new View { Name = "gfx_far_east", Minutes = 17 * 60, Season = hot, Sky = clear, Pos = new Vector3(40f, 26f, 0f), Look = new Vector3(250f, 16f, 30f) };
+                yield return new View { Name = "gfx_far_ground", Minutes = 11 * 60, Season = hot, Sky = clear, Pos = new Vector3(20f, 1.7f, 70f), Look = new Vector3(50f, 12f, 200f) };
+                yield return new View { Name = "gfx_far_night", Minutes = 21 * 60 + 30, Season = hot, Sky = clear, Pos = new Vector3(-40f, 26f, 40f), Look = new Vector3(80f, 14f, 250f) };
+                yield return new View { Name = "gfx_far_south", Minutes = 11 * 60, Season = hot, Sky = clear, Pos = new Vector3(6f, 1.9f, 104f), Look = new Vector3(0f, 9f, 0f) };
+                yield return new View { Name = "gfx_ganch_columns", Minutes = 11 * 60, Season = hot, Sky = clear, Pos = new Vector3(2f, 2.2f, 19f), Look = new Vector3(-7f, 4.2f, 4f) };
+                yield return new View { Name = "gfx_ganch_gallery", Minutes = 11 * 60, Season = hot, Sky = clear, Pos = new Vector3(-14f, 2f, 10f), Look = new Vector3(-31f, 5f, 12f) };
+                yield return new View { Name = "gfx_ganch_drum", Minutes = 11 * 60, Season = hot, Sky = clear, Pos = new Vector3(-10f, 3f, -12f), Look = new Vector3(-22f, 9f, -27f) };
+                yield return new View { Name = "gfx_rugs", Minutes = 12 * 60, Season = hot, Sky = clear, Pos = new Vector3(-23f, 1.7f, 9f), Look = new Vector3(-35f, 2.2f, 13f) };
+                yield return new View { Name = "gfx_cloth_flea", Minutes = 11 * 60, Season = hot, Sky = clear, Track = "SM_Flea_Carpet", Pos = new Vector3(3.4f, 2f, 0.6f), Look = new Vector3(0f, 0.5f, 0f) };
+                yield return new View { Name = "gfx_cloth_stall", Minutes = 11 * 60, Season = hot, Sky = clear, Track = "SM_Stall_Suzani_W22", Pos = new Vector3(1f, 1.8f, -3.6f), Look = new Vector3(0f, 1.1f, 0f) };
+                yield return new View { Name = "gfx_cloth_stall2", Minutes = 11 * 60, Season = hot, Sky = clear, Track = "SM_Stall_Suzani_W22", Pos = new Vector3(-1f, 1.8f, 3.6f), Look = new Vector3(0f, 1.1f, 0f) };
+            }
             // следы и одежда: -hallshots wear wear_
             var win = Posht.Graphics.Season.Winter; var sum = Posht.Graphics.Season.Summer;
             yield return new View { Name = "wear_winter_square", Minutes = 11 * 60, Season = win, Pos = new Vector3(16f, 1.75f, 86f), Look = new Vector3(18f, 1.1f, 76f) };

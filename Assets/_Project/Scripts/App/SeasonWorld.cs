@@ -13,15 +13,15 @@ namespace Posht.App
     /// скользкая дорога для тачки, ишака, машины и самого игрока, капель с крыш в оттепель, гром после молнии.
     /// Под куполом и навесами снега и листьев нет — там всё молчит и держит как обычно.
     /// </summary>
-    public sealed class SeasonWorld : MonoBehaviour
+    public sealed partial class SeasonWorld : MonoBehaviour
     {
         const float WalkersRange = 20f;
 
         sealed class Walker
         {
-            public Transform Root, L, R; public Vector3 Lp, Rp, Lm, Rm; public bool Ld, Rd, Player;
+            public Transform Root, L, R; public Vector3 Lp, Rp, Lm, Rm; public bool Ld, Rd, Player; public float Lw, Rw;
         }
-        sealed class Wheel { public Transform Body; public Vector3 At; public Vector3 Last; public bool Has; public float Half; }
+        sealed class Wheel { public Transform Body; public Vector3 At; public Vector3 Last; public bool Has; public float Half; public float Wet, Path; public Vector3 Mark; }
 
         Camera _cam; Atmosphere _atm; Transform _player; PlayerMotor _motor; CartPhysics _cart; DonkeyRide _donkey; ArcadeCar _car;
         TrackField _tracks;
@@ -48,6 +48,7 @@ namespace Posht.App
             }
             w._tracks = TrackField.Create(w.transform);
             w.BuildFx();
+            w.BuildGround();
             foreach (var wh in cart.wheels) w._wheels.Add(new Wheel { Body = cart.transform, At = new Vector3(wh.attachLocal.x, 0f, wh.attachLocal.z), Half = 0.035f });
             if (w._car) foreach (float x in new[] { -0.7f, 0.7f }) foreach (float z in new[] { -1.15f, 1.15f }) w._wheels.Add(new Wheel { Body = w._car.transform, At = new Vector3(x, 0f, z), Half = 0.1f });
             var hoofs = w._donkey ? w._donkey.GetComponentInChildren<DonkeyAnimator>() : null;
@@ -83,16 +84,15 @@ namespace Posht.App
             }
             if (y.Melt > 0.05f && y.Snow > 0.02f) Drip(y.Melt);
             bool cover = y.Snow > 0.12f || y.Litter > 0.15f || y.Petals > 0.25f;
-            if (!cover) return;
             // свежий снег заносит след минуты за две, без снегопада он лежит долго; листья ветер сдвигает быстрее
-            _tracks.Tick(_cam.transform.position, y.Snow > 0.12f ? 0.0007f + 0.009f * _atm.Weather.Snow : 0.012f, dt);
+            if (cover) _tracks.Tick(_cam.transform.position, y.Snow > 0.12f ? 0.0007f + 0.009f * _atm.Weather.Snow : 0.012f, dt);
             if (Time.time >= _scan) { _scan = Time.time + 1f; Scan(); }
             foreach (var w in _walkers)
             {
                 if (!w.Root) continue;
-                Foot(w, w.L, ref w.Lp, ref w.Lm, ref w.Ld, dt, -1f); Foot(w, w.R, ref w.Rp, ref w.Rm, ref w.Rd, dt, 1f);
+                Foot(w, w.L, ref w.Lp, ref w.Lm, ref w.Ld, ref w.Lw, dt, -1f, cover); Foot(w, w.R, ref w.Rp, ref w.Rm, ref w.Rd, ref w.Rw, dt, 1f, cover);
             }
-            foreach (var w in _wheels) Roll(w);
+            foreach (var w in _wheels) Roll(w, cover);
         }
 
         void Scan()
@@ -109,16 +109,17 @@ namespace Posht.App
         }
 
         /// <summary>Стопа встала: почти не движется, а с прошлого отпечатка прошла полшага.</summary>
-        void Foot(Walker w, Transform f, ref Vector3 prev, ref Vector3 mark, ref bool down, float dt, float side)
+        void Foot(Walker w, Transform f, ref Vector3 prev, ref Vector3 mark, ref bool down, ref float wet, float dt, float side, bool cover)
         {
             var p = f.position; var v = (p - prev) / dt; v.y = 0f; prev = p;
             bool still = v.sqrMagnitude < 0.45f * 0.45f && p.y - w.Root.position.y < 0.2f;
             if (!still) { down = false; return; }
             if (down || (p - mark).sqrMagnitude < 0.22f * 0.22f) return;
             down = true; mark = p;
-            if (!Outdoors(p)) return;
             var fwd = w.Root.forward;
             var at = p + fwd * 0.06f; at.y = w.Root.position.y;
+            WetStep(ref wet, at, Quaternion.Euler(0f, side * 7f, 0f) * fwd, WetPrints.Kind.Shoe, 0.15f, 0.055f, w.Player ? 1f : 0.7f, w.Player);
+            if (!cover || !Outdoors(p)) return;
             _tracks.Stamp(at, Quaternion.Euler(0f, side * 7f, 0f) * fwd, 0.14f, 0.055f, 1f);
             Kick(at, fwd, w.Player ? 7 : 3, w.Player ? 1f : 0.6f);
             if (w.Player) StepSound(at, 0.5f); else if ((p - _cam.transform.position).sqrMagnitude < 64f) StepSound(at, 0.16f);
@@ -126,22 +127,26 @@ namespace Posht.App
 
         void Hoof(int leg)
         {
-            if (!_donkey || !Outdoors(_donkey.transform.position)) return;
+            if (!_donkey) return;
             var t = _donkey.transform;
             var at = t.TransformPoint(new Vector3(leg % 2 == 0 ? -0.13f : 0.13f, 0f, leg < 2 ? -0.42f : 0.42f));
+            WetStep(ref _hoofWet[leg & 3], at, t.forward, WetPrints.Kind.Hoof, 0.065f, 0.055f, 1f, true);
+            var y = Seasons.State;
+            if (y.Snow <= 0.12f && y.Litter <= 0.15f && y.Petals <= 0.25f || !Outdoors(t.position)) return;
             _tracks.Stamp(at, t.forward, 0.06f, 0.05f, 1f);
             Kick(at, t.forward, 4, 0.8f + 0.1f * _donkey.Speed);
             if (leg == 0) StepSound(at, 0.35f);
         }
 
-        void Roll(Wheel w)
+        void Roll(Wheel w, bool cover)
         {
             if (!w.Body || (w.Body.position - _cam.transform.position).sqrMagnitude > 23f * 23f) { w.Has = false; return; }
             var p = w.Body.TransformPoint(w.At); p.y = w.Body.position.y;
-            if (!w.Has) { w.Has = true; w.Last = p; return; }
+            if (!w.Has) { w.Has = true; w.Last = w.Mark = p; return; }
             var d = p - w.Last; d.y = 0f; float len = d.magnitude;
             if (len < 0.06f) return;
-            if (len < 2f && Outdoors(p))
+            WetRoll(w, p, len / Time.deltaTime);
+            if (cover && len < 2f && Outdoors(p))
             {
                 int n = Mathf.CeilToInt(len / 0.1f);
                 for (int i = 1; i <= n; i++) _tracks.Stamp(Vector3.Lerp(w.Last, p, (float)i / n), d, 0.09f, w.Half, 0.95f);
