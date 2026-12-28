@@ -180,6 +180,7 @@ namespace Posht.EditorTools.Generators
             Object.DestroyImmediate(old.gameObject);
             var row = FarCity(root, new ChorsuArtDresser.Report());
             foreach (var r in row.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = ShadowCastingMode.Off;
+            Debug.Log("[FarCity] " + ChorsuSurfaceDresser.Apply(row.gameObject));      // телебашне — материал города, как при полной сборке
             UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();
         }

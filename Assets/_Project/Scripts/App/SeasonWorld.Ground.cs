@@ -52,7 +52,7 @@ namespace Posht.App
         static float Soak(ref float charge, float here, float keep)
         {
             if (here > 0.35f) charge = Mathf.Max(charge, here * 0.9f);
-            float mark = charge * (1f - 0.9f * here);
+            float mark = charge * (1f - here);          // на мокром и на снегу мокрого следа не бывает
             if (here <= 0.35f) charge *= keep;
             return mark;
         }
