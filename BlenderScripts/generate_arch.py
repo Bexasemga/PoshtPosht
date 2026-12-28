@@ -108,6 +108,40 @@ def convert_faces(mb, keys, tb, rules):
     return len(dead)
 
 
+# ---------------------------------------------------------------- резной ганч (слой Arch/GanchCarve): развёртка по кругу и по поясу
+def carve_quad(mb, pts, uvs, out, layer="GanchCarve"):
+    """Грань со своими UV (0..1 слоя): кладётся в текстурную часть меша при finish_textured."""
+    if not hasattr(mb, "tex_faces"):
+        mb.tex_faces = []
+    sl = slice_of("Arch", layer)
+    mb.tex_faces.append(([Vector(p) for p in pts], "TEX_Arch", [enc(u, v, sl) for u, v in uvs], Vector(out)))
+
+
+def carve_cyl(mb, base, r0, h, segs, r1=None, wraps=1):
+    """Столб в гирихе: 4 звезды на каждый из wraps оборотов полосы v 0.5..1, высота — вдоль u. segs кратно wraps."""
+    import math
+    r1 = r0 if r1 is None else r1
+    b = Vector(base)
+    cell = 2 * math.pi * (r0 + r1) / 2 / (4 * wraps)
+    top = max(1, round(h / cell)) / 8.0                          # целое число звёзд по высоте
+    per = segs // wraps
+    for i in range(segs):
+        a0, a1 = 2 * math.pi * i / segs, 2 * math.pi * (i + 1) / segs
+        v0 = 0.5 + 0.5 * (i % per) / per
+        v1 = v0 + 0.5 / per
+        P = lambda a, r, y: b + Vector((math.sin(a) * r, y, math.cos(a) * r))   # noqa: E731
+        am = (a0 + a1) / 2
+        carve_quad(mb, [P(a0, r0, 0), P(a1, r0, 0), P(a1, r1, h), P(a0, r1, h)], [(0, v0), (0, v1), (top, v1), (top, v0)],
+                   (math.sin(am), 0, math.cos(am)))
+
+
+def carve_frieze(mb, p0, p1, y0, y1, u0, u1, out, stars=False):
+    """Пояс от p0 до p1 (точки на высоте 0): арочки с пальметтами (u: 0.25 на арочку) или ряд звёзд (stars: 0.125 на звезду)."""
+    up = Vector((0, 1, 0))
+    va, vb = (0.5, 0.625) if stars else (0.003, 0.497)
+    carve_quad(mb, [p0 + up * y0, p1 + up * y0, p1 + up * y1, p0 + up * y1], [(u0, va), (u1, va), (u1, vb), (u0, vb)], out)
+
+
 def join(objs, name):
     """Слить меши в один (статика: меньше draw calls). Копии данных — чтобы общие меши не склеивались."""
     meshes = [o for o in objs if o.type == "MESH"]
@@ -127,6 +161,8 @@ def finish_textured(mb, name, col, keys, rules, tex=True, fallback=None, smooth_
     tb = TB()
     if tex and rules:
         convert_faces(mb, keys, tb, rules)
+    for pts, key, uvs, out in getattr(mb, "tex_faces", ()):       # грани со своей развёрткой (резьба по кругу и по фризу)
+        tb.face(pts, key, uvs, out=out)
     fb = fallback or {}
     keys = [fb.get(k, "Cream") if k.startswith("~") else k for k in keys]
     body = mb.finish(name, col, keys)

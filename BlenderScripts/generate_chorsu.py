@@ -247,18 +247,60 @@ def build_drum(m, lod):
                 pi_o = [p - Vector((p.x, 0, p.z)).normalized() * o for p in (pi[k], pi[k + 1])]
                 for (y0, y1, mi) in ((0.0, 0.7, TERRA), (8.1, 9.0, TURQ)):
                     m.face([po_o[0] + UP * y0, po_o[1] + UP * y0, po_o[1] + UP * y1, po_o[0] + UP * y1], mi, out=nrm)
-                for (y0, y1, mi) in ((0.0, 0.5, TERRA), (7.9, 8.6, TURQ)):
+                for (y0, y1, mi) in ((0.0, 0.5, TERRA), (7.62, 8.92, TURQ)):
                     m.face([pi_o[0] + UP * y0, pi_o[1] + UP * y0, pi_o[1] + UP * y1, pi_o[0] + UP * y1], mi, out=-nrm)
+            if lod == 0:                                     # ганч: пояс арочек под сводом (7 на сегмент), по обе стороны окошка — панно из звёзд
+                n_in = -nrm.normalized()
+                a, b = pi[k] + n_in * 0.075, pi[k + 1] + n_in * 0.075
+                nar = max(1, round((b - a).length / 0.5))
+                AR.carve_frieze(m, a, b, 7.72, 8.82, 0.0, 0.25 * nar, n_in)
+                c, rt = dir_(run[k]) * (r_in - 0.07), right_(run[k])
+                for s in (-1, 1):
+                    if abs((pi[k] - c).dot(rt)) < 1.7 or abs((pi[k + 1] - c).dot(rt)) < 1.7:
+                        continue
+                    P = lambda u, y, d=0.0: c + rt * (s * u) + UP * y + n_in * d   # noqa: E731, B023
+                    m.face([P(0.60, 5.68, -0.012), P(1.67, 5.68, -0.012), P(1.67, 7.50, -0.012), P(0.60, 7.50, -0.012)], TURQ, out=n_in)
+                    AR.carve_quad(m, [P(0.66, 5.74), P(1.61, 5.74), P(1.61, 7.44), P(0.66, 7.44)], [(0, 0.5), (0, 0.875), (0.625, 0.875), (0.625, 0.5)], n_in)
         # торцы дуги (в проёмах)
         for (p_o, p_i, a) in ((po[0], pi[0], run[0]), (po[-1], pi[-1], run[-1])):
             m.face([p_o, p_i, p_i + UP * DOME_WALL_H, p_o + UP * DOME_WALL_H], SAND)
     if lod == 0:
         drum_arcades(m, r_in - 0.06, -1)
+        wall_rugs(m, r_in - 0.10)
 
 
 # ниши снаружи — утоплены в стену на NICHE_D (внутрь, коллайдер барабана их покрывает): (полуширина, низ, пята, вершина)
 NICHE_D = 0.32
 OUTER_TIERS = [(0.95, 1.2, 4.1, 5.4), (0.5, 5.9, 7.0, 7.7)]
+
+
+WALL_RUGS = ("SuzaniPalak", "CarpetXiva", "SuzaniAnor", "CarpetTeke", "SuzaniBukhara", "SuzaniBodom")
+GATE_A = (22.5, 112.5, 202.5, 292.5)                                # служебные ворота (ChorsuArtDresser)
+
+
+def wall_rugs(m, r):
+    """29.12: через одну глухую нишу под галереей висит сюзане или ковёр на деревянной штанге. Где лестница и ворота — пусто."""
+    from posht_tex import enc, slice_of
+    n = 0
+    for i, a, keep in kept_segments():
+        if not keep or i % 2 or any(_in_stair(a + q) for q in (-4, 0, 4)) or min(abs((a - g + 180) % 360 - 180) for g in GATE_A) < 7:
+            continue
+        c, rt, inn = dir_(a) * r, right_(a), -dir_(a)
+        layer = WALL_RUGS[n % len(WALL_RUGS)]
+        n += 1
+        w, y0, y1, N = 1.6, 1.0, 3.86, 6
+        P = lambda u, y, d=0.0: c + rt * u + UP * y + inn * d        # noqa: E731, B023
+        fold = lambda u: 0.022 * math.sin(u * 17.0)                  # noqa: E731
+        if not hasattr(m, "tex_faces"):
+            m.tex_faces = []
+        for k in range(N):
+            s0, s1 = k / N, (k + 1) / N
+            u0, u1 = (s0 - 0.5) * w, (s1 - 0.5) * w
+            m.tex_faces.append(([P(u0, y0, fold(s0)), P(u1, y0, fold(s1)), P(u1, y1, 0.0), P(u0, y1, 0.0)], "TEX_Cloth2",
+                                [enc(s0, 0, slice_of("Cloth2", layer)), enc(s1, 0, slice_of("Cloth2", layer)), enc(s1, 1, slice_of("Cloth2", layer)), enc(s0, 1, slice_of("Cloth2", layer))], inn))
+        m.box(tuple(P(0, y1 + 0.02, 0.01)), (w + 0.2, 0.05, 0.05), WOOD, yaw=a)
+        m.box(tuple(P(0, y0 - 0.04, 0.0)), (w, 0.08, 0.008), CREAM, yaw=a)
+    print("[dome] ковров на стенах зала:", n)
 
 
 def outer_wall_niched(m, a, p0, p1, r_out):
@@ -650,8 +692,14 @@ def build_gallery(col, lod):
     # парапет по внутреннему краю (бетон, сверху поручень-полка), бирюзовая полоса снаружи
     sector(m, GAL_R0, GAL_R0 + 0.2, 0, 360, y1, y1 + 1.0, CRM, CON, step, ends=False, bottom=False)
     if lod == 0:
-        sector(m, GAL_R0 - 0.02, GAL_R0 + 0.22, 0, 360, y1 + 1.0, y1 + 1.06, CRM, CRM, step, ends=False)
-        sector(m, GAL_R0 - 0.03, GAL_R0 - 0.01, 0, 360, y0 + 0.1, y0 + 0.3, TUR, TUR, step, ends=False, bottom=False)
+        sector(m, GAL_R0 - 0.06, GAL_R0 + 0.22, 0, 360, y1 + 1.0, y1 + 1.06, CRM, CRM, step, ends=False)
+        sector(m, GAL_R0 - 0.05, GAL_R0, 0, 360, y1 - 0.02, y1 + 0.02, TUR, TUR, step, ends=False)
+        for k in range(144):                                 # ганч: парапет — арочки (3 на шаг 1.37 м), торец плиты — ряд звёзд
+            a0, a1 = 2.5 * k, 2.5 * (k + 1)
+            p0, p1 = _dirp(GAL_R0 - 0.03, a0, 0), _dirp(GAL_R0 - 0.03, a1, 0)
+            out = -_dirp(1, (a0 + a1) / 2, 0)
+            AR.carve_frieze(m, p0, p1, y1 + 0.02, y1 + 1.0, 0.0, 0.75, out)
+            AR.carve_frieze(m, p0, p1, y0, y1 - 0.02, 0.0, 0.5, out, stars=True)
     # колонны под внутренним краем: через 7.5°, у порталов проход свободен
     for k in range(48):
         a = 3.75 + 7.5 * k
@@ -659,8 +707,16 @@ def build_gallery(col, lod):
             continue
         b = _dirp(31.85, a, 0)
         m.cyl(tuple(b), 0.3, 0.25, (12, 8)[lod], CON)                       # база
-        m.cyl(tuple(b + Vector((0, 0.25, 0))), 0.22, y0 - 0.85, (12, 8)[lod], CRM)
-        m.cyl(tuple(b + Vector((0, y0 - 0.6, 0))), 0.22, 0.6, (12, 8)[lod], CON, top_radius=0.45)   # капитель-«чаша»
+        if lod == 0:                                         # ганч: низ гладкий, верх ствола и капитель — в звёздах, между ними пояски
+            m.cyl(tuple(b + Vector((0, 0.25, 0))), 0.22, 1.25, 12, CRM, cap=False)
+            m.cyl(tuple(b + Vector((0, 1.5, 0))), 0.255, 0.09, 12, TUR)
+            AR.carve_cyl(m, b + Vector((0, 1.59, 0)), 0.225, y0 - 0.65 - 1.59, 12)
+            m.cyl(tuple(b + Vector((0, y0 - 0.65, 0))), 0.26, 0.07, 12, CRM)
+            AR.carve_cyl(m, b + Vector((0, y0 - 0.58, 0)), 0.23, 0.5, 12, r1=0.45)
+            m.cyl(tuple(b + Vector((0, y0 - 0.08, 0))), 0.47, 0.08, 12, CRM)
+        else:
+            m.cyl(tuple(b + Vector((0, 0.25, 0))), 0.22, y0 - 0.85, 8, CRM)
+            m.cyl(tuple(b + Vector((0, y0 - 0.6, 0))), 0.22, 0.6, 8, CON, top_radius=0.45)   # капитель-«чаша»
         if lod == 0:   # балка под плитой — к стене
             sector(m, 31.6, GAL_R1, a - 0.35, a + 0.35, y0 - 0.4, y0, CON, CON, 1.0)
     # лестницы: ступени-бетон от пола, перила по внутреннему краю, проём ограждён перилами со стороны прохода
@@ -683,7 +739,7 @@ def build_gallery(col, lod):
                 L.bm_cyl(m.bm, L.U(*p0), L.U(*p1), 0.03, 6, MET)
             for p in rail[::2]:
                 L.bm_cyl(m.bm, L.U(*(p - Vector((0, 1.0, 0)))), L.U(*p), 0.02, 6, MET)
-    return m.finish(f"SM_ChorsuGallery_LOD{lod}", col, K_GALLERY)
+    return AR.finish_textured(m, f"SM_ChorsuGallery_LOD{lod}", col, K_GALLERY, None, tex=False)
 
 
 # ===================================================================== метро

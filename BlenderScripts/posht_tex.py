@@ -40,6 +40,8 @@ GROUPS = {
     "Cloth": ["IkatA", "IkatB", "IkatC", "SuzaniA", "SuzaniB", "SuzaniC", "Carpet", "Canvas",
               # одежда (этап 6, люди, 19.12): адрас ×5, тюбетейка, деним, белый хлопок — posht_tex_wear.py
               "AdrasPink", "AdrasPurple", "AdrasRed", "AdrasBlue", "AdrasGreen", "Doppi", "Denim", "CottonWhite"],
+    # 29.12: новые узоры — Cloth упёрлась в 16384 px. Сюзане и ковры-панно: длинная сторона по v, 1:1.85; Kilim — тайл по v; Kurak — тайл
+    "Cloth2": ["SuzaniPalak", "SuzaniBukhara", "SuzaniAnor", "SuzaniBodom", "CarpetTeke", "CarpetXiva", "Kilim", "Kurak"],
     "Goods": ["MelonGulyabi", "MelonTorpedo",
               # кожура товаров (этап 6, раскатка 17.12)
               "Watermelon", "Tomato", "AppleRed", "AppleGreen", "Pomegranate", "Cucumber", "PepperRed", "PepperYellow",
@@ -52,7 +54,8 @@ GROUPS = {
     "Arch": ["WallTile", "FloorTile", "FloorTileDark", "Marble", "Majolica", "Ganch", "CarvedWood", "Burlap",
              "Travertine", "TravertineWorn",   # 22.12: плиты крестовых проходов зала (слои 8, 9)
              "Adobe", "AdobeWhite", "BrickPave",   # 22.12: махалля и мастерские — глина с соломой, побелка, жжёный кирпич (10..12)
-             "Rishtan"],   # 13 — четыре расписных лягана 2×2
+             "Rishtan",   # 13 — четыре расписных лягана 2×2
+             "GanchCarve"],   # 14 — резной ганч (29.12): v 0..0.5 фриз, 0.5..1 гирих для столбов (posht_tex_craft.py)
 }
 # Размер слоя по группе. Строка PNG = слоёв × размер; импорт Unity ограничен 16384 px -> у Goods слой 512 (до 32 слоёв).
 GROUP_SLICE = {"Goods": 512}
@@ -800,6 +803,9 @@ def build_slices(group, n=SLICE):
                 suzani(n, 32, "#7A1E2A", "#EADBB8", "#C3412F", "#D8A43E", "#3E5A3A"),
                 suzani(n, 33, "#E9DFC6", "#7D1F2C", "#B6402E", "#2C4F7C", "#6A7A3E"),
                 carpet(n, 11), canvas(n, 7)] + _wear(n)
+    if group == "Cloth2":
+        from posht_tex_craft import cloth2_slices
+        return cloth2_slices(n)
     if group == "Goods":
         return goods_slices(n)
     if group == "Arch":

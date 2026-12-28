@@ -120,8 +120,16 @@ def build_pavilion(m, lod=0):
         a = 22.5 + 45 * i
         b = G._dirp(6.6, a, PLAT_H)
         m.cyl(tuple(b), 0.28, 0.25, 10 if lod == 0 else 6, CON)
-        m.cyl(tuple(b + Vector((0, 0.25, 0))), 0.17, top - PLAT_H - 0.9, 10 if lod == 0 else 6, CRM)
-        m.cyl(tuple(b + Vector((0, top - PLAT_H - 0.65, 0))), 0.17, 0.65, 10 if lod == 0 else 6, CRM, top_radius=0.42)
+        if lod == 0:                                        # 29.12: верх ствола и капитель — резной ганч
+            y_cap = top - PLAT_H - 0.65
+            m.cyl(tuple(b + Vector((0, 0.25, 0))), 0.17, 1.25, 12, CRM, cap=False)
+            m.cyl(tuple(b + Vector((0, 1.5, 0))), 0.2, 0.08, 12, TUR)
+            AR.carve_cyl(m, b + Vector((0, 1.58, 0)), 0.175, y_cap - 1.64, 12)
+            m.cyl(tuple(b + Vector((0, y_cap - 0.06, 0))), 0.205, 0.06, 12, CRM)
+            AR.carve_cyl(m, b + Vector((0, y_cap, 0)), 0.18, 0.65, 12, r1=0.42)
+        else:
+            m.cyl(tuple(b + Vector((0, 0.25, 0))), 0.17, top - PLAT_H - 0.9, 6, CRM)
+            m.cyl(tuple(b + Vector((0, top - PLAT_H - 0.65, 0))), 0.17, 0.65, 6, CRM, top_radius=0.42)
     G.sector(m, 5.4, 7.8, 0, 360, top, top + 0.3, SIL, TUR, 5.0 if lod == 0 else 15.0, ends=False)
     if lod == 0:
         G.sector(m, 5.3, 5.5, 0, 360, top - 0.25, top, TUR, TUR, 5.0, ends=False, bottom=False)
@@ -142,7 +150,16 @@ def build_central_column(m, lod=0):
     for yy in (1.6, 2.0):                                                    # голубые пояса
         m.cyl((0, y0 + yy, 0), 0.93, 0.22, sg, TUR)
     m.cyl((0, y0 + 7.2, 0), 0.82, 0.25, sg, CON)                            # шейка
-    m.cyl((0, y0 + 7.45, 0), 0.82, 1.6, sg, CRM, top_radius=1.95)            # раструб-капитель
+    if lod == 0:                                                              # 29.12: резной ганч — пояс арочек, ствол и раструб в звёздах
+        r = lambda y: 0.9 - 0.08 * (y - 0.9) / 6.3 + 0.012                     # noqa: E731  сужение ствола
+        for i in range(sg):
+            a0, a1 = 360.0 / sg * i, 360.0 / sg * (i + 1)
+            AR.carve_frieze(m, G._dirp(r(3.4), a0, 0), G._dirp(r(3.4), a1, 0), y0 + 2.6, y0 + 3.6, 3.0 * i / sg, 3.0 * (i + 1) / sg, G._dirp(1, (a0 + a1) / 2, 0))
+        m.cyl((0, y0 + 3.6, 0), 0.92, 0.1, sg, TUR)
+        AR.carve_cyl(m, (0, y0 + 3.7, 0), r(3.7), 3.4, sg, r1=r(7.1), wraps=3)
+        AR.carve_cyl(m, (0, y0 + 7.45, 0), 0.82, 1.6, sg, r1=1.95, wraps=4)
+    else:
+        m.cyl((0, y0 + 7.45, 0), 0.82, 1.6, sg, CRM, top_radius=1.95)        # раструб-капитель
     m.cyl((0, y0 + 9.05, 0), 1.95, 0.22, sg, CON)                           # верхняя плита
 
 

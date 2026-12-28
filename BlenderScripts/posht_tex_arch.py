@@ -424,5 +424,6 @@ def rishtan(n, seed=301):
 
 def arch_slices(n):
     """Слои Arch в порядке GROUPS['Arch']."""
+    from posht_tex_craft import ganch_carve
     return [wall_tile(n), floor_tile(n), floor_tile_dark(n), marble(n), majolica(n), ganch(n), carved_wood(n), burlap(n),
-            travertine(n), travertine(n, seed=171, worn=True), adobe(n), adobe(n, seed=241, white=True), brick_pave(n), rishtan(n)]
+            travertine(n), travertine(n, seed=171, worn=True), adobe(n), adobe(n, seed=241, white=True), brick_pave(n), rishtan(n), ganch_carve(n)]
