@@ -46,7 +46,7 @@ namespace Posht.EditorTools.Art
                 mi.animationType = assetPath.Contains("/Wear/WN_") ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.None;
             }
             // дома East — без UV2: свет статики берётся из зондов (APV), вторая развёртка только раздувает вершины
-            mi.generateSecondaryUV = staticEnv && !assetPath.Contains("/Environment/East/");
+            mi.generateSecondaryUV = staticEnv && !assetPath.Contains("/Environment/East/") && !assetPath.Contains("/SM_Far_");   // у SM_Far_ второй UV свой — номера комнат
         }
 
         bool IsAnimFile => assetPath.Contains("/Characters/Anims/");

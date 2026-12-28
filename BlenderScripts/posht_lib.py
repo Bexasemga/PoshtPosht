@@ -557,9 +557,16 @@ def palettize(objects):
             src = [tuple(d.uv) for d in lay.data]
         # новый список материалов: [Atlas, отдельные (эмиссия)..., текстурные...]
         slots = ["Atlas"] + sorted({k for k in keys if k in ATLAS_SEPARATE}) + tex_keys
+        cell = me.uv_layers.get("Cell")                       # второй UV дальних домов: номер комнаты (generate_farcity.py)
+        cell = [tuple(d.uv) for d in cell.data] if cell else None
         while me.uv_layers:
             me.uv_layers.remove(me.uv_layers[0])
         uv = me.uv_layers.new(name="UVMap" if tex_keys else "PaletteUV")
+        if cell:
+            for d, c in zip(me.uv_layers.new(name="Cell").data, cell):
+                d.uv = c
+            uv = me.uv_layers[0]
+            me.uv_layers.active = uv
         remap = []
         for k in keys:
             if k in tex_keys:

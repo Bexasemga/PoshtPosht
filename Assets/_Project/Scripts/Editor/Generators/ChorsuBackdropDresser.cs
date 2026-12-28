@@ -102,27 +102,124 @@ namespace Posht.EditorTools.Generators
 
             // --- третий ряд (2026-12-24): спальный район — девятиэтажки с мозаикой на торцах и башни; дымка делает их силуэтом.
             // На юге его нет: купол со стороны спауна стоит на чистом небе. Телебашня — на северо-востоке, ориентир с площади.
-            var row3 = new GameObject("Backdrop_Row3").transform;
-            row3.SetParent(root, false);
-            string[] panels = { "Panel9", "Tower", "Panel5B", "Panel9B", "Panel9", "Panel5", "Tower" };
-            float[] widths = { 36f, 18f, 30f, 36f, 36f, 40f, 18f };
-            foreach (int side in new[] { 0, 2, 3 })
-            {
-                float t = -Half - 20f + side * 9f;
-                for (int i = side; t < Half + 40f; i++)
-                {
-                    int k = i % panels.Length;
-                    var (pos, yaw) = OnSide(side, t + widths[k] / 2f, Half + 66f + (float)rng.NextDouble() * 34f);
-                    if (ChorsuArtDresser.Place($"{Folder}/SM_Backdrop_{panels[k]}.fbx", row3, pos, yaw + (float)(rng.NextDouble() * 24 - 12), rep) != null) rep.Backdrop++;
-                    t += widths[k] + 14f + (float)rng.NextDouble() * 16f;
-                }
-            }
-            if (ChorsuArtDresser.Place($"{Folder}/SM_Backdrop_TvTower.fbx", row3, new Vector3(152f, 0f, 262f), 20f, rep) != null) rep.Backdrop++;
+            // С 29.12.2026 это лёгкие коробки с запечёнными фасадами (FarCity), и за ними ещё два ряда до дымки.
+            var row3 = FarCity(root, rep);
 
             // дальний план без теней: дешевле, и тень от 9-этажки не ложится на базар
             foreach (var row in new[] { row1, row2, row3 })
                 foreach (var r in row.GetComponentsInChildren<Renderer>(true))
                     r.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        // ------------------------------------------------------------------ дальние дома
+        const string FarFolder = "Assets/_Project/Art/Generated/FarCity";
+        static readonly string[] FarTall = { "Panel9", "Tower", "Panel5B", "Panel9B", "Panel9", "Panel5", "Tower" };
+        static readonly string[] FarLow = { "East20", "East14", "East17", "East23" };
+
+        /// <summary>Город за дорогой: коробки SM_Far_* (10–40 треугольников, generate_farcity.py), по одному мешу на сторону. Три ряда на севере, востоке
+        /// и западе; на юге — один ряд невысоких, купол со стороны спауна стоит на чистом небе. Телебашня — настоящая модель, вокруг неё пусто.</summary>
+        static Transform FarCity(Transform root, ChorsuArtDresser.Report rep)
+        {
+            var row = new GameObject("Backdrop_Row3").transform;
+            row.SetParent(root, false);
+            var tv = new Vector3(152f, 0f, 262f);
+            if (ChorsuArtDresser.Place($"{Folder}/SM_Backdrop_TvTower.fbx", row, tv, 20f, rep) != null && rep != null) rep.Backdrop++;
+            var rng = new System.Random(2912);
+            float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+            var taken = new List<(Vector2 at, float r)> { (new Vector2(tv.x, tv.z), 14f) };
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(TexturedMaterials.PathFor("FarCity"));
+            int houses = 0, tris = 0;
+            for (int side = 0; side < 4; side++)
+            {
+                var far = new FarMesh();
+                bool south = side == 1;
+                foreach (var (d0, d1) in south ? new[] { (62f, 96f) } : new[] { (66f, 100f), (118f, 150f), (168f, 228f) })
+                {
+                    float reach = side == 0 ? Half + d1 : Half + 24f;                  // углы закрывает северный ряд
+                    for (float t = -reach + R(0f, 14f); t < reach;)
+                    {
+                        string kind = south || rng.NextDouble() < 0.14 ? FarLow[rng.Next(FarLow.Length)] : FarTall[rng.Next(FarTall.Length)];
+                        var mesh = AssetDatabase.LoadAssetAtPath<Mesh>($"{Folder}/SM_Far_{kind}.fbx");
+                        if (!mesh) { Debug.LogError($"[FarCity] нет SM_Far_{kind}.fbx"); return row; }
+                        float w = mesh.bounds.size.x, r = Mathf.Max(w, mesh.bounds.size.z) * 0.5f;
+                        var (pos, yaw) = OnSide(side, t + w / 2f, Half + R(d0, d1));
+                        bool turned = kind.StartsWith("Panel9") && rng.NextDouble() < 0.3;  // часть домов стоит торцом к нам — видна мозаика
+                        t += w + R(9f, 26f);
+                        var at = new Vector2(pos.x, pos.z);
+                        if (taken.Any(x => (x.at - at).sqrMagnitude < (x.r + r) * (x.r + r) * 0.8f)) continue;
+                        taken.Add((at, r));
+                        float k = R(0.82f, 1.06f);
+                        var tint = rng.Next(4) switch { 0 => new Color(1f, 0.93f, 0.82f), 1 => new Color(0.90f, 0.95f, 1f), 2 => new Color(1f, 0.89f, 0.84f), _ => Color.white } * k;
+                        tint.a = (houses % 250 + 1) / 255f;
+                        far.Add(mesh, Matrix4x4.TRS(pos, Quaternion.Euler(0f, yaw + (turned ? 90f : 0f) + R(-9f, 9f), 0f), Vector3.one), tint);
+                        houses++;
+                    }
+                }
+                var go = new GameObject("Far_" + "NSEW"[side], typeof(MeshFilter), typeof(MeshRenderer));
+                go.transform.SetParent(row, false);
+                go.GetComponent<MeshFilter>().sharedMesh = far.Save($"{FarFolder}/M_Far_{"NSEW"[side]}.asset");
+                var mr = go.GetComponent<MeshRenderer>();
+                mr.sharedMaterial = mat; mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = false;
+                mr.lightProbeUsage = LightProbeUsage.Off; mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                tris += far.Triangles;
+            }
+            if (rep != null) rep.Backdrop += houses;
+            Debug.Log($"[FarCity] домов {houses}, треугольников {tris}, мешей 4");
+            return row;
+        }
+
+        /// <summary>Пересобрать только дальние дома в готовой сцене (без GenerateAll и перезапекания света).</summary>
+        [MenuItem("Tools/Posht/Art/Rebuild Far City")]
+        public static void RebuildFarCity()
+        {
+            TexturedMaterials.Build();
+            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/_Project/Scenes/Chorsu.unity");
+            var old = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault(t => t.name == "Backdrop_Row3");
+            if (!old) { Debug.LogError("[FarCity] в сцене нет Backdrop_Row3"); return; }
+            var root = old.parent;
+            Object.DestroyImmediate(old.gameObject);
+            var row = FarCity(root, new ChorsuArtDresser.Report());
+            foreach (var r in row.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = ShadowCastingMode.Off;
+            UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>Копилка вершин: место, нормаль, фасад, номер комнаты, оттенок и номер дома.</summary>
+        sealed class FarMesh
+        {
+            readonly List<Vector3> _v = new(), _n = new(); readonly List<Vector2> _uv = new(), _cell = new(); readonly List<Color> _c = new(); readonly List<int> _t = new();
+            public int Triangles => _t.Count / 3;
+
+            public void Add(Mesh m, Matrix4x4 at, Color c)
+            {
+                using var data = MeshUtility.AcquireReadOnlyMeshData(m);                 // читает и меш без Read/Write
+                var d = data[0]; int from = _v.Count, n = d.vertexCount;
+                using var v = new Unity.Collections.NativeArray<Vector3>(n, Unity.Collections.Allocator.Temp);
+                using var no = new Unity.Collections.NativeArray<Vector3>(n, Unity.Collections.Allocator.Temp);
+                using var u0 = new Unity.Collections.NativeArray<Vector2>(n, Unity.Collections.Allocator.Temp);
+                using var u1 = new Unity.Collections.NativeArray<Vector2>(n, Unity.Collections.Allocator.Temp);
+                d.GetVertices(v); d.GetNormals(no); d.GetUVs(0, u0);
+                if (d.HasVertexAttribute(VertexAttribute.TexCoord1)) d.GetUVs(1, u1); else Debug.LogError($"[FarCity] у {m.name} нет второго UV");
+                for (int i = 0; i < n; i++) { _v.Add(at.MultiplyPoint3x4(v[i])); _n.Add(at.MultiplyVector(no[i]).normalized); _uv.Add(u0[i]); _cell.Add(u1[i]); _c.Add(c); }
+                for (int s = 0; s < d.subMeshCount; s++)
+                {
+                    using var t = new Unity.Collections.NativeArray<int>(d.GetSubMesh(s).indexCount, Unity.Collections.Allocator.Temp);
+                    d.GetIndices(t, s);
+                    foreach (int i in t) _t.Add(from + i);
+                }
+            }
+
+            public Mesh Save(string path)
+            {
+                GreyboxPalette.EnsureFolder(FarFolder);
+                var m = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+                bool isNew = !m;
+                if (isNew) m = new Mesh();
+                m.Clear(); m.name = System.IO.Path.GetFileNameWithoutExtension(path);
+                m.SetVertices(_v); m.SetNormals(_n); m.SetUVs(0, _uv); m.SetUVs(1, _cell); m.SetColors(_c); m.SetTriangles(_t, 0); m.RecalculateBounds();
+                if (isNew) AssetDatabase.CreateAsset(m, path); else EditorUtility.SetDirty(m);
+                return m;
+            }
         }
 
         // сторона периметра (как в ChorsuGreyboxBuilder.BuildPerimeter): 0 — север (+Z), 1 — юг, 2 — восток (+X), 3 — запад
