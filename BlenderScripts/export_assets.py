@@ -245,6 +245,12 @@ def bake_cloth():
     T.bake_group("Cloth")
 
 
+def bake_cloth2():
+    """29.12: сюзане, ковры, килим, курак (группа Cloth2). До market/places!"""
+    import posht_tex as T
+    T.bake_group("Cloth2")
+
+
 def bake_arch():
     """Этап 6, здания: запечь T_TEX_Arch_{A,N,M}.png (плитка, мрамор, майолика, ганч, резное дерево). До chorsu/hall/market!"""
     import posht_tex as T
@@ -259,7 +265,7 @@ def probe():
 
 
 if __name__ == "__main__":
-    steps = (palette_json, axis_test, bake_arch, bake_cloth, bake_wood, products, cart, stalls, characters, anims, transport, dome, chorsu, facades, hall, interior2, basement, market, probe)
+    steps = (palette_json, axis_test, bake_arch, bake_cloth, bake_cloth2, bake_wood, products, cart, stalls, characters, anims, transport, dome, chorsu, facades, hall, interior2, basement, market, probe)
     only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []  # напр.: -- palette_json chorsu
     if "cast" in only:                                                          # только по имени: в общий прогон не входит
         cast()

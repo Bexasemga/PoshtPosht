@@ -27,6 +27,8 @@ WOOD, CLOTH, GOODS = "TEX_Wood", "TEX_Cloth", "TEX_Goods"
 W_PINE, W_DARK, W_GREEN, W_BLUE = (slice_of("Wood", n) for n in ("PineRaw", "DarkOld", "PaintGreen", "PaintBlue"))
 IKAT = [slice_of("Cloth", n) for n in ("IkatA", "IkatB", "IkatC")]
 SUZ = [slice_of("Cloth", n) for n in ("SuzaniA", "SuzaniB", "SuzaniC")]
+# сюзане на вешале: новые узоры (29.12) вперемежку с прежними
+HANG = [("TEX_Cloth2", slice_of("Cloth2", n)) for n in ("SuzaniPalak", "SuzaniAnor", "SuzaniBukhara", "SuzaniBodom")] + [("TEX_Cloth", SUZ[1])]
 C_CARPET, C_CANVAS = slice_of("Cloth", "Carpet"), slice_of("Cloth", "Canvas")
 IKAT_TILE = (0.6, 0.9)  # м: поперёк × вдоль основы
 CARPET_TILE = 1.2  # м: один тайл ковра, одинаково у W22 и W30
@@ -125,8 +127,8 @@ def build_suzani_tex(col, W=2.2, lod=0):
             u, v = i / nx, j / ny
             fold = 0.018 * math.sin(2 * math.pi * u * 3.5 + phase) * (0.3 + 0.7 * v) if lod < 2 else 0.0
             return (x0 + pw * u, top - ph_ * v, zc + fold + 0.012 * v * v)
-        tb.grid(nx, ny, pos, lambda i, j: (i / nx, 1 - j / ny), CLOTH, SUZ[(p + (1 if W > 2.6 else 0)) % 3],
-                out=(0, 0, 1), wind=lambda i, j: 0.15 * j / ny, back_sl=C_CANVAS, thick=0.006)
+        tb.grid(nx, ny, pos, lambda i, j: (i / nx, 1 - j / ny), *HANG[(p + (2 if W > 2.6 else 0)) % len(HANG)],
+                out=(0, 0, 1), wind=lambda i, j: 0.15 * j / ny, back_key=CLOTH, back_sl=C_CANVAS, thick=0.006)
     # --- передняя перекладина и ковёр через неё
     bz = -0.25
     for x in (-W / 2 + 0.25, W / 2 - 0.25):
@@ -155,7 +157,7 @@ def build_suzani_tex(col, W=2.2, lod=0):
         hang = min(1.0, abs(1.3 - y) / 0.4)
         sgn = 1 if z > bz else -1
         return (x, y, z + sgn * 0.012 * math.sin(2 * math.pi * x / 0.24) * hang)
-    tb.grid(cnx, len(path) - 1, cpos, lambda i, j: (i / cnx * cw / CARPET_TILE, sacc[j] / CARPET_TILE), CLOTH, C_CARPET, out=(0, 0, -1),
+    tb.grid(cnx, len(path) - 1, cpos, lambda i, j: (i / cnx, sacc[j] / 1.35 + 0.1), "TEX_Cloth2", slice_of("Cloth2", "Kilim"), out=(0, 0, -1),
             thick=0.009)
     if lod == 0:
         tb.box((0, 1.3 - 0.75 - 0.03, bz + rr + 0.004), (cw, 0.06, 0.006), "Cream", 0)  # бахрома одной полосой

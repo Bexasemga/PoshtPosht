@@ -241,7 +241,7 @@ def carpet(d, c, L_, W_, tex=CARPET, fb="Bordo", nu=6, nv=3, bump=0.0, fringe=Tr
         d.tgrid(nu, nv, lambda a, b: pos(k + a * (1 - 2 * k), b), tex, lambda a, b: (b, a * r), fb, (0, 1, 0))
         for s in (0, 1):
             d.tgrid(1, nv, lambda a, b: pos(a * k if s == 0 else 1 - a * k, b), tex, lambda a, b: (a * CARPET_EDGE, b * 1.75), fb, (0, 1, 0))
-    elif tex[1].startswith("Suzani"):                            # в слое полотно вытянуто 1:1.85 — длинная сторона по v
+    elif tex[1].startswith("Suzani") or tex[0] == "Cloth2" and tex[1].startswith("Carpet"):                            # в слое полотно вытянуто 1:1.85 — длинная сторона по v
         d.tgrid(nu, nv, pos, tex, (lambda a, b: (b, a)) if L_ > W_ else (lambda a, b: (a, b)), fb, (0, 1, 0))
     else:
         d.tgrid(nu, nv, pos, tex, lambda a, b: (a * L_ / 0.9, b), fb, (0, 1, 0))
@@ -899,7 +899,7 @@ def b_carver_mallet(d):
 
 
 # ===================================================================== блошиный рынок
-SPREADS = {"suzani": (("Cloth", "SuzaniB"), "Bordo"), "cream": (("Cloth", "SuzaniA"), "Cream"), "blue": (("Cloth", "SuzaniC"), "ClothWhite"),
+SPREADS = {"suzani": (("Cloth2", "SuzaniPalak"), "Bordo"), "cream": (("Cloth2", "SuzaniBukhara"), "Cream"), "blue": (("Cloth2", "SuzaniAnor"), "CobaltMaj"),
            "carpet": (CARPET, "Bordo"), "quilt": (("Wood", "Kurpacha"), "AdrasPurple"), "sack": (("Wood", "Burlap"), "Burlap")}
 
 
@@ -1132,16 +1132,16 @@ def b_flea_carpet(d):
         d.tb((x, 0, -0.75), (x, 2.05, -0.75), 0.035, 6, "WoodDark")
         d.tb((x, 0, -1.25), (x, 1.5, -0.77), 0.028, 5, "WoodMid")
     d.tb((-1.6, 2.02, -0.75), (1.6, 2.02, -0.75), 0.032, 6, "WoodMid")
-    carpet_wall(d, (-0.73, 1.13, -0.7), 1.25, 1.75)
-    carpet_wall(d, (0.73, 1.13, -0.7), 1.25, 1.75, ("Cloth", "SuzaniC"), "Cream")
+    carpet_wall(d, (-0.73, 1.05, -0.7), 1.05, 1.88, ("Cloth2", "CarpetXiva"), "TealDeep")
+    carpet_wall(d, (0.73, 1.05, -0.7), 1.05, 1.88, ("Cloth2", "SuzaniBodom"), "Honey")
     keys = ("~q7", "~q2", "~q5", "~q8", "~q3", "~q7")
     n = (6, 3, 1)[lod]
     for i in range(n):                                                 # стопка: сложенные ковры и сюзане, верхний — рисунком наружу
         h = 0.3 / n
         cushion(d, (-0.8 + 0.012 * (i % 2), h * (i + 0.5), 0.25 + 0.01 * (i % 3)), (1.2, h, 0.8), keys[i])
-    carpet(d, (-0.8, 0.29, 0.25), 1.16, 0.74, nu=4, nv=3, fringe=False)
+    carpet(d, (-0.8, 0.29, 0.25), 1.16, 0.74, ("Cloth2", "CarpetTeke"), nu=4, nv=3, fringe=False)
     for i, (x, y, k) in enumerate(((0.25, 0.12, "Bordo"), (0.52, 0.12, "TealDeep"), (0.79, 0.12, "CobaltMaj"), (0.385, 0.34, "Honey"), (0.655, 0.34, "Bordo"))):
-        tex = {"Bordo": CARPET, "TealDeep": ("Cloth", "SuzaniC"), "CobaltMaj": ("Cloth", "SuzaniB"), "Honey": ("Cloth", "SuzaniA")}[k]
+        tex = {"Bordo": ("Cloth2", "CarpetTeke"), "TealDeep": ("Cloth2", "CarpetXiva"), "CobaltMaj": ("Cloth2", "SuzaniAnor"), "Honey": ("Cloth2", "Kilim")}[k]
         carpet_roll(d, (x, y, -0.3), (x, y, 0.75), 0.13, tex, k, 1.0)
     d.tb((1.25, 0, 0.35), (1.25, 0.16, 0.35), 0.2, d.seg(16), "Copper", r1=0.27, cap=False)
     d.cyl_y((1.25, 0.03, 0.35), 0.21, 0.01, d.seg(16), "Gold")

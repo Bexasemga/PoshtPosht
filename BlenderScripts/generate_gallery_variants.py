@@ -13,6 +13,8 @@ import generate_arch as AR  # noqa: E402
 import generate_chorsu as G  # noqa: E402
 import posht_text as TX  # noqa: E402
 import generate_hall as H  # noqa: E402
+from mathutils import Vector  # noqa: E402
+from posht_tex import enc, slice_of  # noqa: E402
 
 D = 1.1
 TOPY = 0.85
@@ -84,25 +86,60 @@ def spice(c, w):
                       goods[(j + int(yy * 10)) % 8])
 
 
+# 29.12: настоящие узоры группы Cloth2 — панно лицом к покупателю и рулоны
+RUGS = (("CarpetTeke", "ClothRed"), ("SuzaniAnor", "Cobalt"), ("CarpetXiva", "Terracotta"), ("SuzaniPalak", "ClothRed"), ("SuzaniBodom", "Gold"), ("SuzaniBukhara", "Cream"))
+
+
+def tex_quad(c, pts, layer, uvs, out):
+    """Грань с рисунком Cloth2 (кладётся в текстурную часть меша)."""
+    if not hasattr(c.m, "tex_faces"):
+        c.m.tex_faces = []
+    sl = slice_of("Cloth2", layer)
+    c.m.tex_faces.append(([Vector(p) for p in pts], "TEX_Cloth2", [enc(u, v, sl) for u, v in uvs], Vector(out)))
+
+
+def rug_roll(c, x, z, r, h, layer, segs=10):
+    """Ковёр, скатанный и поставленный стоймя: рисунок идёт вокруг."""
+    for i in range(segs):
+        a0, a1 = 2 * math.pi * i / segs, 2 * math.pi * (i + 1) / segs
+        p = lambda a, y: (x + math.sin(a) * r, y, z + math.cos(a) * r)   # noqa: E731
+        u0, u1 = 0.05 + 0.9 * i / segs, 0.05 + 0.9 * (i + 1) / segs
+        tex_quad(c, [p(a0, 0), p(a1, 0), p(a1, h), p(a0, h)], layer, [(u0, 0.1), (u1, 0.1), (u1, 0.75), (u0, 0.75)], (math.sin((a0 + a1) / 2), 0, math.cos((a0 + a1) / 2)))
+    c.cyl((x, h - 0.012, z), r * 0.99, 0.013, segs, "ClothRed")
+    c.cyl((x, h, z), r * 0.6, 0.004, segs, "Cream")
+
+
 def carpet(c, w):
     shell(c, w, back="WoodDark", canopy=("ClothRed", "Gold"), sign="ClothRed")
-    c.box((0, 0.88, -0.55), (w - 0.2, 0.01, 0.9), "ClothRed")                        # скатерть-ковёр на столе
-    cols = ("ClothRed", "Cobalt", "Terracotta", "Gold", "AdrasPurple", "Turquoise")
-    n = int(w // 0.55)
-    for i in range(n):                                                                # ковры на задней стене
-        cx = -w / 2 + 0.3 + i * (w - 0.6) / max(1, n - 1)
-        c.box((cx, 1.45, -D + 0.01), (0.5, 1.2, 0.03), cols[i % 6])
-        if c.full:
-            c.box((cx, 1.45, -D + 0.03), (0.38, 1.0, 0.01), cols[(i + 2) % 6])
-            c.box((cx, 1.45, -D + 0.035), (0.16, 0.5, 0.01), "Cream")
-            c.box((cx, 0.82 + 0.0, -D + 0.01), (0.5, 0.06, 0.03), "Cream")           # бахрома
-    if c.full:
-        for i in range(5):                                                            # стопка сложенных сюзане на столе
-            c.box((-w / 2 + 0.45, 0.91 + i * 0.07, -0.5), (0.7, 0.06, 0.55), cols[(i * 2) % 6], yaw=0.05 * i)
-        for i in range(4):
-            c.box((w / 2 - 0.4, 0.91 + i * 0.08, -0.45), (0.6, 0.07, 0.5), cols[(i + 1) % 6], yaw=-0.04 * i)
-        for i in range(3):                                                            # скатанные ковры стоймя у стола
-            c.cyl((-w / 2 + 0.15 + i * 0.22, 0.0, 0.18), 0.1, 1.05, 8, cols[(i * 2 + 1) % 6])
+    if not c.full:
+        c.box((0, 0.88, -0.55), (w - 0.2, 0.01, 0.9), "ClothRed")
+        for i in range(3):
+            c.box(((i - 1) * 0.68, 1.42, -D + 0.02), (0.62, 1.1, 0.03), RUGS[i][1])
+        return
+    t = w - 0.2                                                                         # скатерть: килим свисает с передней кромки
+    tex_quad(c, [(-t / 2, 0.886, -1.0), (t / 2, 0.886, -1.0), (t / 2, 0.886, 0.012), (-t / 2, 0.886, 0.012)], "Kilim", [(0.0, 0), (0.0, 2.0), (0.62, 2.0), (0.62, 0)], (0, 1, 0))
+    tex_quad(c, [(-t / 2, 0.886, 0.014), (t / 2, 0.886, 0.014), (t / 2, 0.42, 0.02), (-t / 2, 0.42, 0.02)], "Kilim", [(0.62, 0), (0.62, 2.0), (1.0, 2.0), (1.0, 0)], (0, 0, 1))
+    n = 3
+    for i in range(n):                                                                  # панно на задней стене, каждое целиком
+        cx, layer = (i - 1) * 0.68, RUGS[(i * 2 + 1) % 6][0]
+        z = -D + 0.035
+        for k in range(3):                                                              # мягкая складка по ширине
+            u0, u1 = k / 3, (k + 1) / 3
+            zz = lambda u: z + 0.018 * math.sin(u * math.pi * 3)                        # noqa: E731
+            tex_quad(c, [(cx + (u0 - 0.5) * 0.62, 0.86, zz(u0)), (cx + (u1 - 0.5) * 0.62, 0.86, zz(u1)), (cx + (u1 - 0.5) * 0.62, 2.0, zz(u1)), (cx + (u0 - 0.5) * 0.62, 2.0, zz(u0))],
+                     layer, [(u0, 0), (u1, 0), (u1, 1), (u0, 1)], (0, 0, 1))
+        c.box((cx, 2.01, z), (0.66, 0.03, 0.03), "WoodDark")
+        c.box((cx, 0.84, z), (0.6, 0.05, 0.006), "Cream")
+    for x, layers in ((-w / 2 + 0.45, (4, 0, 5, 3)), (w / 2 - 0.42, (2, 1, 4, 0))):     # стопки сложенных: верхнее — рисунком наружу
+        for i, q in enumerate(layers):
+            y, sw = 0.9 + i * 0.075, 0.66 - 0.02 * (i % 2)
+            c.box((x, y + 0.032, -0.5), (sw, 0.064, 0.52), RUGS[q][1], yaw=2.0 * (i % 3 - 1))
+            layer = RUGS[q][0]
+            tex_quad(c, [(x - sw / 2, y + 0.004, -0.232), (x + sw / 2, y + 0.004, -0.232), (x + sw / 2, y + 0.06, -0.232), (x - sw / 2, y + 0.06, -0.232)], layer, [(0.02, 0.42), (0.98, 0.42), (0.98, 0.52), (0.02, 0.52)], (0, 0, 1))
+        y = 0.9 + len(layers) * 0.075 - 0.008
+        tex_quad(c, [(x - 0.325, y, -0.755), (x + 0.325, y, -0.755), (x + 0.325, y, -0.24), (x - 0.325, y, -0.24)], RUGS[layers[-1]][0], [(0, 0.72), (1, 0.72), (1, 0.28), (0, 0.28)], (0, 1, 0))
+    for i in range(3):                                                                  # скатанные ковры стоймя у стола
+        rug_roll(c, -w / 2 + 0.15 + i * 0.23, 0.18, 0.1, 1.05 - 0.08 * (i % 2), ("CarpetTeke", "CarpetXiva", "Kilim")[i])
 
 
 def fabric(c, w):
@@ -120,6 +157,8 @@ def fabric(c, w):
             c.box((x, 1.95, -0.09), (0.18, 0.55, 0.01), cols[(j * 2 + 3) % 8])
         for j in range(4):                                                            # тюки на столе
             c.box((-w / 2 + 0.35 + j * 0.5, 0.95, -0.5), (0.42, 0.2, 0.45), cols[(j + 1) % 8])
+        t = w - 0.24                                                                  # лоскутное одеяло-курак свисает со стола
+        tex_quad(c, [(-t / 2, 0.90, 0.016), (t / 2, 0.90, 0.016), (t / 2, 0.30, 0.03), (-t / 2, 0.30, 0.03)], "Kurak", [(0, 0.75), (t / 0.8, 0.75), (t / 0.8, 0), (0, 0)], (0, 0, 1))
 
 
 def ceramics(c, w):

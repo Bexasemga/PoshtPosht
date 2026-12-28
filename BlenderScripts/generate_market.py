@@ -149,7 +149,10 @@ AWN, SUZ = "~awn:", "~suz:"
 WOOD_MAP = {"WoodDark": "DarkOld", "WoodMid": "PineRaw", "WoodLight": "PineRaw", "CrateGreen": "PaintGreen"}
 AWN_MAP = {"ClothRed": "IkatB", "ClothOrange": "IkatC", "ClothYellow": "IkatC", "ClothGreen": "IkatA",
            "ClothBlue": "IkatA", "ClothWhite": "Canvas", "Cream": "Canvas", "AdrasPink": "IkatA", "AdrasPurple": "IkatC"}
-SUZ_NAMES = ("SuzaniA", "SuzaniB", "SuzaniC")
+# подзоры столов (29.12): слой, группа, как ложится — "along" полотно лежит на боку во всю ширину стола, "tile" — тайл в метрах; цвет для LOD2
+SKIRTS = (("SuzaniPalak", "Cloth2", "along", "ClothRed"), ("SuzaniB", "Cloth", "crop", "ClothRed"), ("Kurak", "Cloth2", "tile", "ClothOrange"),
+          ("SuzaniBukhara", "Cloth2", "along", "ClothWhite"), ("Kilim", "Cloth2", "stripe", "ClothRed"), ("SuzaniC", "Cloth", "crop", "ClothWhite"),
+          ("SuzaniBodom", "Cloth2", "along", "ClothYellow"))
 AWN_TILE, CANVAS_TILE, WOOD_TILE, SUZ_TILE = (0.6, 0.9), (0.5, 0.5), (1.0, 0.5), (1.0, 1.75)
 
 
@@ -160,7 +163,8 @@ def awn_key(key, lod):
 
 def skirt_key(n, lod):
     """Ключ подзора стола: сюзане №n (LOD0/1) либо цвет палитры (LOD2)."""
-    return ("ClothRed", "ClothWhite", "ClothRed")[n % 3] if lod >= 2 else SUZ + str(n % 3)
+    n %= len(SKIRTS)
+    return SKIRTS[n][3] if lod >= 2 else SUZ + str(n)
 
 
 class Stall:
@@ -199,7 +203,21 @@ class Stall:
         if key in WOOD_MAP:
             spec = Spec("Wood", WOOD_MAP[key], WOOD_TILE, long_u=True)
         elif key.startswith(SUZ):
-            spec = Spec("Cloth", SUZ_NAMES[int(key[len(SUZ):])], SUZ_TILE, centered=True)
+            layer, group, how, _ = SKIRTS[int(key[len(SUZ):])]
+            if how == "crop" or abs(nrm.z) < 0.5:
+                spec = Spec(group, layer, SUZ_TILE, centered=True)
+            elif how == "tile":
+                spec = Spec(group, layer, (0.72, 0.72), jitter=False)
+            else:                                             # длинная сторона рисунка (v) — вдоль стола
+                x0, x1 = min(p.x for p in pts), max(p.x for p in pts)
+                y0, y1 = min(p.y for p in pts), max(p.y for p in pts)
+                wd, sl = x1 - x0, slice_of(group, layer)
+                if how == "stripe":
+                    uv = lambda p: ((p.y - y0) / (y1 - y0), p.x / 0.9)   # noqa: E731
+                else:
+                    uv = lambda p: (0.5 + (p.y - (y0 + y1) / 2) * 1.85 / wd, (p.x - x0) / wd)   # noqa: E731
+                self.tb.face(pts, "TEX_" + group, [enc(*uv(p), sl) for p in pts], out=nrm)
+                return
         else:  # навес качается ветром: сильнее к передней кромке
             nm = AWN_MAP.get(key[len(AWN):], "IkatB")
             spec = Spec("Cloth", nm, CANVAS_TILE if nm == "Canvas" else AWN_TILE,
