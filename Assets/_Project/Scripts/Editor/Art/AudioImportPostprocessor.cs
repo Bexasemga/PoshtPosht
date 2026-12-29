@@ -3,17 +3,23 @@ using UnityEngine;
 
 namespace Posht.EditorTools
 {
-    /// <summary>Записи из Resources/Audio: длинный фон читается с диска, петля тачки — сжатой в памяти, удары распакованы и играют без задержки.</summary>
+    /// <summary>
+    /// Звуки из Resources/Audio (их кладёт SoundScripts/install.py). Короткие удары (WAV) распакованы в памяти и играют без задержки; речь, петли и музыка (OGG) лежат сжатыми.
+    /// Каналы не трогаем: стерео только у общих фонов, объявлений метро и музыки меню — это решено в самих файлах. Данные грузит сама игра (SoundLibrary), в фоне.
+    /// </summary>
     public sealed class AudioImportPostprocessor : AssetPostprocessor
     {
+        public override uint GetVersion() => 3;
+
         void OnPreprocessAudio()
         {
             if (!assetPath.StartsWith("Assets/_Project/Resources/Audio/")) return;
-            var a = (AudioImporter)assetImporter; bool ambience = assetPath.Contains("/amb_");
-            a.forceToMono = true; a.loadInBackground = ambience;
+            var a = (AudioImporter)assetImporter; bool brief = assetPath.EndsWith(".wav"), music = assetPath.Contains("/music/");
+            a.forceToMono = false; a.loadInBackground = true;
             var s = a.defaultSampleSettings;
-            s.loadType = ambience ? AudioClipLoadType.Streaming : assetPath.Contains("cart_roll") ? AudioClipLoadType.CompressedInMemory : AudioClipLoadType.DecompressOnLoad;
-            s.compressionFormat = AudioCompressionFormat.Vorbis; s.quality = ambience ? 0.5f : 0.7f;
+            s.loadType = brief ? AudioClipLoadType.DecompressOnLoad : AudioClipLoadType.CompressedInMemory;
+            s.compressionFormat = AudioCompressionFormat.Vorbis; s.quality = music ? 0.75f : brief ? 0.8f : 0.65f;
+            s.sampleRateSetting = AudioSampleRateSetting.PreserveSampleRate; s.preloadAudioData = false;
             a.defaultSampleSettings = s;
         }
     }
