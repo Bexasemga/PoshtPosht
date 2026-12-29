@@ -154,17 +154,20 @@ namespace Posht.EditorTools.Generators
         // ---------------------------------------------------------------- лошади: открытая площадка к северу от купола
         static void Horses()
         {
-            // конная арава с сеном объезжает площадку, стоит у углов («разгружается»); маршрут проверен на препятствия
-            var cart = Place("HorseCart_Hay", new Vector3(2f, 0, 62f), 90);
+            // Конная арава с сеном объезжает фонарь (9, 68) и стоит на двух углах («разгружается»). Корпус заметает x −1…15, z 62,7…71,8:
+            // южнее учебный бордюр с пандусом (z 62, новичок везёт там тачку), севернее сезонные вещи — абрикос, сено, стол, сугроб.
+            // В сцене сезоны выключены и место кажется свободным, поэтому новое рядом проверять тестом DonkeyTests.HorseCart_LapIsClear_InAnySeason.
+            // Старт — ровно в первой точке, носом ко второй: цель упряжка берёт ближайшую впереди, а последняя точка лежит у самой первой стороны.
+            var loop = new[]
+            {
+                new Vector3(1f, 0, 67f), new Vector3(13f, 0, 65.5f), new Vector3(12.5f, 0, 69.5f), new Vector3(8f, 0, 70.5f), new Vector3(3.5f, 0, 67f),
+            };
+            var cart = Place("HorseCart_Hay", loop[0], Yaw(loop[1] - loop[0]));
             if (cart != null)
             {
                 cart.name = "HorseCart_Walker";
                 cart.AddComponent<DonkeyAnimator>().Configure(1.4f, 1.12f);
-                cart.AddComponent<DonkeyCartRoute>().Configure(new[]
-                {
-                    new Vector3(2f, 0, 62f), new Vector3(20f, 0, 62f),
-                    new Vector3(20f, 0, 72f), new Vector3(2f, 0, 72f),
-                }, new[] { 1, 3 }, new Vector3(0, 1.0f, 0.3f), new Vector3(1.7f, 2.0f, 4.4f));
+                cart.AddComponent<DonkeyCartRoute>().Configure(loop, new[] { 1, 3 }, new Vector3(0, 1.0f, 0.3f), new Vector3(1.7f, 2.0f, 4.4f));
             }
             // осёдланная лошадь у коновязи
             var horse = Put("Horse_Saddled", new Vector3(30f, 0, 70f), -20);

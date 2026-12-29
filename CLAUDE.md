@@ -47,6 +47,7 @@ Assets/Settings         — URP-ассеты из шаблона (PC_/Mobile_RPA
 - 1 unit = 1 м, +Z = вперёд/север, pivot у основания. Именование ассетов: `SM_ M_ T_ P_ VFX_`, greybox-материалы `M_GB_*`.
 - **Сцены генерируются кодом.** `Chorsu.unity` и `Boot.unity` — производные: ручные правки теряются при `Tools/Posht/Generate Chorsu Scene`. Меняем `ChorsuGreyboxBuilder` (вся раскладка и коллайдеры — константы в начале файла) и `ChorsuArtDresser` (арт поверх greybox). Персонажи: `generate_characters.py` (ROSTER) + `generate_anims.py` → `export_assets.py -- characters anims`, затем `Tools/Posht/Art/Validate Characters + Showcase` (собирает `AC_Character.controller`). YAML сцен/префабов руками не редактируем.
 - Генерация детерминирована (`System.Random(42)`), ассеты (материалы, меш купола) перезаписываются с сохранением GUID.
+  Исключение — светильники палаток и брезент: их раздают в порядке `FindObjectsByType`, и каждая полная пересборка их тасует. Сцену, `Scenes/Chorsu/*`, `P_Cart`, `P_MobileHud`, `PoshtInput.inputactions` и `StallChunks/*` коммитить вместе: они связаны номерами объектов.
 - Слои: Player 8, Cart 9, Cargo 10, NPC 11, Environment 12, Triggers 13 (`ProjectLayers`). Вся статика — Environment; NavMesh печётся по коллайдерам Environment.
 - Физика: fixed step 1/60 (в 6.x хранится рационально — см. `ProjectSetup`), solver 10/3. Матрица: Triggers↔{Triggers, Environment} и NPC↔{NPC, Environment} выключены.
 - Религиозные здания окружены `RespectZone` (триггер). Любая система комедии/аварий/сплетен обязана проверять `RespectZone.Contains(pos)`.
@@ -165,6 +166,7 @@ cd "$P/BlenderScripts" && $B -b -P render_previews.py -- scene  # превью (
 - Грузчики `PorterWalker` — кинематические: машине уступают сами (`Yield`), иначе она упирается в них как в столб. Новый твёрдый пешеход на дороге должен делать то же.
 - Упряжки `DonkeyCartRoute` ждут игрока и всё, что на слое Cart (`FreeAhead`: ход проигрывается вперёд тем же `Step`, в каждой позе проверяется весь корпус). Предмет слоя Cart, оставленный на их маршруте, остановит их насовсем.
   Правишь ход — правь `Step`: прогноз и настоящее движение считает он один.
+- Круг конной аравы (`ChorsuPropsDresser.Horses`) зажат между учебным бордюром, фонарём и сезонными вещами. Сезоны в сцене выключены, и место кажется свободным: новое рядом проверяет тест `DonkeyTests.HorseCart_LapIsClear_InAnySeason`.
 - Дневные лампы зала гаснут, когда камера дальше 55–75 м от купола (`HallLighting`).
 - Цена частей картинки — собранная игра с `-perfab` → `perfab.md` (каждая часть выключается, рядом «как есть»; сравнивать соседние строки, фон должен быть свободен).
 

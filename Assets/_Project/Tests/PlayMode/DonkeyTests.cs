@@ -1,4 +1,6 @@
 using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using Posht.Core;
 using Posht.Gameplay.World;
@@ -122,8 +124,9 @@ namespace Posht.Tests
         }
 
         /// <summary>
-        /// Там, где это заметили: игрок стоит у рядов (10, 62), на него едет конная арава. Она ждёт его, а потом его тачку, ишака
-        /// и микровэн на том же месте; убрали всех — едет дальше. Законы хода и углы — DonkeyCartYieldTests.
+        /// Игрок стоит на первой стороне круга конной аравы, и она едет прямо на него. Она ждёт его, а потом его тачку, ишака
+        /// и микровэн на том же месте; убрали всех — едет дальше. Заметили это на её прежнем круге, у (10, 62).
+        /// Законы хода и углы — DonkeyCartYieldTests.
         /// </summary>
         [UnityTest]
         public IEnumerator HorseCart_WaitsForPlayer_AndHisTransport()
@@ -132,7 +135,7 @@ namespace Posht.Tests
             yield return null;
             var cart = GameObject.Find("HorseCart_Walker").GetComponent<Rigidbody>();
             var riding = Posht.App.ChorsuRiding.Current;
-            var spot = new Vector3(10f, 0.2f, 62f);
+            var spot = new Vector3(10f, 0.2f, 65.9f);              // на прямой (1, 67) → (13, 65,5), ChorsuPropsDresser.Horses
             Time.timeScale = 4f;                                    // ждём шаги физики, а не секунды
 
             Rigidbody before = null;
@@ -148,7 +151,7 @@ namespace Posht.Tests
                 if (before) Put(before, home);                      // прежний ушёл, следующий уже на его месте
                 (before, home) = (body, body.position);
                 Put(body, spot);
-                yield return Steps(0.4f);                           // встал на бордюр, тачка осела на ножки
+                yield return Steps(0.4f);                           // встал на плитку, тачка осела на ножки
                 var from = body.position;
                 float shift = 0f;
                 for (float t = 0f; t < wait; t += 0.1f)
@@ -157,7 +160,7 @@ namespace Posht.Tests
                     shift = Mathf.Max(shift, Mathf.Abs(body.position.x - from.x));
                 }
                 float nose = cart.position.x + 2.5f;
-                Debug.Log($"[Donkey] {who} у (10, 62): сдвинуло на {shift:0.00} м, морда лошади на x = {nose:0.00}");
+                Debug.Log($"[Donkey] {who} у ({spot.x:0}; {spot.z:0.0}): сдвинуло на {shift:0.00} м, морда лошади на x = {nose:0.00}");
                 Assert.Less(shift, 0.3f, $"Арава не везёт перед собой: {who}");
                 Assert.That(nose, Is.InRange(7.5f, 10f), $"Арава доехала и ждёт: {who}");
             }
@@ -169,11 +172,45 @@ namespace Posht.Tests
             // микровэн ищет себе стоянку сам: встанет на маршрут — упряжка будет ждать его вечно
             var van = riding.VanSpot;
             Debug.Log($"[Donkey] стоянка микровэна: {van}");
-            foreach (var loop in new[] { Rect.MinMaxRect(0.3f, 60.1f, 21.7f, 73.9f), Rect.MinMaxRect(-75.4f, 57.1f, -57.6f, 70.9f) })
+            foreach (var loop in new[] { Rect.MinMaxRect(-1f, 62.6f, 15f, 71.8f), Rect.MinMaxRect(-75.4f, 57.1f, -57.6f, 70.9f) })
             {
                 var near = new Vector2(Mathf.Clamp(van.x, loop.xMin, loop.xMax), Mathf.Clamp(van.z, loop.yMin, loop.yMax));
                 Assert.Greater(Vector2.Distance(near, new Vector2(van.x, van.z)), 2.2f, $"Стоянка микровэна {van} — не на маршруте упряжки {loop}");
             }
+        }
+
+        /// <summary>
+        /// Круг конной аравы свободен с запасом в любое время года: бордюр с пандусом, сезонные вещи, своя лавка, телега дворника.
+        /// До 30.12.2026 она шла по учебному бордюру, стояла на пандусе, по которому новичок везёт тачку, а зимой проходила сквозь сугроб.
+        /// В самой сцене этого не видно: сезонные группы в ней выключены, поэтому здесь включено всё сразу.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator HorseCart_LapIsClear_InAnySeason()
+        {
+            yield return SceneManager.LoadSceneAsync(SceneNames.Chorsu, LoadSceneMode.Single);
+            yield return null;
+            var cart = GameObject.Find("HorseCart_Walker").GetComponent<Rigidbody>();
+            var body = cart.GetComponent<BoxCollider>();
+            var groups = new[] { "[Seasons]", "[MyStall]", "[DayShift]" }.SelectMany(n => GameObject.Find(n).transform.Cast<Transform>()).ToList();
+            const float Air = 0.3f;                                 // столько остаётся до любого предмета, м
+            var half = body.size * 0.5f + new Vector3(Air, -0.025f, Air);
+            var middle = body.center + Vector3.up * 0.025f;         // низ в 5 см от земли: сама земля не помеха, бордюр и пандус — помеха
+            var start = cart.position;
+            var met = new SortedDictionary<string, string>();
+            Time.timeScale = 4f;
+            int leg = 0;                                            // ушла со старта, вернулась, снова ушла: круг пройден вместе с разворотом у старта
+            for (float t = 0f; leg < 3 && t < 120f; t += 0.1f)
+            {
+                foreach (var g in groups) g.gameObject.SetActive(true);     // смена по часам убирает своё обратно
+                yield return Steps(0.1f);
+                var (p, r) = (cart.position, cart.rotation);
+                foreach (var c in Physics.OverlapBox(p + r * middle, half, r, 1 << ProjectLayers.Environment, QueryTriggerInteraction.Ignore))
+                    if (c != body) met.TryAdd($"{c.transform.root.name}/{c.name}", $"арава у ({p.x:0.0}; {p.z:0.0})");
+                float d = Vector3.Distance(p, start);
+                if (leg == 1 ? d < 2f : d > 6f) leg++;
+            }
+            Assert.AreEqual(3, leg, "Арава прошла круг целиком");
+            Assert.That(met, Is.Empty, "На круге аравы тесно: " + string.Join("; ", met.Select(m => $"{m.Key} — {m.Value}")));
         }
 
         static void Put(Rigidbody rb, Vector3 pos)
