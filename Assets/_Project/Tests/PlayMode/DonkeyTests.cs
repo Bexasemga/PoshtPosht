@@ -14,6 +14,7 @@ namespace Posht.Tests
         [UnityTearDown]
         public IEnumerator UnloadChorsu()
         {
+            Time.timeScale = 1f;
             if (Posht.Core.Boot.GameBootstrap.Current != null)
                 Object.Destroy(Posht.Core.Boot.GameBootstrap.Current.gameObject);
             var chorsu = SceneManager.GetSceneByName(SceneNames.Chorsu);
@@ -119,7 +120,75 @@ namespace Posht.Tests
                 Object.Destroy(go);
             }
         }
-    
+
+        /// <summary>
+        /// Там, где это заметили: игрок стоит у рядов (10, 62), на него едет конная арава. Она ждёт его, а потом его тачку, ишака
+        /// и микровэн на том же месте; убрали всех — едет дальше. Законы хода и углы — DonkeyCartYieldTests.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator HorseCart_WaitsForPlayer_AndHisTransport()
+        {
+            yield return SceneManager.LoadSceneAsync(SceneNames.Chorsu, LoadSceneMode.Single);
+            yield return null;
+            var cart = GameObject.Find("HorseCart_Walker").GetComponent<Rigidbody>();
+            var riding = Posht.App.ChorsuRiding.Current;
+            var spot = new Vector3(10f, 0.2f, 62f);
+            Time.timeScale = 4f;                                    // ждём шаги физики, а не секунды
+
+            Rigidbody before = null;
+            var home = Vector3.zero;
+            foreach (var (who, body, wait) in new[]
+            {
+                ("игрок", GameObject.FindWithTag("Player").GetComponent<Rigidbody>(), 9f),
+                ("тачка", GameObject.Find("P_Cart").GetComponent<Rigidbody>(), 3f),
+                ("ишак", riding.transform.Find("Donkey").GetComponent<Rigidbody>(), 3f),
+                ("микровэн", riding.transform.Find("Minivan").GetComponent<Rigidbody>(), 3f),
+            })
+            {
+                if (before) Put(before, home);                      // прежний ушёл, следующий уже на его месте
+                (before, home) = (body, body.position);
+                Put(body, spot);
+                yield return Steps(0.4f);                           // встал на бордюр, тачка осела на ножки
+                var from = body.position;
+                float shift = 0f;
+                for (float t = 0f; t < wait; t += 0.1f)
+                {
+                    yield return Steps(0.1f);
+                    shift = Mathf.Max(shift, Mathf.Abs(body.position.x - from.x));
+                }
+                float nose = cart.position.x + 2.5f;
+                Debug.Log($"[Donkey] {who} у (10, 62): сдвинуло на {shift:0.00} м, морда лошади на x = {nose:0.00}");
+                Assert.Less(shift, 0.3f, $"Арава не везёт перед собой: {who}");
+                Assert.That(nose, Is.InRange(7.5f, 10f), $"Арава доехала и ждёт: {who}");
+            }
+            Put(before, home);
+            var stood = cart.position;
+            yield return Steps(4f);
+            Assert.Greater(Vector3.Distance(cart.position, stood), 2f, "Путь свободен — арава поехала дальше");
+
+            // микровэн ищет себе стоянку сам: встанет на маршрут — упряжка будет ждать его вечно
+            var van = riding.VanSpot;
+            Debug.Log($"[Donkey] стоянка микровэна: {van}");
+            foreach (var loop in new[] { Rect.MinMaxRect(0.3f, 60.1f, 21.7f, 73.9f), Rect.MinMaxRect(-75.4f, 57.1f, -57.6f, 70.9f) })
+            {
+                var near = new Vector2(Mathf.Clamp(van.x, loop.xMin, loop.xMax), Mathf.Clamp(van.z, loop.yMin, loop.yMax));
+                Assert.Greater(Vector2.Distance(near, new Vector2(van.x, van.z)), 2.2f, $"Стоянка микровэна {van} — не на маршруте упряжки {loop}");
+            }
+        }
+
+        static void Put(Rigidbody rb, Vector3 pos)
+        {
+            rb.position = pos;
+            rb.transform.position = pos;
+            rb.linearVelocity = Vector3.zero;
+        }
+
+        /// <summary>Секунды симуляции — по шагам физики: Time.time после долгого кадра убегает вперёд.</summary>
+        static IEnumerator Steps(float s)
+        {
+            for (int i = Mathf.CeilToInt(s / Time.fixedDeltaTime); i > 0; i--) yield return new WaitForFixedUpdate();
+        }
+
         /// <summary>
         /// Видео шага для глаз (не входит в обычный прогон): упряжка на оптовке, камера едет сбоку на уровне ног.
         /// Кадры по 1/24 с игрового времени → Screenshots/Donkey/video/f_###.png (склейка — BlenderScripts/make_video.py).
