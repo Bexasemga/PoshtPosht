@@ -172,6 +172,7 @@ namespace Posht.Riding
             RideInput.Instance.ScriptMove = null;
             yield return new WaitForSeconds(0.5f);
             _r.AppendLine().AppendLine(_fails == 0 ? "**Ошибок нет**" : $"**Ошибок: {_fails}**");
+            _r.AppendLine().AppendLine("звучали: " + string.Join(", ", Posht.Audio.Sound.Played.OrderByDescending(k => k.Value).Select(k => $"{k.Key} {k.Value}")));
             File.WriteAllText(Path.Combine(Application.persistentDataPath, "ride_smoke.md"), _r.ToString());
             Debug.Log("[RIDESMOKE] done, fails=" + _fails);
 #if UNITY_EDITOR

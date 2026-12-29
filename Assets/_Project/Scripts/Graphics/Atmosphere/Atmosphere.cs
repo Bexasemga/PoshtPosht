@@ -56,6 +56,7 @@ namespace Posht.Graphics
         public int ActiveEmitters { get; private set; }
         public ParticleSystem Dust => _dust;
         /// <summary>Капли дождя у камеры; объект выключен, когда дождя нет.</summary>
+        public RainField Drops => _rain;
         public ParticleSystem RainFx => _rain ? _rain.Near : null;
         public Weather Weather { get; } = new();
         /// <summary>1 — камера под куполом, 0 — на улице; в порталах плавно, как привыкает глаз. Для шейдеров и света зала — _PoshtIndoor.</summary>

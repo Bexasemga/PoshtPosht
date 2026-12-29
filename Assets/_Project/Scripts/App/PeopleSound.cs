@@ -44,7 +44,7 @@ namespace Posht.App
             if (!Sound.On) return null;
             var s = new GameObject("[PeopleSound]").AddComponent<PeopleSound>(); Current = s; s._crowd = crowd; s._head = head; Known.Clear(); Faces.Clear();
             WorldSpeech.Said += s.OnSaid; FaceAnimator.Spoke += s.OnSpoke;
-            s._subs.Add(events.Subscribe<PoshtShouted>(e => { Sound.From(head, "v_player_posht"); Sound.Duck("пошт", Bus.Ambience, -2.5f, 0.9f); }));
+            s._subs.Add(events.Subscribe<PoshtShouted>(e => { if (!e.Voice) return; Sound.From(head, "v_player_posht"); Sound.Duck("пошт", Bus.Ambience, -2.5f, 0.9f); }));
             s._subs.Add(events.Subscribe<CrowdBumped>(s.OnBump)); return s;
         }
 

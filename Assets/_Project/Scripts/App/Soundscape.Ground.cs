@@ -102,7 +102,7 @@ namespace Posht.App
                 if (y.Litter > 0.15f && _atm.Roofs is { } r && r.Trees(at.x, at.z) > 0.12f) { Sound.Play("step_leaves", at, v * y.Litter, pitch); v *= 0.7f; }
                 float wet = _atm.Weather.Wet; if (wet > 0.3f && f is not Floor.Grass) Sound.Play("step_water", at, v * 0.2f * wet, pitch * 1.12f);
             }
-            if (v < 0.05f) return;
+            if (v < 0.05f) return; if (f == Floor.Dirt && UnityEngine.Random.value < 0.4f) Sound.Play("step_gravel", at, v * UnityEngine.Random.Range(0.25f, 0.5f), pitch);      // в утоптанной земле попадается щебень
             if (f == Floor.Stone && at.y > -0.4f)                                                                   // в рядах плиты засыпаны пылью и соломой — под подошвой скрипит
             {
                 float dust = ChorsuGroundPlan.Wear(at.x, at.z); if (dust > 0.35f) { Sound.Play("step_dirt", at, v * 0.55f * dust, pitch); v *= 1f - 0.35f * dust; }

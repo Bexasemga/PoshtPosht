@@ -19,7 +19,7 @@ namespace Posht.Audio
         /// <summary>Мимо паузы и эха — музыка меню.</summary>
         public bool Dry;
 
-        internal CueDef Def; internal float Now, Heard = -1f, Veil = 1f, Look, Until; internal bool Dead, Attached, Other; internal SoundVoice V, V2; internal int Pick = -1, Mark = -1, Space; internal float Quiet, MarkAt; internal AudioClip MarkClip;
+        internal CueDef Def; internal float Now, Heard = -1f, Veil = 1f, Look, Until; internal bool Dead, Attached, Other, Forced; internal SoundVoice V, V2; internal int Pick = -1, Mark = -1, Space; internal float Quiet, MarkAt; internal AudioClip MarkClip;
 
         public bool Playing => V;
         /// <summary>Насколько слышна сейчас (с учётом расстояния и стен).</summary>

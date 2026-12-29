@@ -63,13 +63,14 @@ namespace Posht.Core.Events
         public CrowdBumped(Vector3 position, bool byVehicle) { Position = position; ByVehicle = byVehicle; }
     }
 
-    /// <summary>Игрок крикнул «Пошт!».</summary>
+    /// <summary>Просят расступиться: игрок крикнул «Пошт!», загудела машина или закричал ишак. Толпе всё равно, кто, а голос и надпись над головой игрока — только на его собственный крик (Voice).</summary>
     public readonly struct PoshtShouted
     {
         public readonly Vector3 Position;
         public readonly Vector3 Forward;
         public readonly float Radius;
-        public PoshtShouted(Vector3 position, Vector3 forward, float radius) { Position = position; Forward = forward; Radius = radius; }
+        public readonly bool Voice;
+        public PoshtShouted(Vector3 position, Vector3 forward, float radius, bool voice = false) { Position = position; Forward = forward; Radius = radius; Voice = voice; }
     }
 
     /// <summary>Тачка остановилась в зоне доставки.</summary>

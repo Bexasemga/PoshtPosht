@@ -633,6 +633,7 @@ namespace Posht.App
             {
                 var a = smith.GetComponent<Animator>();
                 var left = a.GetBoneTransform(HumanBodyBones.LeftHand);
+                var cull = a.cullingMode; a.cullingMode = AnimatorCullingMode.AlwaysAnimate;      // люди за кадром замирают: без этого проверка мерит застывшую позу
                 int hits0 = smith.Hits;
                 float reach = 0f, strike = 9f;
                 for (float t = 0; t < 6f; t += Time.deltaTime)
@@ -641,6 +642,7 @@ namespace Posht.App
                     reach = Mathf.Max(reach, Vector3.Distance(left.position, smith.HoldPoint));
                     strike = Mathf.Min(strike, Vector3.Distance(smith.tool.TransformPoint(0f, -0.1f, 0.32f), smith.target.position));
                 }
+                a.cullingMode = cull;
                 Check(smith.Hits - hits0 >= 3, $"бьёт: ударов за 6 с — {smith.Hits - hits0}");
                 Check(reach < 0.14f && strike < 0.14f, $"левая рука у клещей (промах {reach * 100f:0} см), молот достаёт до железа (промах {strike * 100f:0} см)");
             }

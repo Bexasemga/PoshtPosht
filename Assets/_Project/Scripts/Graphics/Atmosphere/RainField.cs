@@ -71,6 +71,11 @@ namespace Posht.Graphics
             return f;
         }
 
+        /// <summary>Края навесов у камеры, с которых капает: точка на земле под краем и высота падения.</summary>
+        public int Edges => _edges.Count;
+        public Vector3 Foot(int i) => new(_edges[i].Pos.x, _edges[i].Floor, _edges[i].Pos.z);
+        public float High(int i) => _edges[i].Pos.y - _edges[i].Floor;
+
         public void SetTier(int t) => _tier = Mathf.Clamp(t, 0, 3);
 
         /// <summary>Один кадр дождя. rain — сила 0..1, wet — насколько мокро вокруг 0..1 (после дождя капель стихает вместе с ним).</summary>

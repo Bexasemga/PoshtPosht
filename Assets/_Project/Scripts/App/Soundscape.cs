@@ -37,7 +37,7 @@ namespace Posht.App
         public float Minutes => _minutes != null ? _minutes() : 600f;
         public float Rain => _atm ? _atm.Weather.Rain : 0f;
         public float Wet => _atm ? _atm.Weather.Wet : 0f;
-        public float Gust => _atm ? Mathf.Clamp01(_atm.Weather.Gust) : 0f;
+        public float Gust => _atm ? Mathf.Clamp01(Mathf.Max(_atm.Weather.Gust, 0.6f * _atm.Weather.WindGain)) : 0f;
         /// <summary>Насколько базар торгует: 0 ночью, 1 в полдень.</summary>
         public float Trade { get; private set; } = 1f;
         public bool Night { get { float m = Minutes; return m > 20.25f * 60f || m < 5f * 60f; } }
@@ -53,7 +53,7 @@ namespace Posht.App
             return s;
         }
 
-        void OnDestroy() { if (Current == this) Current = null; Queue.Clear(); }
+        void OnDestroy() { if (Current == this) { Current = null; SoundSpace.Reset(); } Queue.Clear(); }
 
         // ------------------------------------------------------------------ помещения
         void BuildSpaces()
@@ -98,7 +98,7 @@ namespace Posht.App
             int lo = Mathf.Min(a, b), hi = Mathf.Max(a, b);
             return (lo, hi) switch
             {
-                (Outside, Van) => (0.5f, 2200f),                       // стёкла подняты: мир рядом, но глуше
+                (Outside, Van) => (0.38f, 1900f),                      // стёкла подняты: мир рядом, но глуше
                 (Metro, Wagon) => (0.24f, 900f), (Outside, Wagon) => (0.24f, 900f),
                 (Outside, Hall) => (0.03f, 340f), (Hall, Cellar) => (0.07f, 480f), _ => (0.02f, 300f),
             };
@@ -176,7 +176,7 @@ namespace Posht.App
             float dt = Time.deltaTime, now = Time.time;
             for (int i = Queue.Count - 1; i >= 0; i--) { var q = Queue[i]; if (now < q.T) continue; Queue.RemoveAt(i); Sound.Play(q.Cue, q.At, q.Vol, q.Pitch, q.Follow); }
             if (!_cam) return;
-            Steps(dt);
+            Steps(dt); Eaves(now, Sound.EarPos);
             if (_wagonDoor >= 0 && MetroStation.Current is { } m)
             {
                 var d = SoundSpace.Doors[_wagonDoor]; d.At = m.TrainHere ? m.DoorAt(Sound.EarPos) : Vector3.down * 999f; d.Loss = Mathf.Lerp(0.2f, 0.85f, m.DoorsOpen); SoundSpace.Doors[_wagonDoor] = d;

@@ -84,7 +84,7 @@ namespace Posht.App
             var at = target ? target.position : transform.position + Vector3.up;
             if (work == Work.Hammer) { Sound.Play("hammer_iron", at, Random.Range(0.8f, 1f)); if (_hits % 5 == 0) Soundscape.Later(beat * 0.34f, "hammer_ring", at, 0.5f); }   // последний — звонко, по пустой наковальне
             else Sound.Play("chisel", at, Random.Range(0.75f, 1f));
-            if (_sparks) _sparks.Emit(Random.Range(12, 24));
+            if (_sparks) { _sparks.Emit(Random.Range(12, 24)); Sound.Play("spark", at, Random.Range(0.35f, 0.7f)); }
         }
 
         // направление инструмента: от хвата к бойку; поднят — смотрит вверх-назад

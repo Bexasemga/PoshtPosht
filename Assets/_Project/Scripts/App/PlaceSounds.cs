@@ -68,10 +68,15 @@ Food_Shashlik ^.9 : sizzle~ F | fire_coals~ F | knife_chop g12 b11 t.15 F | skew
 Cafe_Shashlik ^.9 : sizzle~ F | fire_coals~ F | knife_chop g14 b9 t.16 F | skewer g9 F | fan g11 b5 t.28 F | sizzle_drop g3 F > shashlikkeling
 Food_Plov ^.9 : fire_wood~ F | boil~ F | ladle g7 b3 t.8 F | lid g20 F | dish_put g12 F > oshtayyor marhamat
 Kazan_Plov ^.8 : fire_wood~ F | boil~ F | ladle g9 b3 t.8 F
+Kazan_Sumalak ^.8 : fire_wood~ A | boil~ A | ladle g5 b4 t1.05 A | tin_tap v.3 g6 b5 t.17 A
 Season_WinterPlov ^.8 : fire_wood~ F | boil~ F | ladle g9 b3 t.8 F > oshtayyor
 Food_Lagmon ^1.0 : dough g6 b3 t.42 F | knife_chop g11 b8 t.17 F | boil~ F | ladle g12 F > marhamat
 Food_Somsa ^1.0 : fire_tandir~ F | dough g8 b3 t.5 F | bread_slap g9 b2 t.8 F | paper g14 F > somsaissiqsomsa
 Food_Table ^.8 : dish_clink g7 F | spoon g6 b2 t.5 F | sip g12 F | tea_pour g19 F
+Fair_TastingTable ^.9 : spoon g10 b2 t.5 | dish_clink g12 | paper g17
+Dastarkhan ^.2 : dish_clink g7 W | spoon g8 b3 t.4 W | sip g12 W | tea_pour g18 W
+Wedding_Table ^.9 : dish_clink g5 W | spoon g7 b2 t.5 W | tea_pour g15 W
+Season_SummerTable ^.8 : dish_clink g15 F | tea_pour g21 F | sip g18 F | fly~ v.8 D
 Table_Chairs ^.8 : dish_clink g15 F | spoon g14 b3 t.35 F
 Bakery ^1.1 : dough g5 b4 t.45 F | bread_crunch g12 F | paper g14 F | basket g21 F > issiqnonnon yangiuzilgan
 Bakery_Oven ^1.1 : fire_tandir~ F | bread_slap g10 b3 t.85 F
@@ -103,6 +108,10 @@ DrinkFountain ^.9 : water_small~ v.8 A
 Hauz ^.1 : water_lap~ A | frog g5 E | water_fountain~ v.9 A
 Aryq_4m ^0 : water_aryq~ A %3 | frog g24 E %7
 AC_Unit ^.3 : ac~ D
+Sign_Lamp ^0 : tube~ L %2
+Alley_Gate ^1.2 : wood_creak g55 W %6
+Fair_CraftTent ^2.2 : awning g19 A
+Show_Hat ^.1 : coins g14
 StallLamp_Tube ^0 : tube~ L %2 | tube_blink g19 L %9
 Garland_Flags_8m ^0 : flags~ A
 Laundry_4m ^1.6 : flags~ v.7 A
@@ -115,7 +124,7 @@ Wholesale_Dock ^1.2 : crate_put g6 | sack_put g8 | metal_put g17 | crate_take g9
 Wholesale_Warehouse ^1.6 : crate_hit v.5 g15 | rope g24
 FloorScale ^.2 : metal_put g12 | sack_put g13 | stamp g25
 Truck_Cargo ^1.2 : crate_put g17 | sack_put g21
-Truck_Small ^1 : crate_put g26 | reverse_beep g75 b6 t.95 M
+Truck_Small ^1 : truck_idle~ v.5 M %2 | crate_put g26 | reverse_beep g75 b6 t.95 M
 Wholesale_DockRamp ^.8 : reverse_beep g46 b8 t.95 M | tarp g55 M
 East_RowShop ^1.4 : shutter g65 M | crate_put g40
 BikeRack ^.7 : bike_bell g32 W
@@ -145,12 +154,24 @@ Flora_Cypress ^5 : sparrow g25 b3 t.3 B | dove g44 M %2
 Flora_RoseBush ^.6 : bee~ D | cricket~ v.7 E %3
 Flowerbed_Roses ^.5 : bee~ D %2 | cricket~ v.7 E %3
 Flora_Lavender ^.4 : bee~ D %2
+Flora_Tulips ^.4 : bee~ S %3
+Flora_Poppies ^.4 : bee~ S %3
+Flora_Iris ^.5 : bee~ S %3
+Flora_Hollyhock ^1 : bee~ D %2
+Flowerbed_Star ^.4 : bee~ D %2 | cricket~ v.7 E %3
+Tub_Oleander ^1 : bee~ D %2
+Pot_Marigold ^.4 : bee~ D %3
+Pot_Geranium ^.5 : bee~ D %5
+Planter_Long ^.5 : bee~ D %3 | cricket~ v.6 E %4
+Pergola_4m ^2.3 : sparrow g20 b5 t.22 B %2 | bee~ D %2
+Pigeon ^.15 : coo_soft v.7 g30 b2 t1.6 B %4
 Bush_Lilac ^1 : sparrow g19 b7 t.15 B | bee~ S %3 | cricket~ v.7 E %3
 Bush_Boxwood ^.6 : sparrow g28 b6 t.15 B | cricket~ v.7 E %4
 Aivan_Grape ^2 : sparrow g14 b5 t.22 B | bedana g16 M | fly~ v.6 D
 ChorsuTurret ^8 : coo_soft g10 b2 t1.7 B | wings g42 B
 Mosque ^9 : dove g12 M | coo_soft g13 B
 Kukeldash ^8 : dove g12 M | coo_soft g12 B
+@30,70 ^1.2 : munch g8 W | snort g15 W | bell v.5 g17 W | fly~ D
 @19,20 ^22 : coo_soft g12 b2 t1.7 B | wings g47 B
 @-20,18 ^23 : coo_soft g12 b2 t1.7 B | wings g53 B
 @-17,-21 ^22 : coo_soft g13 b2 t1.7 B | wings g49 B
@@ -233,6 +254,7 @@ Kukeldash ^8 : dove g12 M | coo_soft g12 B
 
         void Add(Row r, Transform t, Vector3 at)
         {
+            if (r.Cries.Length == 0 && r.Notes.TrueForAll(n => n.Every > 1 && r.Count % n.Every != n.Shift)) { r.Count++; return; }       // «каждый n-й»: остальным и место не нужно
             var s = new Spot { T = t, At = t ? at + Vector3.up * r.Up : at, Row = r, Index = r.Count++, Next = new float[r.Notes.Count], Loops = new SoundLoop[r.Notes.Count], CryAt = Random.Range(2f, 14f) };
             for (int i = 0; i < s.Next.Length; i++) s.Next[i] = Time.time + Random.Range(0.5f, 1.2f) * r.Notes[i].Gap * Random.value; _spots.Add(s);
         }
@@ -247,7 +269,7 @@ Kukeldash ^8 : dove g12 M | coo_soft g12 B
             _open['D'] = hot && dry && h is > 9.5f and < 19.7f; _open['E'] = Soundscape.Warm && dry && (h > 20.2f || h < 4f); _open['N'] = h > 21f || h < 5f; _open['L'] = Shader.GetGlobalFloat(NightId) > 0.25f;
             _open['S'] = w.x > 0.5f && dry && h is > 8f and < 18.5f; _open['X'] = (w.w > 0.45f || snow > 0.1f) && h is > 7.5f and < 17.5f; _open['K'] = dry && snow < 0.4f && h is > 9f and < 20.5f; _gust = sc ? sc.Gust : 0.2f; _bare = w.w > 0.6f || snow > 0.2f;
         }
-        static readonly int NightId = Shader.PropertyToID("_PoshtNight"); bool _bare; SoundLoop _away; float _awayAt;
+        static readonly int NightId = Shader.PropertyToID("_PoshtNight"); bool _bare; SoundLoop _away; float _awayAt, _flapAt;
 
         /// <summary>Ветер решает, шумит ли листва и полощут ли флаги.</summary>
         float Wind(string cue) => cue switch { "leaves" => (0.3f + 0.7f * _gust) * (_bare ? 0.2f : 1f), "flags" => 0.12f + 0.88f * _gust, _ => 1f };
@@ -258,9 +280,17 @@ Kukeldash ^8 : dove g12 M | coo_soft g12 B
             if (now >= _hours) { _hours = now + 1f; Hours(); }
             if (now >= _scan) { _scan = now + 0.6f; Scan(ear); }
             for (int i = _slice; i < _near.Count; i += 4) Live(_near[i], now, ear); _slice = (_slice + 1) & 3;
-            if (now >= _cryAt) CryNow(now, ear);
+            if (now >= _cryAt) CryNow(now, ear); if (now >= _flapAt) Flap(now);
             if (_away != null && now > _awayAt) { _away.Stop(1.6f); _away = null; }
             if (_flaps > 0 && now >= _flockAt) { Sound.Play(_flaps >= 4 ? "flock" : "wings", _flock / _flaps, _rising ? 1f : 0.7f, _rising ? 1f : 0.92f); if (_flaps >= 4 && _rising) { _away?.Stop(1f); _away = Sound.Loop("flock_fly", null, _flock / _flaps + Vector3.up * 6f, 1f); _away.Fade = 0.7f; _awayAt = now + 4.2f; } _flaps = 0; }
+        }
+
+        /// <summary>Порыв хлопает пологами палаток: чем сильнее ветер, тем чаще и громче.</summary>
+        void Flap(float now)
+        {
+            var sc = Soundscape.Current; float gust = sc ? sc.Gust : 0f, k = Mathf.InverseLerp(0.08f, 0.7f, gust); _flapAt = now + Random.Range(0.5f, 1.5f) * Mathf.Lerp(1.5f, 0.28f, k); if (gust < 0.08f || _near.Count == 0) return;
+            var s = _near[Random.Range(0, _near.Count)]; if (!s.Row.Name.StartsWith("SM_Stall_") || s.Row.Name == "SM_Stall_MelonPile") return;      // над горой дынь полога нет
+            Sound.Play("awning", s.At + Vector3.up * 1.3f, Mathf.Lerp(0.5f, 1.9f, k) * Random.Range(0.7f, 1f), Random.Range(0.92f, 1.08f));
         }
 
         void Scan(Vector3 ear)
@@ -288,9 +318,10 @@ Kukeldash ^8 : dove g12 M | coo_soft g12 B
                     s.Loops[i] ??= Fresh(n, s); s.Loops[i].Volume = n.Vol * Wind(n.Cue); continue;
                 }
                 if (now < s.Next[i]) continue;
-                s.Next[i] = now + n.Gap * Random.Range(0.55f, 1.5f) * _dense; if (!on || n.Cue == "awning" && _gust < 0.3f) continue;
+                s.Next[i] = now + n.Gap * Random.Range(0.55f, 1.5f) * _dense; if (!on) continue;
+                float vol = n.Vol; if (n.Cue == "awning") { if (_gust < 0.08f) continue; vol *= Mathf.Lerp(0.4f, 1.6f, Mathf.InverseLerp(0.08f, 0.6f, _gust)); }              // слабый ветер полог только шевелит
                 float pitch = Random.Range(0.97f, 1.03f); int k = n.Burst > 2 ? Random.Range(n.Burst - n.Burst / 3, n.Burst + 1) : n.Burst; var at = s.At + new Vector3(Random.Range(-0.3f, 0.3f), 0f, Random.Range(-0.3f, 0.3f));
-                Sound.Play(n.Cue, at, n.Vol, pitch); for (int b = 1; b < k; b++) Soundscape.Later(b * n.Beat * Random.Range(0.94f, 1.06f), n.Cue, at, n.Vol * Random.Range(0.75f, 1f), pitch);
+                Sound.Play(n.Cue, at, vol, pitch); for (int b = 1; b < k; b++) Soundscape.Later(b * n.Beat * Random.Range(0.94f, 1.06f), n.Cue, at, vol * Random.Range(0.75f, 1f), pitch);
             }
         }
 

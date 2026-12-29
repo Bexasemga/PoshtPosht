@@ -42,6 +42,13 @@ namespace Posht.Tests
             Assert.AreEqual(4, Sound.Played.TryGetValue("leaves", out int k) ? k : 0, "далёкая листва мигает, пока фон уступает");
         }
 
+        /// <summary>Помещения и двери базара уходят вместе с ним. Раньше они оставались в памяти, и в следующей сцене всё у начала координат звучало «под куполом», а остальное — из-за стены.</summary>
+        [Test] public void Rooms_LeaveWithTheBazaar()
+        {
+            var bazaar = Posht.App.Soundscape.Install(_cam, null, null, null, null, () => 600f, () => false); Assert.AreEqual(Posht.App.Soundscape.Hall, SoundSpace.Of(Vector3.zero), "под куполом — зал"); Assert.Greater(SoundSpace.Doors.Count, 0, "у зала нет дверей");
+            Object.DestroyImmediate(bazaar.gameObject); Assert.AreEqual(Posht.App.Soundscape.Outside, SoundSpace.Of(Vector3.zero), "базара уже нет, а помещения остались"); Assert.AreEqual(0, SoundSpace.Doors.Count, "двери базара остались");
+        }
+
         [UnityTest] public IEnumerator Melody_GoesOn_WhileNobodyListens()
         {
             var song = Sound.Loop("mus_rubab", null, new Vector3(0f, 1f, 5f), 1f); yield return Until(() => song.Playing, 5f); Assert.IsTrue(song.Playing, "мелодия не заиграла");

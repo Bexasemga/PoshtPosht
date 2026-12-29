@@ -90,7 +90,7 @@ Assets/Settings         — URP-ассеты из шаблона (PC_/Mobile_RPA
   Подхват мягкий (`engageTime` 0.5 с) — иначе рывок с ножек сбрасывает задние дыни. В упряжке разгон игрока ×0.4: меньше ~0.35 не хватает тяги закатить колесо R0.25 на бордюр 0.15.
 - **Груз** (`Gameplay/Items`): каждый товар — свой Rigidbody (дыня — капсула 0.32×0.12, 4 кг). Первый удар о Environment, если товар не положен рукой, = `CargoSpilled` + повреждение. На тачке товар считается по OBB-зоне `CartCargoZone` (6 слотов).
 - **«Пошт!»** (`PoshtShouter`, R 6 м, кулдаун 2.5 с) публикует `PoshtShouted`; `NpcStub` (NavMeshAgent) в радиусе оборачивается и отходит вбок с линии движения. Касание тачки/игрока → «отшатнулся» (наклон визуала). Ragdoll не используем.
-- Звука «Пошт!» пока нет (нет аудио-ассетов) — только бабл в HUD.
+- Голос «Пошт!» — `v_player_posht`, играет `App/PeopleSound` (см. «Звук»).
 - Критерий M2 закреплён тестом `CartTests.Careful_DeliversMelonsOverTwoCurbs` (3 угла бордюров, ≥5 из 6) и `Careless_ZigzagRun_SpillsMelons`. Любая правка параметров тачки/игрока — прогнать PlayMode.
 ## Mac (основная машина с 2026-12-08)
 - Проект: `~/Projects/PoshtPosht`. Unity: `~/Downloads/6000.6.12f1/Unity.app/Contents/MacOS/Unity`. Blender: `/Applications/Blender.app/Contents/MacOS/Blender` (5.3).
@@ -116,7 +116,7 @@ cd "$P/BlenderScripts" && $B -b -P render_previews.py -- scene  # превью (
 - Ввод езды — `RideInput` (свой InputActionMap в коде: WASD/стик/крестовина, Space/Юг — подгонять/дрифт, курки — ГАЗ/ТОРМОЗ, Q — «Иа!»/гудок, C — вид, E — сесть/слезть, R/ЛКМ — взять). `ScriptMove` — подмена стика для автопрогона, `Suppress()` — гасит нажатия на кадры посадки/высадки. Дрифт в машине по умолчанию — ТОРМОЗ на повороте при ГАЗЕ (`ArcadeCar._pedalDrift`), `DriftCharge` не трогали.
 - Камера езды — `RideCamera` (не Cinemachine): 3-е/1-е лицо на каждый контекст (`RideContext`), запоминается в PlayerPrefs. Цели — `IRideCameraTarget` (ишак, машина, пешком). В 1-м лице нет крена, качание слабее, FOV-эффект ×0.5.
 - Ишак: `DonkeyBrain` (чистая логика: аллюры, рывок/оценка такта, морковки, обида, доверие) + `DonkeyRide` (Rigidbody, движение, звуки, пыль) + `DonkeyAnimator` (процедурные ноги, событие `Footfall`, уши/голова). Такт = постановка левой задней ноги.
-- Звуки синтезируются в `ProcAudio` (без скачиваний), вибрация — `Haptics.Pulse`.
+- Звуки езды — `Riding/RideSound` и `Car/VanSound` через общий `Posht.Audio` (см. «Звук»), вибрация — `Haptics.Pulse`.
 - Посадка — `IMountable` (`DonkeyMount`, машина из Ф5), поза верхом — `RiderPose`.
 - Машина (Ф5) — `Riding/Car`: `DriftCharge`/`FakeGearbox` (чистая логика, тесты `CarLogicTests`) + `ArcadeCar` (Rigidbody 1100 кг, 4 SphereCast-подвески, руль = скорость рыскания, дрифт кнопкой «ДРИФТ», сброс при перевороте/застревании) + `CarMount` (выход налево). На полигон её ставит `CarLabSpawner` (кладёт генератор сцены, модель `SM_Minivan.fbx`, стекло `Art/Materials/M_CarGlass.mat`). Шаги автопрогона — `CarSmoke` через `RideSmoke.ExtraSteps`.
 - Пешком от 1-го лица (Ф6) — `Riding/Foot`: `GrabLogic` (чистая логика: выбор цели конусом, точка «положить», `HandsMachine`; тесты `FpvGrabTests`) + `FootGrab` (кнопка ВЗЯТЬ/ПОЛОЖИТЬ, на ногах кнопка рывка = ОСМОТР; при осмотре свайп крутит предмет, взгляд стоит) + `Grabbable` (слой Cargo) + `FpvHands` (руки — дети камеры, видны только в 1-м лице). Столик с предметами — `LabItems`, ставит `FootGrab.Install` из `RidingLab`. Ползунки — группа «Руки и предметы» в `WalkFeel`. Шаги автопрогона — `FpvSmokeSteps`.
@@ -155,7 +155,7 @@ cd "$P/BlenderScripts" && $B -b -P render_previews.py -- scene  # превью (
 - **Живые формы**: `BlenderScripts/posht_organic.py` (`skin` — эллипсоиды и капсулы → воксельный ремеш → одна гладкая кожа; `tuft`, `ear`, `eye`) — ишак, лошадь, тюки, хурджуны. Всё, что собирает `MB.finish` (generate_chorsu), сглаживается до 46° — круглое гладкое, коробки с рёбрами. `posht_foliage.attach` сохраняет сглаживание ствола.
 - **Надписи** — `posht_text.put` (меш, Inter); хвост «Q» рисуется отдельно (в шрифте пропадает в заливке). Палитровые ключи с рисунком поверхности для букв не годятся.
 - **Окна и стекло**: шейдер `Posht/Window` (комната, шторы, отражение), ключ `GlassClear` — прозрачное.
-- **App**: `GameMenu` (главное меню и пауза — см. ниже), `PhotoMode` (6 заданий), `MyStall` + `Economy/StallBusiness` (опт, наценка, порча, 3 уровня), `CartUpgrades`, `Orders/OrderHaggle` + `Economy/HaggleSession` (терпение, потолок), `Rival` (Ойбек, каждый третий заказ на тачке), `Festival` (по часам: до 8:30 Навруз, 11–16 музыка, до 18:30 плов, до 22 свадьба), `Performer` (IK рук музыкантов), `MusicSynth`, `SpeakerPortrait`, `RewardFx`, `UI/Loc` + `Resources/Loc/strings.txt` (`ru | uz | en`; `{0}` — любой текст, `{#0}` — число). Общий вид экранов — `UI/UiSkin` + `App/Ui`.
+- **App**: `GameMenu` (главное меню и пауза — см. ниже), `PhotoMode` (6 заданий), `MyStall` + `Economy/StallBusiness` (опт, наценка, порча, 3 уровня), `CartUpgrades`, `Orders/OrderHaggle` + `Economy/HaggleSession` (терпение, потолок), `Rival` (Ойбек, каждый третий заказ на тачке), `Festival` (по часам: до 8:30 Навруз, 11–16 музыка, до 18:30 плов, до 22 свадьба), `Performer` (IK рук музыкантов, играет в такт записи), `SpeakerPortrait`, `RewardFx`, `UI/Loc` + `Resources/Loc/strings.txt` (`ru | uz | en`; `{0}` — любой текст, `{#0}` — число). Общий вид экранов — `UI/UiSkin` + `App/Ui`.
 - **Сцена**: площадка праздников и участок лавки — `ChorsuFeastBuilder` («[Festival]», «[MyStall]»; дети выключены, включает игра).
 - **`AutoRun.On`** — запуск не человеком: меню и подсказки молчат. Прогон новых экранов в собранной игре — `-v4shots` (кадры `v4_*.png`, `v4_log.txt`, сохранение `posht.smoke.`).
 - `SceneCapture` в `POSHT_VIEWS` понимает «имя@[Festival]/Wedding|[MyStall]/Level2:x,y,z>x,y,z» — включает группы на кадр.
@@ -172,7 +172,7 @@ cd "$P/BlenderScripts" && $B -b -P render_previews.py -- scene  # превью (
   Свободный участок искать `Editor/Tools/FreeSpaceMap`; строка «[Places] … чужое на месте» в логе генерации должна быть «нет»
   (столбики `Bollards_Rows_Non` за мастерами — так и задумано: пешком, с тачкой и на ишаке проход есть).
 - Оживление — `App/StreetPlaces` (группы, дойра, подсказки, 10 находок `<SavePrefix>find.<i>`), `RopeWalker`, `Craftsman` (кузнец, гончар, резчик, бешикчи; руки — IK,
-  корпус — `SetBoneLocalRotation`), `BallGame`, `Watcher`, `PlaceGlow` (горн и прожектор на канатоходца), звуки и искры — `CraftSynth`.
+  корпус — `SetBoneLocalRotation`), `BallGame`, `Watcher`, `PlaceGlow` (горн и прожектор на канатоходца), искры — `CraftSynth`.
 - Модели — `BlenderScripts/generate_places.py -- export [Имя…]`, превью `-- render [dor|stage|craft1|craft2|potter|flea1|flea2|bridge|light|yard]`. Высота, длина и провис каната есть и там,
   и в `RopeWalker` — менять вместе. Один персонаж из ростера: `POSHT_ONLY=Smith … export_assets.py -- characters`.
 - Поверхности мест — текстурные: сборщик `DT` в `generate_places.py`. Обычный ключ палитры превращается в слой по таблице `TEX` (глина, орех, жжёный кирпич), ключи с `~`
@@ -195,7 +195,7 @@ cd "$P/BlenderScripts" && $B -b -P render_previews.py -- scene  # превью (
 ## Главное меню (24.12.2026)
 - `App/GameMenu.cs` — состояние, ввод, переходы; `GameMenu.View.cs` — вид (вкладки, список, карточки, полоса подсказок); `GameMenu.Pages.cs` — пункты и строки настроек. Пауза — тот же экран. Новый пункт = `Add(...)` в `Fill`, новая настройка = `Choice/Toggle/Pick/Effect/Volume` на странице.
 - Живой фон — `App/TitleScene.cs`: настоящий зал, 4 сцены по кругу (лучи, ливень, золото, ночь), числа — таблица `Shots`. Лучи и дождь вместе не бывают (`brightDay` гаснет в ливень), поэтому это разные сцены через затемнение. На выходе часы, погода, лучи и заказы возвращаются (`TitleMenuTests`). Небо меню — `GameMenu.SkyMinutes`, часы базара стоят.
-- Музыка — `App/TitleMusic.cs`: петля 45 с считается в фоновом потоке (~3 с), до готовности `Clip == null`.
+- Музыка меню — петля `mus_title` (`Sound.Score`: без места, слышна на паузе), ведёт её `TitleScene`.
 - Поправки графики — `Graphics/GraphicsTweaks.cs` (`posht.gfx.*`): поверх профиля, URP-ассет правится только в копии. Выбор готового качества их стирает. В автопрогонах выключены. Новый пункт = значение в `GraphicsTweak` + чтение там, где профиль применяется.
 - Подписи меню переводит само меню (`Loc.T`) и пересобирается по `Loc.Changed`; полноту `strings.txt` проверяет `MenuTests`.
 - Прогон меню в собранной игре — `-menushots` → `menu_shots/*.png` + `log.txt` (сцены, настройки, языки, возврат в игру).
@@ -216,7 +216,7 @@ cd "$P/BlenderScripts" && $B -b -P render_previews.py -- scene  # превью (
 - **Лица** — `FaceAnimator` + `FaceDirector` (кто рядом, тот и живой), шейдер `Posht/Skin`. **Погода между солнцем и ливнем** — туман у земли `GroundMistFeature`, пыль, радуга, порывы ветра `WindField`; вручную — `Weather.Air`.
 - **Поездка** — `SeatView` (камера от первого лица, привязанная к сиденью; ею пользуются вагон, колесо и мини-игры), `MetroRide`, `ParkLife`. Парк «Анхор» — `generate_park.py` + `ChorsuParkBuilder`, начало координат (0, 0, −1200). Струи фонтанов — `Posht/WaterJet`.
   Столбики у входов в метро держат тачку и фургон (просвет 0.72 м), пешком проход есть.
-- **Звуки** — `PlaceSounds` (источники находит сам по именам моделей: новая модель с именем вроде `SM_Food_Plov…` зазвучит), выкрики — `BazaarVoices`. Всё синтезируется.
+- **Звуки мест** — `PlaceSounds`: источники находит сам по именам моделей (новая модель с именем вроде `SM_Food_Plov…` зазвучит), что где звучит — таблица `Rows` в начале файла.
 - **Утро и закрытие** — доля накрытых прилавков `BazaarClock.Covered` → `StallCovers.SetShare`, рулон брезента — `Posht/Tarp`; машины, грузчики и дворники — `DayShift` + `ChorsuShiftBuilder`, модели — `generate_shift.py`.
 - **Действие места на ГЛАВНОЙ кнопке** — `FootContext.Uses`: место само возвращает `FootUse` или null. Порядок важен: первое вернувшее побеждает.
 - **Мини-игры** — `App/Cooking*.cs` (общая часть, `.Bread`, `.Kebab`, `.Plov`), правила — `Economy/CookLogic` (тесты `CookLogicTests`), шейдеры `Posht/Bake` и `Posht/Coals` лежат в `Resources/Shaders`: их ищут по имени, иначе сборка их вырежет.
@@ -243,7 +243,6 @@ cd "$P/BlenderScripts" && $B -b -P render_previews.py -- scene  # превью (
 - Цвет неба — одна функция `PoshtSky` (`PoshtSky.hlsl`): её зовут и небо, и вода с лужами. Отражение — `PoshtReflect.hlsl`: сначала экран, потом небо; где луч упирается в крышу (`RoofMap`), остаётся проба. Шейдер задаёт `POSHT_SKY_NOISE` до подключения.
 - Молния: `Weather.Lightning` → `Atmosphere.Strike` → `CloudSky.Strike` (свет в тучах считается один раз на удар, дальше только мигает). Числа — `DayCycle.boltGlow/boltRadius/stormDark`. Для съёмки — поля вида `Bolt` (застывший миг) и `After` (полные лужи).
 - Звук непогоды — `App/StormSound` (громкости, укрытие, гром по расстоянию) и `App/StormSynth` (синтез, чистый C#). Громкости подбираются через `variants.txt`: `StormSound.rainVol/roofVol/domeVol/windVol/thunderVol`.
-- Уличная музыка под землёй глушится множителем `MetroStation.StreetHeard` (1 — наверху, 0 — на станции): новый громкий источник на площади умножать на него же.
 - Видео со звуком: `PlayShots.Run -hallshots film film_` **без `-batchmode`** — в batchmode звук записывается пустым. Каждый вид — папка `fNNNN.jpg` и `sound.wav` (пишет `AudioRenderer`, звук совпадает с кадрами).
 - Сезон, выбранный в меню: погода по дням внутри сезона (`YearCycle.DayWithin`); у `AutoRun.FixedSeason` — всегда короткий ливень.
 
@@ -256,14 +255,31 @@ cd "$P/BlenderScripts" && $B -b -P render_previews.py -- scene  # превью (
 
 ## Большая цель и своя лавка (26.12.2026, ветка `game-loop`)
 - **Партия для лавки** — `Economy/StockRun` (сбор, оплата, бой, возврат) + `ChorsuOrders.StartHaul`: это обычный заказ с `OrderDef.OwnStall` (без срока, гонки и записи в счёт заказов). Ящик = 4 единицы товара.
-- **Вид груза** — `OrderDef.Look` → `App/CargoSkins`: девять тел прежние, меняются облик, масса и хрупкость; `CargoItem.itemId` = имя вида, по нему `RealSounds` выбирает звук удара. Бьются с осколками только дыни.
+- **Вид груза** — `OrderDef.Look` → `App/CargoSkins`: девять тел прежние, меняются облик, масса и хрупкость; `CargoItem.itemId` = имя вида, по нему `App/CartSound` выбирает звук удара. Бьются с осколками только дыни.
 - **Торг у прилавка** — `BuyerSession` (логика) и `App/StallBuyers`. **Карточка разговора** для сюжета — `App/TalkCard` (одна на всех: Саид-ака, Ойбек, ученик).
 - **Большая цель** — `Economy/Career.Steps`: порядок шагов не менять, сохраняется номер. Награды: `LevelPerks` (2–20) и `RespectPerks`, применяет их `App/CareerMode.Apply`. Новая награда — строка в таблице и число там же.
 - **Заказы на тачку** — `OrderTable.CartGoods`: строка = заказ; `level` — с какого уровня, `vip` — только уважаемым. Гонку с Ойбеком выбирает `Rival.IsRace` по номеру заказа.
 - **Новые знакомые** — `PersonaTable` (добавлять только в конец), место у края прохода находит `Personas.Install.Stand`. Порог уважения проверяет разговор, `Take` автопрогона его обходит.
-- **Живые записи** — `App/RealSounds` + `Resources/Audio` (нарезка описана в `Audio/LICENSES.md`), настройки импорта — `AudioImportPostprocessor`.
 
 ## Вода под ногами, дальние дома, ганч (29.12.2026, ветка `dec24`)
 - **Лужи для кода** — `PuddleMap` (все диски с шейдером `Posht/Puddle`; порог формы повторяет шейдер — менять вместе). Следы, брызги, пыль — `App/SeasonWorld.Ground.cs`, меш следов — `WetPrints`.
 - **Дальние дома** — `generate_farcity.py` (атлас + `SM_Far_*`), `ChorsuBackdropDresser.FarCity`. UV2 у них — номер комнаты, поэтому импортёр не строит для `SM_Far_*` свою развёртку, а `palettize` хранит слой `Cell`.
 - **Группа `Cloth2`** и слой `Arch/GanchCarve` рисует `posht_tex_craft.py`; какая ткань на каком прилавке — `SKIRTS` в `generate_market.py`.
+
+## Звук (29.12.2026, ветка `sound`)
+Замысел и устройство — `Docs/superpowers/specs/2026-12-29-sound-design.md`. Зовут звук из любого модуля одной строкой: `Sound.Play("crate_put", точка)`, `Sound.From(кто, "v_ey_man")`, `Sound.Ui("ui_click")`,
+петля — `Sound.Loop("sizzle", предмет)`. `AudioSource` руками не создаём, громкость и расстояние в вызове не задаём. Исключение — `StormSound`: играет мимо таблицы и потому делит громкость на `MasterBus.Lift` (общий подъём игры).
+- **Движок** — `Scripts/Audio` (`Posht.Audio`): `SoundTable.Rows` — единственное место, где сводится громкость (шина, дБ, дальность, сколько разом); `SoundHost` раздаёт голоса (88, из них петель 34) и усыпляет неслышные; `SoundVoice` — направление, стена, расстояние;
+  `SoundSpace` — помещения и двери (звук из зала приходит из портала); `MasterBus` на ухе — эхо, сжатие, предел, LUFS. `AudioReverbZone` и `AudioMixer` не используем: зона не слышна в записи, микшер не собрать кодом.
+- **Знаки шины в таблице**: `!` — не звучит в `RespectZone`; `~` — петля бродит по записи, чтобы толпа, вода и огонь не ходили по кругу (мотору и музыке не ставить). Число голосов — на всю строку со звёздочкой, пауза — между одинаковыми именами;
+  из звуков `ui_*`, пришедших в один миг, играет главный (`SoundTable.Light` — от лёгких к важным).
+- **Библиотека** — `Resources/Audio/<группа>/<имя>_<N>`: 681 звук. Файлы руками не правим, их печёт `SoundScripts` из записей CC0 (`Audio/_Raw~`) и синтеза: рецепт в `cues_<группа>.py` → `bake.py <имя>` → `install.py` (команды — в начале файлов). Музыка — `music.swift`.
+- **Новый звук**: рецепт → запечь → `install.py` → строка в `SoundTable` → вызов. Забытое ловит `SoundTests` (нет файла, нет строки, имя с опечаткой, звук никто не зовёт).
+- **Новая модель на базаре** — `python3 SoundScripts/silent.py` покажет, какие модели сцены молчат: либо так и надо (скамья), либо нужна строка в `PlaceSounds.Rows`; последней строкой — записи таблицы, под которые моделей не осталось.
+- **Живая запись вместо синтеза**: положить `Resources/Audio/rec/<имя>_0.wav` (можно несколько) — она заменит звук библиотеки сама; громкость игра меряет и выравнивает (`SoundLibrary.Trim`). Список реплик для записи людьми — `Docs/VOICE_SHEET.md` (собирает `sheet_voice.py` из `lines.py`).
+- **Кто что ведёт**: `Soundscape` — фон, помещения, шаги всех людей, время суток и погода; `PeopleSound` — голоса; `CartSound` — тачка и груз; `PlaceSounds` — прилавки, ремёсла, еда, деревья; `TrafficVoice` — машины; `MetroStation.Voice` — метро;
+  `StormSound` — ливень и гроза; `GameSound` — награды, монеты, интерфейс (`GameSound.Sting`).
+- **`PoshtShouted`** — «расступитесь»: его шлют и крик игрока, и гудок, и ишак. Голос и надпись — только при `Voice`; новому гудку или колокольчику `voice` не ставить.
+- **Проверка**: `PlayShots.Run -soundshots папка место,место…` **без `-batchmode`** (48 мест; `sound_shots/папка/*.wav` + `log.txt`), разбор — `SoundScripts/listen.py папка лист.png` питоном Blender: громкость, перегрузка, тембр, кто сколько вложил. Ориентир: людное место −21…−24 LUFS,
+  ровный фон на 6–8 дБ тише суммы. Строка «петли уснули и тут же проснулись» должна быть пустой или с единичными пусками (`SoundLoopTests`). `-smoketest` пишет в отчёт, какие звуки за прогон не прозвучали ни разу; после любого другого автопрогона тот же список — в `sound_tally.txt` рядом с отчётом.
+- **Прослушать ушами** — `Docs/SOUND_WALK.md`: где встать, когда и что должно быть слышно.

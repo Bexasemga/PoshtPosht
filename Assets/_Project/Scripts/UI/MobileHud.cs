@@ -139,7 +139,7 @@ namespace Posht.UI
             _bubbleAnchor = playerHead;
             _camera = camera;
             _subs.Add(events.Subscribe<HintMessage>(e => ShowToast(e.Text)));
-            _subs.Add(events.Subscribe<PoshtShouted>(_ => ShowBubble("Пошт-пошт!", 1.2f)));
+            _subs.Add(events.Subscribe<PoshtShouted>(e => { if (e.Voice) ShowBubble("Пошт-пошт!", 1.2f); }));
             _subs.Add(events.Subscribe<CargoSpilled>(_ => ShowToast("Ой! Товар упал — подбери (кнопка ВЗЯТЬ)")));
             _subs.Add(events.Subscribe<CartHarnessChanged>(e => { if (!e.BrokeAway) ShowToast(e.Harnessed ? "Впрягся в тачку" : "Отпустил тачку"); }));
         }

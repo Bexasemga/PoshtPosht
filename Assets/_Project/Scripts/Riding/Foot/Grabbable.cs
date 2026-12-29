@@ -11,6 +11,8 @@ namespace Posht.Riding
         public string Title = "предмет";
         public float Radius = 0.15f;
         public float HalfHeight = 0.1f;
+        /// <summary>Чем звучит: когда берут и когда стукнулся.</summary>
+        public string TakeCue = "hand", HitCue = "crate_put";
 
         Rigidbody _rb;
         Collider[] _cols;
@@ -52,6 +54,7 @@ namespace Posht.Riding
             foreach (var c in _cols) if (c) c.enabled = false;
             foreach (var r in _rs) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             transform.SetParent(hold, true);
+            Posht.Audio.Sound.Play(TakeCue, transform.position); Posht.Audio.Sound.Play("hand", transform.position, 0.6f);
         }
 
         public void Put(Vector3 pos, Quaternion rot, Vector3 velocity)
@@ -67,6 +70,13 @@ namespace Posht.Riding
             _rb.linearVelocity = velocity;
             _rb.angularVelocity = Vector3.zero;
             Held = false;
+            if (velocity.sqrMagnitude < 0.01f) Posht.Audio.Sound.Play(HitCue, pos, 0.5f);      // поставили аккуратно
+        }
+
+        void OnCollisionEnter(Collision c)
+        {
+            float v = c.relativeVelocity.magnitude;
+            if (v > 0.5f && Time.timeSinceLevelLoad > 1.5f) Posht.Audio.Sound.Play(HitCue, c.GetContact(0).point, Mathf.Lerp(0.3f, 1f, Mathf.InverseLerp(0.5f, 4f, v)));
         }
 
         void Update()

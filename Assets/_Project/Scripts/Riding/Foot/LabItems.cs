@@ -18,10 +18,10 @@ namespace Posht.Riding
             table.GetComponent<Renderer>().sharedMaterial = Mat(baseMat, new Color(0.55f, 0.38f, 0.22f));
 
             float top = 0.9f;
-            Item(parent, "Дыня", PrimitiveType.Sphere, new Vector3(0.24f, 0.2f, 0.34f), TablePos + new Vector3(-0.5f, top, 0f), Mat(baseMat, new Color(0.93f, 0.8f, 0.35f)), 2.5f);
-            Item(parent, "Лепёшка", PrimitiveType.Cylinder, new Vector3(0.3f, 0.025f, 0.3f), TablePos + new Vector3(-0.05f, top, 0.05f), Mat(baseMat, new Color(0.85f, 0.6f, 0.32f)), 0.4f);
-            Item(parent, "Ящик", PrimitiveType.Cube, new Vector3(0.3f, 0.2f, 0.22f), TablePos + new Vector3(0.4f, top, -0.05f), Mat(baseMat, new Color(0.42f, 0.6f, 0.3f)), 1.5f);
-            Item(parent, "Гранат", PrimitiveType.Sphere, new Vector3(0.1f, 0.1f, 0.1f), TablePos + new Vector3(0.12f, top, -0.2f), Mat(baseMat, new Color(0.7f, 0.1f, 0.12f)), 0.3f);
+            Item(parent, "Дыня", PrimitiveType.Sphere, new Vector3(0.24f, 0.2f, 0.34f), TablePos + new Vector3(-0.5f, top, 0f), Mat(baseMat, new Color(0.93f, 0.8f, 0.35f)), 2.5f, "melon_take", "melon_soft");
+            Item(parent, "Лепёшка", PrimitiveType.Cylinder, new Vector3(0.3f, 0.025f, 0.3f), TablePos + new Vector3(-0.05f, top, 0.05f), Mat(baseMat, new Color(0.85f, 0.6f, 0.32f)), 0.4f, "bread_crunch", "pat");
+            Item(parent, "Ящик", PrimitiveType.Cube, new Vector3(0.3f, 0.2f, 0.22f), TablePos + new Vector3(0.4f, top, -0.05f), Mat(baseMat, new Color(0.42f, 0.6f, 0.3f)), 1.5f, "crate_take", "crate_put");
+            Item(parent, "Гранат", PrimitiveType.Sphere, new Vector3(0.1f, 0.1f, 0.1f), TablePos + new Vector3(0.12f, top, -0.2f), Mat(baseMat, new Color(0.7f, 0.1f, 0.12f)), 0.3f, "cloth", "fruit_roll");
         }
 
         static Material Mat(Material src, Color c)
@@ -33,7 +33,7 @@ namespace Posht.Riding
             return m;
         }
 
-        static void Item(Transform parent, string title, PrimitiveType t, Vector3 size, Vector3 bottom, Material m, float mass)
+        static void Item(Transform parent, string title, PrimitiveType t, Vector3 size, Vector3 bottom, Material m, float mass, string take, string hit)
         {
             var g = GameObject.CreatePrimitive(t);
             g.name = "Item_" + title;
@@ -53,7 +53,7 @@ namespace Posht.Riding
             rb.mass = mass;
             var gr = g.AddComponent<Grabbable>();
             gr.Title = title;
-            gr.HalfHeight = half;
+            gr.HalfHeight = half; gr.TakeCue = take; gr.HitCue = hit;
             gr.Radius = Mathf.Max(size.x, size.z) * 0.5f;
         }
     }

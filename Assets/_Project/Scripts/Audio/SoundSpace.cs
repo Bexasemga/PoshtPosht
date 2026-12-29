@@ -30,7 +30,8 @@ namespace Posht.Audio
 
         internal struct Path { public Vector3 From; public float Dist, Gain, Cut; }
 
-        internal static void Reset() { Of = _ => 0; RoomAt = (_, _) => Street; Through = (_, _) => (0.05f, 420f); Doors.Clear(); }
+        /// <summary>Одна улица без стен и дверей. Кто построил помещения, тот и убирает их за собой, когда сцену закрывают.</summary>
+        public static void Reset() { Of = _ => 0; RoomAt = (_, _) => Street; Through = (_, _) => (0.05f, 420f); Doors.Clear(); }
 
         /// <summary>Путь звука из src до уха: прямо, через дверь или сквозь стену — что громче.</summary>
         internal static Path Find(Vector3 ear, int earSpace, Vector3 src, int srcSpace)

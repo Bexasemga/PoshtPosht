@@ -9,7 +9,7 @@ namespace Posht.App
     sealed class TrafficVoice
     {
         const float Near = 2f;                                           // у обочины проезд слышен наравне с базаром: в таблице — громкость фургона, в котором сидишь
-        readonly Transform _t; readonly string _kind, _slow, _fast; readonly float _half, _pitch; SoundLoop _idle, _drive, _roll, _wet; float _was, _still;
+        readonly Transform _t; readonly string _kind, _slow, _fast; readonly float _half, _pitch; SoundLoop _idle, _drive, _roll, _wet; float _was, _still, _ran;
 
         public TrafficVoice(Transform t, string rig, float half, int index)
         {
@@ -25,7 +25,12 @@ namespace Posht.App
             float k = Mathf.Clamp01(speed / TrafficCar.Cruise), gas = Mathf.Clamp01((speed - _was) / dt / 2.5f), wet = Soundscape.Current ? Mathf.Clamp01(Soundscape.Current.Wet) : 0f;
             _idle.Volume = Near * 0.6f * (1f - Mathf.SmoothStep(0f, 1f, k * 3f)); _idle.Pitch = _pitch * (1f + 0.25f * k); _drive.Volume = Near * Mathf.SmoothStep(0f, 1f, k * 3f) * (0.5f + 0.4f * gas); _drive.Pitch = _pitch * Mathf.Lerp(0.72f, 1.12f, k);
             _roll.Volume = Near * 0.65f * k * (1f - 0.6f * wet); _roll.Pitch = Mathf.Lerp(0.75f, 1f, k); _wet.Volume = Near * 0.8f * k * wet;
-            if (_was > 1.2f && speed <= 0.3f && _still <= 0f) { _still = 6f; Sound.Play(_kind is "bus" or "truck" ? "air_brake" : "brake_squeak", _t.position + Vector3.up * 0.4f, 0.55f); }
+            // ехала полторы секунды назад и встала. Сравнивать с прошлым кадром нельзя: при 60 кадрах скорость за кадр почти не меняется, и все тормозили беззвучно
+            _ran = speed > 1.5f ? 1.6f : _ran - dt;
+            if (speed <= 0.3f && _ran > 0f && _still <= 0f)
+            {
+                _still = 6f; _ran = 0f; bool air = _kind is "bus" or "truck"; if (air || Random.value < 0.4f) Sound.Play(air ? "air_brake" : "brake_squeak", _t.position + Vector3.up * 0.4f, air ? 0.55f : 0.45f);
+            }
             _still -= dt; _was = Mathf.Abs(_was - speed) > 0.01f && speed > 0.3f ? Mathf.MoveTowards(_was, speed, 9f * dt) : speed;
         }
 

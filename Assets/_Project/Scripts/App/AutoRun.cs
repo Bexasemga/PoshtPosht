@@ -10,6 +10,7 @@ namespace Posht.App
         /// <summary>Конец прогона: игра закрывается сама, а прогон из редактора (Editor/Tools/PlayShots) закрывает редактор.</summary>
         public static void Quit(int code = 0)
         {
+            if (Posht.Audio.Sound.On) System.IO.File.WriteAllText(System.IO.Path.Combine(Application.persistentDataPath, "sound_tally.txt"), SoundShots.Tally());      // что звучало и что промолчало
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.Exit(code);
 #else

@@ -20,23 +20,29 @@
 | kenney/RPGsounds_Kenney.zip | 50 RPG-эффектов: скрип, ткань, монеты | Kenney | https://opengameart.org/content/50-rpg-sound-effects | CC0 1.0 |
 | kenney/kenney_interfaceSounds.zip | звуки интерфейса | Kenney | https://opengameart.org/content/interface-sounds | CC0 1.0 |
 
-## Что из этого играет в игре
+## Что из этого слышно в игре
 
-Нарезка — `Resources/Audio/*.wav` (моно, громкость выровнена, у петель конец сведён с началом). Подключает `App/RealSounds.cs`.
+С 29.12.2026 записи не играют «как есть»: из них и из синтеза звуки печёт `SoundScripts` (рецепты — `cues_*.py`), готовое лежит в `Resources/Audio/<группа>/`. Звук без строки ниже синтезирован целиком: его записал наш код, чужих прав в нём нет.
+Голоса и реплики — тоже синтез (`voice.py`), музыка сочинена для игры (`music.swift`).
 
-| Файл | Из записи |
+| Запись | В каких звуках |
 |---|---|
-| amb_street | fs406128, 1–44,5 с |
-| amb_dome | fs424837, 7–68 с |
-| amb_birds | fs383160, 3–59 с |
-| dove0–2 | fs516091 |
-| cart_roll | fs193598, первые 6 с |
-| knock | fs646778 |
-| splat0–3 | fs739187 |
-| clay0–2 | fs770042 |
-| wood0–2 | fs456977 |
-| sack0–1 | fs178839 |
+| fs406128 турецкий базар | `bed_street`, `bed_quiet`, `walla` |
+| fs424837 Гранд-базар | `bed_dome`, `walla_hall`, дальний слой `bed_street` |
+| fs383160 воробьи | `sparrow` |
+| fs516091 горлица | `dove` |
+| fs193598 тележка | `cart_tile`, `cart_asphalt`, `cart_dirt` |
+| fs456977 ящик об асфальт | `crate_hit` |
+| fs646778 стук по арбузу | `melon_soft`, `melon_hit`, `melon_take` |
+| fs739187 падение арбуза | `melon_splat` |
+| fs178839 шорох мешка | `sack_take`, `sack_put`, `sack_hit`, `step_leaves`, `cloth_put`, `dough` |
+| fs770042 керамика | `dish_put` |
+| Kenney, RPG: шаги | `step_*`, `land`, `stumble`, `splash_big`, `melon_soft` |
+| Kenney, RPG: ткань, ремни, кожа | `cloth*`, `pat`, `bump`, `hand`, `tarp`, `awning`, `crate_take`, `cart_grab`, `dish_take` |
+| Kenney, RPG: скрип дерева, двери | `cart_creak`, `cart_break`, `cart_tip`, `cradle`, `wood_creak`, `step_wood`, `van_door_*`, `van_stop` |
+| Kenney, RPG: металл | `metal_put`, `lid`, `cart_knock`, `cart_down`, `tongs`, `turnstile`, `scale`, `blinker`, `cabin_click`, `photo` |
+| Kenney, RPG: нож, книга, монеты | `cleaver`, `knife_chop`, `knife_sharpen`, `paper`, `notes`, `crate_put`, `stamp`, `coins`, `ui_open`, `ui_close`, `ui_tab`, `ui_pay` |
 
-Не используются: fs345083 («эй» — для «Пошт!» нужен живой голос актёра) и архивы Kenney.
+Не используются: fs345083 («эй») и архив Kenney Interface.
 
 Атрибуция по CC0 не обязательна, но авторов указываем в титрах игры из уважения.

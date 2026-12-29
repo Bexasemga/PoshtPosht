@@ -25,7 +25,7 @@ namespace Posht.Gameplay.Player
         public bool TryShout()
         {
             if (!_cooldown.TryTrigger(Time.time)) return false;
-            _events?.Publish(new PoshtShouted(transform.position, transform.forward, radius));
+            _events?.Publish(new PoshtShouted(transform.position, transform.forward, radius, voice: true));
             return true;
         }
     }

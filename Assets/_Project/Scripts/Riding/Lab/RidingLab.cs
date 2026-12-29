@@ -54,6 +54,16 @@ namespace Posht.Riding
 
         void OnDestroy() { if (Current == this) Current = null; }
 
+        float _step;
+        /// <summary>Шаги пешком: на базаре их ведёт Soundscape, на полигоне его нет.</summary>
+        void Update()
+        {
+            float v = _motor ? _motor.HorizontalSpeed : 0f;
+            if (Riding != null || v < 0.3f || !_motor.IsGrounded) { _step = 0.3f; return; }
+            if ((_step -= v * Time.deltaTime) > 0f) return;
+            float run = Mathf.InverseLerp(1.4f, 4.2f, v); _step = Mathf.Lerp(0.68f, 1.15f, run); Posht.Audio.Sound.Play("step_stone", _player.position, Mathf.Lerp(0.5f, 0.85f, run));
+        }
+
         // ------------------------------------------------------------ игрок и транспорт
 
         void SpawnPlayer(Vector3 pos)

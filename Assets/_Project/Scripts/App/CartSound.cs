@@ -141,6 +141,7 @@ namespace Posht.App
         void Spill(CargoSpilled e)
         {
             string kind = Kind(e.ItemId); if (kind == "basket" || kind == "crate") Soundscape.Later(0.08f, "fruit_roll", e.Position, 1f);
+            if (kind == "pottery") Sound.Play("dish_break", e.Position, Random.Range(0.6f, 0.9f));                                             // ящик с посудой упал на землю: внутри что-то треснуло
             PeopleSound.Gasp(e.Position); if (kind != "melon") return;
             int n = Physics.OverlapSphereNonAlloc(e.Position, 0.35f, _near, 1 << ProjectLayers.Cargo, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++)

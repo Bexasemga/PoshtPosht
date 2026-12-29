@@ -101,11 +101,18 @@ namespace Posht.Audio
         void Free(SoundVoice v) { if (!v.Busy) return; v.Busy = v.Held = false; v.Def.Playing--; v.Src.Stop(); v.Src.clip = null; v.Follow = null; _busy.Remove(v); _free.Add(v); }
 
         // ------------------------------------------------------------------ разовые звуки
+        readonly Dictionary<string, float> _last = new(); SoundVoice _ui; int _uiOrder, _uiWeight; float _uiAt = -1f;
         public SoundVoice Shoot(string cue, Vector3 at, float vol, float pitch, Transform follow, SoundVoice.Kind kind)
         {
             if (vol <= 0.001f || string.IsNullOrEmpty(cue)) return null;
             var def = SoundTable.Get(cue); if (def == null || !SoundLibrary.Has(cue)) { if (Sound.Missing.Add(cue)) Debug.LogWarning($"[Sound] нет звука «{cue}»"); return null; }
-            float now = Time.unscaledTime; if (now - def.Last < def.Gap) return null;
+            float now = Time.unscaledTime; if (_last.TryGetValue(cue, out float was) && now - was < def.Gap) return null;   // пауза — между одинаковыми: пыль и плита под одной подошвой звучат вместе
+            int weight = 0;
+            if (def.Bus == Bus.Ui)                                                                                       // карточка закрылась, подсказка и «принято» приходят в одном кадре — звучит главное
+            {
+                weight = SoundTable.Weight(cue); bool same = now - _uiAt < 0.045f && _ui && _ui.Busy && _ui.Order == _uiOrder;
+                if (same && weight <= _uiWeight) return null; if (same) Free(_ui);
+            }
             Vector3 p = follow ? follow.position + follow.rotation * at : at; float level = vol * def.Gain; int space = int.MinValue;
             if (kind == SoundVoice.Kind.Point)
             {
@@ -116,7 +123,7 @@ namespace Posht.Audio
             if (def.Playing >= def.Max && !Steal(def, level)) return null;
             var clip = SoundLibrary.Next(cue); if (!clip) return null;
             var v = Take(def) ?? (Steal(null, level) ? Take(def) : null); if (!v) return null;
-            def.Last = now; Sound.Played.TryGetValue(cue, out int k); Sound.Played[cue] = k + 1;
+            _last[cue] = now; if (def.Bus == Bus.Ui) { _ui = v; _uiOrder = v.Order; _uiWeight = weight; _uiAt = now; } Sound.Played.TryGetValue(cue, out int k); Sound.Played[cue] = k + 1;
             v.Cue = cue; v.Space = space; v.Mode = kind; v.Follow = follow; v.HadFollow = follow; v.At = at; v.Trim = SoundLibrary.Trim(clip); v.Vol = v.Trim * vol * (1f - def.VolJitter * (float)_rnd.NextDouble()); v.Pitch = pitch * (1f + def.PitchJitter * ((float)_rnd.NextDouble() * 2f - 1f)); v.Born = now;
             v.Src.clip = clip; v.Src.loop = false; v.Src.ignoreListenerPause = kind == SoundVoice.Kind.Dry; Place(v, 0f); v.Src.timeSamples = 0; v.Src.Play(); if (Sound.Trace != null) Sound.Note(cue, v.Level, 0.12f, 1); return v;
         }
@@ -137,20 +144,21 @@ namespace Posht.Audio
             for (int i = _loops.Count - 1; i >= 0; i--)
             {
                 var l = _loops[i]; if (l.Attached && !l.Follow) l.Dead = true;
-                bool muted = l.Dead || l.Follow && !l.Follow.gameObject.activeInHierarchy; l.Now = Mathf.MoveTowards(l.Now, muted ? 0f : Mathf.Max(0f, l.Volume), dt / Mathf.Max(0.02f, l.Fade) * Mathf.Max(0.3f, l.Volume));
+                bool muted = l.Dead || l.Follow && !l.Follow.gameObject.activeInHierarchy; float goal = muted ? 0f : Mathf.Max(0f, l.Volume); l.Now = Mathf.MoveTowards(l.Now, goal, dt / Mathf.Max(0.02f, l.Fade) * Mathf.Max(0.3f, l.Volume));
                 if (l.Dead && l.Now <= 0f) { Drop(l); _loops.RemoveAt(i); continue; }
-                if (l.Now <= 0f) l.Heard = 0f;
-                else if (l.Bed || l.Dry) l.Heard = l.Now * l.Def.Gain * 4f;                                    // фон и музыка места не уступают
+                float rate = l.V ? Mathf.Max(l.Now, goal) : goal;                                              // сравниваем по громкости, к которой петля придёт: пока она нарастает, она ничем не хуже соседей
+                if (rate <= 0f) l.Heard = -1f;                                                                 // включат — посчитаем заново вместе со всеми
+                else if (l.Bed || l.Dry) l.Heard = rate * l.Def.Gain * 4f;                                    // фон и музыка места не уступают
                 else if (l.V || l.Heard < 0f || Ear.Cut || (frame + i) % 4 == 0)                               // спящих — по четверти за кадр; новых и после прыжка камеры — всех сразу, чтобы сравнивать со всеми
                 {
-                    Vector3 p = l.Follow ? l.Follow.position + l.Follow.rotation * l.At : l.At; float d = (p - Ear.Pos).magnitude; l.Heard = l.Now * l.Def.Gain * l.Def.At(d);
+                    Vector3 p = l.Follow ? l.Follow.position + l.Follow.rotation * l.At : l.At; float d = (p - Ear.Pos).magnitude; l.Heard = rate * l.Def.Gain * l.Def.At(d);
                     if (l.Heard > Hush)
                     {
                         int space = l.Space = SoundSpace.Of(p);
-                        if (space != Ear.Space) { var path = SoundSpace.Find(Ear.Pos, Ear.Space, p, space); l.Heard = l.Now * l.Def.Gain * l.Def.At(path.Dist) * path.Gain; l.Veil = 1f; }
+                        if (space != Ear.Space) { var path = SoundSpace.Find(Ear.Pos, Ear.Space, p, space); l.Heard = rate * l.Def.Gain * l.Def.At(path.Dist) * path.Gain; l.Veil = 1f; }
                         else if (!l.V && Time.unscaledTime > l.Look) Look(l, p);                                 // спящая тоже знает про стену, иначе казалась бы громче звучащих
                     }
-                    if (!l.V) l.Heard *= l.Veil; else if (l.V.Fair < l.Heard) l.Heard = Mathf.Max(l.V.Fair, l.Heard * 0.25f);
+                    l.Heard *= l.V ? Mathf.Lerp(1f, 0.42f, l.V.Occl) : l.Veil;                                 // одна мерка для звучащих и спящих: по самому голосу мерить нельзя — он отстаёт на кадр
                 }
                 if (l.Heard > Hush && !l.Bed && !l.Dry) { if (l.Def.Ranks.Count == 0) _crowded.Add(l.Def); l.Def.Ranks.Add(l.Heard); }
             }
@@ -163,7 +171,7 @@ namespace Posht.Audio
             {
                 bool point = !l.Bed && !l.Dry; float bar = point ? Mathf.Max(_floor, l.Def.Bar) : _floor; bool want = l.Heard >= (l.V ? bar * 0.7f : bar);   // уснуть труднее, чем проснуться, — и у порога слышимости тоже
                 if (want && !l.V && point && l.Space == Ear.Space) { float open = l.Heard / l.Veil; Look(l, l.Follow ? l.Follow.position + l.Follow.rotation * l.At : l.At); want = open * l.Veil >= bar; }   // перед пробуждением — ещё раз: слушатель мог отойти
-                if (want) { l.Quiet = 0f; if (!l.V) Wake(l); } else if (l.V && (l.Quiet += dt) > 0.7f) { l.Look = 0f; Drop(l); }
+                if (want) { l.Quiet = 0f; if (!l.V) Wake(l); } else if (l.V && (l.Quiet += dt) > 0.7f) { l.Look = 0f; l.Forced = l.Now > 0.01f; Drop(l); }
                 if (l.V) { voices++; Sync(l, l.V); if (l.V2) { voices++; Sync(l, l.V2); } if (l.Def.Wander && Time.unscaledTime > l.Until) Stroll(l); }
             }
             LoopVoices = voices;
@@ -179,7 +187,7 @@ namespace Posht.Audio
             int from = l.Dry ? 0 : l.Mark >= 0 && l.MarkClip == clip && !l.Def.Wander ? (int)((l.Mark + (long)((Time.time - l.MarkAt) * clip.frequency * l.Pitch)) % clip.samples) : _rnd.Next(clip.samples); l.V = Begin(l, clip, from, 0f); if (l.V && l.Bed) { var two = SoundLibrary.At(l.Cue, l.Pick + 1); if (two == clip || two.loadState != AudioDataLoadState.Loaded) { two.LoadAudioData(); two = clip; } l.V2 = Begin(l, two, two == clip ? (from + clip.samples / 2) % clip.samples : _rnd.Next(two.samples), Mathf.PI * 0.5f); }
             l.Until = Time.unscaledTime + 5f + 9f * (float)_rnd.NextDouble();
             if (!l.V) return; Sound.Played.TryGetValue(l.Cue, out int k); Sound.Played[l.Cue] = k + 1;
-            if (Sound.Trace != null && l.Mark >= 0 && Time.time - l.MarkAt < 5f) Sound.Note("мигает " + l.Cue, 0f, 0f, 1);      // уснула и тут же проснулась: в разборе записи это видно отдельной строкой
+            if (Sound.Trace != null && l.Forced && l.Mark >= 0 && Time.time - l.MarkAt < 5f) Sound.Note("мигает " + l.Cue, 0f, 0f, 1);      // уснула и тут же проснулась: в разборе записи это видно отдельной строкой
         }
 
         /// <summary>Петля не ходит по кругу: раз в 7–15 секунд плавно уходит в другое место записи или в другую запись того же звука.</summary>

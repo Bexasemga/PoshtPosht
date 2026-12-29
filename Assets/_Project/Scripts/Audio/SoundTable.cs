@@ -11,7 +11,7 @@ namespace Posht.Audio
     public sealed class CueDef
     {
         public string Name; public Bus Bus; public float Gain, PitchJitter, VolJitter, Near, Far, Gap, Wet, Size; public int Max; public bool Loud, Wander;
-        internal float Last = -99f, Bar; internal int Playing; internal readonly List<float> Ranks = new();
+        internal float Bar; internal int Playing; internal readonly List<float> Ranks = new();
 
         /// <summary>Громкость на расстоянии d: обратная пропорция (−6 дБ на удвоение), у границы слышимости плавно в ноль.</summary>
         public float At(float d)
@@ -130,7 +130,7 @@ V   -9 .03 .08   2   32  6 .05 .9  .2 | v_qanchaturadi_* v_ozginatushiring_* v_q
 V  -12 .04 .12 1.8   20  7 .05 .9  .2 | babble_*
 M   -7 .00 .00   6   85  3 0   1    2 | mus_*
 M   -3 .02 .05   8  180  1 1   1    1 | karnay_call
-M  -14 .00 .00   2   16  3 0   .7  .3 | mus_radio1 mus_radio2 mus_tea radio_static radio_tune radio_talk
+M  -16 .00 .00   2   16  3 0   .7  .3 | mus_radio1 mus_radio2 mus_tea radio_static radio_tune radio_talk
 M  -10 .00 .00   1    9  2 .10 0    1 | st_*
 U  -12 .02 .05   1    9  5 .02 0    1 | ui_*
 U  -18 .03 .05   1    9  4 .03 0    1 | ui_move ui_slide ui_count";
@@ -156,6 +156,10 @@ U  -18 .03 .05   1    9  4 .03 0    1 | ui_move ui_slide ui_count";
         }
 
         /// <summary>Строка таблицы для звука или null, если его забыли описать.</summary>
+        /// <summary>Лёгкие звуки интерфейса, от самого лёгкого. Если два пришли в один миг, звучит тот, что правее; все остальные важнее этих.</summary>
+        static readonly string[] Light = { "ui_move", "ui_slide", "ui_count", "ui_click", "ui_hint", "ui_close", "ui_open" };
+        public static int Weight(string cue) { int i = System.Array.IndexOf(Light, cue); return i < 0 ? Light.Length : i; }
+
         public static CueDef Get(string cue)
         {
             if (Known.TryGetValue(cue, out var k)) return k;
