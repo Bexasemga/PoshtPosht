@@ -19,7 +19,7 @@ namespace Posht.App
     {
         /// <summary>Помещения: звук ходит между ними через двери или глухо сквозь стену.</summary>
         public const int Outside = 0, Hall = 1, Metro = 2, Cellar = 3, Van = 4, Wagon = 5;
-        const float HallR = ChorsuGroundPlan.Dome, Tunnel = -60f;
+        const float HallR = ChorsuGroundPlan.Dome, Tunnel = -60f, Full = 28f;
 
         struct Due { public float T, Vol, Pitch; public string Cue; public Vector3 At; public Transform Follow; }
         sealed class Talk { public Vector3 At; public bool In; public SoundLoop Loop; public float Goal; }
@@ -32,6 +32,8 @@ namespace Posht.App
         public static Soundscape Current { get; private set; }
         /// <summary>Сколько людей рядом с ухом, 0…1.</summary>
         public float Crowd { get; private set; }
+        /// <summary>То же без потолка: сумма людей, каждый с весом по близости.</summary>
+        public float People { get; private set; }
         public float Minutes => _minutes != null ? _minutes() : 600f;
         public float Rain => _atm ? _atm.Weather.Rain : 0f;
         public float Wet => _atm ? _atm.Weather.Wet : 0f;
@@ -96,7 +98,7 @@ namespace Posht.App
             int lo = Mathf.Min(a, b), hi = Mathf.Max(a, b);
             return (lo, hi) switch
             {
-                (Outside, Van) => (0.45f, 1500f),                       // стёкла подняты: мир рядом, но глуше
+                (Outside, Van) => (0.5f, 2200f),                       // стёкла подняты: мир рядом, но глуше
                 (Metro, Wagon) => (0.24f, 900f), (Outside, Wagon) => (0.24f, 900f),
                 (Outside, Hall) => (0.03f, 340f), (Hall, Cellar) => (0.07f, 480f), _ => (0.02f, 300f),
             };
@@ -159,7 +161,7 @@ namespace Posht.App
                 var p = f.transform.position; float d = (p - ear).magnitude; if (d < 24f) n += 1f - d / 24f; if (d > 75f) continue;
                 foreach (var t in _talks) { if (t.Goal < 0f) continue; float dx = p.x - t.At.x, dz = p.z - t.At.z, r2 = dx * dx + dz * dz; if (r2 < 81f && Mathf.Abs(p.y - t.At.y) < 3f) t.Goal += 1f - Mathf.Sqrt(r2) / 9f; }
             }
-            _count = Mathf.Clamp01(n / 8f);
+            People = n; _count = Mathf.Clamp01(n / Full);
             foreach (var t in _talks)
             {
                 float want = t.Goal <= 0.8f ? 0f : Mathf.Clamp01(t.Goal / 5f);
@@ -186,8 +188,8 @@ namespace Posht.App
             bool park = ear.z < -900f; float up = ear.y > -3f ? 1f : 0f, r = new Vector2(ear.x, ear.z).magnitude, inside = up * Mathf.Clamp01((40f - r) / 8f), open = Mathf.Sqrt(1f - inside) * up, van = Sound.EarSpace == Van ? 0.42f : 1f;
             float road = park ? 0.3f : Mathf.Clamp01((Mathf.Max(ear.x, ear.z) - 60f) / 65f), rain = Mathf.Clamp01(Rain), wind = _atm ? Mathf.Clamp01(0.45f * _atm.Weather.Gust + 0.3f * _atm.Weather.WindGain) : 0.1f;
             float busy = Trade * (0.3f + 0.7f * Crowd) * (park ? 0.7f : 1f);
-            _street.Volume = open * van * _calm * busy * (1f - 0.35f * rain); _dome.Volume = Mathf.Sqrt(inside) * Trade * (0.4f + 0.6f * Crowd);
-            _quiet.Volume = open * van * (1f - 0.75f * Mathf.Min(1f, busy * 1.5f)); _city.Volume = open * van * (0.4f + 0.6f * road) * (Night ? 0.6f : 1f);
+            _street.Volume = open * van * _calm * busy * (1f - 0.35f * rain); _dome.Volume = Mathf.Sqrt(inside) * Trade * (0.6f + 0.4f * Crowd);                  // зал гудит весь, даже когда рядом никого: на галерее слышно, что внизу
+            _quiet.Volume = open * van * (1f - 0.75f * Mathf.Min(1f, busy * 1.5f)); _city.Volume = open * van * (0.4f + 1.3f * road) * (Night ? 0.6f : 1f);
             _wind.Volume = open * van * wind * (1f - 0.6f * rain) * (1f - 0.4f * _cover) * 0.8f; float green = park ? 1f : Mathf.Clamp01(1f + ChorsuGroundPlan.Lawn(ear.x, ear.z) / 14f);
             _crickets.Volume = open * van * (Night && Warm ? 1f : 0f) * (1f - rain) * (0.35f + 0.65f * green);
             _street.Cutoff = _quiet.Cutoff = _city.Cutoff = _wind.Cutoff = Sound.EarSpace == Van ? 1100f : 22000f;

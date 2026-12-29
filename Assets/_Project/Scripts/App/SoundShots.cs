@@ -25,7 +25,7 @@ namespace Posht.App
 
         static readonly Place[] Places =
         {
-            new() { Name = "hall", Hour = 12f, At = new(9f, 0.1f, 15f), Yaw = 205f }, new() { Name = "hall_walk", Hour = 11f, At = new(4f, 0.1f, 31f), To = new(4f, 0f, 12f), Do = Do.Walk }, new() { Name = "gallery", Hour = 13f, At = new(0f, 4.7f, 33.4f), Yaw = 180f },
+            new() { Name = "hall", Hour = 12f, At = new(9f, 0.1f, 15f), Yaw = 205f }, new() { Name = "hall_walk", Hour = 11f, At = new(4f, 0.1f, 31f), To = new(4f, 0f, 12f), Do = Do.Walk }, new() { Name = "gallery", Hour = 13f, At = new(-1.3f, 4.7f, 32.3f), Yaw = 180f },
             new() { Name = "portal", Hour = 12f, At = new(0f, 0.1f, 46f), To = new(0f, 0f, 27f), Do = Do.Walk, Sec = 14f }, new() { Name = "rows", Hour = 11f, At = new(10f, 0.1f, 62f), To = new(-9f, 0f, 62f), Do = Do.Walk }, new() { Name = "run", Hour = 10f, At = new(0f, 0.1f, 84f), To = new(0f, 0f, 44f), Do = Do.Run, Sec = 11f },
             new() { Name = "smith", Hour = 11f, At = new(93f, 0.1f, -7.6f), Yaw = 90f }, new() { Name = "crafts", Hour = 15f, At = new(92.4f, 0.1f, 4f), To = new(92.4f, 0f, -16f), Do = Do.Walk, Sec = 14f }, new() { Name = "food", Hour = 13f, At = new(90f, 0.1f, -31.6f), Yaw = 180f },
             new() { Name = "bakery", Hour = 9f, At = new(62f, 0.1f, -31.4f), Yaw = 180f }, new() { Name = "flea", Hour = 11f, At = new(-82f, 0.1f, -108f), Yaw = 200f }, new() { Name = "yard", Hour = 17f, At = new(-42f, 0.1f, 106f), Yaw = 300f },
@@ -50,14 +50,17 @@ namespace Posht.App
             var go = new GameObject("[SoundShots]"); DontDestroyOnLoad(go); go.AddComponent<SoundShots>();
         }
 
+        UnityEngine.AI.NavMeshPath _nav;
+
         IEnumerator Start()
         {
-            QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; ChorsuSceneInstaller g = null;
+            _nav = new UnityEngine.AI.NavMeshPath(); QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; ChorsuSceneInstaller g = null;
             for (float w = 0; (g = FindAnyObjectByType<ChorsuSceneInstaller>()) == null && w < 60f; w += Time.unscaledDeltaTime) yield return null;
             if (!g || !Sound.On) { Debug.LogError("[SoundShots] нет сцены или звука"); AutoRun.Quit(1); yield break; }
-            yield return new WaitForSeconds(2.5f);
+            AudioListener.volume = 0f; yield return new WaitForSeconds(2.5f);                                          // колонки молчат весь прогон: звук нужен только в файле
             string dir = Path.Combine(Application.persistentDataPath, "sound_shots", _folder); Directory.CreateDirectory(dir); var log = new StringBuilder();
-            var cam = Camera.main; cam.targetTexture = new RenderTexture(480, 270, 24); var orbit = FindAnyObjectByType<CinemachineOrbitalFollow>(); var body = g.CartController.GetComponent<Rigidbody>(); var motor = body.GetComponent<PlayerMotor>(); var legs = new Legs(); motor.Init(legs, null);
+            var cam = Camera.main; cam.targetTexture = new RenderTexture(240, 135, 24); cam.farClipPlane = 70f;                                          // картинка не нужна: только чтобы люди рядом двигались
+             var orbit = FindAnyObjectByType<CinemachineOrbitalFollow>(); var body = g.CartController.GetComponent<Rigidbody>(); var motor = body.GetComponent<PlayerMotor>(); var legs = new Legs(); motor.Init(legs, null);
             foreach (var p in Places)
             {
                 if (_only != null && !_only.Any(o => p.Name.StartsWith(o))) continue;
@@ -72,9 +75,10 @@ namespace Posht.App
                 if (p.Do is Do.Wheel) at = new Vector3(20f, 0.1f, -1232f);
                 var dish = p.Do switch { Do.Bread => Dish.Bread, Do.Kebab => Dish.Kebab, Do.Plov => Dish.Plov, _ => (Dish)(-1) }; if ((int)dish >= 0 && g.Cook && g.Cook.Place(dish) is { } fire) at = fire;
                 body.position = at; body.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f)); body.rotation = Quaternion.Euler(0f, yaw, 0f); body.linearVelocity = Vector3.zero; Physics.SyncTransforms();
+                var path = new List<Vector3>(); if (p.Do is Do.Walk or Do.Run or Do.Shout && UnityEngine.AI.NavMesh.CalculatePath(at, to, UnityEngine.AI.NavMesh.AllAreas, _nav)) path.AddRange(_nav.corners); path.Add(to);   // в обход прилавков
                 FindAnyObjectByType<HallDressing>()?.Share(); FindAnyObjectByType<NpcDirector>().Restock(3f);
 
-                Time.captureDeltaTime = 1f / 30f; AudioRenderer.Start(); var pcm = new List<float>(); var was = new Dictionary<string, int>(Sound.Played); float t0 = -4f, top = -90f, voices = 0f, loops = 0f, lufs = 0f, squeeze = 0f; int n = 0; bool began = false, shouted = false;
+                Time.captureDeltaTime = 1f / 30f; AudioRenderer.Start(); AudioListener.volume = 1f; var pcm = new List<float>(); var was = new Dictionary<string, int>(Sound.Played); float t0 = -4f, top = -90f, voices = 0f, loops = 0f, lufs = 0f, squeeze = 0f; int n = 0; bool began = false, shouted = false;
                 var ride = Posht.Riding.RideInput.Instance; var gear = p.Do is Do.Van ? (Posht.Riding.IMountable)g.Riding.Van : p.Do is Do.Donkey ? g.Riding.Donkey : null; bool harness = false;
                 for (float t = t0; t < p.Sec; t += Time.deltaTime)
                 {
@@ -84,18 +88,18 @@ namespace Posht.App
                         began = true; if (gear != null) g.Riding.Ride.Mount(gear); if (p.Do == Do.Wagon && g.Metro) g.Metro.Board(); if (p.Do == Do.Wheel && g.Park) g.Park.Ride(); if ((int)dish >= 0 && g.Cook) { g.Cook.Robot = true; g.Cook.Begin(dish, _ => { }); }
                         if (p.Do == Do.Cart) { harness = true; g.CartController.ToggleHarness(); }
                     }
-                    var way = Flat(to - body.position); bool go = t > 0.3f && p.Do is Do.Walk or Do.Run or Do.Shout or Do.Cart && t > 0.3f && way.magnitude > 0.5f; legs.Move = go ? new Vector2(way.normalized.x, way.normalized.z) : Vector2.zero;
+                    while (path.Count > 1 && Flat(path[0] - body.position).magnitude < 0.7f) path.RemoveAt(0); var way = Flat(path[0] - body.position); bool go = t > 0.3f && p.Do is Do.Walk or Do.Run or Do.Shout or Do.Cart && t > 0.3f && way.magnitude > 0.5f; legs.Move = go ? new Vector2(way.normalized.x, way.normalized.z) : Vector2.zero;
                     if (gear != null) ride.ScriptMove = t > 1.5f && t < p.Sec - 3f ? new Vector2(p.Do is Do.Van ? 0.35f * Mathf.Sin(t * 0.7f) : 0.2f * Mathf.Sin(t), 1f) : Vector2.zero;
                     if (p.Do == Do.Shout && t > 2.5f && !shouted) { shouted = true; FindAnyObjectByType<PoshtShouter>()?.TryShout(); }
                     yield return null;
                     using var buf = new Unity.Collections.NativeArray<float>(AudioRenderer.GetSampleCountForCaptureFrame() * 2, Unity.Collections.Allocator.Temp); bool got = AudioRenderer.Render(buf); if (t < 0f || !got) continue; Sound.Trace ??= new();
                     pcm.AddRange(buf); n++; voices += Sound.Voices; loops += Sound.Loops; var m = Sound.Meter; top = Mathf.Max(top, m.peak); squeeze = Mathf.Min(squeeze, m.squeeze); lufs = m.lufs;
                 }
-                AudioRenderer.Stop(); Time.captureDeltaTime = 0f; HallShots.Wav(Path.Combine(dir, p.Name + ".wav"), pcm);
+                AudioListener.volume = 0f; AudioRenderer.Stop(); Time.captureDeltaTime = 0f; HallShots.Wav(Path.Combine(dir, p.Name + ".wav"), pcm);
                 var inv = System.Globalization.CultureInfo.InvariantCulture; var mix = Sound.Trace; Sound.Trace = null;                     // кто сколько вложил — разбирает listen.py
                 if (mix != null) File.WriteAllLines(Path.Combine(dir, p.Name + ".csv"), mix.OrderByDescending(k => k.Value.energy).Select(k => string.Format(inv, "{0};{1:0.000000000};{2:0.00000};{3}", k.Key, k.Value.energy / p.Sec, k.Value.top, k.Value.starts)).Prepend(string.Format(inv, "#makeup;{0};0;0", MasterBus.Current.Makeup)));
                 var heard = Sound.Played.Select(k => (k.Key, n: k.Value - (was.TryGetValue(k.Key, out int o) ? o : 0))).Where(k => k.n > 0).OrderByDescending(k => k.n).ToArray();
-                log.AppendLine($"{p.Name}: {lufs:0.0} LUFS, пик {top:0.0}, предел снял {squeeze:0.0} дБ, голосов {voices / Mathf.Max(1, n):0}, петель {loops / Mathf.Max(1, n):0}, людей {Soundscape.Current?.Crowd:0.00}, помещение {Sound.EarSpace}, стоит {body.position:F1}"); log.AppendLine("   " + string.Join(", ", heard.Select(k => $"{k.Key} {k.n}")));
+                log.AppendLine($"{p.Name}: {lufs:0.0} LUFS, пик {top:0.0}, предел снял {squeeze:0.0} дБ, голосов {voices / Mathf.Max(1, n):0}, петель {loops / Mathf.Max(1, n):0}, людей {Soundscape.Current?.Crowd:0.00} ({Soundscape.Current?.People:0}), помещение {Sound.EarSpace}, стоит {body.position:F1}"); log.AppendLine("   " + string.Join(", ", heard.Select(k => $"{k.Key} {k.n}")));
                 // всё на место
                 ride.ScriptMove = null; legs.Move = Vector2.zero; if (harness && g.CartController.IsHarnessed) g.CartController.ToggleHarness(); if (gear != null) g.Riding.Ride.Dismount();
                 if (g.Cook && g.Cook.Playing) g.Cook.Leave(); if (g.Seat.Seated) { if (g.Metro && g.Metro.Riding) g.Metro.Exit(); else { g.Seat.Stand(new Vector3(25f, 0.1f, 91f), 180f); g.Park.Abort(); } }

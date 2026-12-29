@@ -14,7 +14,7 @@ namespace Posht.App
     {
         public static StormSound Current { get; private set; }
         /// <summary>Громкости — открытыми полями, для подбора через variants.txt.</summary>
-        [System.NonSerialized] public float rainVol = 0.62f, roofVol = 0.6f, domeVol = 0.38f, windVol = 0.26f, thunderVol = 0.72f;
+        [System.NonSerialized] public float rainVol = 0.4f, roofVol = 0.58f, domeVol = 0.24f, windVol = 0.4f, thunderVol = 0.95f, splashVol = 0.23f;
         public int Thunders { get; private set; }
         public bool Ready => _work == null && _rain;
 
@@ -80,8 +80,8 @@ namespace Posht.App
 
         void Set(AudioSource a, float vol, float dt)
         {
-            a.volume = Mathf.MoveTowards(a.volume, vol * _bus, dt * 0.9f);
-            if (a.volume > 0.001f) { if (!a.isPlaying) { a.time = Random.value * a.clip.length * 0.9f; a.Play(); } } else if (a.isPlaying) a.Stop();
+            a.volume = Mathf.MoveTowards(a.volume, vol * _bus, dt * 0.9f / MasterBus.Lift);
+            if (a.volume > 0.0003f) { if (!a.isPlaying) { a.time = Random.value * a.clip.length * 0.9f; a.Play(); } } else if (a.isPlaying) a.Stop();
         }
 
         void Update()
@@ -99,13 +99,13 @@ namespace Posht.App
             if (_van) { var q = _van.InverseTransformPoint(p); cabin = Mathf.Abs(q.x) < 0.95f && Mathf.Abs(q.z) < 2.2f && q.y > 0.4f && q.y < 2.3f; }
             _shelter = Mathf.Lerp(_shelter, Roofed(p) * (1f - hall), near); _cabin = Mathf.Lerp(_cabin, cabin ? 1f : 0f, near);
             _deep = Mathf.Lerp(_deep, Mathf.InverseLerp(-0.5f, -4f, p.y), near);           // метро и лестницы вниз
-            float cover = Mathf.Max(_shelter, _cabin), air = (1f - _deep) * (1f - hall); _bus = Sound.Gain(Bus.Ambience);
+            float cover = Mathf.Max(_shelter, _cabin), air = (1f - _deep) * (1f - hall); _bus = Sound.Gain(Bus.Ambience) / MasterBus.Lift;
             float rain = w.Cold ? 0f : Mathf.Pow(Mathf.Clamp01(w.Rain), 0.6f);
             Set(_rain, rainVol * rain * air * Mathf.Lerp(1f, _cabin > 0.5f ? 0.35f : 0.62f, cover) + rainVol * rain * hall * 0.10f * (1f - _deep), dt);
             _rainCut.cutoffFrequency = Mathf.Lerp(Mathf.Lerp(18000f, _cabin > 0.5f ? 1500f : 5200f, cover), 1400f, hall);
             Set(_roof, roofVol * rain * air * cover * (1f - 0.25f * _cabin), dt);
             Set(_dome, domeVol * rain * hall * (1f - _deep), dt);
-            Set(_splash, 0.4f * rain * hall * (1f - _deep), dt);
+            Set(_splash, splashVol * rain * hall * (1f - _deep), dt);
             Set(_wind, windVol * Mathf.Clamp01(0.5f * w.Gust + 0.35f * w.WindGain) * air * (1f - 0.5f * cover), dt);
             for (int i = _due.Count - 1; i >= 0; i--)
                 if (Time.time >= _due[i].at) { Clap(_due[i].dist, _due[i].dir, hall, cover); _due.RemoveAt(i); }

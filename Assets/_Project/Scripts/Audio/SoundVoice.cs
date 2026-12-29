@@ -11,7 +11,7 @@ namespace Posht.Audio
     {
         public enum Kind { Point, Bed, Dry }
 
-        internal AudioSource Src; internal CueDef Def; internal string Cue; internal Transform Follow; internal bool HadFollow; internal Vector3 At, Now; internal float Vol, Pitch, Born, Dist, Level, Occl, Occlude, Doppler = 1f, Cutoff, Turn, Gate, GateTo, GateSpeed; internal int Space, Order; internal bool Busy, Held, Fresh; internal Kind Mode;
+        internal AudioSource Src; internal CueDef Def; internal string Cue; internal Transform Follow; internal bool HadFollow; internal Vector3 At, Now; internal float Trim = 1f, Vol, Pitch, Born, Dist, Level, Fair, Occl, Occlude, Doppler = 1f, Cutoff, Turn, Gate, GateTo, GateSpeed; internal bool Soft; internal int Space, Order; internal bool Busy, Held, Fresh; internal Kind Mode;
 
         // чего хотим — пишет игра; что есть — ведёт звуковой поток, плавно за один блок
         volatile float _gl, _gr, _dl, _dr, _al, _ar, _cut, _send; volatile bool _reset; volatile int _mode;

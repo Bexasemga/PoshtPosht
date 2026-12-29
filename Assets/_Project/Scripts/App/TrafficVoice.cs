@@ -8,6 +8,7 @@ namespace Posht.App
     /// <summary>Голос машины потока: мотор на холостых и на ходу, шины по сухому и мокрому, тормоза, гудок своего роста. Петли заводятся, только когда машина рядом.</summary>
     sealed class TrafficVoice
     {
+        const float Near = 2f;                                           // у обочины проезд слышен наравне с базаром: в таблице — громкость фургона, в котором сидишь
         readonly Transform _t; readonly string _kind, _slow, _fast; readonly float _half, _pitch; SoundLoop _idle, _drive, _roll, _wet; float _was, _still;
 
         public TrafficVoice(Transform t, string rig, float half, int index)
@@ -22,8 +23,8 @@ namespace Posht.App
             if (hidden || (_t.position - Sound.EarPos).sqrMagnitude > 95f * 95f) { Hush(); _was = speed; return; }
             if (_idle == null) { var at = new Vector3(0f, 0.6f, _half * 0.6f); _idle = Sound.Loop(_slow, _t, at, 0f); _drive = Sound.Loop(_fast, _t, at, 0f); _roll = Sound.Loop("tyre_roll", _t, new Vector3(0f, 0.2f, 0f), 0f); _wet = Sound.Loop("tyre_wet", _t, new Vector3(0f, 0.2f, -0.6f), 0f); }
             float k = Mathf.Clamp01(speed / TrafficCar.Cruise), gas = Mathf.Clamp01((speed - _was) / dt / 2.5f), wet = Soundscape.Current ? Mathf.Clamp01(Soundscape.Current.Wet) : 0f;
-            _idle.Volume = 0.7f * (1f - Mathf.SmoothStep(0f, 1f, k * 3f)); _idle.Pitch = _pitch * (1f + 0.25f * k); _drive.Volume = Mathf.SmoothStep(0f, 1f, k * 3f) * (0.5f + 0.4f * gas); _drive.Pitch = _pitch * Mathf.Lerp(0.72f, 1.12f, k);
-            _roll.Volume = 0.65f * k * (1f - 0.6f * wet); _roll.Pitch = Mathf.Lerp(0.75f, 1f, k); _wet.Volume = 0.8f * k * wet;
+            _idle.Volume = Near * 0.6f * (1f - Mathf.SmoothStep(0f, 1f, k * 3f)); _idle.Pitch = _pitch * (1f + 0.25f * k); _drive.Volume = Near * Mathf.SmoothStep(0f, 1f, k * 3f) * (0.5f + 0.4f * gas); _drive.Pitch = _pitch * Mathf.Lerp(0.72f, 1.12f, k);
+            _roll.Volume = Near * 0.65f * k * (1f - 0.6f * wet); _roll.Pitch = Mathf.Lerp(0.75f, 1f, k); _wet.Volume = Near * 0.8f * k * wet;
             if (_was > 1.2f && speed <= 0.3f && _still <= 0f) { _still = 6f; Sound.Play(_kind is "bus" or "truck" ? "air_brake" : "brake_squeak", _t.position + Vector3.up * 0.4f, 0.55f); }
             _still -= dt; _was = Mathf.Abs(_was - speed) > 0.01f && speed > 0.3f ? Mathf.MoveTowards(_was, speed, 9f * dt) : speed;
         }
@@ -62,10 +63,11 @@ namespace Posht.App
             StreetTraffic.Lane lane = null; float best = 110f * 110f, along = 0f;
             foreach (var l in lanes) { float s = Vector3.Dot(ear - l.Start, l.Dir), d = (l.At(s) - ear).sqrMagnitude; if (d < best) { best = d; lane = l; along = s; } }
             if (lane == null) return;
+            _next *= Mathf.Lerp(0.3f, 1f, Mathf.InverseLerp(12f, 70f, Mathf.Sqrt(best)));                         // у самой дороги поток почти без перерывов
             float r = Random.value; _kind = r < 0.4f ? "bus" : r < 0.7f ? "truck" : "moped"; _v = _kind == "moped" ? 12.5f : 9.5f; _dir = Random.value < 0.5f ? lane.Dir : -lane.Dir; _s = -Reach; _sign = false;
             var side = Vector3.Cross(Vector3.up, lane.Dir); if (Vector3.Dot(side, lane.Start) < 0f) side = -side; _mid = lane.At(along) + side * 24f + Vector3.up * 0.8f;
-            _engine = Sound.Loop(_kind == "moped" ? "moped" : _kind + "_drive", null, _mid + _dir * _s, 1f, Random.Range(0.94f, 1.06f)); _engine.Cutoff = 3600f; _engine.Fade = 1.5f;
-            if (_kind != "moped") { _tyres = Sound.Loop("tyre_roll", null, _mid + _dir * _s, 0.7f, 0.85f); _tyres.Cutoff = 3000f; _tyres.Fade = 1.5f; }
+            _engine = Sound.Loop(_kind == "moped" ? "moped" : _kind + "_drive", null, _mid + _dir * _s, 2.4f, Random.Range(0.94f, 1.06f)); _engine.Cutoff = 3600f; _engine.Fade = 1.5f;
+            if (_kind != "moped") { _tyres = Sound.Loop("tyre_roll", null, _mid + _dir * _s, 2f, 0.85f); _tyres.Cutoff = 3000f; _tyres.Fade = 1.5f; }
         }
     }
 }

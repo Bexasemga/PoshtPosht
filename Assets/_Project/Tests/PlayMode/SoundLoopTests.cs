@@ -1,0 +1,38 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using Posht.Audio;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace Posht.Tests
+{
+    /// <summary>Длящиеся звуки: одинаковых играет не больше, чем разрешает таблица, и мелодия, от которой отошли, потом продолжается, а не начинается с нового места.</summary>
+    public class SoundLoopTests
+    {
+        Camera _cam;
+
+        [SetUp] public void Up() { _cam = new GameObject("cam").AddComponent<Camera>(); Sound.Install(_cam); Sound.Played.Clear(); }
+        [TearDown] public void Down() { if (Sound.Host) Object.DestroyImmediate(Sound.Host.gameObject); if (_cam) Object.DestroyImmediate(_cam.gameObject); }
+
+        static IEnumerator Until(System.Func<bool> done, float seconds) { for (float t = Time.realtimeSinceStartup; !done() && Time.realtimeSinceStartup - t < seconds;) yield return null; }
+
+        [UnityTest] public IEnumerator Trees_OnlyNearestSound_AndDoNotFlicker()
+        {
+            var trees = new List<SoundLoop>(); for (int i = 0; i < 24; i++) trees.Add(Sound.Loop("leaves", null, Quaternion.Euler(0f, i * 40f, 0f) * new Vector3(0f, 2f, 7f + i * 0.8f), 1f));
+            int max = SoundTable.Get("leaves").Max; yield return Until(() => trees.Count(t => t.Playing) >= max, 5f); yield return new WaitForSeconds(3f);
+            Assert.LessOrEqual(trees.Count(t => t.Playing), max + 1, "деревьев звучит больше, чем разрешено"); Assert.GreaterOrEqual(trees.Take(4).Count(t => t.Playing), 3, "ближние деревья молчат");
+            Assert.LessOrEqual(Sound.Played["leaves"], max + 3, "петли засыпают и просыпаются по кругу");
+        }
+
+        [UnityTest] public IEnumerator Melody_GoesOn_WhileNobodyListens()
+        {
+            var song = Sound.Loop("mus_rubab", null, new Vector3(0f, 1f, 5f), 1f); yield return Until(() => song.Playing, 5f); Assert.IsTrue(song.Playing, "мелодия не заиграла");
+            yield return new WaitForSeconds(0.7f); float a = song.Position, t = Time.time, length = song.Length;
+            _cam.transform.position = new Vector3(0f, 0f, 600f); yield return Until(() => !song.Playing, 4f); Assert.IsFalse(song.Playing, "за 600 метров мелодия держит голос"); yield return new WaitForSeconds(0.6f);
+            _cam.transform.position = Vector3.zero; yield return Until(() => song.Playing, 4f); yield return null;
+            float miss = Mathf.Abs(Mathf.DeltaAngle((a + Time.time - t) / length * 360f, song.Position / length * 360f)) / 360f * length; Assert.Less(miss, 0.5f, "мелодия началась с другого места");
+        }
+    }
+}

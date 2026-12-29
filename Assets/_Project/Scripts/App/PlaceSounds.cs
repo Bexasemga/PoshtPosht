@@ -100,7 +100,7 @@ Potter_Wheel ^.6 : potter_wheel~
 Dorvoz_Rig ^6 : rope g6 W | wood_creak g8 W | flags~ v.7 A
 Fountain_Big ^.6 : water_fountain~ A
 DrinkFountain ^.9 : water_small~ v.8 A
-Hauz ^.1 : water_lap~ A | frog g5 E | water_fountain~ v.5 A
+Hauz ^.1 : water_lap~ A | frog g5 E | water_fountain~ v.9 A
 Aryq_4m ^0 : water_aryq~ A %3 | frog g24 E %7
 AC_Unit ^.3 : ac~ D
 StallLamp_Tube ^0 : tube~ L %2 | tube_blink g19 L %9

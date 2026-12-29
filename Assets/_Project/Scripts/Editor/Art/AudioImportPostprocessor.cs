@@ -14,8 +14,8 @@ namespace Posht.EditorTools
         void OnPreprocessAudio()
         {
             if (!assetPath.StartsWith("Assets/_Project/Resources/Audio/")) return;
-            var a = (AudioImporter)assetImporter; bool brief = assetPath.EndsWith(".wav"), music = assetPath.Contains("/music/");
-            a.forceToMono = false; a.loadInBackground = true;
+            var a = (AudioImporter)assetImporter; bool own = assetPath.Contains("/rec/"), brief = own || assetPath.EndsWith(".wav"), music = assetPath.Contains("/music/");
+            a.forceToMono = own; a.loadInBackground = !own;                                                    // своя запись с диктофона: в один канал и сразу в память — игра меряет её громкость
             var s = a.defaultSampleSettings;
             s.loadType = brief ? AudioClipLoadType.DecompressOnLoad : AudioClipLoadType.CompressedInMemory;
             s.compressionFormat = AudioCompressionFormat.Vorbis; s.quality = music ? 0.75f : brief ? 0.8f : 0.65f;

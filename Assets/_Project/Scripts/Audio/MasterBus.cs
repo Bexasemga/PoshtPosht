@@ -20,7 +20,9 @@ namespace Posht.Audio
         public static MasterBus Current { get; private set; }
 
         /// <summary>Подъём всего звука: голоса сведены с запасом, чтобы гром и гудок не упирались в потолок.</summary>
-        public volatile float Makeup = 4.2f;
+        public volatile float Makeup = Lift;
+        /// <summary>Подъём всей игры после таблицы. Кто играет мимо неё (непогода), делит свою громкость на него.</summary>
+        public const float Lift = 6.3f;
         internal Fdn Near, Hall;
         /// <summary>Общая громкость из настроек: AudioListener.volume действует до этого звена, поэтому эхо умножаем сами.</summary>
         internal volatile float User = 1f;

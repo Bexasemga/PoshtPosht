@@ -11,14 +11,14 @@ namespace Posht.Audio
     {
         sealed class Entry { public string Path; public AudioClip[] Clips; public int Last = -1, Before = -1; }
 
-        static Dictionary<string, Entry> _all; static readonly List<Entry> Queue = new(); static int _next; static System.Random _rnd = new(7);
+        static Dictionary<string, Entry> _all; static readonly List<Entry> Queue = new(); static readonly Dictionary<AudioClip, float> Trims = new(); static int _next; static System.Random _rnd = new(7);
 
         public static int Count => Load().Count;
         public static bool Has(string cue) => cue != null && Load().ContainsKey(cue);
         public static IEnumerable<string> Names => Load().Keys;
         public static int Variants(string cue) => Load().TryGetValue(cue, out var e) ? e.Clips.Length : 0;
 
-        internal static void Reset() { _all = null; Queue.Clear(); _next = 0; _rnd = new System.Random(7); }
+        internal static void Reset() { _all = null; Queue.Clear(); Trims.Clear(); _next = 0; _rnd = new System.Random(7); }
 
         static Dictionary<string, Entry> Load()
         {
@@ -47,7 +47,21 @@ namespace Posht.Audio
         static AudioClip Get(Entry e, int i)
         {
             var c = e.Clips[i]; if (c) return c;
-            c = e.Clips[i] = Resources.Load<AudioClip>(e.Path + "_" + i); if (c && c.loadState == AudioDataLoadState.Unloaded) c.LoadAudioData(); return c;
+            c = e.Clips[i] = Resources.Load<AudioClip>(e.Path + "_" + i); if (c && c.loadState == AudioDataLoadState.Unloaded) c.LoadAudioData();
+            if (c && e.Path.StartsWith("Audio/rec/")) { var x = new float[c.samples * c.channels]; if (c.GetData(x, 0)) Trims[c] = Mathf.Pow(10f, Mathf.Clamp(Common - Loudest(x, c.channels, c.frequency), -20f, 12f) / 20f); }
+            return c;
+        }
+
+        const float Common = -20f;
+        /// <summary>Поправка своей записи к общей громкости библиотеки: диктофон пишет то тише, то громче, а таблица рассчитана на одинаковые файлы.</summary>
+        internal static float Trim(AudioClip c) => Trims.Count > 0 && Trims.TryGetValue(c, out float k) ? k : 1f;
+
+        /// <summary>Громкость самого громкого места (0,2 с), дБ. Тишина — −90.</summary>
+        internal static float Loudest(float[] x, int channels, int rate)
+        {
+            int w = Mathf.Max(1, Mathf.Min(x.Length, rate / 5 * channels)), hop = Mathf.Max(channels, w / 4); double best = 0;
+            for (int a = 0; a + w <= x.Length; a += hop) { double s = 0; for (int i = a; i < a + w; i++) s += x[i] * x[i]; if (s > best) best = s; }
+            return best <= 0 ? -90f : Mathf.Max(-90f, 10f * Mathf.Log10((float)(best / w)));
         }
 
         /// <summary>Подгружает библиотеку понемногу, чтобы не было рывка: вернёт true, когда всё на месте.</summary>

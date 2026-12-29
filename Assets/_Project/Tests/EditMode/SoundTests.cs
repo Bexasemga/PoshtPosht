@@ -22,6 +22,13 @@ namespace Posht.Tests
             Assert.IsEmpty(bad, string.Join("\n", bad));
         }
 
+        /// <summary>Своя запись с диктофона может быть любой громкости: игра находит самое громкое место и приводит его к общей мере.</summary>
+        [Test] public void OwnRecording_LoudestMomentIsMeasured()
+        {
+            const int rate = 48000; var x = new float[rate * 2]; for (int i = rate; i < x.Length; i++) x[i] = 0.02f * Mathf.Sin(i * 0.05f);
+            Assert.AreEqual(-37f, SoundLibrary.Loudest(x, 1, rate), 0.3f); Assert.AreEqual(-90f, SoundLibrary.Loudest(new float[100], 1, rate)); Assert.AreEqual(-37f, SoundLibrary.Loudest(x, 2, rate / 2), 0.3f);
+        }
+
         // вызовы, где строкой стоит имя звука или реплика: опечатка дала бы тишину, а не ошибку
         static readonly Regex Asks = new(@"(?<![\w.])((?:Posht\.Audio\.)?Sound\.(?:Play|From|Ui|Loop|Bed|Score|Clip)|Soundscape\.Later|Later|GameSound\.Sting|Sting|PeopleSound\.(?:Word|Cry|Cue)|Word|Cry|Cue|Hear|Sing|Hiss|Say|Air|DoorSound|(?:\w+\.)?Announce)\(");
         // строки, с которыми только сравнивают: _kind == "truck", s.StartsWith("melon"), "bus" => …, is "bus" or "truck"
