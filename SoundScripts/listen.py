@@ -25,7 +25,7 @@ def picture(m, sr, w, h, top=16000., floor=-98.):
     """Спектрограмма с логарифмической частотой: 60 Гц внизу, 16 кГц вверху; громкость — одна шкала на все места."""
     n = 2048; hop = max(64, (len(m) - n) // w); ix = np.arange(0, len(m) - n, hop)[:w]; s = np.abs(np.fft.rfft(np.stack([m[i:i + n] * np.hanning(n) for i in ix]), axis=1)) / (n / 4)
     f = 60 * (top / 60) ** (np.arange(h) / (h - 1)); k = np.clip((f / sr * n).astype(int), 1, n // 2); k2 = np.clip((f * (top / 60) ** (1 / h) / sr * n).astype(int) + 1, 2, n // 2 + 1)
-    v = np.stack([s[:, a:max(a + 1, b)].max(1) for a, b in zip(k, k2)]); v = np.clip((20 * np.log10(v + 1e-9) - floor) / (-44 - floor), 0, 1)[::-1]
+    v = np.stack([s[:, a:max(a + 1, b)].max(1) for a, b in zip(k, k2)]); v = 20 * np.log10(v + 1e-9); hot = np.percentile(v, 99.6); v = np.clip((v - hot + 62) / 62, 0, 1)[::-1]   # яркость — от самого громкого в этой записи
     o = np.zeros((h, w, 3), np.uint8); o[:, :v.shape[1]] = (np.stack([np.clip(v * 2.4 - .5, 0, 1), np.clip(v * 2.2 - .95, 0, 1), np.clip(.15 + 1.5 * v * (1.15 - v), 0, 1)], 2) * 255); return o
 
 
@@ -33,7 +33,9 @@ def mix(p, total):
     """Из чего сложена громкость: средняя доля каждого звука и насколько самый громкий его миг выше общего фона, дБ."""
     if not os.path.exists(p): return
     r = [l.split(';') for l in open(p, encoding='utf-8').read().split('\n') if ';' in l]; make = 20 * np.log10(float(r[0][1])); own = lambda c: REG[c][2] if c in REG else -20.
+    blink = [(c[7:], int(n)) for c, _, _, n in r[1:] if c.startswith('мигает ')]; r = [a for a in r if not a[0].startswith('мигает ')]
     q = [(c, own(c) + 10 * np.log10(float(e) + 1e-12) + make, own(c) + 20 * np.log10(float(t) + 1e-9) + make - total, int(n)) for c, e, t, n in r[1:]]; q.sort(key=lambda a: -a[1])
+    if blink: tops = {a[0]: a[2] for a in q}; print('      петли уснули и тут же проснулись: ' + '  '.join(f'{c} ×{n} ({tops.get(c, -99):+.0f} дБ к общей)' for c, n in blink))
     print('      доля: ' + '  '.join(f'{c} {a:.0f}' for c, a, _, _ in q[:14])); print('      выше фона: ' + '  '.join(f'{c} {t:+.0f}' for c, _, t, n in sorted(q, key=lambda a: -a[2])[:12] if n))
 
 
@@ -51,7 +53,7 @@ def main():
         cut = int((np.abs(x) > .985).sum()); step = int((np.abs(np.diff(x, axis=0)) > .5).sum())
         print(f'{n:12s} {len(x)/sr:4.0f} {lufs(x):6.1f} {st.min():6.1f} {st.max():6.1f} {20*np.log10(np.abs(x).max()):5.1f} {cut:4d} {step:5d} |' + ''.join(f'{v:7.1f}' for v in e) + f' | {wide:6.1f} {lean:+6.1f}')
         mix(p[:-4] + '.csv', lufs(x)); W, H = 740, 150; im = picture(m, sr, W, H); env = np.abs(m[:len(m) // W * W]).reshape(W, -1).max(1); bar = np.zeros((26, W, 3), np.uint8)
-        for i, v in enumerate(np.clip(env * 26, 0, 25).astype(int)): bar[25 - v:, i] = (90, 200, 255)
+        for i, v in enumerate(np.clip(env * 60, 0, 25).astype(int)): bar[25 - v:, i] = (90, 200, 255)
         tiles.append(np.concatenate([im, bar, np.full((4, W, 3), 70, np.uint8)], 0)); names.append(n)
     if len(sys.argv) > 2 and sys.argv[2] != '-' and tiles:
         if len(tiles) % 2: tiles.append(np.zeros_like(tiles[0]))

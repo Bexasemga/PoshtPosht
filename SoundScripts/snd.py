@@ -132,6 +132,11 @@ def loop(x, cross=0.4):
     f = N(cross); n = len(x) - f; o = arr(x[:n]); k = np.linspace(0, 1, f); a, b = np.sqrt(k), np.sqrt(1 - k)
     if x.ndim > 1: a, b = a[:, None], b[:, None]
     o[:f] = x[:f] * a + x[n:] * b; return o
+def calm(x, over=2.5, k=61, n=8192):
+    """Снимает узкие свисты записи: что торчит над соседними частотами больше чем на over дБ, опускает до них. Петлю не ломает — фильтр ходит по кругу."""
+    S = np.mean([np.abs(np.fft.rfft(x[i:i + n] * np.hanning(n))) ** 2 for i in range(0, len(x) - n, n // 2)], 0); d = 10 * np.log10(S + 1e-15); m = len(d)
+    g = np.maximum(0, d - np.array([np.median(d[max(0, i - k):i + k + 1]) for i in range(m)]) - over); g[:int(200 / SR * n)] = 0; g = np.max([np.roll(g, j) for j in range(-3, 4)], 0); g = np.convolve(g, np.hanning(7) / np.hanning(7).sum(), 'same')
+    return np.fft.irfft(np.fft.rfft(x) * db(-np.interp(np.fft.rfftfreq(len(x), 1 / SR), np.fft.rfftfreq(n, 1 / SR), g)), len(x))
 def drive(x, k): return np.tanh(x * k) / np.tanh(k)
 def follow(x, up=0.002, down=0.05): a = arr(x); o = np.zeros(len(a)); C.follow(_p(a), len(a), _d(up), _d(down), _d(SR), _p(o)); return o
 def room(x, rt=1.2, hf=0.5, size=0.6, wet=0.2, pre=0.01, tail=None):

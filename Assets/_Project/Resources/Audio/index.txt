@@ -86,9 +86,9 @@ craft/tongs 3
 craft/wood_creak 5
 craft/wood_tap 6
 crowd/applause 3
-crowd/bed_dome 1
-crowd/bed_quiet 1
-crowd/bed_street 1
+crowd/bed_dome 3
+crowd/bed_quiet 2
+crowd/bed_street 3
 crowd/breath_run 8
 crowd/cheer 3
 crowd/clap_beat 4
@@ -103,7 +103,7 @@ crowd/laugh_old 3
 crowd/laugh_woman 3
 crowd/sigh 3
 crowd/v_player_posht 6
-crowd/walla 5
+crowd/walla 6
 crowd/walla_hall 3
 crowd/whistle 4
 foley/basket 5

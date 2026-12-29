@@ -9,7 +9,7 @@ from cues_foley import plank, box, tap, unit
 def deck(s, r, amount=1.0):
     """Гудит деревянный кузов: его трясёт неровностями."""
     n = N(s); f = band(white(s, r), 18, 300, 2) * (1 + .7 * smooth(n, 5, r)) + grit(s, r, 26, (1, 5), 120, 900) * 1.4; return modal(f, [(62, .10, 1.2), (118, .09, 1), (173, .08, .8), (241, .06, .7), (356, .05, .5), (512, .04, .35), (760, .03, .22), (1120, .02, .12)]) * amount
-def rolling(r, a=.25, b=6.6): x = raw('fs193598_cart_rolling', a, b); return x / np.sqrt((x ** 2).mean())
+def rolling(r, a=.25, b=6.6): x = calm(raw('fs193598_cart_rolling', a, b)); return x / np.sqrt((x ** 2).mean())
 def rms(x): return x / (np.sqrt((x ** 2).mean()) + 1e-12)
 @cue('cart_tile', 1, loop=True)
 def _(r, v): x = rolling(r); s = len(x) / SR; return loop(shelf(hp(x, 60), 4500, -5) * .8 + rms(deck(s, r))[:len(x)] * .62 + rms(grit(s, r, 300, (.2, 1), 1800, 7000))[:len(x)] * .10, .7)
