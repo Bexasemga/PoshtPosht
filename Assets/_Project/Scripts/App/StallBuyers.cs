@@ -83,7 +83,7 @@ namespace Posht.App
                 if (SpeakerPortrait.Current) _ui.SetPortrait(SpeakerPortrait.Current.Picture);
             }
             if (_o.Ui.OfferVisible) _o.Ui.CollapseOffer();
-            Show();
+            Show(); if (_buyer) PeopleSound.Word(_buyer, true, "qanchaturadi", "assalomualaykum");
         }
 
         void Show()
@@ -102,7 +102,7 @@ namespace Posht.App
             if (_s == null) return;
             _s.Play(m);
             var face = _buyer ? _buyer.GetComponent<FaceAnimator>() : null;
-            if (face) { face.Speak(2f); face.Express(_s.Agreed ? FaceAnimator.Mood.Smile : _s.Left ? FaceAnimator.Mood.Angry : _s.Patience <= 1 ? FaceAnimator.Mood.Sad : FaceAnimator.Mood.Surprise, 5f); }
+            if (face) { PeopleSound.Word(face, !_s.Agreed, _s.Agreed ? new[] { "mayli", "rahmat", "xop" } : _s.Left ? new[] { "yoqyoq" } : new[] { "qimmatku", "ozginatushiring" }); face.Speak(2f); face.Express(_s.Agreed ? FaceAnimator.Mood.Smile : _s.Left ? FaceAnimator.Mood.Angry : _s.Patience <= 1 ? FaceAnimator.Mood.Sad : FaceAnimator.Mood.Surprise, 5f); }
             Show();
         }
 
@@ -114,7 +114,7 @@ namespace Posht.App
             if (sum > 0)
             {
                 Deals++; PlayerPrefs.SetInt(Key, Deals); PlayerPrefs.Save();
-                _o.Progress.AddXp(8); UiSound.Coin(1.2f); Sold?.Invoke();
+                _o.Progress.AddXp(8); Sold?.Invoke();
                 _events.Publish(new HintMessage($"Продано: +{PlayerProgress.FormatSum(sum)}"));
             }
             Close();

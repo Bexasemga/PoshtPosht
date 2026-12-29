@@ -32,6 +32,10 @@ namespace Posht.Gameplay.World
             public float Climb, Pitch;
         }
 
+        /// <summary>Птица взлетела (true) или села: где. Слушает озвучка.</summary>
+        public static event System.Action<Vector3, bool> Flapped;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void Forget() => Flapped = null;
+
         readonly List<Bird> _birds = new();
         Transform _player;
         System.Random _rng;
@@ -146,7 +150,7 @@ namespace Posht.Gameplay.World
                     float amp = Mathf.Lerp(75f, 45f, Mathf.Sin(u * Mathf.PI));
                     wing = 20f + Mathf.Sin(b.Flap * Mathf.PI * 2f) * amp;
                     legL = legR = -55f * Mathf.Sin(Mathf.Clamp01(u * 1.2f) * Mathf.PI);   // лапки поджаты
-                    if (u >= 1f) { b.S = State.Idle; b.Timer = R(0.6f, 1.5f); var g = b.T.position; g.y = _groundY; b.T.position = g; }
+                    if (u >= 1f) { Flapped?.Invoke(b.T.position, false); b.S = State.Idle; b.Timer = R(0.6f, 1.5f); var g = b.T.position; g.y = _groundY; b.T.position = g; }
                     break;
                 }
             }
@@ -214,6 +218,7 @@ namespace Posht.Gameplay.World
                 b.FlyT = -R(0.05f, stagger);
                 b.Flap = R(0f, 1f);
                 b.Pitch = 0f;
+                Flapped?.Invoke(b.From, true);
             }
         }
 
@@ -241,6 +246,7 @@ namespace Posht.Gameplay.World
             b.FlyDur = Mathf.Max(0.8f, (b.Target - b.From).magnitude / 3.2f);
             b.FlyT = 0f; b.Flap = R(0f, 1f);
             b.S = State.Fly;
+            Flapped?.Invoke(b.From, true);
         }
     }
 }

@@ -3,6 +3,7 @@
     "rootNamespace": "Posht.Riding",
     "references": [
         "Posht.Core",
+        "Posht.Audio",
         "Posht.UI",
         "Posht.DevTools",
         "Posht.Gameplay.World",

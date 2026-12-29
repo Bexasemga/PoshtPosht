@@ -55,7 +55,7 @@ namespace Posht.Riding
             bool glowing = headR && headR.sharedMaterial && headR.sharedMaterial.name.StartsWith("CarGlow");
             s.Check(cab.HeadMode == 1 && glowing, $"{id}: фары включены (стёкла светятся)");
             s.Check(cab.BlinkToggles - t0 >= 3, $"{id}: левый поворотник мигает ({cab.BlinkToggles - t0} переключений за 1.5 с)");
-            s.Check(cab.RadioOn && cab.RadioSource.isPlaying, $"{id}: радио играет — {CarSounds.Stations[cab.Station].Freq} {CarSounds.Stations[cab.Station].Name}");
+            s.Check(cab.RadioOn && cab.RadioPlaying, $"{id}: радио играет — {CarSounds.Stations[cab.Station].Freq} {CarSounds.Stations[cab.Station].Name}");
             s.Shot($"i_{id}_day");
 
             // ---- разгон по прямой: одометр против пути, спидометр против скорости, брелок
@@ -125,7 +125,7 @@ namespace Posht.Riding
             cab.SetBlinker(CarCabin.Blink.Off);
             if (cab.Dome) cab.ToggleDome();
             if (cab.RadioOn) cab.ToggleRadio();
-            s.Check(!cab.RadioSource.isPlaying && cab.HeadMode == 0, $"{id}: радио и фары выключаются");
+            s.Check(!cab.RadioPlaying && cab.HeadMode == 0, $"{id}: радио и фары выключаются");
             lab.Dismount();
             yield return new WaitForSeconds(0.5f);
             if (lab.Cam.FirstPerson) lab.Cam.ToggleView();

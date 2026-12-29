@@ -1,3 +1,4 @@
+using Posht.Audio;
 using Posht.Core;
 using Posht.Gameplay.World;
 using UnityEngine;
@@ -26,13 +27,12 @@ namespace Posht.Riding
         DonkeyAnimator _anim;
         DonkeyBrain _brain;
         DonkeyFeel _f;
-        AudioSource _hoofSrc, _voiceSrc, _windSrc, _fxSrc;
+        SoundLoop _wind; Shot _voice; float _idleAt = 5f, _ran;
         ParticleSystem _dust;
         float _speed, _yaw, _lean, _earsBack, _earsDown;
         float _lastBeat = -10f, _period = 1f;
         Vector2 _stick;
         Vector3 _groundNormal = Vector3.up;
-        int _hoofVariant;
 
         public bool Controlled { get; set; }
         public RideCamera Cam { get; set; }
@@ -76,20 +76,23 @@ namespace Posht.Riding
             _yaw = transform.eulerAngles.y;
             _anim = Visual ? Visual.GetComponent<DonkeyAnimator>() : GetComponentInChildren<DonkeyAnimator>();
             if (_anim) _anim.Footfall += OnFootfall;
-            _hoofSrc = Source(false, 0.9f);
-            _voiceSrc = Source(false, 1f);
-            _fxSrc = Source(false, 0.8f);
-            _windSrc = Source(true, 0f);
-            _windSrc.clip = ProcAudio.Wind;
-            _windSrc.Play();
             _dust = MakeDust();
         }
 
-        AudioSource Source(bool loop, float vol)
+        static readonly Vector3 Muzzle = new(0f, 1.25f, 0.95f), Collar = new(0f, 0.95f, 0.6f);
+
+        void Say(string cue, float vol = 1f, float pitch = 1f) { _voice.Stop(0.12f); _voice = Sound.Play(cue, Muzzle, vol, pitch, transform); }
+
+        /// <summary>Ишак живой и без команды: фыркнет, жуёт, отдышится после галопа.</summary>
+        void Idle(float dt)
         {
-            var s = gameObject.AddComponent<AudioSource>();
-            s.loop = loop; s.volume = vol; s.playOnAwake = false; s.spatialBlend = 0.6f; s.dopplerLevel = 0f;
-            return s;
+            _ran = _speed > _f.trotSpeed + 0.5f ? Mathf.Min(12f, _ran + dt) : Mathf.Max(0f, _ran - dt * 0.4f);
+            if (Time.time < _idleAt) return;
+            _idleAt = Time.time + Random.Range(6f, 15f);
+            if (_voice.Playing) return;
+            if (_ran > 5f && _speed < _f.trotSpeed) { Say("snort", 1f, Random.Range(0.95f, 1.08f)); _idleAt = Time.time + Random.Range(2f, 4f); }
+            else if (_speed < 0.3f) Say(Random.value < 0.6f ? "munch" : "snort", 0.8f, Random.Range(0.94f, 1.06f));
+            else if (Random.value < 0.5f) Say("snort", 0.7f);
         }
 
         ParticleSystem MakeDust()
@@ -156,8 +159,9 @@ namespace Posht.Riding
             }
 
             float wind = Mathf.InverseLerp(4f, 12f, _speed);
-            _windSrc.volume = wind * 0.5f;
-            _windSrc.pitch = 0.8f + 0.5f * wind;
+            _wind ??= Sound.On ? Sound.Loop("van_wind", transform, new Vector3(0f, 1.9f, 0.6f), 0f) : null;
+            if (_wind != null) { _wind.Volume = wind * 0.6f; _wind.Pitch = 0.8f + 0.5f * wind; }
+            Idle(dt);
 
             if (Controlled && Ui)
             {
@@ -191,8 +195,7 @@ namespace Posht.Riding
                     if (_brain.LastRefusalSad) { Ui?.Flash("нет сил…", new Color(0.8f, 0.8f, 0.9f)); }
                     else
                     {
-                        _voiceSrc.pitch = 0.85f;
-                        _voiceSrc.PlayOneShot(ProcAudio.Sulk, 0.9f);
+                        Say("snort", 1f, 0.8f);
                         Ui?.Flash(_brain.Carrots < 1f ? "Морковки кончились — обиделся!" : "Не дёргай! Обиделся!", new Color(1f, 0.45f, 0.4f), 1.3f);
                         Cam?.Kick(new Vector3(0f, 0.4f, 0.8f));
                     }
@@ -201,12 +204,11 @@ namespace Posht.Riding
                     bool perfect = grade == DashGrade.Perfect;
                     float k = _f.dashKick / 0.4f;
                     Cam?.Kick(new Vector3(0f, -0.8f, -3.2f) * k * (perfect ? 1.3f : grade == DashGrade.Weak ? 0.5f : 1f));
-                    _fxSrc.PlayOneShot(ProcAudio.Whoosh, perfect ? 1f : 0.7f);
+                    Sound.Play("whoosh", new Vector3(0f, 1.4f, 0f), perfect ? 1f : 0.7f, 1f, transform);
                     if (perfect)
                     {
-                        _voiceSrc.pitch = 1.08f;
-                        _voiceSrc.PlayOneShot(ProcAudio.Bray, 0.8f);
-                        _fxSrc.PlayOneShot(ProcAudio.Ding, 0.6f);
+                        if (!_voice.Playing) Say("snort", 1f, 1.15f);
+                        Sound.Ui("ui_star", 0.9f);
                         _dust.Emit(30);
                         Ui?.Flash("ИДЕАЛЬНО!", new Color(1f, 0.85f, 0.25f));
                         Haptics.Pulse(40, _f.vibration);
@@ -220,8 +222,7 @@ namespace Posht.Riding
 
         public void Bray()
         {
-            _voiceSrc.pitch = Random.Range(0.95f, 1.08f);
-            _voiceSrc.PlayOneShot(ProcAudio.Bray, 1f);
+            Say("bray");
             _earsBack = 0.6f;
             RideEvents.RaiseHonk(transform.position, 6f, transform);
         }
@@ -229,9 +230,12 @@ namespace Posht.Riding
         void OnFootfall(int leg)
         {
             if (_speed < 0.3f) return;
-            _hoofSrc.pitch = Random.Range(0.92f, 1.08f) * (leg >= 2 ? 0.96f : 1f);
-            float vol = _f.hoofVolume * Mathf.Lerp(0.35f, 1f, Mathf.InverseLerp(0.5f, _f.gallopSpeed, _speed)) * (leg == 0 ? 1f : 0.7f);
-            _hoofSrc.PlayOneShot(ProcAudio.Hoof(_hoofVariant++), vol);
+            // ноги по порядку: левая задняя (такт), левая передняя, правая задняя, правая передняя
+            var hoof = transform.TransformPoint(new Vector3(leg < 2 ? -0.14f : 0.14f, 0f, leg % 2 == 0 ? -0.42f : 0.42f));
+            float beat = Mathf.InverseLerp(0.5f, _f.gallopSpeed, _speed), wet = RideSound.Wet(), loud = _f.hoofVolume / 0.7f;
+            Sound.Play("hoof_" + RideSound.Road(hoof), hoof, loud * Mathf.Lerp(0.4f, 1f, beat) * (leg == 0 ? 1f : 0.78f), leg % 2 == 0 ? 0.97f : 1.03f);
+            if (wet > 0.3f) Sound.Play("step_water", hoof, 0.4f * wet * Mathf.Lerp(0.5f, 1f, beat), 0.9f);
+            if (leg == 3) Sound.Play("bell", Collar, Mathf.Lerp(0.3f, 1f, beat), 1f, transform);
             if (_speed > _f.trotSpeed) _dust.Emit(leg == 0 ? 5 : 2);
             if (leg != 0) return;
             float now = Time.time;
@@ -333,7 +337,7 @@ namespace Posht.Riding
         public void Treat()
         {
             _brain.Treat();
-            _fxSrc.PlayOneShot(ProcAudio.Ding, 0.7f);
+            Say("munch"); Sound.Ui("ui_confirm", 0.8f);
             Ui?.Flash("Хрум! Доверие +5", new Color(1f, 0.7f, 0.3f));
         }
     }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Posht.Audio;
 using Posht.Core;
 using Posht.Gameplay.NPC;
 using Posht.Graphics;
@@ -28,7 +29,9 @@ namespace Posht.App
         readonly List<Group> _groups = new();
         readonly Collider[] _near = new Collider[4];
         RuntimeAnimatorController _moves;
-        AudioSource _src; float _beat = 0.51f, _sec, _heard; int _loops;
+        float _beat = 0.51f, _sec, _heard; int _loops, _hit;
+        /// <summary>Музыка праздника: танцоры слушают, где она сейчас.</summary>
+        public SoundLoop Music { get; set; }
         float _walk, _pace = 1f;
 
         private protected override float Sec => _sec;
@@ -37,10 +40,10 @@ namespace Posht.App
         readonly System.Diagnostics.Stopwatch _watch = new();
         public int Dancing => _groups.Where(g => g.Shown).Sum(g => g.People.Count);
 
-        public static FestivalCast Install(GameObject festival, Camera cam, Atmosphere atm, AudioSource music)
+        public static FestivalCast Install(GameObject festival, Camera cam, Atmosphere atm)
         {
             var f = festival.AddComponent<FestivalCast>();
-            f._cam = cam; f._atm = atm; f._day = atm ? atm.GetComponent<DayCycle>() : null; f._src = music;
+            f._cam = cam; f._atm = atm; f._day = atm ? atm.GetComponent<DayCycle>() : null;
             f._moves = festival.GetComponentsInChildren<Animator>(true).Select(a => a.runtimeAnimatorController).FirstOrDefault(c => c);
             if (!f.CastModel("Raqqosa1") || !f._moves) { Debug.LogWarning("[Festival] нет праздничного состава (Tools/Posht/Festival/Ensure Cast): танцуют прохожие"); f.enabled = false; return f; }
             f.BuildWedding(); f.BuildNavruz();
@@ -194,7 +197,7 @@ namespace Posht.App
             PumpTextures();
             float dt = Time.deltaTime; if (dt <= 0f) return;                                          // пауза: аниматор кости не переписывает, повороты бы копились
             _watch.Restart(); Listen(dt);
-            float far = (_cam.transform.position - transform.position).magnitude; bool busy = false;
+            float far = (_cam.transform.position - transform.position).magnitude; bool busy = false; Transform clap = null;
             foreach (var g in _groups)
             {
                 bool on = g.Root.gameObject.activeInHierarchy;
@@ -205,13 +208,14 @@ namespace Posht.App
                 foreach (var d in g.People)
                 {
                     d.Beat = _beat;
-                    DanceLate(d, _sec, Mathf.Min(dt, 1f / 30f));
+                    DanceLate(d, _sec, Mathf.Min(dt, 1f / 30f)); if (d.Clap) clap = d.T;
                     foreach (var c in d.Scarves)
                         if (c.Go.activeSelf != far < SilkFar) { if (far < SilkFar) { c.Rejoin(); c.Upload(_cam.transform.position); } c.Go.SetActive(far < SilkFar); }
                     if (d.Way != null && !busy) busy = Blocked(d.T.position);
                 }
                 SilkLate(g.People, Mathf.Min(dt, 1f / 30f));
             }
+            int hit = Mathf.FloorToInt(_sec / _beat); if (hit != _hit) { _hit = hit; if (clap && far < 40f && Music != null) Posht.Audio.Sound.Play("clap_beat", clap.position + Vector3.up, 0.5f); }   // ладони сходятся на целой доле
             for (int i = 0; i < _late.Count; i++) _late[i]();
             // человек или тачка на пути — хоровод танцует на месте, никого не толкая
             _pace = Mathf.MoveTowards(_pace, busy ? 0f : 1f, dt * (busy ? 6f : 1.2f)); _walk += dt * _pace;
@@ -224,9 +228,9 @@ namespace Posht.App
         void Listen(float dt)
         {
             _sec += dt;
-            if (!_src || !_src.isPlaying || !_src.clip) return;
-            float t = _src.time; if (t < _heard - 1f) _loops++; _heard = t;
-            float gap = _loops * _src.clip.length + t - _sec;
+            float len = Music?.Length ?? 0f; if (len <= 0f) return;
+            float t = Music.Position; if (t < _heard - 1f) _loops++; _heard = t;
+            float gap = _loops * len + t - _sec;
             _sec += Mathf.Abs(gap) > 1f ? gap : gap * Mathf.Min(1f, dt * 2f);
         }
     }

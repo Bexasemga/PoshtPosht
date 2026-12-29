@@ -1,3 +1,4 @@
+using Posht.Audio;
 using System.Collections.Generic;
 using Posht.Gameplay.Cart;
 using Posht.Gameplay.Player;
@@ -118,24 +119,23 @@ namespace Posht.App
             down = true; mark = p;
             var fwd = w.Root.forward;
             var at = p + fwd * 0.06f; at.y = w.Root.position.y;
-            WetStep(ref wet, at, Quaternion.Euler(0f, side * 7f, 0f) * fwd, WetPrints.Kind.Shoe, 0.15f, 0.055f, w.Player ? 1f : 0.7f, w.Player);
+            bool water = WetStep(ref wet, at, Quaternion.Euler(0f, side * 7f, 0f) * fwd, WetPrints.Kind.Shoe, 0.15f, 0.055f, w.Player ? 1f : 0.7f);
+            if (Soundscape.Current) Soundscape.Current.Step(w.Root, at, w.Player, water);
             if (!cover || !Outdoors(p)) return;
             _tracks.Stamp(at, Quaternion.Euler(0f, side * 7f, 0f) * fwd, 0.14f, 0.055f, 1f);
             Kick(at, fwd, w.Player ? 7 : 3, w.Player ? 1f : 0.6f);
-            if (w.Player) StepSound(at, 0.5f); else if ((p - _cam.transform.position).sqrMagnitude < 64f) StepSound(at, 0.16f);
         }
 
         void Hoof(int leg)
         {
             if (!_donkey) return;
             var t = _donkey.transform;
-            var at = t.TransformPoint(new Vector3(leg % 2 == 0 ? -0.13f : 0.13f, 0f, leg < 2 ? -0.42f : 0.42f));
-            WetStep(ref _hoofWet[leg & 3], at, t.forward, WetPrints.Kind.Hoof, 0.065f, 0.055f, 1f, true);
+            var at = t.TransformPoint(new Vector3(leg < 2 ? -0.13f : 0.13f, 0f, leg % 2 == 0 ? -0.42f : 0.42f));      // левая задняя, левая передняя, правая задняя, правая передняя
+            if (WetStep(ref _hoofWet[leg & 3], at, t.forward, WetPrints.Kind.Hoof, 0.065f, 0.055f, 1f)) Sound.Play("step_water", at, 0.9f, 0.85f);
             var y = Seasons.State;
             if (y.Snow <= 0.12f && y.Litter <= 0.15f && y.Petals <= 0.25f || !Outdoors(t.position)) return;
             _tracks.Stamp(at, t.forward, 0.06f, 0.05f, 1f);
             Kick(at, t.forward, 4, 0.8f + 0.1f * _donkey.Speed);
-            if (leg == 0) StepSound(at, 0.35f);
         }
 
         void Roll(Wheel w, bool cover)
@@ -183,14 +183,6 @@ namespace Posht.App
             }
         }
 
-        void StepSound(Vector3 at, float vol)
-        {
-            var s = PlaceSounds.Current; if (!s) return;
-            var y = Seasons.State;
-            if (y.Snow > 0.12f) s.Play((y.Melt > 0.4f ? "slush" : "crunch") + Random.Range(0, 2), at, vol * (0.5f + 0.5f * y.Snow), 0.92f + 0.16f * Random.value, 14f);
-            else if (_atm.Roofs != null && _atm.Roofs.Trees(at.x, at.z) > 0.12f && y.Litter > 0.15f) s.Play("rustle" + Random.Range(0, 2), at, vol * 0.8f * y.Litter, 0.9f + 0.2f * Random.value, 12f);
-        }
-
         /// <summary>Капель: ищем рядом с камерой край крыши — клетку под навесом, соседнюю с открытой, — и роняем с неё каплю.</summary>
         void Drip(float melt)
         {
@@ -206,7 +198,7 @@ namespace Posht.App
                 float fall = Mathf.Sqrt(2f * (h - low) / 9.81f);
                 _drops.Emit(new ParticleSystem.EmitParams { position = new Vector3(nx, h - 0.08f, nz), velocity = Vector3.zero, startLifetime = fall, startSize = 0.03f, startColor = new Color(0.85f, 0.92f, 1f, 0.8f) }, 1);
                 Drips++;
-                if (Random.value < 0.5f && PlaceSounds.Current) PlaceSounds.Current.Play("drip", new Vector3(nx, low, nz), 0.3f, 0.8f + 0.5f * Random.value, 12f);
+                Soundscape.Later(fall, "drip", new Vector3(nx, low, nz), 0.6f + 0.4f * Random.value, 0.8f + 0.5f * Random.value);     // звук — когда капля долетела
                 return;
             }
         }

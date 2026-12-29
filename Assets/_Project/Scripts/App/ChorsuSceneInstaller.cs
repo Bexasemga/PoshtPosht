@@ -1,3 +1,4 @@
+using Posht.Audio;
 using Posht.Core.Boot;
 using Posht.Core.Events;
 using Posht.DevTools;
@@ -95,6 +96,9 @@ namespace Posht.App
             var boot = GameBootstrap.EnsureExists();
             EventBus events = boot.Events;
             _events = events;
+
+            // Звук — первым: петли и голоса заводятся уже при сборке мест. Слышим головой героя, пока камера рядом с ним; в съёмке и на заставке — самой камерой
+            Sound.Install(mainCamera, () => playerHead && playerHead.gameObject.activeInHierarchy && (playerHead.position - mainCamera.transform.position).sqrMagnitude < 100f ? playerHead.position : null);
 
             // Графический профиль (этап 10): до запуска толпы — от него зависит размер пула NPC
             GraphicsTweaks.Enabled = !AutoRun.On;
@@ -196,8 +200,6 @@ namespace Posht.App
             Menu = GameMenu.Install(this, playerInput, mainCamera);
             Festival = Festival.Install(hud, events, playerMotor.transform, mainCamera, atmosphere);
             Places = StreetPlaces.Install(hud, events, playerMotor.transform, mainCamera, Orders, atmosphere ? atmosphere.smokeMat : null);
-            if (hud) RealSounds.Install(events, playerMotor.transform, cart, () => hud.GameMinutes, () => Shader.GetGlobalFloat("_PoshtRain") > 0.2f);
-            if (hud) PlaceSounds.Install(mainCamera, () => hud.GameMinutes, () => Posht.Graphics.Seasons.Now == Posht.Graphics.Season.Summer, () => Shader.GetGlobalFloat("_PoshtRain") > 0.2f);
             if (hud) DayShift.Install(mainCamera, () => hud.GameMinutes, npcDirector, atmosphere ? atmosphere.blobs : null);
             Seat = SeatView.Install(mainCamera, playerInput, playerMotor, playerCamera);
             Park = ParkLife.Install(playerMotor.transform, Seat, _footContext, events, hud);
@@ -221,6 +223,7 @@ namespace Posht.App
                 Wear = SeasonWear.Install(mainCamera, atmosphere);
                 Year = YearMode.Install(hud, events, Orders, Stall, playerMotor.transform, atmosphere);
                 CityNight.Install(atmosphere.day, mainCamera);   // подсветка купола, порталов и Кукельдаша ночью
+                Voice(events, harness);
                 var blobs = atmosphere.blobs;
                 if (blobs)
                 {
@@ -233,6 +236,20 @@ namespace Posht.App
                     if (Riding && Riding.Donkey) blobs.Add(Riding.Donkey.transform, 0.55f);
                 }
             }
+        }
+
+        /// <summary>Озвучка (29.12): мир и пол, тачка и товар, люди, места, события игры. После метро, праздников и погоды — на них она опирается.</summary>
+        void Voice(EventBus events, CartHarness harness)
+        {
+            if (!Sound.On || !hud) return;
+            var world = Soundscape.Install(mainCamera, atmosphere, playerMotor.transform, playerMotor, Riding && Riding.Van ? Riding.Van.transform : null, () => hud.GameMinutes, () => Riding && Riding.Ride && Riding.Ride.Riding != null);
+            CartSound.Install(events, harness, playerMotor.transform);
+            PeopleSound.Install(events, npcDirector, playerHead);
+            PlaceSounds.Install(() => OrderUi.AnyOffer);
+            GameSound.Install(events, Orders, atmosphere);
+            if (!world) return;
+            Posht.Riding.RideSound.Road = world.Road;
+            Posht.Riding.RideSound.Wet = () => world.Wet;
         }
 
         void ApplyCrowdBudget(GraphicsProfile p)

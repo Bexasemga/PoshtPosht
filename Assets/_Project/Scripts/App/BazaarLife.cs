@@ -51,9 +51,6 @@ namespace Posht.App
         static readonly Line[] Morning = { new("Ertalab arzon!", "С утра дешевле!"), new("Optomga keling!", "Оптом — сюда!") };
         static readonly Line[] Closing = { new("Yopamiz! Ertaga keling!", "Закрываемся! Приходите завтра!"), new("Bugunga yetar.", "На сегодня хватит.") };
 
-        public static readonly Vector3 DomeCenter = Vector3.zero;
-        const float DomeRadius = 36f;
-
         EventBus _events;
         MobileHud _hud;
         WorldSpeech _speech;
@@ -61,7 +58,6 @@ namespace Posht.App
         Transform _player;
         PlayerCartController _cartCtl;
         ChorsuOrders _orders;
-        AudioSource _murmur;
         readonly List<IDisposable> _subs = new();
         readonly System.Random _rng = new(15);
         float _nextChatter, _nextPoshtLine, _nextErrand, _nextClockNote;
@@ -92,7 +88,6 @@ namespace Posht.App
             b._subs.Add(events.Subscribe<PoshtShouted>(b.OnPosht));
             b._nextChatter = Time.time + 4f;
             b._nextErrand = Time.time + 60f;
-            b.MakeMurmur();
             return b;
         }
 
@@ -143,6 +138,7 @@ namespace Posht.App
                 rb.mass = 0.15f;
                 rb.linearVelocity = (who.right + UnityEngine.Random.insideUnitSphere * 0.8f) * 1.2f + Vector3.up;
                 Destroy(go, 12f);
+                Soundscape.Later(0.36f + 0.07f * i, i % 3 == 1 ? "fruit_roll" : "tomato", go.transform.position + Vector3.down * 0.85f, i == 0 ? 1f : 0.7f);
             }
         }
 
@@ -297,57 +293,6 @@ namespace Posht.App
                 var note = BazaarClock.Note(minutes);
                 if (!first && note != null) _events?.Publish(new HintMessage(note));
             }
-            if (_murmur)
-            {
-                float inside = Mathf.Clamp01(1f - (Vector3.Distance(_player.position, DomeCenter) - DomeRadius) / 30f);
-                _murmur.volume = Mathf.Lerp(0.05f, 0.42f, inside) * BazaarClock.CrowdFactor(minutes) * (_rowsOpen ? 1f : 0.35f) * (RealSounds.Current ? 0.35f : 1f);   // под живой записью — только подклад
-                _murmur.transform.position = _player.position + Vector3.up * 2f;
-            }
-        }
-
-        // ---------------------------------------------------------------- гул толпы
-
-        /// <summary>Процедурный гомон: шумовые полосы голосов с «слоговой» огибающей 3–7 Гц, петля 6 с.</summary>
-        void MakeMurmur()
-        {
-            const int rate = 22050; const float len = 6f;
-            int n = (int)(rate * len);
-            var data = new float[n];
-            var rng = new System.Random(3);
-            for (int v = 0; v < 14; v++)
-            {
-                float f0 = 160f + (float)rng.NextDouble() * 260f;  // «формантная» полоса голоса
-                float syl = 3f + (float)rng.NextDouble() * 4f;       // слоги в секунду (целое число циклов на петлю)
-                syl = Mathf.Round(syl * len) / len;
-                float ph = (float)rng.NextDouble() * 6.28f, gain = 0.05f + (float)rng.NextDouble() * 0.05f;
-                float lp = 0f, bp = 0f;
-                for (int i = 0; i < n; i++)
-                {
-                    float t = (float)i / rate;
-                    float noise = (float)rng.NextDouble() * 2f - 1f;
-                    // простой полосовой фильтр (два однополюсных)
-                    float a = 2f * Mathf.PI * f0 / rate;
-                    lp += a * (noise - lp);
-                    bp += a * 0.5f * (lp - bp);
-                    float env = Mathf.Max(0f, Mathf.Sin(2f * Mathf.PI * syl * t + ph));
-                    env *= env;
-                    float pitch = Mathf.Sin(2f * Mathf.PI * (f0 * 0.6f) * t + ph) * 0.25f;
-                    data[i] += (lp - bp + pitch * lp) * env * gain * 6f;
-                }
-            }
-            float max = 0f; foreach (var x in data) max = Mathf.Max(max, Mathf.Abs(x));
-            if (max > 0f) for (int i = 0; i < n; i++) data[i] = data[i] / max * 0.6f;
-            // стык петли: короткий кроссфейд
-            int fade = rate / 10;
-            for (int i = 0; i < fade; i++) { float k = (float)i / fade; data[i] = data[i] * k + data[n - fade + i] * (1f - k); }
-            var clip = AudioClip.Create("bazaar_murmur", n - fade, 1, rate, false);
-            var trimmed = new float[n - fade]; Array.Copy(data, trimmed, n - fade);
-            clip.SetData(trimmed, 0);
-            var go = new GameObject("BazaarMurmur");
-            go.transform.SetParent(transform, false);
-            _murmur = go.AddComponent<AudioSource>();
-            _murmur.clip = clip; _murmur.loop = true; _murmur.spatialBlend = 0f; _murmur.volume = 0f;
-            _murmur.Play();
         }
 
         void Update()

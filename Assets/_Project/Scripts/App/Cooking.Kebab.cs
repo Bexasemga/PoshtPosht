@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Posht.Audio;
 using Posht.Gameplay.Economy;
 using UnityEngine;
 
@@ -21,7 +22,7 @@ namespace Posht.App
             Hide(_food, "CookFill_Kebab_Play");
             const float Y = 0.96f;                                                   // шампур: кромка мангала (generate_food.b_food_shashlik)
             Piece("KebabCoals", CoalMesh(i => (new Vector3(Hash(i, 1, -0.76f, 1.00f), 0.775f + Hash(i, 9, 0f, 0.035f), Hash(i, 2, -0.125f, 0.125f)), Hash(i, 3, 0.017f, 0.034f)), 520), _coals, _set, Vector3.zero, Quaternion.identity, false);
-            Fire(_set.TransformPoint(0f, 1.22f, -0.12f), 1.8f, 0.5f); Sparks(_set.TransformPoint(0f, 0.80f, 0f), 0.30f, 9f, 0.5f); Hiss("sizzle", _set.TransformPoint(0f, 1f, 0f), 0.55f);
+            Fire(_set.TransformPoint(0f, 1.22f, -0.12f), 1.8f, 0.5f); Sparks(_set.TransformPoint(0f, 0.80f, 0f), 0.30f, 9f, 0.5f); Hiss("sizzle", _set.TransformPoint(0f, 1f, 0f), 1f); Sing("fire_coals", _set.TransformPoint(0f, 0.8f, 0f), 0.9f);
             Steam(_set.TransformPoint(0f, 1.05f, 0f), 0.34f, 9f, 0.45f, 0.36f, new Color(0.80f, 0.78f, 0.76f), 0.10f, 2.2f).transform.SetParent(_set, true);
             var steel = LitMat("steel", null, new Color(0.62f, 0.62f, 0.60f), 0.72f); steel.SetFloat("_Metallic", 0.95f);
             var rod = TubeOf("Cook_Rod", t => t < 0.02f ? 0.0006f : 0.0036f, 10, 24, V(0f, 0f, 0.40f), V(0f, 0f, 0f), V(0f, 0f, -0.36f));
@@ -77,9 +78,9 @@ namespace Posht.App
             return Mathf.Min(s.Up, s.Down) >= CookLogic.Raw ? ("СНЯТЬ", () => Serve(s)) : ("ПЕРЕВЕРНУТЬ", () => Flip(s));
         }
 
-        void Flip(Skewer s) { if (s.Turn > 0f || s.Out) return; s.Turn = 1f; Sound("sizzle", 0.18f, 1.3f); if (_sparks) _sparks.Emit(8); }
-        void Wave(Skewer s) { _wave = 0f; _fan = 1f; s.Flame = 0f; Sound("tarp", 0.45f, 1.5f); if (_sparks) _sparks.Emit(40); }
-        void Serve(Skewer s) { s.Out = true; s.Fly = 0f; s.From = s.T.position; s.Rot = s.T.rotation; s.Flame = 0f; s.M.SetFloat("_Heat", 0f); float worst = Mathf.Abs(s.Up - 1f) > Mathf.Abs(s.Down - 1f) ? s.Up : s.Down; Mark(CookLogic.Quality(s.Up, s.Down), worst); Sound("ladle", 0.3f, 1.3f); }
+        void Flip(Skewer s) { if (s.Turn > 0f || s.Out) return; s.Turn = 1f; Hear("skewer"); Hear("drip_hiss", 0.8f); if (_sparks) _sparks.Emit(8); }
+        void Wave(Skewer s) { _wave = 0f; _fan = 1f; s.Flame = 0f; Hear("fan"); Soundscape.Later(0.24f, "fan", _seatAt.position + _cam.transform.forward * 0.7f, 0.9f, 1.05f); Hear("whoosh", 0.6f, 1.2f); if (_sparks) _sparks.Emit(40); }
+        void Serve(Skewer s) { Hear("skewer"); Hear("dish_put", 0.8f); s.Out = true; s.Fly = 0f; s.From = s.T.position; s.Rot = s.T.rotation; s.Flame = 0f; s.M.SetFloat("_Heat", 0f); float worst = Mathf.Abs(s.Up - 1f) > Mathf.Abs(s.Down - 1f) ? s.Up : s.Down; Mark(CookLogic.Quality(s.Up, s.Down), worst); }
 
         void KebabStep(float dt)
         {
@@ -89,7 +90,7 @@ namespace Posht.App
             if (t > _nextFlame)
             {
                 _nextFlame = t + UnityEngine.Random.Range(3.2f, 6f); var free = _skewers.FindAll(x => !x.Out && x.Flame <= 0f && Mathf.Max(x.Up, x.Down) > 0.25f);
-                if (free.Count > 0) { free[UnityEngine.Random.Range(0, free.Count)].Flame = 7f; Sound("fire", 0.5f, 1.4f); }
+                if (free.Count > 0) { free[UnityEngine.Random.Range(0, free.Count)].Flame = 7f; Hear("whoosh", 0.8f, 0.8f); Hear("fire_pop"); Hear("drip_hiss"); }
             }
             for (int i = 0; i < _skewers.Count; i++)
             {

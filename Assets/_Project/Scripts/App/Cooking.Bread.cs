@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Posht.Audio;
 using Posht.Gameplay.Economy;
 using UnityEngine;
 
@@ -48,7 +49,7 @@ namespace Posht.App
                 var up = (-dr * 0.80f + Ax * 0.62f).normalized;
                 _slots.Add((_set.TransformPoint(c + Ax * t + dr * (OvenR(t) - 0.035f)), _set.rotation * Quaternion.LookRotation(Vector3.Cross(up, Vector3.right).normalized, up), pace));
             }
-            Fire(_set.TransformPoint(c + Ax * 0.24f), 1.5f, 0.45f); Sparks(_set.TransformPoint(c - Ax * 0.12f), 0.22f, 16f, 0.55f); Hiss("fire", _set.TransformPoint(c), 0.5f);
+            Fire(_set.TransformPoint(c + Ax * 0.24f), 1.5f, 0.45f); Sparks(_set.TransformPoint(c - Ax * 0.12f), 0.22f, 16f, 0.55f); Hiss("fire_tandir", _set.TransformPoint(c), 1f);
             Steam(_set.TransformPoint(c + Ax * 0.5f), 0.16f, 5f, 0.35f, 0.32f, new Color(0.9f, 0.86f, 0.8f), 0.07f, 1.8f).transform.SetParent(_set, true);
             // подушка-рапида: на ней лепёшку прижимают к стенке
             _pad = new GameObject("Pad").transform; _pad.SetParent(_set, false);
@@ -68,6 +69,7 @@ namespace Posht.App
 
         void NewLoaf()
         {
+            Hear("dough", 0.8f);
             var g = new GameObject("Loaf" + _loaves.Count).transform; g.SetParent(_pad, false); g.localPosition = new Vector3(0f, 0.040f, 0f);
             Bread(g, Vector3.zero, Quaternion.Euler(0f, 57f * _loaves.Count, 0f), _loaves.Count, 0.76f);
             var m = new Material(Shader.Find("Posht/Bake")) { name = "Cook_Bread" }; m.SetTexture("_BaseMap", _txBread); m.SetFloat("_Kind", 0f); m.SetFloat("_Heat", 0.25f);
@@ -90,7 +92,7 @@ namespace Posht.App
         void Take(Loaf l)
         {
             l.Out = true; l.Fly = 0f; l.From = l.T.position; l.Rot = l.T.rotation; l.T.SetParent(_set, true); l.M.SetFloat("_Heat", 0f);
-            Mark(CookLogic.Quality(l.Bake), l.Bake); Sound("tarp", 0.3f, 1.4f);
+            Mark(CookLogic.Quality(l.Bake), l.Bake); Hear("hand"); Hear("bread_crunch", 0.8f);
         }
 
         void BreadStep(float dt)
@@ -110,7 +112,7 @@ namespace Posht.App
                 if (was < 0.45f && _slap >= 0.45f)
                 {
                     var l = InHand; l.Slot = _slapSlot; l.Pace = _slots[_slapSlot].pace; l.T.SetParent(_set, true); l.T.SetPositionAndRotation(at, q); l.M.SetFloat("_Heat", 0.4f);
-                    _stuck++; Sound("tarp", 0.6f, 1.25f);
+                    _stuck++; Hear("bread_slap"); Hear("sizzle_drop", 0.7f, 0.8f);
                     if (_sparks) _sparks.Emit(24);
                 }
                 if (_slap >= 1f && _stuck < Loaves && InHand == null) NewLoaf();

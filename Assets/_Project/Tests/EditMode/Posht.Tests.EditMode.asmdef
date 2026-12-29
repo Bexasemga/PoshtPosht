@@ -5,6 +5,7 @@
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "Posht.Core",
+        "Posht.Audio",
         "Posht.App",
         "Posht.Gameplay.World",
         "Posht.Editor",
@@ -20,6 +21,7 @@
         "Posht.DevTools",
         "Posht.Gameplay.Economy"
     ],
+    "allowUnsafeCode": true,
     "includePlatforms": [
         "Editor"
     ],

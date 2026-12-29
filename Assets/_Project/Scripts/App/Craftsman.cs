@@ -1,3 +1,4 @@
+using Posht.Audio;
 using UnityEngine;
 
 namespace Posht.App
@@ -23,7 +24,6 @@ namespace Posht.App
         Animator _a;
         Transform _hand;
         Quaternion _spineParent, _spineRest, _chestParent, _chestRest;      // поза покоя корпуса — от неё считается наклон
-        AudioSource _src;
         ParticleSystem _sparks;
         float _phase, _prev, _lift;
         int _hits;
@@ -41,13 +41,6 @@ namespace Posht.App
             Rest(HumanBodyBones.Spine, out _spineParent, out _spineRest);
             Rest(HumanBodyBones.Chest, out _chestParent, out _chestRest);
             _phase = Mathf.Repeat(transform.position.x * 0.37f + transform.position.z * 0.13f, 1f);
-            if (work is Work.Hammer or Work.Carve)
-            {
-                _src = gameObject.AddComponent<AudioSource>();
-                _src.playOnAwake = false; _src.spatialBlend = 1f; _src.rolloffMode = AudioRolloffMode.Linear; _src.dopplerLevel = 0f;
-                _src.minDistance = 2.5f; _src.maxDistance = work == Work.Hammer ? 42f : 20f;
-                _src.clip = work == Work.Hammer ? CraftSynth.Anvil : CraftSynth.Mallet;
-            }
             if (work == Work.Hammer && target) _sparks = CraftSynth.Sparks(target);
         }
 
@@ -76,7 +69,11 @@ namespace Posht.App
                     break;
                 }
                 case Work.Wheel: if (turn) turn.Rotate(0f, 320f * dt, 0f, Space.Self); break;
-                case Work.Rock: if (turn) turn.localRotation = Quaternion.Euler(Mathf.Sin(Time.time * 1.9f) * 10f, 0f, 0f); break;
+                case Work.Rock:
+                {
+                    if (!turn) break; float side = Mathf.Cos(Time.time * 1.9f); turn.localRotation = Quaternion.Euler(Mathf.Sin(Time.time * 1.9f) * 10f, 0f, 0f);
+                    if (side * _prev < 0f) Sound.Play("cradle", turn.position, 1f, side > 0f ? 1f : 0.94f); _prev = side; break;                                    // скрипнула на каждом качке
+                }
                 case Work.Kick: Swing = Mathf.MoveTowards(Swing, 0f, dt * 2.6f); break;
             }
         }
@@ -84,7 +81,9 @@ namespace Posht.App
         void Strike()
         {
             _hits++;
-            if (_src) { _src.pitch = Random.Range(0.96f, 1.05f); _src.PlayOneShot(_src.clip, Random.Range(0.55f, 0.85f)); }
+            var at = target ? target.position : transform.position + Vector3.up;
+            if (work == Work.Hammer) { Sound.Play("hammer_iron", at, Random.Range(0.8f, 1f)); if (_hits % 5 == 0) Soundscape.Later(beat * 0.34f, "hammer_ring", at, 0.5f); }   // последний — звонко, по пустой наковальне
+            else Sound.Play("chisel", at, Random.Range(0.75f, 1f));
             if (_sparks) _sparks.Emit(Random.Range(12, 24));
         }
 

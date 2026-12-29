@@ -1,4 +1,5 @@
 using System.Collections;
+using Posht.Audio;
 using Posht.Gameplay.Economy;
 using Posht.UI;
 using UnityEngine;
@@ -38,7 +39,7 @@ namespace Posht.App
             for (int i = 1; i <= stars; i++)
             {
                 _o.Ui.SetStars(i);
-                UiSound.Coin(0.9f + i * 0.18f);
+                Sound.Ui("ui_star", 1f, 0.88f + i * 0.12f);
                 for (float k = 0; k < 1f; k += Time.unscaledDeltaTime / 0.28f)
                 {
                     t.localScale = Vector3.one * (1f + 0.35f * Mathf.Sin(k * Mathf.PI) * (1f - k * 0.4f));

@@ -80,6 +80,9 @@ namespace Posht.App
             Debug.Log($"[StreetTraffic] {RouteInfo}; машин {Cars.Count}; поиск {(Time.realtimeSinceStartup - t0) * 1000f:0} мс");
         }
 
+        readonly FarTraffic _far = new();
+        void Update() => _far.Tick(Lanes, Time.deltaTime);
+
         static string Compass(Vector3 d) => Mathf.Abs(d.x) > Mathf.Abs(d.z) ? (d.x > 0 ? "восток" : "запад") : (d.z > 0 ? "север" : "юг");
 
         // ------------------------------------------------------------ полосы
@@ -167,7 +170,7 @@ namespace Posht.App
         Rigidbody _rb;
         CarRig _rig;
         Transform[] _wheels = System.Array.Empty<Transform>();
-        AudioSource _horn, _engine;
+        TrafficVoice _voice;
         float _s, _blockedByPlayer, _hornCooldown, _halfLen;
 
         public float Speed { get; private set; }
@@ -205,20 +208,10 @@ namespace Posht.App
             foreach (var t in visual.GetComponentsInChildren<Transform>(true)) if (t.name.StartsWith("wheel_")) wheels.Add(t);
             car._wheels = wheels.ToArray();
             car.AddLamps(owner.Lamp);
-            car._engine = car.Src(ProcAudio.Engine, true, 0.12f);
-            car._horn = car.Src(ProcAudio.Horn, false, 0.7f);
+            car._voice = new TrafficVoice(root.transform, rig.name, car._halfLen, index);
             root.transform.SetPositionAndRotation(car.Ground(lane.At(s)), Quaternion.LookRotation(lane.Dir));
             car.Speed = Cruise * 0.5f;
             return car;
-        }
-
-        AudioSource Src(AudioClip clip, bool loop, float vol)
-        {
-            var a = gameObject.AddComponent<AudioSource>();
-            a.clip = clip; a.loop = loop; a.volume = vol; a.spatialBlend = 1f; a.minDistance = 4f; a.maxDistance = 45f;
-            a.rolloffMode = AudioRolloffMode.Linear; a.dopplerLevel = 0f;
-            if (loop && clip) a.Play();
-            return a;
         }
 
         // ---- фары: в сумерках ближний свет и красные габариты, при торможении габариты ярче
@@ -261,7 +254,7 @@ namespace Posht.App
 
         bool _braking;
 
-        internal void PlayHorn() { if (_horn && _horn.clip) _horn.PlayOneShot(_horn.clip); }
+        internal void PlayHorn() => _voice?.Horn();
 
         void FixedUpdate()
         {
@@ -277,7 +270,6 @@ namespace Posht.App
                 _s = 0f; Speed = Cruise * 0.6f; _hiddenUntil = -1f;
                 _rb.position = a; transform.SetPositionAndRotation(a, Quaternion.LookRotation(_lane.Dir));
                 _visual.gameObject.SetActive(true); _box.enabled = true;
-                if (_engine) _engine.mute = false;
                 return;
             }
             var fwd = transform.forward;
@@ -310,7 +302,6 @@ namespace Posht.App
                 // «свернул в проулок»: пропал, появится в начале полосы через 3–6 с
                 _hiddenUntil = Time.time + 3f + _index % 4;
                 _visual.gameObject.SetActive(false); _box.enabled = false; _head.enabled = false; _lampState = -1;
-                if (_engine) _engine.mute = true;
                 Speed = 0f;
                 return;
             }
@@ -327,11 +318,11 @@ namespace Posht.App
 
         void Update()
         {
+            _voice?.Tick(Speed, Hidden, Mathf.Max(0.001f, Time.deltaTime));
             if (Hidden) return;
             Lamps();
             float spin = Speed / Mathf.Max(0.1f, _rig.wheelRadius) * Mathf.Rad2Deg * Time.deltaTime;
             foreach (var w in _wheels) if (w) w.Rotate(Vector3.right, spin, Space.Self);
-            if (_engine) _engine.pitch = 0.7f + Speed / Cruise * 0.5f;
         }
     }
 }

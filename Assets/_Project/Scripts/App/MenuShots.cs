@@ -1,6 +1,7 @@
 using System.Collections;
 using System.IO;
 using System.Linq;
+using Posht.Audio;
 using Posht.Graphics;
 using Posht.UI;
 using Unity.Cinemachine;
@@ -130,7 +131,7 @@ namespace Posht.App
             Loc.Current = Loc.Language.Uz; menu.Show(0, 0); yield return Shot("30_uz"); menu.Show(2, 0); yield return Shot("31_uz_settings");
             Loc.Current = Loc.Language.En; menu.Show(0, 0); yield return Shot("32_en"); menu.Show(2, 0); yield return Shot("33_en_settings");
             Loc.Current = Loc.Language.Ru;
-            Check(FindObjectsByType<AudioSource>(FindObjectsInactive.Exclude).Any(a => a.isPlaying && a.clip && a.clip.name == "title"), "музыка меню играет");
+            Check(menu.Background.MusicOn, "музыка меню играет");
 
             menu.Show(0, 0);
             menu.Play();
@@ -144,7 +145,7 @@ namespace Posht.App
             Check(FindObjectsByType<Canvas>(FindObjectsInactive.Exclude).Count(c => c.isRootCanvas && c.enabled && c.renderMode != RenderMode.WorldSpace) >= 2, "экраны игры вернулись");
             yield return Wait(2f);
             yield return Cost("игра после меню");
-            Check(!FindObjectsByType<AudioSource>(FindObjectsInactive.Exclude).Any(a => a.isPlaying && a.clip && a.clip.name.StartsWith("title")), "музыка меню стихла");
+            Check(!menu.Background.MusicOn, "музыка меню стихла");
             menu.SetPause(true); yield return Shot("41_pause"); menu.Show(2, 0); yield return Shot("42_pause_settings");
             menu.SetPause(false); yield return Wait(1f);
             Check(Time.timeScale == 1f && Mathf.Abs(cam.fieldOfView - fov) < 1f, "после паузы игра идёт");

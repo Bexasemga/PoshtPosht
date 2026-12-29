@@ -1,4 +1,5 @@
 using UnityEditor;
+using Posht.Gameplay.World;
 using UnityEngine;
 
 namespace Posht.EditorTools.Generators

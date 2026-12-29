@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Posht.Audio;
 using Posht.Core.Events;
 using Posht.UI;
 using UnityEngine;
@@ -92,13 +93,16 @@ namespace Posht.App
             if (_seat.Busy || _cabins == null) return;
             int best = 0;
             for (int i = 1; i < _cabins.Length; i++) if (_cabins[i].position.y < _cabins[best].position.y) best = i;
-            _seat.Sit(_cabins[best], new Vector3(0.36f, -1.22f, 0f), 90f, 7f, 360f, 70f, () => _riding = best);
+            _seat.Sit(_cabins[best], new Vector3(0.36f, -1.22f, 0f), 90f, 7f, 360f, 70f, () => _riding = best); Creak(_cabins[best]);
         }
 
         /// <summary>Съёмка: пассажира пересадили без выхода.</summary>
         public void Abort() => _riding = -1;
 
-        void StepOff() { if (!_seat.Busy) _seat.Stand(_gate, _root.transform.Find("Wheel/Gate").eulerAngles.y, () => _riding = -1); }
+        /// <summary>Кабинка качнулась под ногой, щёлкнула цепочка.</summary>
+        static void Creak(Transform cabin) { if (!cabin) return; Sound.Play("wheel_creak", cabin.position); Soundscape.Later(0.35f, "metal_put", cabin.position + Vector3.down, 0.7f, 1.2f); }
+
+        void StepOff() { if (_seat.Busy) return; if (_riding >= 0) Creak(_cabins[_riding]); _seat.Stand(_gate, _root.transform.Find("Wheel/Gate").eulerAngles.y, () => _riding = -1); }
 
         void Update()
         {

@@ -33,7 +33,7 @@ namespace Posht.App
             for (int i = 0; i < b.Length; i++) { var act = buttons[i].Item3; b[i] = (buttons[i].Item1, buttons[i].Item2, () => { Close(); act?.Invoke(); }); }
             _ui.ShowOffer(Loc(title), "«" + Loc(words) + "»", details, b);
             var face = who ? who.GetComponentInChildren<FaceAnimator>() : null;
-            if (face) { face.Speak(3f); face.Express(FaceAnimator.Mood.Smile, 5f); }
+            if (face) { PeopleSound.Word(face, true, "assalomualaykum", "salom", "yaxshimisiz"); face.Speak(3f); face.Express(FaceAnimator.Mood.Smile, 5f); }
         }
 
         static string Loc(string s) => Posht.UI.Loc.T(s);

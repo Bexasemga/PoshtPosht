@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using Posht.Core.Events;
-using Posht.Riding;
 using UnityEngine;
 
 namespace Posht.App
@@ -12,20 +11,19 @@ namespace Posht.App
     /// расписание стоит (<see cref="Held"/>), поезд ставит она.
     /// </summary>
     [DefaultExecutionOrder(200)]
-    public sealed class MetroStation : MonoBehaviour
+    public sealed partial class MetroStation : MonoBehaviour
     {
         public const float Floor = -6.12f, TrackX = 6.35f, Mid = 29f, Far = 44f, Rail = Floor - 1.15f + 0.19f, CarFloor = 0.98f;
         const float Arrive = 7f, Stay = 16f, Leave = 7f, Pause = 10f, DoorTime = 1.1f, DoorSlide = 0.61f;
         static readonly Color Sky = new(0.42f, 0.39f, 0.34f), Side = new(0.56f, 0.52f, 0.45f), Low = new(0.50f, 0.45f, 0.38f);
 
         /// <summary>Станция: корень с осями павильона, люди, свет, звук.</summary>
-        public sealed class Stop { public Transform Root, People, Art; public Light[] Lamps; public AudioSource Air, Bell; public string Hint; public bool Hinted; }
+        public sealed class Stop { public Transform Root, People, Art; public Light[] Lamps; public string Hint; public bool Hinted; }
 
         Camera _cam; EventBus _events; Transform _player, _train;
         readonly List<Stop> _stops = new();
         readonly List<(Transform t, float z0, int way)> _doors = new();
         Light[] _salon;
-        AudioSource _rumble;
         Stop _here; float _t, _open; int _side = 1; bool _rung, _sunOff;
 
         public static MetroStation Current { get; private set; }
@@ -36,7 +34,6 @@ namespace Posht.App
         public bool TrainHere => _train && _train.gameObject.activeSelf;
         public IReadOnlyList<Stop> Stops => _stops;
         public Transform Train => _train;
-        public AudioSource Rumble => _rumble;
         public Stop Here => _here;
         public int TrackSide => _side;
         /// <summary>Поезд ведёт поездка, а не расписание.</summary>
@@ -62,14 +59,6 @@ namespace Posht.App
 
         void OnDestroy() { if (Current == this) Current = null; if (_sunOff && RenderSettings.sun) RenderSettings.sun.enabled = true; }
 
-        static AudioSource Src(Transform at, AudioClip clip, bool loop, float max)
-        {
-            var a = at.gameObject.AddComponent<AudioSource>();
-            a.clip = clip; a.loop = loop; a.playOnAwake = false; a.spatialBlend = 1f; a.dopplerLevel = 0f;
-            a.rolloffMode = AudioRolloffMode.Linear; a.minDistance = 5f; a.maxDistance = max; a.volume = 0f;
-            return a;
-        }
-
         static Light Lamp(Transform parent, string name, Vector3 at, float range, float power)
         {
             var go = new GameObject(name);
@@ -90,10 +79,6 @@ namespace Posht.App
             };
             s.Lamps = new Light[spots.Length];
             for (int i = 0; i < spots.Length; i++) s.Lamps[i] = Lamp(root, "MetroLamp" + i, spots[i].at, spots[i].range, spots[i].power);
-            var hall = new GameObject("Air").transform;
-            hall.SetParent(root, false); hall.localPosition = new Vector3(0, Floor + 2f, 22f);
-            s.Air = Src(hall, ProcAudio.Wind, true, 34f); s.Air.pitch = 0.55f;
-            s.Bell = Src(hall, ProcAudio.Ding, false, 40f); s.Bell.volume = 0.5f; s.Bell.pitch = 0.8f;
             if (s.People) s.People.gameObject.SetActive(false);
             if (s.Art) s.Art.gameObject.SetActive(false);
             _stops.Add(s);
@@ -102,7 +87,6 @@ namespace Posht.App
         void BuildTrain()
         {
             if (!_train) return;
-            _rumble = Src(_train, ProcAudio.Tires, true, 42f); _rumble.pitch = 0.42f;
             _salon = new[] { Lamp(_train, "Salon0", new(0, 2.9f, 4.6f), 9f, 3.2f), Lamp(_train, "Salon1", new(0, 2.9f, 12.4f), 9f, 3.2f), Lamp(_train, "Salon2", new(0, 2.9f, -8.5f), 11f, 3.2f) };
             foreach (Transform t in _train)
                 if (t.name.StartsWith("Door")) _doors.Add((t, t.localPosition.z, t.name.EndsWith("a") ? 1 : -1));
@@ -136,7 +120,6 @@ namespace Posht.App
                 }
                 if (s.People && s.People.gameObject.activeSelf != close) s.People.gameObject.SetActive(close);
                 if (s.Art && s.Art.gameObject.activeSelf != close) s.Art.gameObject.SetActive(close);
-                Sound(s.Air, close ? 0.12f + 0.2f * depth : 0f);
                 if (close) near = s;
                 if (s.Hint != null && !s.Hinted && !AutoRun.On && _player && inside && s.Root.InverseTransformPoint(_player.position).y < -4f)
                 {
@@ -146,6 +129,7 @@ namespace Posht.App
             }
             Depth = depth;
             if (!Held) Run(near);
+            Voice(Time.deltaTime);
             if (_salon != null) foreach (var l in _salon) { bool lit = TrainHere && depth > 0.3f; if (l.enabled != lit) l.enabled = lit; }
 
             if (Depth > 0f)
@@ -158,29 +142,23 @@ namespace Posht.App
             if (off != _sunOff && RenderSettings.sun) { RenderSettings.sun.enabled = !off; _sunOff = off; }
         }
 
-        public static void Sound(AudioSource a, float vol)
-        {
-            a.volume = vol;
-            if (vol > 0.01f && !a.isPlaying) a.Play(); else if (vol <= 0.01f && a.isPlaying) a.Stop();
-        }
-
         /// <summary>Круг поезда: выезжает из портала, стоит, уходит в другой портал; следующий — по соседнему пути навстречу.</summary>
         void Run(Stop near)
         {
             if (!_train) return;
             if (near != _here) { _here = near; _t = 0f; }
-            if (near == null) { if (_train.gameObject.activeSelf) _train.gameObject.SetActive(false); Sound(_rumble, 0f); return; }
+            if (near == null) { if (_train.gameObject.activeSelf) _train.gameObject.SetActive(false); Speed = 0f; return; }
             _t += Time.deltaTime;
             float total = Arrive + Stay + Leave;
-            if (_t > total + Pause) { _t = 0f; _side = -_side; _rung = false; }
+            if (_t > total + Pause) { _t = 0f; _side = -_side; _rung = false; _named = null; }
             bool on = _t < total;
             if (_train.gameObject.activeSelf != on) _train.gameObject.SetActive(on);
-            if (!on) return;
+            if (!on) { Speed = 0f; return; }
             if (_t < Arrive) { float k = 1f - _t / Arrive; Put(near, _side, -Far * k * k, k, 0f); }
             else if (_t < Arrive + Stay)
             {
                 Put(near, _side, 0f, 0f, Mathf.Min(_t - Arrive, Arrive + Stay - 0.6f - _t) / DoorTime);
-                if (!_rung && _t > Arrive + Stay - 3f) { _rung = true; near.Bell.Play(); }
+                if (!_rung && _t > Arrive + Stay - 3f) { _rung = true; Announce("metro_doors"); }
             }
             else { float k = (_t - Arrive - Stay) / Leave; Put(near, _side, Far * k * k, k, 0f); }
         }
@@ -194,13 +172,15 @@ namespace Posht.App
             float dir = side > 0 ? -1f : 1f;
             _train.SetPositionAndRotation(at.Root.TransformPoint(new Vector3(side * TrackX, Rail, Mid + dir * off)), at.Root.rotation * Quaternion.Euler(0, dir > 0 ? 0f : 180f, 0));
             Doors(open);
-            Sound(_rumble, speed * 0.75f);
+            Speed = speed * 2f * Far / Leave;
         }
 
         public void Doors(float open)
         {
             open = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(open));
             if (Mathf.Approximately(open, _open)) return;
+            if (_open <= 0.001f && open > _open) { DoorSound("metro_door_open"); if (_named != _here) { _named = _here; Announce(_stops.IndexOf(_here) == 1 ? "metro_anhor" : "metro_chorsu"); } }
+            else if (_open >= 0.999f && open < _open) DoorSound("metro_door_close");
             _open = open;
             foreach (var (t, z, way) in _doors) { var p = t.localPosition; p.z = z + way * DoorSlide * open; t.localPosition = p; }
         }

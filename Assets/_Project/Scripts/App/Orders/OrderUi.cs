@@ -1,4 +1,5 @@
 using System;
+using Posht.Audio;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -30,6 +31,11 @@ namespace Posht.App
         Button _resNext, _resRetry;
 
         public bool OfferVisible => _offer && _offer.activeSelf;
+        static OrderUi Shown;
+        /// <summary>Открыта ли хоть одна карточка разговора: улица на это время тише.</summary>
+        public static bool AnyOffer => Shown && Shown.OfferVisible;
+        /// <summary>Чем звенит новая карточка: заказ — фразой, разговор — просто открывается.</summary>
+        public string Bell { get; set; } = "ui_open";
         /// <summary>Карточка свёрнута крестиком в кнопку «ЗАКАЗ».</summary>
         public bool OfferCollapsed => _offerPill && _offerPill.activeSelf;
         public bool ResultVisible => _result && _result.activeSelf;
@@ -160,14 +166,14 @@ namespace Posht.App
         /// <summary>Показать карточку заказа. Кнопки: (подпись, цвет, действие) — «Взять» или варианты цены (торг).</summary>
         public void ShowOffer(string title, string body, string details, params (string label, Color color, Action onClick)[] buttons)
         {
-            _offerTitle.text = title;
+            bool fresh = !_offer.activeSelf && !_offerPill.activeSelf; _offerTitle.text = title;
             _offerBody.text = body;
             _offerDetails.text = details;
             for (int i = _offerButtons.childCount - 1; i >= 0; i--) { var old = _offerButtons.GetChild(i).gameObject; old.SetActive(false); Destroy(old); }
             foreach (var (label, color, onClick) in buttons) MakeButton(_offerButtons, label, color, onClick, 30);
             LayoutOffer();
             _offer.SetActive(!_compact);
-            _offerPill.SetActive(_compact);
+            _offerPill.SetActive(_compact); Shown = this; if (fresh) Sound.Ui(Bell);
         }
 
         const float OfferWidth = 660f;
@@ -219,14 +225,14 @@ namespace Posht.App
             else if (!on && _autoCollapsed) { _autoCollapsed = false; ExpandOffer(); }   // слез — карточка снова открыта; закрытую крестиком не трогаем
         }
 
-        public void HideOffer() { _offer.SetActive(false); _offerPill.SetActive(false); }
+        public void HideOffer() { if (_offer.activeSelf) Sound.Ui("ui_close"); _offer.SetActive(false); _offerPill.SetActive(false); }
 
         /// <summary>Крестик: спрятать карточку, оставить кнопку «ЗАКАЗ» — заказ ждёт.</summary>
         public void CollapseOffer()
         {
             if (!_offer.activeSelf) return;
             _offer.SetActive(false);
-            _offerPill.SetActive(true);
+            _offerPill.SetActive(true); Sound.Ui("ui_close");
             OfferToggled?.Invoke();
         }
 
@@ -234,7 +240,7 @@ namespace Posht.App
         {
             if (!_offerPill.activeSelf) return;
             _offerPill.SetActive(false);
-            _offer.SetActive(true);
+            _offer.SetActive(true); Shown = this; Sound.Ui("ui_open");
             OfferToggled?.Invoke();
         }
 
@@ -278,7 +284,7 @@ namespace Posht.App
             _result.SetActive(true);
         }
 
-        public void HideResult() => _result.SetActive(false);
+        public void HideResult() { if (_result.activeSelf) Sound.Ui("ui_close"); _result.SetActive(false); }
 
         // ------------------------------------------------------------ кирпичики
 

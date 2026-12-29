@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Posht.Core;
+using Posht.Gameplay.World;
 using UnityEngine;
 
 namespace Posht.EditorTools.Generators

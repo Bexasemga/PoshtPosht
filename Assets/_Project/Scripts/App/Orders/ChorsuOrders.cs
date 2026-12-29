@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Posht.Audio;
 using Posht.Core;
 using Posht.Core.Events;
 using Posht.Gameplay.Cart;
@@ -101,7 +102,7 @@ namespace Posht.App
             o.SavePrefix = smoke ? "posht.smoke." : "posht.";
             o.Progress = new PlayerProgress(new PlayerPrefsStore(), o.SavePrefix);
             if (smoke) o.Progress.ResetAll();
-            o._ui = OrderUi.Create(go.transform);
+            o._ui = OrderUi.Create(go.transform); o._ui.Bell = "st_order_new";
             o._ui.NextPressed += o.Next;
             o._ui.OfferToggled += o.RefreshQuest;
             o._ui.RetryPressed += o.Retry;
@@ -730,7 +731,7 @@ namespace Posht.App
         public void ToggleShop()
         {
             if (!_shop) return;
-            _shop.SetActive(!_shop.activeSelf);
+            _shop.SetActive(!_shop.activeSelf); Sound.Ui(_shop.activeSelf ? "ui_open" : "ui_close");
             if (_shop.activeSelf) RefreshShop();
         }
 

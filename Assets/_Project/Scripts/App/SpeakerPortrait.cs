@@ -45,9 +45,9 @@ namespace Posht.App
             {
                 if (_face) _face.AlwaysLive = false;
                 _who = giver; _face = _who.GetComponentInChildren<FaceAnimator>();
-                if (_face) _face.Speak(3f);
+                if (_face) PeopleSound.Word(_face, true, "assalomualaykum", "salom");
             }
-            if (want && !_shown && _face) { _face.Speak(3f); _face.Express(FaceAnimator.Mood.Smile, 3f); }
+            if (want && !_shown && _face) { PeopleSound.Word(_face, true, "salom", "yaxshimisiz"); _face.Speak(3f); _face.Express(FaceAnimator.Mood.Smile, 3f); }
             _shown = want;
             want &= _face && _face.Head;
             if (_face) _face.AlwaysLive = want;

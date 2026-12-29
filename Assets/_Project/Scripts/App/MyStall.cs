@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Posht.Audio;
 using Posht.Core.Events;
 using Posht.Gameplay.Economy;
 using Posht.UI;
@@ -115,7 +116,7 @@ namespace Posht.App
             _send = Ui.Button(card, "ПОМОЩНИК", UiSkin.Teal, SendHelper, TR, TR, new Vector2(-60, y), new Vector2(330, 70), 24); _sendLabel = _send.GetComponentInChildren<Text>();
             _haul = Ui.Button(card, "ВЕЗТИ", UiSkin.Leaf, Haul, TR, TR, new Vector2(-402, y), new Vector2(404, 70), 25); _haulLabel = _haul.GetComponentInChildren<Text>();
             y -= 82;
-            _till = Ui.Button(card, "КАССА", UiSkin.Gold, () => { int t = Biz.Collect(_o.Progress); if (t > 0) { UiSound.Coin(1.2f); _events.Publish(new HintMessage($"Из кассы: +{PlayerProgress.FormatSum(t)}")); } Refresh(); }, TL, TL, new Vector2(60, y), new Vector2(600, 76), 27);
+            _till = Ui.Button(card, "КАССА", UiSkin.Gold, () => { int t = Biz.Collect(_o.Progress); if (t > 0) { _events.Publish(new HintMessage($"Из кассы: +{PlayerProgress.FormatSum(t)}")); } Refresh(); }, TL, TL, new Vector2(60, y), new Vector2(600, 76), 27);
             _tillLabel = _till.GetComponentInChildren<Text>();
             _up = Ui.Button(card, "ОТКРЫТЬ", UiSkin.Teal, Upgrade, TR, TR, new Vector2(-60, y), new Vector2(600, 76), 27);
             _upLabel = _up.GetComponentInChildren<Text>();
@@ -127,7 +128,7 @@ namespace Posht.App
                 var part = (CartUpgrades.Part)i;
                 var cell = Ui.Rect(card, "Part" + i, TL, TL, new Vector2(60 + i * 416, y), new Vector2(408, 176)); cell.gameObject.AddComponent<Image>().color = new Color(1, 1, 1, 0.06f);
                 var info = Ui.Label(cell, "", 21, TextAnchor.UpperLeft, Color.white, TL, TL, new Vector2(16, -10), new Vector2(380, 100));
-                var b = Ui.Button(cell, "КУПИТЬ", UiSkin.Leaf, () => { if (Upgrades.Buy(_o.Progress, part)) UiSound.Coin(1f); Refresh(); }, BC, BC, new Vector2(0, 10), new Vector2(370, 56), 23);
+                var b = Ui.Button(cell, "КУПИТЬ", UiSkin.Leaf, () => { if (Upgrades.Buy(_o.Progress, part)) GameSound.Sting("st_task", 0.25f); else UiSound.Error(); Refresh(); }, BC, BC, new Vector2(0, 10), new Vector2(370, 56), 23);
                 _parts.Add((info, b));
             }
             _more = Ui.Button(card, "ЕЩЁ ТОВАРЫ", UiSkin.Blue, () => { _page++; Refresh(); }, TL, TL, new Vector2(60, -34), new Vector2(250, 60), 23);
@@ -157,7 +158,7 @@ namespace Posht.App
         /// <summary>Время года для торговли: 0..3.</summary>
         public void SetSeason(int season) { if (Biz.Season == season) return; Biz.Season = season; _page = 0; Refresh(); }
 
-        public void Toggle() { _panel.gameObject.SetActive(!Visible); Refresh(); }
+        public void Toggle() { _panel.gameObject.SetActive(!Visible); Sound.Ui(Visible ? "ui_open" : "ui_close"); Refresh(); }
 
         // ------------------------------------------------------------------ партия: собрал, заплатил, повёз
         Button _way, _empty, _send, _haul; Text _wayLabel, _emptyLabel, _sendLabel, _haulLabel;
@@ -199,9 +200,8 @@ namespace Posht.App
         {
             if (_o.State == ChorsuOrders.Phase.Active) { _events.Publish(new HintMessage("Сначала довези заказ")); return; }
             if (Run.Crates == 0) { _events.Publish(new HintMessage("Добавь ящики кнопками +1 и +3")); return; }
-            if (!Run.Pay(Biz, _o.Progress, _hud.GameMinutes)) { _events.Publish(new HintMessage("Не хватает денег")); return; }
+            if (!Run.Pay(Biz, _o.Progress, _hud.GameMinutes)) { UiSound.Error(); _events.Publish(new HintMessage("Не хватает денег")); return; }
             _panel.gameObject.SetActive(false);
-            UiSound.Coin(0.8f);
             _o.StartHaul(Run, Biz, _by);
         }
 
@@ -210,18 +210,18 @@ namespace Posht.App
         {
             if (!Helper) { if (Hire == null || !Hire()) _events.Publish(new HintMessage(HireBlock?.Invoke() ?? "Не хватает денег")); Refresh(); return; }
             if (OnTheWay || Run.Crates == 0) return;
-            if (!_o.Progress.CanAfford(Run.Cost(Biz, _hud.GameMinutes, HelperFee))) { _events.Publish(new HintMessage("Не хватает денег")); return; }
+            if (!_o.Progress.CanAfford(Run.Cost(Biz, _hud.GameMinutes, HelperFee))) { UiSound.Error(); _events.Publish(new HintMessage("Не хватает денег")); return; }
             int got = 0;
             for (int g = 0; g < StallBusiness.Goods.Length; g++) if (Run.Of(g) > 0) got += Biz.Buy(_o.Progress, g, Run.Of(g) * StockRun.CrateUnits, _hud.GameMinutes, HelperFee);
-            Run.Clear(); UiSound.Coin(1f);
+            Run.Clear();
             _events.Publish(new HintMessage($"Помощник привёз товар: {got}"));
             Refresh();
         }
 
         public void Upgrade()
         {
-            if (!Biz.Upgrade(_o.Progress)) { _events.Publish(new HintMessage("Не хватает денег")); return; }
-            UiSound.Coin(0.8f);
+            if (!Biz.Upgrade(_o.Progress)) { UiSound.Error(); _events.Publish(new HintMessage("Не хватает денег")); return; }
+            GameSound.Sting("st_goal", 0.3f);
             ApplyLook(); Refresh();
             _events.Publish(new HintMessage(Biz.Level == 1 ? "Лавка открыта! Закупи товар" : "Лавка стала больше!"));
         }

@@ -1,17 +1,18 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace Posht.EditorTools.Generators
+namespace Posht.Gameplay.World
 {
     /// <summary>
     /// План земли квартала (2026-12-22): где мощение, орнамент, газон и натоптанность. Чистая геометрия (поля расстояний в метрах:
     /// &gt; 0 — внутри). Им пользуются карта слоёв для Posht/GroundPlan, трава, парк и расстановка деревьев — всё стоит согласованно.
     /// Аллеи ведут от купола к метро, рядам, медресе и мечети; между ними — скверы с газонами.
+    /// Нужен и в игре: по нему звук шагов знает, что под ногами (App/Soundscape.Ground).
     /// </summary>
     public static class ChorsuGroundPlan
     {
         public const float Size = 320f;           // план: ±160 м
-        const float Dome = ChorsuGreyboxBuilder.DomeRadius;
+        public const float Dome = 36f;            // = ChorsuGreyboxBuilder.DomeRadius (сверяет SoundTests)
 
         // ---- примитивы
         static float Rect(float x, float z, float x0, float x1, float z0, float z1, float r = 0f)

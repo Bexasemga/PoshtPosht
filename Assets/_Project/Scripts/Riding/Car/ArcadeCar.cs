@@ -1,4 +1,5 @@
 using Posht.Core;
+using Posht.Audio;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -31,7 +32,7 @@ namespace Posht.Riding
         Rigidbody _rb;
         DriftCharge _drift;
         readonly FakeGearbox _gear = new();
-        AudioSource _engine, _tires, _fx;
+        VanSound _voice; float _knock;
         ParticleSystem _sparks;
         readonly Vector3[] _anchors = new Vector3[4];
         readonly float[] _prevComp = new float[4], _wheelDrop = new float[4];
@@ -67,6 +68,11 @@ namespace Posht.Riding
         public float SteerInput => _steerIn;
         public CarFeel FeelData => _f;
         /// <summary>Переключение вверх (для «кивка» тахометра).</summary>
+        /// <summary>Скорость бокового сноса, м/с: шины визжат.</summary>
+        public float Slip { get; private set; }
+        public bool Boosting => _drift.Boosting;
+        /// <summary>Самый резкий удар подвески с прошлого вопроса, м/с.</summary>
+        public float TakeKnock() { float k = _knock; _knock = 0f; return k; }
         public event System.Action Shifted;
         /// <summary>Вид от 1-го лица включён/выключен (салон показывается только в нём).</summary>
         public event System.Action<bool> FirstPersonChanged;
@@ -118,9 +124,7 @@ namespace Posht.Riding
                 var s = Collect("steer", SteerAxisLocal);
                 _steer = new[] { s };
             }
-            _engine = Src(true, 0f); _engine.clip = ProcAudio.Engine; _engine.Play();
-            _tires = Src(true, 0f); _tires.clip = ProcAudio.Tires; _tires.Play();
-            _fx = Src(false, 0.9f);
+            _voice = gameObject.AddComponent<VanSound>(); _voice.Init(this);
             _sparks = MakeSparks();
         }
 
@@ -139,13 +143,6 @@ namespace Posht.Riding
                 w.Yaw[i] = rootToParent * Vector3.up;
             }
             return w;
-        }
-
-        AudioSource Src(bool loop, float vol)
-        {
-            var s = gameObject.AddComponent<AudioSource>();
-            s.loop = loop; s.volume = vol; s.playOnAwake = false; s.spatialBlend = 0.5f; s.dopplerLevel = 0f;
-            return s;
         }
 
         ParticleSystem MakeSparks()
@@ -201,12 +198,7 @@ namespace Posht.Riding
                 for (int i = 0; i < s.T.Length; i++)
                     s.T[i].localRotation = Quaternion.AngleAxis(-_steerVis * 4f, s.Spin[i]) * s.Base[i];
 
-            // звук
-            float rpm = _gear.Rpm01;
-            _engine.pitch = Mathf.Lerp(1.1f, 2.9f, rpm) * (Mathf.Abs(_throttle) > 0.1f ? 1f : 0.9f) * (_drift.Boosting ? 1.08f : 1f);
-            _engine.volume = _f.engineVolume * (Controlled ? Mathf.Lerp(0.45f, 1f, Mathf.Abs(_throttle)) : 0.25f);
-            float slip = _rb ? Mathf.Abs(Vector3.Dot(_rb.linearVelocity, transform.right)) : 0f;
-            _tires.volume = Mathf.MoveTowards(_tires.volume, Grounded ? Mathf.InverseLerp(1.5f, 6f, slip) * 0.6f : 0f, dt * 3f);
+            Slip = _rb ? Mathf.Abs(Vector3.Dot(_rb.linearVelocity, transform.right)) : 0f;
 
             // искры дрифта: пыль → золото по уровню
             if (_drift.Drifting && Grounded)
@@ -244,7 +236,7 @@ namespace Posht.Riding
 
         public void Honk()
         {
-            _fx.PlayOneShot(ProcAudio.Horn, 1f);
+            Sound.Play("horn_van", new Vector3(0f, 0.6f, 2f), 1f, 1f, transform);
             RideEvents.RaiseHonk(transform.position, 9f, transform);
         }
 
@@ -268,7 +260,7 @@ namespace Posht.Riding
                     float contact = hit.distance + CastRadius;
                     float comp = Mathf.Clamp(rayLen - contact, 0f, _f.travel + 0.1f);
                     float compVel = (comp - _prevComp[k]) / dt;
-                    _prevComp[k] = comp;
+                    _prevComp[k] = comp; if (compVel > _knock) _knock = compVel;
                     float force = Mathf.Max(0f, _f.spring * comp + _f.damper * compVel);
                     _rb.AddForceAtPosition(up * force, anchor);
                     _wheelDrop[k] = contact - WheelRadius;
@@ -382,8 +374,8 @@ namespace Posht.Riding
         void OnBoost(int level)
         {
             Cam?.Kick(new Vector3(0f, -0.3f, -1.5f - level * 0.6f));
-            _fx.PlayOneShot(ProcAudio.Whoosh, 0.6f + level * 0.15f);
-            if (level == 3) _fx.PlayOneShot(ProcAudio.Ding, 0.6f);
+            Sound.Play("whoosh", new Vector3(0f, 0.8f, -1.6f), 0.7f + level * 0.1f, 0.85f + 0.08f * level, transform);
+            if (level == 3) Sound.Ui("ui_star");
             Haptics.Pulse(30 + level * 15, 0.8f);
             Ui?.Flash(level switch { 3 => "СУПЕР-ТУРБО!", 2 => "ТУРБО!", _ => "турбо" },
                       level switch { 3 => new Color(1f, 0.85f, 0.15f), 2 => new Color(1f, 0.65f, 0.2f), _ => new Color(0.95f, 0.85f, 0.6f) }, 0.8f);
@@ -392,10 +384,10 @@ namespace Posht.Riding
         void OnCollisionEnter(Collision c)
         {
             float hit = c.relativeVelocity.magnitude;
+            if (Controlled) _voice.Hit(hit, c.contactCount > 0 ? c.GetContact(0).point : transform.position);
             if (hit < 4f || !Controlled) return;
             Cam?.Kick(new Vector3(0f, 0.3f, Mathf.Min(3f, hit * 0.2f)));
             Haptics.Pulse(Mathf.RoundToInt(Mathf.Clamp(hit * 8f, 40f, 120f)), 1f);
-            _fx.PlayOneShot(ProcAudio.Hoof(0), Mathf.Clamp01(hit / 12f));
         }
 
         void LateUpdate()

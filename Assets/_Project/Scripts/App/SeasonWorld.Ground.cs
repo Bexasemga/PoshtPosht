@@ -1,3 +1,4 @@
+using Posht.Audio;
 using Posht.Core;
 using Posht.Graphics;
 using UnityEngine;
@@ -59,7 +60,7 @@ namespace Posht.App
 
         float DryTime => Mathf.Lerp(50f, 28f, Seasons.State.Weights.y) * Random.Range(0.8f, 1.2f);
 
-        void WetStep(ref float charge, Vector3 at, Vector3 fwd, WetPrints.Kind kind, float len, float wid, float power, bool loud)
+        bool WetStep(ref float charge, Vector3 at, Vector3 fwd, WetPrints.Kind kind, float len, float wid, float power)
         {
             float here = WetAt(at, out bool water, out float level);
             float mark = Soak(ref charge, here, 0.9f);
@@ -68,9 +69,9 @@ namespace Posht.App
                 at.y = level;
                 if (_prints) _prints.Add(WetPrints.Kind.Ring, at, fwd, 0.55f, 0.55f, 0.6f + 0.4f * power, 1.3f);
                 Splash(at, fwd, Mathf.RoundToInt(7f * power), 0.9f * power, 0.5f);
-                if (loud || (at - _cam.transform.position).sqrMagnitude < 64f) SplashSound(at, loud ? 0.35f : 0.12f, 1.15f);
             }
             else if (_prints && mark > 0.08f) _prints.Add(kind, at, fwd, len, wid, mark, DryTime);
+            return water;
         }
 
         /// <summary>Колесо проехало отрезок: вода, след или пыль.</summary>
@@ -94,7 +95,7 @@ namespace Posht.App
                     int n = Mathf.RoundToInt(Mathf.Lerp(3f, van ? 26f : 11f, k));
                     Splash(p + side * w.Half, side + d.normalized * 0.35f, n / 2 + 1, (van ? 3.2f : 1.7f) * k + 0.4f, 0.35f);
                     Splash(p - side * w.Half, -side + d.normalized * 0.35f, n / 2 + 1, (van ? 3.2f : 1.7f) * k + 0.4f, 0.35f);
-                    SplashSound(p, van ? 0.25f + 0.45f * k : 0.15f + 0.25f * k, van ? 0.75f : 1f);
+                    if (Time.time >= _nextSplash) { _nextSplash = Time.time + (van ? 0.28f : 0.2f); if (van && k > 0.35f) Sound.Play("splash_big", p, 0.35f + 0.65f * k); else Sound.Play("step_water", p, 0.4f + 0.6f * k, van ? 0.75f : 0.85f); }
                 }
                 if (_prints) _prints.Add(WetPrints.Kind.Ring, p, d, van ? 0.9f : 0.6f, van ? 0.9f : 0.6f, 0.9f, 1.3f);
                 return;
@@ -143,13 +144,6 @@ namespace Posht.App
             for (int i = 0; i < count / 5; i++)
                 _spray.Emit(new ParticleSystem.EmitParams { position = at + dir * 0.1f * i + Vector3.up * 0.08f, velocity = (dir * 0.6f + Vector3.up * 0.6f) * power, startSize = 0.16f + 0.1f * power, startLifetime = 0.32f, startColor = new Color(0.86f, 0.90f, 0.93f, 0.30f) }, 1);
             Splashes++;
-        }
-
-        void SplashSound(Vector3 at, float vol, float pitch)
-        {
-            if (Time.time < _nextSplash || !PlaceSounds.Current) return;
-            _nextSplash = Time.time + 0.09f;
-            PlaceSounds.Current.Play("splash" + Random.Range(0, 2), at, vol, pitch * Random.Range(0.9f, 1.12f), 16f);
         }
 
         /// <summary>Для съёмки и проверок: провезти тачку или машину по прямой; t — секунды от начала.</summary>

@@ -25,6 +25,10 @@ namespace Posht.UI
             public LayoutElement UzSize, RuSize;
         }
 
+        /// <summary>Кто-то сказал вслух: кто, текст по-узбекски, секунды. Слушает озвучка (App/PeopleSound).</summary>
+        public static event System.Action<Transform, string, float> Said;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void Forget() => Said = null;
+
         readonly List<Bubble> _pool = new();
         Camera _cam;
         RectTransform _canvas;
@@ -54,6 +58,7 @@ namespace Posht.UI
             if (b == null) foreach (var x in _pool) if (Time.time >= x.Until) { b = x; break; }
             if (b == null) { b = _pool[0]; foreach (var x in _pool) if (x.Until < b.Until) b = x; }
             b.Who = who; b.Until = Time.time + seconds; b.Height = height;
+            Said?.Invoke(who, uz, seconds);
             who.GetComponentInChildren<Posht.Core.ISpeaker>()?.Speak(seconds * 0.8f);
             b.Uz.text = uz;
             b.Ru.text = ru;

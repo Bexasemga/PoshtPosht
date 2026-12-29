@@ -1,296 +1,318 @@
 using System;
 using System.Collections.Generic;
-using System.Threading.Tasks;
+using System.Globalization;
+using Posht.Audio;
 using Posht.Gameplay.Economy;
 using Posht.Gameplay.NPC;
 using Posht.Gameplay.World;
 using Posht.Graphics;
 using UnityEngine;
+using Random = UnityEngine.Random;
 
 namespace Posht.App
 {
     /// <summary>
-    /// У каждого места свой голос (2026-12-24): выкрики продавцов по товару, нож у мясников и поваров, шипение шашлыка, гул тандыров, шумовка в казане,
-    /// голуби под куполом, чай в чайхане, вода, утром воробьи, летним вечером сверчки. Звуки считает <see cref="BazaarVoices"/> в фоновом потоке.
-    /// Точек сотни, а источников двадцать: петли получают ближайшие, разовые звуки — случайная точка рядом, когда подошёл её срок.
-    /// У мечети и медресе (<see cref="RespectZone"/>) — ни выкриков, ни стука.
+    /// Чем живёт каждое место (переписано 2026-12-29): прилавок мясника рубит и точит нож, у чайханы льётся чай, у платана возятся воробьи, у арыка бежит вода. Источники находятся сами по именам
+    /// моделей: поставил в сцену новую «SM_Food_Plov…» — она зазвучала. Какая модель чем звучит — таблица <see cref="Rows"/>, громкости звуков — Posht.Audio.SoundTable.
+    /// Продавцы у прилавков выкрикивают свой товар: голос идёт от живого человека, и губы у него двигаются.
     /// </summary>
     public sealed class PlaceSounds : MonoBehaviour
     {
-        enum When { Always, Trade, Morning, SummerEvening, SummerDay }
+        // имя модели без «SM_» (или @x,z — точка мира) ^высота : звук… | звук… > выкрики
+        // «~» — петля; v громкость; g средняя пауза, с; b ударов подряд; t между ними, с; %n+k — каждый n-й предмет;
+        // когда (по умолчанию T): T торговля, F кухня 7–21, W день, A всегда, B птицы, M утро, D летний день, E тёплый вечер, N ночь, L горят лампы, S весна, X зима, K дети гуляют
+        internal const string Rows = @"
+HallCounter_Butcher ^1.1 : cleaver g10 b4 t.62 | knife_sharpen g27 b4 t.42 | scale g19 | bag g21 | fly~ v.7 D > goshtyangigosht yangiqoygoshti suyagiyoqtozagosht
+HallCounter_Meat ^1.1 : cleaver v.8 g15 b3 t.7 | knife_chop g9 b7 t.21 | scale g22 | fridge~ A > goshtyangigosht yangiqoygoshti
+HallCounter_Poultry ^1.1 : knife_chop g8 b9 t.16 | bag g17 | paper g20 > tovuqjojabedana
+HallCounter_Fish ^1.0 : knife_chop v.8 g11 b6 t.24 | water_small~ v.6 | drip g3 | fridge~ A > baliqtirikbaliq
+HallCounter_Sausage ^1.1 : knife_chop g10 b8 t.15 | paper g13 | scale g21 | fridge~ A > kaziqartakolbasa
+HallCounter_Kebab ^1.0 : sizzle~ | fire_coals~ v.7 | skewer g8 | fan g12 b4 t.3 | sizzle_drop g3 > issiqkabobaka shashlikkeling
+HallCounter_Freezer ^.6 : fridge~ A | paper g26 > muzlatilganarzon muzqaymoqmuzqaymoq
+HallCounter_MilkFridge ^.8 : fridge~ A | dish_clink g15 > sutyangisogilgan qatiqqaymoq
+HallCounter_DairyChest ^.8 : fridge~ A | dish_clink g18 > sovuqyangi
+HallCounter_Churns ^1.0 : ladle g9 b2 t.9 | lid g16 | metal_put g20 | tea_pour v1.2 g18 > qatiqsuzmaqaymoq sutyangisogilgan
+HallCounter_Cheese ^1.1 : knife_chop v.6 g15 b3 t.4 | paper g11 | scale g17 > pishloqtatibkoring
+HallCounter_Eggs ^1.0 : basket v.6 g18 | paper g14 > uytuxumitoza
+HallCounter_Island ^1.0 : lid g15 | scoop g9 | bag g12 | scale g17 > kopgapirmaol hammasiborkeling
+HallCounter_Tubs ^.9 : lid g13 | scoop g8 b2 t.7 | bag g11 > tuzlamaachchiq
+HallCounter_NonRack ^1.1 : bread_crunch g8 | paper g10 | basket g19 > issiqnontandirdan issiqnonnon
+GalleryCounter_Spice ^1.0 : scoop g7 b2 t.6 | grain_pour g11 | scale g15 | bag g14 > ziramurchzira
+GalleryCounter_DriedFruit ^1.0 : nuts_pour g8 | scoop g10 | scale g15 | bag g13 > mayizturshak asaltozaasal
+GalleryCounter_Tea ^1.0 : nuts_pour v.6 g13 | tea_pour g15 | paper g13 > togasalishifo
+GalleryCounter_Ceramics ^1.0 : dish_clink g7 | dish_put g12 > arzonarzon
+GalleryCounter_Carpet ^.8 : cloth_put g14 | pat g15 b3 t.4 > kelingkeling
+GalleryCounter_Hats ^1.0 : cloth v2 g11 > doppidoppi
+GalleryCounter_Fabric ^1.0 : cloth_take g10 | cloth_put g12 > adrasatlas
+Stall_Fruit ^1.0 : fruit_roll g14 | scale g19 | bag g16 | basket g24 > olmaanor anjirshaftoli uzumshirinuzum
+Stall_MelonPile ^.7 : melon_soft g13 | pat g15 b3 t.34 | melon_take g18 > qovunasaldek tarvuzqipqiziltarvuz qovunshirinasaldek
+Stall_Vegetable ^1.0 : fruit_roll g15 | scale g18 | bag g15 | sack_put g26 > pomidoryangi bodringsabzikaram yangiuzilgan
+Stall_Spice ^1.0 : scoop g9 b2 t.6 | grain_pour g13 | scale g17 > ziramurchzira
+Stall_DriedFruit ^1.0 : nuts_pour g10 | scoop g12 | scale g17 > mayizturshak
+Stall_Ceramics ^.9 : dish_clink g12 | dish_put g17 > arzonarzon
+Stall_Flowers ^.9 : paper g13 | drip g6 | bee~ S > gulolinggul rayhonxushboyrayhon
+Stall_Suzani ^1.2 : cloth_take g17 | cloth_put g19 | flags~ v.4 W %3 > adrasatlas
+Stall_Textile ^1.1 : cloth_take g15 | cloth_put g17 > adrasatlas arzonarzon
+Stall_Adras ^1.1 : cloth_take g16 | cloth_put g18 > adrasatlas
+Stall_Hats ^1.1 : cloth v2 g15 > doppidoppi
+Stall_Copper ^1.0 : tin_tap g15 b7 t.24 | hammer_ring v.5 g38 | metal_put g24 > arzonarzon
+Stall_Bread ^1.0 : bread_crunch g13 | paper g15 | basket g26 > issiqnonnon nonkeling yangiuzilgan
+Stall_Jewelry ^1.0 : coins v.7 g19 | dish_clink v.6 g24 > kelingkeling
+Stall_Plov ^.9 : ladle g8 b3 t.75 F | boil~ F | fire_wood~ F | lid g19 F | spoon g11 F > oshtayyor
+Stall_Knives ^1.0 : knife_sharpen g14 b6 t.36 | metal_put g20 > pichoqchustpichogi
+Stall_Samsa ^1.0 : fire_tandir~ v.8 F | paper g13 F | bread_slap g17 b2 t.8 F > somsaissiqsomsa
+Stall_Chaikhana ^.9 : tea_pour g11 F | spoon g9 b3 t.3 F | sip g15 F | simmer~ F > kokchoy marhamat
+Stall_Sweets ^1.0 : nuts_pour g15 | paper g12 | bee~ D > kelingkeling
+SupplierBooth ^1.0 : paper g12 | stamp g19 | notes g17
+Food_Shashlik ^.9 : sizzle~ F | fire_coals~ F | knife_chop g12 b11 t.15 F | skewer g8 F | fan g10 b5 t.28 F | sizzle_drop g3 F > shashlikkeling marhamat
+Cafe_Shashlik ^.9 : sizzle~ F | fire_coals~ F | knife_chop g14 b9 t.16 F | skewer g9 F | fan g11 b5 t.28 F | sizzle_drop g3 F > shashlikkeling
+Food_Plov ^.9 : fire_wood~ F | boil~ F | ladle g7 b3 t.8 F | lid g20 F | dish_put g12 F > oshtayyor marhamat
+Kazan_Plov ^.8 : fire_wood~ F | boil~ F | ladle g9 b3 t.8 F
+Season_WinterPlov ^.8 : fire_wood~ F | boil~ F | ladle g9 b3 t.8 F > oshtayyor
+Food_Lagmon ^1.0 : dough g6 b3 t.42 F | knife_chop g11 b8 t.17 F | boil~ F | ladle g12 F > marhamat
+Food_Somsa ^1.0 : fire_tandir~ F | dough g8 b3 t.5 F | bread_slap g9 b2 t.8 F | paper g14 F > somsaissiqsomsa
+Food_Table ^.8 : dish_clink g7 F | spoon g6 b2 t.5 F | sip g12 F | tea_pour g19 F
+Table_Chairs ^.8 : dish_clink g15 F | spoon g14 b3 t.35 F
+Bakery ^1.1 : dough g5 b4 t.45 F | bread_crunch g12 F | paper g14 F | basket g21 F > issiqnonnon yangiuzilgan
+Bakery_Oven ^1.1 : fire_tandir~ F | bread_slap g10 b3 t.85 F
+Yard_Tandir ^.9 : fire_tandir~ F | bread_slap g14 b2 t.9 F
+Cafe_Tandoor ^.9 : fire_tandir~ F | bread_slap g12 b2 t.9 F | paper g16 F > issiqnontandirdan
+Cafe_Chaikhana ^.7 : tea_pour g8 F | sip g9 F | spoon g7 b3 t.3 F | dish_clink g8 F | simmer~ F | bedana g17 M
+Cafe_Juice ^1.0 : tea_pour v1.2 g10 F | dish_clink g11 F | knife_chop v.6 g15 b3 t.35 F
+Cafe_Kvass ^1.0 : tea_pour v1.3 g9 | coins g14 | dish_clink g13
+Season_Kvass ^1.0 : tea_pour v1.3 g9 | coins g14
+Season_IceCream ^.9 : fridge~ | bell g16 b3 t.2 | paper g12
+Season_MelonHeap ^.5 : pat g10 b3 t.34 | melon_take g14 | melon_soft g13 > qovunasaldek
+Season_WatermelonHeap ^.5 : pat g11 b3 t.3 | melon_take g15 > tarvuzqipqiziltarvuz
+Season_TulipCart ^.9 : bee~ S | paper g16 > gulolinggul
+Tapchan ^.6 : tea_pour g17 F | sip g16 F | spoon g15 b3 t.3 F | dish_clink g15 F
+Nardy ^.7 : dice g7 F | checker g3 F
+Flea_Radio ^.8 : mus_radio1~ W %3 | radio_talk~ W %3+1 | mus_radio2~ W %3+2 | radio_tune v.5 g40 W
+Flea_Samovar ^.7 : simmer~ | tea_pour g21 | metal_put g26 > arzonarzon
+Flea_Books ^.6 : paper g6
+Flea_Carpet ^.5 : cloth_put g13 | pat g11 b4 t.36 > kelingkeling
+Flea_Tools ^.4 : metal_put g7 | tin_tap g17 b2 t.4 > arzonarzon
+Craft_Smith ^1.0 : fire_forge~ | tongs g12 | quench g31 | fan g9 b4 t.6
+Craft_Potter ^.8 : clay_slap g9 b2 t.5 | pot_tap g14 b2 t.3 | drip g7
+Craft_Carver ^.9 : sand g11 b3 t.5 | wood_tap g13 b3 t.3
+Craft_Beshik ^.8 : plane g11 b3 t.7 | wood_tap g15 b4 t.28
+Potter_Wheel ^.6 : potter_wheel~
+Dorvoz_Rig ^6 : rope g6 W | wood_creak g8 W | flags~ v.7 A
+Fountain_Big ^.6 : water_fountain~ A
+DrinkFountain ^.9 : water_small~ v.8 A
+Hauz ^.1 : water_lap~ A | frog g5 E | water_fountain~ v.5 A
+Aryq_4m ^0 : water_aryq~ A %3 | frog g24 E %7
+AC_Unit ^.3 : ac~ D
+StallLamp_Tube ^0 : tube~ L %2 | tube_blink g19 L %9
+Garland_Flags_8m ^0 : flags~ A
+Laundry_4m ^1.6 : flags~ v.7 A
+Umbrella_Market ^2.2 : awning g15 A
+WCanopy_Fruit ^2.6 : awning g18 A | crate_put g20 | fruit_roll g18 | scale g24 > olmaanor arzonarzon
+WCanopy_Veg ^2.6 : awning g18 A | sack_put g18 | fruit_roll g20 | crate_put g25 > pomidoryangi bodringsabzikaram
+WCanopy_Potato ^2.6 : awning g18 A | sack_put g13 | grain_pour g25 > arzonarzon
+WCanopy_Dry ^2.6 : awning g18 A | nuts_pour g15 | sack_put g22 > mayizturshak
+Wholesale_Dock ^1.2 : crate_put g6 | sack_put g8 | metal_put g17 | crate_take g9
+Wholesale_Warehouse ^1.6 : crate_hit v.5 g15 | rope g24
+FloorScale ^.2 : metal_put g12 | sack_put g13 | stamp g25
+Truck_Cargo ^1.2 : crate_put g17 | sack_put g21
+Truck_Small ^1 : crate_put g26 | reverse_beep g75 b6 t.95 M
+Wholesale_DockRamp ^.8 : reverse_beep g46 b8 t.95 M | tarp g55 M
+East_RowShop ^1.4 : shutter g65 M | crate_put g40
+BikeRack ^.7 : bike_bell g32 W
+Pallet_Sacks ^.6 : sack_take g25
+Cat_Sleeping ^.2 : purr~ A | cat g70 A
+Donkey_Khurjun ^1.1 : munch g7 W | snort g18 W | bell g11 W | fly~ D | bray g150 W
+DonkeyCart_Melons ^1.1 : munch g8 W | snort g20 W | bell g13 W | fly~ D | pat g14 b3 t.35 > qovunasaldek qovunshirinasaldek
+Yard_Gate ^1.2 : wood_creak v1.3 g38 W
+Park_Wheel ^0 : wheel_motor~ A
+Park_Cabin ^1 : wheel_creak g21 A
+Park_Swan ^.3 : pedal~ W | water_lap~ v.6 A
+Park_Quay ^-.4 : water_lap~ A %6 | frog g15 E %9
+Park_Balloons ^2 : balloon g6 W
+Flora_Chinar ^7 : sparrow g13 b5 t.24 B | leaves~ A | dove g26 M %2 | dove_laugh g30 B %3 | cicada~ D %2 | cricket~ v.8 E %3 | owl g75 N %4
+Tree_chinar ^7 : sparrow g13 b5 t.24 B | leaves~ A | dove g30 M %2 | dove_laugh g34 B %3+1 | cicada~ D %2 | owl g90 N %5
+Flora_Mulberry ^5 : sparrow g10 b6 t.2 B | myna g25 B %2 | dove_laugh g28 B %2+1 | leaves~ v.8 A %2 | cicada~ v.7 D %3 | cricket~ v.8 E %4
+Tree_Mulberry ^5 : sparrow g10 b6 t.2 B | myna g25 B %2 | leaves~ v.8 A %2
+Flora_Willow ^4 : sparrow g17 b4 t.26 B | leaves~ v.8 A | cricket~ E %2 | myna g45 B %3
+Flora_Poplar ^9 : leaves~ A %2 | sparrow g23 b4 t.25 B | rook g26 b2 t.8 X %3
+Tree_poplar ^9 : leaves~ A | sparrow g23 b4 t.25 B | rook g26 b2 t.8 X %3
+Flora_Judas ^3 : sparrow g19 b4 t.24 B | bee~ S
+Flora_Apricot ^3 : sparrow g17 b5 t.22 B | bee~ v1.2 S
+Flora_Pomegranate ^2 : sparrow g26 b3 t.3 B
+Tree_Spruce ^5 : sparrow g25 b3 t.3 B | dove g38 M
+Tree_Thuja ^3 : sparrow g17 b6 t.17 B
+Flora_Cypress ^5 : sparrow g25 b3 t.3 B | dove g44 M %2
+Flora_RoseBush ^.6 : bee~ D | cricket~ v.7 E %3
+Flowerbed_Roses ^.5 : bee~ D %2 | cricket~ v.7 E %3
+Flora_Lavender ^.4 : bee~ D %2
+Bush_Lilac ^1 : sparrow g19 b7 t.15 B | bee~ S %3 | cricket~ v.7 E %3
+Bush_Boxwood ^.6 : sparrow g28 b6 t.15 B | cricket~ v.7 E %4
+Aivan_Grape ^2 : sparrow g14 b5 t.22 B | bedana g16 M | fly~ v.6 D
+ChorsuTurret ^8 : coo_soft g10 b2 t1.7 B | wings g42 B
+Mosque ^9 : dove g12 M | coo_soft g13 B
+Kukeldash ^8 : dove g12 M | coo_soft g12 B
+@19,20 ^22 : coo_soft g12 b2 t1.7 B | wings g47 B
+@-20,18 ^23 : coo_soft g12 b2 t1.7 B | wings g53 B
+@-17,-21 ^22 : coo_soft g13 b2 t1.7 B | wings g49 B
+@22,-16 ^23 : coo_soft g12 b2 t1.7 B
+@2,3 ^27 : coo_soft g15 b2 t1.7 B
+@0,0 ^44 : swift g6 b2 t.8 D
+@-64,62 ^26 : swift g9 b3 t.7 D
+@74,12 ^26 : swift g8 b2 t.8 D
+@-10,-104 ^30 : swift g9 b2 t.8 D
+@-10,-1200 ^30 : swift g8 b2 t.8 D
+@-72,72 ^17 : rook g13 b2 t.7 X
+@60,92 ^17 : rook g16 b3 t.6 X
+@-8,-90 ^18 : rook g17 b2 t.7 X
+@-52,113 ^1 : rooster g33 M | bedana g15 M
+@-44,107 ^1 : kids~ K
+@-16,-1238 ^1 : kids~ K
+@22,-1184 ^1 : kids~ v.8 K
+@-128,66 ^1 : dog g44 b3 t.45 N
+@122,-92 ^1 : dog g58 b4 t.4 N
+@40,128 ^1 : dog g70 b2 t.5 N";
 
-        sealed class Kind
-        {
-            public string Name; public float Vol, Range, Gap; public int Burst = 1; public float Beat; public bool Loop; public When Time = When.Trade; public float Spread = 0.05f;
-            public string[] Clips;
-        }
+        internal sealed class Note { public string Cue; public bool Loop; public float Vol = 1f, Gap = 10f, Beat = 0.3f, Range; public int Burst = 1, Every = 1, Shift; public char When = 'T'; }
+        internal sealed class Row { public string Name; public Vector2? At; public float Up; public readonly List<Note> Notes = new(); public string[] Cries = Array.Empty<string>(); public float Range; public int Count; }
+        sealed class Spot { public Transform T; public Vector3 At; public Row Row; public int Index; public float[] Next; public SoundLoop[] Loops; public float CryAt; public bool Near; }
 
-        // Gap — средняя пауза одной точки, с; Burst/Beat — серия ударов
-        static readonly Dictionary<string, Kind> Kinds = new()
-        {
-            ["knife"] = new() { Vol = 0.34f, Range = 15f, Gap = 7f, Burst = 11, Beat = 0.15f, Clips = new[] { "knife" } },
-            ["cleaver"] = new() { Vol = 0.5f, Range = 22f, Gap = 8f, Burst = 4, Beat = 0.62f, Clips = new[] { "cleaver" } },
-            ["sizzle"] = new() { Vol = 0.42f, Range = 14f, Loop = true, Clips = new[] { "sizzle" } },
-            ["fire"] = new() { Vol = 0.45f, Range = 13f, Loop = true, Clips = new[] { "fire" } },
-            ["ladle"] = new() { Vol = 0.34f, Range = 16f, Gap = 6f, Burst = 3, Beat = 0.75f, Clips = new[] { "ladle" } },
-            ["tea"] = new() { Vol = 0.35f, Range = 9f, Gap = 11f, Clips = new[] { "tea" } },
-            ["coo"] = new() { Vol = 0.30f, Range = 46f, Gap = 6f, Burst = 2, Beat = 1.5f, Time = When.Always, Clips = new[] { "coo0", "coo1", "coo2" } },
-            ["dove"] = new() { Vol = 0.34f, Range = 34f, Gap = 16f, Time = When.Morning, Clips = new[] { "dove0", "dove1", "dove2" } },
-            ["wings"] = new() { Vol = 0.4f, Range = 40f, Gap = 34f, Time = When.Always, Clips = new[] { "wings" } },
-            ["sparrows"] = new() { Vol = 0.24f, Range = 26f, Loop = true, Time = When.Morning, Clips = new[] { "sparrows" } },
-            ["crickets"] = new() { Vol = 0.16f, Range = 24f, Loop = true, Time = When.SummerEvening, Clips = new[] { "crickets" } },
-            ["cicadas"] = new() { Vol = 0.2f, Range = 30f, Loop = true, Time = When.SummerDay, Clips = new[] { "cicadas" } },
-            ["water"] = new() { Vol = 0.42f, Range = 17f, Loop = true, Time = When.Always, Clips = new[] { "water" } },
-        };
-
-        /// <summary>Выкрики по товару: запись звуков для <see cref="BazaarVoices.Call"/>. m/f — мужской и женский голос.</summary>
-        static readonly (string goods, string say)[] Calls =
-        {
-            ("Bread", "isi^q no::n _no::n"), ("Bread", "no^:n ke^li:N"), ("Fruit", "O^lma: anO^:r"), ("Fruit", "uzu^:m Siri^:n uzu:m"), ("Melon", "qO^vu::n asalde^:k"), ("Vegetable", "pOmi^dO:r ya^:Ni"),
-            ("Spice", "zirO^:: murC _zirO:"), ("DriedFruit", "mayi^:z tursa^:k"), ("Textile", "a^dra::s atla^:s"), ("Honey", "asa^::l tOza asa:l"), ("Meat", "go^:St ya^:Ni go:St"), ("Dairy", "qati^::q _qaymO:q"),
-            ("Kebab", "SaSli^::k ke^li:N"), ("Samsa", "somsa^:: isi^q sOmsa:"), ("Plov", "o^S tayyO^::r"), ("Tea", "ko^k CO::y"), ("Flowers", "gu^l OliN gu:l"),
-            ("", "ke^li:N ke^li_:N"), ("", "arzO^::n arzO:n"), ("", "ma^rhama::t"),
-        };
-        static readonly (string part, string goods)[] Goods =
-        {
-            ("Non", "Bread"), ("Bread", "Bread"), ("Melon", "Melon"), ("Fruit", "Fruit"), ("Vegetable", "Vegetable"), ("Tubs", "Vegetable"), ("Spice", "Spice"), ("Dried", "DriedFruit"), ("Textile", "Textile"), ("Fabric", "Textile"),
-            ("Adras", "Textile"), ("Suzani", "Textile"), ("Honey", "Honey"), ("Meat", "Meat"), ("Butcher", "Meat"), ("Sausage", "Meat"), ("Dairy", "Dairy"), ("Cheese", "Dairy"), ("Churns", "Dairy"), ("Kebab", "Kebab"),
-            ("Shashlik", "Kebab"), ("Samsa", "Samsa"), ("Somsa", "Samsa"), ("Plov", "Plov"), ("Tea", "Tea"), ("Chaikhana", "Tea"), ("Flowers", "Flowers"),
-        };
-
-        sealed class Spot { public Vector3 At; public Kind K; public string Call; public bool Woman; public float Next; public AudioSource Loop; public int Slot; public bool Quiet; }
-        sealed class Burst { public Spot S; public string Clip; public int Left; public float Next, Pitch; }
-
-        readonly List<Spot> _spots = new();
-        readonly List<Burst> _bursts = new();
-        readonly Dictionary<string, AudioClip> _clips = new();
-        readonly List<Spot> _near = new();
-        AudioSource[] _one, _loops; float[] _goal;
-        Camera _cam; Func<float> _minutes; Func<bool> _summer, _rain; System.Random _rng = new(24);
-        Task<Dictionary<string, float[]>> _work;
-        float _next, _nextCall;
-        static readonly Kind Voice = new() { Name = "call", Vol = 0.62f, Range = 30f, Gap = 20f, Spread = 0.07f };
+        readonly List<Spot> _spots = new(), _near = new(); readonly bool[] _open = new bool[128]; Func<bool> _busy; float _scan, _hours, _cryAt, _flockAt, _dense = 1f, _gust; int _slice, _flaps; Vector3 _flock; bool _rising;
 
         public static PlaceSounds Current { get; private set; }
         public int Spots => _spots.Count;
-        public int Played { get; private set; }
-        public int CallsMade { get; private set; }
-        public int LoopsOn { get; private set; }
+        public int NearNow => _near.Count;
+        public int Cries { get; private set; }
 
-        public static PlaceSounds Install(Camera cam, Func<float> minutes, Func<bool> summer, Func<bool> rain)
+        internal static List<Row> Parse()
         {
-            var p = new GameObject("[PlaceSounds]").AddComponent<PlaceSounds>();
-            p._cam = cam; p._minutes = minutes; p._summer = summer; p._rain = rain;
-            Current = p;
-            return p;
-        }
-
-        void OnDestroy() { if (Current == this) Current = null; }
-
-        /// <summary>Готовый звук по имени (null, пока считается).</summary>
-        public AudioClip Clip(string name) => _clips.TryGetValue(name, out var c) ? c : null;
-
-        /// <summary>Разовый звук в точке — для других систем (метла, ящик, полог).</summary>
-        public void Play(string name, Vector3 at, float vol = 0.5f, float pitch = 1f, float range = 16f)
-        {
-            var c = Clip(name); if (!c) return;
-            Shoot(c, at, vol, pitch, range);
-        }
-
-        void Start()
-        {
-            foreach (var (n, k) in Kinds) k.Name = n;
-            AudioSource[] Pool(int n, bool loop)
+            var list = new List<Row>(); var inv = CultureInfo.InvariantCulture; float F(string s) => float.Parse(s, NumberStyles.Float, inv);
+            foreach (var line in Rows.Split('\n'))
             {
-                var a = new AudioSource[n];
-                for (int i = 0; i < n; i++)
+                int c = line.IndexOf(" : ", StringComparison.Ordinal); if (c < 0) continue;
+                var head = line[..c].Split(' ', StringSplitOptions.RemoveEmptyEntries); var r = new Row { Name = "SM_" + head[0], Up = F(head[1][1..]) };
+                if (head[0][0] == '@') { var p = head[0][1..].Split(','); r.At = new Vector2(F(p[0]), F(p[1])); }
+                string body = line[(c + 3)..].TrimEnd('\r', ' '); int cry = body.IndexOf('>'); if (cry >= 0) { r.Cries = body[(cry + 1)..].Split(' ', StringSplitOptions.RemoveEmptyEntries); body = body[..cry]; }
+                foreach (var part in body.Split('|'))
                 {
-                    var s = a[i] = new GameObject(loop ? "Loop" : "One").AddComponent<AudioSource>();
-                    s.transform.SetParent(transform, false); s.loop = loop; s.playOnAwake = false; s.spatialBlend = 1f; s.dopplerLevel = 0f; s.spread = 40f;
-                    s.rolloffMode = AudioRolloffMode.Linear; s.minDistance = 1.5f; s.volume = loop ? 0f : 1f;
-                }
-                return a;
-            }
-            _one = Pool(14, false); _loops = Pool(6, true); _goal = new float[_loops.Length];
-            foreach (var n in new[] { "dove0", "dove1", "dove2" }) { var c = Resources.Load<AudioClip>("Audio/" + n); if (c) _clips[n] = c; }   // живая горлица
-            Collect();
-            _work = Task.Run(Make);
-        }
-
-        static Dictionary<string, float[]> Make()
-        {
-            var d = new Dictionary<string, float[]>
-            {
-                ["knife"] = BazaarVoices.Knife(), ["cleaver"] = BazaarVoices.Cleaver(), ["sizzle"] = BazaarVoices.Sizzle(), ["fire"] = BazaarVoices.Fire(), ["ladle"] = BazaarVoices.Ladle(), ["tea"] = BazaarVoices.Tea(),
-                ["coo0"] = BazaarVoices.Coo(0), ["coo1"] = BazaarVoices.Coo(1), ["coo2"] = BazaarVoices.Coo(2), ["wings"] = BazaarVoices.Wings(), ["sparrows"] = BazaarVoices.Sparrows(), ["crickets"] = BazaarVoices.Crickets(),
-                ["water"] = BazaarVoices.Water(), ["broom"] = BazaarVoices.Broom(), ["crate"] = BazaarVoices.Crate(), ["tarp"] = BazaarVoices.Tarp(),
-                ["crunch0"] = BazaarVoices.Crunch(0, false), ["crunch1"] = BazaarVoices.Crunch(1, false), ["slush0"] = BazaarVoices.Crunch(2, true), ["slush1"] = BazaarVoices.Crunch(3, true),
-                ["rustle0"] = BazaarVoices.Rustle(0), ["rustle1"] = BazaarVoices.Rustle(1), ["drip"] = BazaarVoices.Drip(), ["splash0"] = BazaarVoices.Splash(0), ["splash1"] = BazaarVoices.Splash(1), ["cicadas"] = BazaarVoices.Cicadas(), ["boom"] = BazaarVoices.Boom(),
-            };
-            for (int i = 0; i < Calls.Length; i++)
-            {
-                d["m" + i] = BazaarVoices.Call(Calls[i].say, 150f + 13f * (i % 5), 0.97f + 0.02f * (i % 3), 0.25f + 0.12f * (i % 4), i);
-                d["f" + i] = BazaarVoices.Call(Calls[i].say, 245f + 17f * (i % 4), 1.15f + 0.02f * (i % 3), 0.08f + 0.06f * (i % 3), i + 50);
-            }
-            return d;
-        }
-
-        // ------------------------------------------------------------------ точки
-
-        void Put(string kind, Vector3 at) => _spots.Add(new Spot { At = at, K = Kinds[kind], Next = Time.time + 2f + (float)_rng.NextDouble() * Kinds[kind].Gap, Quiet = RespectZone.Contains(at) });
-
-        void Seller(string model, Vector3 at)
-        {
-            string goods = "";
-            foreach (var (part, g) in Goods) if (model.Contains(part)) { goods = g; break; }
-            _spots.Add(new Spot { At = at + Vector3.up * 1.5f, K = Voice, Call = goods, Woman = ((Mathf.RoundToInt(at.x * 3f) + Mathf.RoundToInt(at.z * 5f)) & 3) == 0, Next = Time.time + 3f + (float)_rng.NextDouble() * Voice.Gap, Quiet = RespectZone.Contains(at) });
-        }
-
-        void Collect()
-        {
-            foreach (var prefix in new[] { "SM_HallCounter_", "SM_GalleryCounter_", "SM_Stall_" })
-            {
-                int i = 0;
-                foreach (var c in HallLamps.Counters(prefix))
-                {
-                    var at = c.TransformPoint(0f, 1f, 0f); string n = c.name;
-                    if (n.Contains("Butcher") || n.Contains("Meat")) Put("cleaver", at);
-                    else if (n.Contains("Kebab") || n.Contains("Shashlik")) { Put("sizzle", at); Put("knife", at); }
-                    else if (n.Contains("Poultry") || n.Contains("Fish") || n.Contains("Sausage")) Put("knife", at);
-                    else if (n.Contains("Plov")) Put("ladle", at);
-                    else if (n.Contains("Samsa")) Put("fire", at);
-                    else if (n.Contains("Chaikhana")) Put("tea", at);
-                    if (i++ % 3 == 0) Seller(n, at);                               // кричит каждый третий: остальные торгуются
-                }
-            }
-            for (int i = 0; i < 9; i++)                                            // голуби: карнизы под куполом и галерея
-            {
-                float a = i * 0.698f + 0.3f, r = i % 2 == 0 ? 30f : 20f;
-                var at = new Vector3(Mathf.Sin(a) * r, i % 2 == 0 ? 8.5f : 13f, Mathf.Cos(a) * r);
-                Put("coo", at); if (i % 3 == 0) Put("wings", at);
-            }
-            foreach (var root in new[] { "[Places]", "[Park]", "Chorsu_Greybox" })
-            {
-                var g = GameObject.Find(root); if (!g) continue;
-                int tree = 0;
-                foreach (var t in g.GetComponentsInChildren<Transform>(true))
-                {
-                    var n = t.name; if (!n.StartsWith("SM_") || n.EndsWith("LOD0") || n.EndsWith("LOD1") || n.EndsWith("LOD2")) continue;
-                    var at = t.position + Vector3.up;
-                    if (n.StartsWith("SM_Food_Shashlik") || n.StartsWith("SM_Cafe_Shashlik")) { Put("sizzle", at); Put("knife", at); Seller("Shashlik", at); }
-                    else if (n.StartsWith("SM_Food_Plov") || n.StartsWith("SM_Kazan_Plov")) { Put("ladle", at); Put("fire", at); }
-                    else if (n.StartsWith("SM_Food_Lagmon")) { Put("knife", at); Put("ladle", at); }
-                    else if (n.StartsWith("SM_Bakery_Oven") || n.StartsWith("SM_Food_Somsa") || n.StartsWith("SM_Yard_Tandir")) Put("fire", at);
-                    else if (n.StartsWith("SM_Cafe_Chaikhana") || n.StartsWith("SM_Tapchan")) Put("tea", at);
-                    else if (n.StartsWith("SM_Bakery")) Seller("Bread", at + t.forward * 2f);
-                    else if (n.StartsWith("SM_Fountain")) Put("water", at);
-                    else if ((n.StartsWith("SM_Flora_Chinar") || n.StartsWith("SM_Flora_Mulberry") || n.StartsWith("SM_Flora_Willow") || n.StartsWith("SM_Flora_Apricot")) && tree++ % 2 == 0)
+                    var w = part.Split(' ', StringSplitOptions.RemoveEmptyEntries); var n = new Note { Loop = w[0].EndsWith("~"), Cue = w[0].TrimEnd('~') };
+                    for (int i = 1; i < w.Length; i++)
                     {
-                        Put(tree % 4 == 1 ? "sparrows" : "crickets", at + Vector3.up * (tree % 4 == 1 ? 4f : 0f));
-                        Put("cicadas", at + Vector3.up * 5f);
-                        if (tree % 6 == 1 && Clip("dove0")) Put("dove", at + Vector3.up * 5f);
+                        string v = w[i][1..];
+                        switch (w[i][0])
+                        {
+                            case 'v': n.Vol = F(v); break; case 'g': n.Gap = F(v); break; case 'b': n.Burst = int.Parse(v); break; case 't': n.Beat = F(v); break;
+                            case '%': { int plus = v.IndexOf('+'); n.Every = int.Parse(plus < 0 ? v : v[..plus]); if (plus > 0) n.Shift = int.Parse(v[(plus + 1)..]); break; }
+                            default: n.When = w[i][0]; break;
+                        }
                     }
+                    n.Range = (SoundTable.Get(n.Cue)?.Far ?? 20f) * 0.96f; r.Range = Mathf.Max(r.Range, n.Range); r.Notes.Add(n);
                 }
+                if (r.Cries.Length > 0) r.Range = Mathf.Max(r.Range, 26f); list.Add(r);
             }
-            Debug.Log($"[PlaceSounds] точек {_spots.Count}");
+            return list;
         }
 
-        // ------------------------------------------------------------------ работа
-
-        bool Open(Spot s, float m) => s.K.Time switch
+        /// <summary>busy — открыта карточка разговора: выкрики рядом молчат.</summary>
+        public static PlaceSounds Install(Func<bool> busy)
         {
-            When.Always => true,
-            When.SummerDay => m > 10 * 60 && m < 19 * 60 && (_summer?.Invoke() ?? false) && !(_rain?.Invoke() ?? false),
-            When.Morning => m > 5 * 60 && m < 11 * 60 && !(_rain?.Invoke() ?? false),
-            When.SummerEvening => (m > 20 * 60 + 15 || m < 4 * 60) && (_summer?.Invoke() ?? true),
-            _ => BazaarClock.RowsOpen(m) || (s.K != Voice && m < 21 * 60 && m > 6 * 60),
-        };
+            if (!Sound.On) return null;
+            var s = new GameObject("[PlaceSounds]").AddComponent<PlaceSounds>(); Current = s; s._busy = busy; var by = new Dictionary<string, Row>();
+            foreach (var r in Parse()) if (r.At is { } p) s.Add(r, null, new Vector3(p.x, r.Up, p.y)); else by[r.Name] = r;
+            Row Match(string name)
+            {
+                while (true) { if (by.TryGetValue(name, out var r)) return r; int cut = name.LastIndexOf('_'); if (cut < 4) return null; name = name[..cut]; }
+            }
+            foreach (var t in FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                string n = t.name; if (n.Length < 6 || n[0] != 'S' || n[1] != 'M' || n[2] != '_') continue;
+                var r = Match(n); if (r == null || t.parent && t.parent.name.StartsWith("SM_") && Match(t.parent.name) == r) continue;                 // LOD внутри самой модели
+                s.Add(r, t, t.position);
+            }
+            PigeonFlock.Flapped += s.OnFlap; return s;
+        }
+
+        void Add(Row r, Transform t, Vector3 at)
+        {
+            var s = new Spot { T = t, At = t ? at + Vector3.up * r.Up : at, Row = r, Index = r.Count++, Next = new float[r.Notes.Count], Loops = new SoundLoop[r.Notes.Count], CryAt = Random.Range(2f, 14f) };
+            for (int i = 0; i < s.Next.Length; i++) s.Next[i] = Time.time + Random.Range(0.5f, 1.2f) * r.Notes[i].Gap * Random.value; _spots.Add(s);
+        }
+
+        void OnDestroy() { PigeonFlock.Flapped -= OnFlap; if (Current == this) Current = null; }
+
+        // ------------------------------------------------------------------ время суток, сезон, погода
+        void Hours()
+        {
+            var sc = Soundscape.Current; float m = sc ? sc.Minutes : 600f, h = m / 60f, rain = sc ? sc.Rain : 0f; var w = Seasons.State.Weights; bool hot = w.y + 0.35f * w.x + 0.2f * w.z > 0.6f, dry = rain < 0.15f; float snow = Seasons.State.Snow;
+            _open['T'] = BazaarClock.RowsOpen(m); _open['F'] = h is > 7f and < 21f; _open['W'] = h is > 6f and < 23f; _open['A'] = true; _open['B'] = h is > 5.3f and < 20f && dry; _open['M'] = h is > 5f and < 11f && dry;
+            _open['D'] = hot && dry && h is > 9.5f and < 19.7f; _open['E'] = Soundscape.Warm && dry && (h > 20.2f || h < 4f); _open['N'] = h > 21f || h < 5f; _open['L'] = Shader.GetGlobalFloat(NightId) > 0.25f;
+            _open['S'] = w.x > 0.5f && dry && h is > 8f and < 18.5f; _open['X'] = (w.w > 0.45f || snow > 0.1f) && h is > 7.5f and < 17.5f; _open['K'] = dry && snow < 0.4f && h is > 9f and < 20.5f; _gust = sc ? sc.Gust : 0.2f; _bare = w.w > 0.6f || snow > 0.2f;
+        }
+        static readonly int NightId = Shader.PropertyToID("_PoshtNight"); bool _bare; SoundLoop _away; float _awayAt;
+
+        /// <summary>Ветер решает, шумит ли листва и полощут ли флаги.</summary>
+        float Wind(string cue) => cue switch { "leaves" => (0.3f + 0.7f * _gust) * (_bare ? 0.2f : 1f), "flags" => 0.12f + 0.88f * _gust, _ => 1f };
 
         void Update()
         {
-            if (_work != null)
-            {
-                if (!_work.IsCompleted) return;
-                if (_work.IsFaulted) { Debug.LogException(_work.Exception); enabled = false; return; }
-                foreach (var (n, d) in _work.Result) { var c = AudioClip.Create("place_" + n, d.Length, 1, BazaarVoices.Rate, false); c.SetData(d, 0); _clips[n] = c; }
-                _work = null;
-            }
-            float now = Time.time;
-            for (int i = _bursts.Count - 1; i >= 0; i--)
-            {
-                var b = _bursts[i]; if (now < b.Next) continue;
-                Shoot(_clips[b.Clip], b.S.At, b.S.K.Vol * (0.75f + 0.25f * (float)_rng.NextDouble()), b.Pitch * (1f + b.S.K.Spread * ((float)_rng.NextDouble() - 0.5f)), b.S.K.Range);
-                b.Next = now + b.S.K.Beat * (0.9f + 0.2f * (float)_rng.NextDouble());
-                if (--b.Left <= 0) _bursts.RemoveAt(i);
-            }
-            for (int i = 0; i < _loops.Length; i++)
-            {
-                var l = _loops[i]; if (!l.isPlaying) continue;
-                l.volume = Mathf.MoveTowards(l.volume, _goal[i], Time.deltaTime * 0.5f);
-                if (l.volume <= 0.001f && _goal[i] <= 0f) l.Stop();                    // затихла — свободна для другой точки
-            }
-            if (now < _next || !_cam) return;
-            _next = now + 0.2f;
-            Tick(now);
+            float now = Time.time; Vector3 ear = Sound.EarPos;
+            if (now >= _hours) { _hours = now + 1f; Hours(); }
+            if (now >= _scan) { _scan = now + 0.6f; Scan(ear); }
+            for (int i = _slice; i < _near.Count; i += 4) Live(_near[i], now, ear); _slice = (_slice + 1) & 3;
+            if (now >= _cryAt) CryNow(now, ear);
+            if (_away != null && now > _awayAt) { _away.Stop(1.6f); _away = null; }
+            if (_flaps > 0 && now >= _flockAt) { Sound.Play(_flaps >= 4 ? "flock" : "wings", _flock / _flaps, _rising ? 1f : 0.7f, _rising ? 1f : 0.92f); if (_flaps >= 4 && _rising) { _away?.Stop(1f); _away = Sound.Loop("flock_fly", null, _flock / _flaps + Vector3.up * 6f, 1f); _away.Fade = 0.7f; _awayAt = now + 4.2f; } _flaps = 0; }
         }
 
-        void Tick(float now)
+        void Scan(Vector3 ear)
         {
-            var ear = _cam.transform.position; float m = _minutes();
             _near.Clear();
             foreach (var s in _spots)
             {
-                float d2 = (s.At - ear).sqrMagnitude;
-                bool on = !s.Quiet && d2 < s.K.Range * s.K.Range && Open(s, m);
-                if (s.K.Loop) { if (on) _near.Add(s); else if (s.Loop) { Free(s); } continue; }
-                if (now < s.Next) continue;
-                s.Next = now + s.K.Gap * (0.5f + (float)_rng.NextDouble());
-                if (!on) continue;
-                if (s.K == Voice) { if (now >= _nextCall) Shout(s, now); continue; }
-                if (_bursts.Count > 5) continue;
-                _bursts.Add(new Burst { S = s, Clip = s.K.Clips[_rng.Next(s.K.Clips.Length)], Left = Mathf.Max(1, s.K.Burst - _rng.Next(Mathf.Max(1, s.K.Burst / 2))), Next = now, Pitch = 0.94f + 0.12f * (float)_rng.NextDouble() });
+                if (s.T) s.At = s.T.position + Vector3.up * s.Row.Up; float r = s.Row.Range, d = (s.At - ear).sqrMagnitude; bool near = d < r * r && (!s.T || s.T.gameObject.activeInHierarchy);
+                if (near) _near.Add(s); else if (s.Near) for (int i = 0; i < s.Loops.Length; i++) { s.Loops[i]?.Stop(0.6f); s.Loops[i] = null; }
+                s.Near = near;
             }
-            // петли — ближайшим; одинаковых рядом не больше двух
-            _near.Sort((a, b) => ((a.At - ear).sqrMagnitude * (a.Loop ? 0.7f : 1f)).CompareTo((b.At - ear).sqrMagnitude * (b.Loop ? 0.7f : 1f)));
-            LoopsOn = 0;
-            for (int i = 0; i < _near.Count; i++)
+            _dense = Mathf.Max(1f, _near.Count / 95f);
+        }
+
+        void Live(Spot s, float now, Vector3 ear)
+        {
+            float d = (s.At - ear).magnitude; var notes = s.Row.Notes;
+            for (int i = 0; i < notes.Count; i++)
             {
-                var s = _near[i]; int same = 0;
-                for (int k = 0; k < i; k++) if (_near[k].K == s.K && _near[k].Loop) same++;
-                if (same >= 2 || LoopsOn >= _loops.Length) { if (s.Loop) { Free(s); } continue; }
-                if (!s.Loop)
+                var n = notes[i]; if (n.Every > 1 && s.Index % n.Every != n.Shift) continue;
+                bool on = _open[n.When] && d < n.Range;
+                if (n.Loop)
                 {
-                    for (int l = 0; l < _loops.Length; l++) if (!_loops[l].isPlaying) { s.Loop = _loops[l]; s.Slot = l; break; }
-                    if (!s.Loop) continue;
-                    s.Loop.clip = _clips[s.K.Clips[0]]; s.Loop.transform.position = s.At; s.Loop.maxDistance = s.K.Range; s.Loop.volume = 0.002f; s.Loop.pitch = 0.95f + 0.1f * (float)_rng.NextDouble();
-                    s.Loop.time = (float)_rng.NextDouble() * s.Loop.clip.length * 0.9f; s.Loop.Play();
+                    if (!on) { if (s.Loops[i] != null) { s.Loops[i].Stop(1.2f); s.Loops[i] = null; } continue; }
+                    s.Loops[i] ??= Fresh(n, s); s.Loops[i].Volume = n.Vol * Wind(n.Cue); continue;
                 }
-                _goal[s.Slot] = s.K.Vol;
-                LoopsOn++;
+                if (now < s.Next[i]) continue;
+                s.Next[i] = now + n.Gap * Random.Range(0.55f, 1.5f) * _dense; if (!on || n.Cue == "awning" && _gust < 0.3f) continue;
+                float pitch = Random.Range(0.97f, 1.03f); int k = n.Burst > 2 ? Random.Range(n.Burst - n.Burst / 3, n.Burst + 1) : n.Burst; var at = s.At + new Vector3(Random.Range(-0.3f, 0.3f), 0f, Random.Range(-0.3f, 0.3f));
+                Sound.Play(n.Cue, at, n.Vol, pitch); for (int b = 1; b < k; b++) Soundscape.Later(b * n.Beat * Random.Range(0.94f, 1.06f), n.Cue, at, n.Vol * Random.Range(0.75f, 1f), pitch);
             }
         }
 
-        void Free(Spot s) { _goal[s.Slot] = 0f; s.Loop = null; }
+        static SoundLoop Fresh(Note n, Spot s) { var l = Sound.Loop(n.Cue, s.T, s.T ? Quaternion.Inverse(s.T.rotation) * (Vector3.up * s.Row.Up) : s.At, 0f, 0.96f + 0.08f * Mathf.Repeat(s.Index * 0.37f, 1f)); l.Fade = 1.2f; if (n.Cue.StartsWith("mus_") || n.Cue.StartsWith("radio")) { l.Pitch = 1f; l.Cutoff = 5200f; } return l; }
 
-        void Shout(Spot s, float now)
+        // ------------------------------------------------------------------ выкрики
+        void CryNow(float now, Vector3 ear)
         {
-            int pick = -1, n = 0;
-            for (int i = 0; i < Calls.Length; i++) if (Calls[i].goods == s.Call || (Calls[i].goods == "" && _rng.NextDouble() < 0.5)) if (_rng.Next(++n) == 0) pick = i;
-            if (pick < 0) return;
-            Shoot(_clips[(s.Woman ? "f" : "m") + pick], s.At, s.K.Vol, 0.95f + 0.1f * (float)_rng.NextDouble(), s.K.Range);
-            CallsMade++;
-            _nextCall = now + 1.6f + 3.2f * (float)_rng.NextDouble();                // не хором
-        }
-
-        void Shoot(AudioClip c, Vector3 at, float vol, float pitch, float range)
-        {
-            foreach (var a in _one)
+            var sc = Soundscape.Current; float trade = sc ? sc.Trade : 1f; _cryAt = now + Random.Range(1.2f, 3.6f) / Mathf.Lerp(0.35f, 1f, trade); if (!_open['T'] || _busy != null && _busy()) return;
+            Spot best = null; int seen = 0;
+            foreach (var s in _near) if (s.Row.Cries.Length > 0 && now >= s.CryAt && (s.At - ear).sqrMagnitude < 27f * 27f && Random.Range(0, ++seen) == 0) best = s;
+            if (best == null) return;
+            FaceAnimator who = null; float d = 2.9f * 2.9f;
+            foreach (var f in FaceAnimator.All)
             {
-                if (a.isPlaying) continue;
-                a.transform.position = at; a.clip = c; a.volume = vol; a.pitch = pitch; a.maxDistance = range; a.Play();
-                Played++;
-                return;
+                if (!f || !f.isActiveAndEnabled || f.IsSpeaking) continue; var p = f.transform.position - best.At; p.y = 0f; float k = p.sqrMagnitude; if (k >= d || f.GetComponentInParent<MarketNpc>() || f.CompareTag("Player")) continue; d = k; who = f;
             }
+            best.CryAt = now + (who ? Random.Range(16f, 34f) : 4f); if (!who) { _cryAt = now + 0.25f; return; }
+            if (PeopleSound.Cry(who, best.Row.Cries[Random.Range(0, best.Row.Cries.Length)])) Cries++;
         }
+
+        // ------------------------------------------------------------------ голуби
+        void OnFlap(Vector3 at, bool up) { if (_flaps == 0) { _flockAt = Time.time + 0.28f; _flock = Vector3.zero; _rising = up; } _flock += at; _flaps++; }
     }
 }

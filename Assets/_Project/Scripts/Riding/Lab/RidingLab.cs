@@ -38,11 +38,11 @@ namespace Posht.Riding
         {
             Current = this;
             Feel.RegisterAll();
-            ProcAudio.Warm();
             Application.targetFrameRate = 0;
             BuildTrack();
             _cam = (Camera.main ? Camera.main.gameObject : new GameObject("Main Camera", typeof(Camera)) { tag = "MainCamera" }).AddComponent<RideCamera>();
             _ui = RideTouchControls.Create();
+            Posht.Audio.Sound.Install(_cam.GetComponent<Camera>(), () => _player ? _player.position + Vector3.up * 1.6f : (Vector3?)null);
             SpawnPlayer(new Vector3(0f, 0f, -6f));
             _ride = gameObject.AddComponent<RideController>();
             _ride.Init(_player, _cam, _ui);

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Posht.Audio;
 using Posht.Gameplay.Economy;
 using Posht.Graphics;
 using Posht.UI;
@@ -38,7 +39,7 @@ namespace Posht.App
             _scaler = _root.GetComponent<CanvasScaler>();
             _pauseButton = Ui.Rect(_root, "Btn_Pause", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -16), new Vector2(68, 68));
             var pause = _pauseButton.gameObject.AddComponent<GameButton>(); pause.Setup(ControlSlots.ColView, GameIcon.Pause, "", GameButton.Kind.Small); pause.Build();
-            _pauseButton.gameObject.AddComponent<Button>().onClick.AddListener(() => { UiSound.Click(); SetPause(true); });
+            _pauseButton.gameObject.AddComponent<Button>().onClick.AddListener(() => SetPause(true));
 
             _dark = Ui.Fill(_root, "SceneFade", Color.clear, false).GetComponent<Image>();
             _menu = Ui.Fill(_root, "Menu", Color.clear, true);
@@ -140,7 +141,7 @@ namespace Posht.App
         void SelectTab(int tab)
         {
             if (!Open || _tab == tab) return;
-            UiSound.Click();
+            Sound.Ui("ui_tab");
             _tab = tab; _sel = 0; _row = -1;
             Relabel();
         }
@@ -152,7 +153,7 @@ namespace Posht.App
         {
             i = Mathf.Clamp(i, 0, _items.Count - 1);
             if (i == _sel) return;
-            _sel = i; _row = -1;
+            _sel = i; _row = -1; UiSound.Move();
             _note.text = Loc.T(_items[i].Note);
             if (_items[i].Page != null) ShowPage();
         }

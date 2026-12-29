@@ -3,6 +3,7 @@
     "rootNamespace": "Posht.EditorTools",
     "references": [
         "Posht.Core",
+        "Posht.Audio",
         "Posht.App",
         "Posht.Gameplay.Player",
         "Posht.Gameplay.World",

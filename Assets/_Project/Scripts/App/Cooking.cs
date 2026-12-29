@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Posht.Audio;
 using Posht.Core.Events;
 using Posht.Gameplay.Economy;
 using Posht.Graphics;
@@ -25,7 +26,7 @@ namespace Posht.App
         Transform _player, _set, _seatAt; SeatView _seat; EventBus _events; ChorsuOrders _orders;
         Station _now; Action<int> _done; Vector3 _backAt; float _backYaw;
         readonly List<float> _marks = new(); bool _over; float _overAt, _began;
-        Light _fire; AudioSource _hiss; ParticleSystem _sparks;
+        Light _fire; ParticleSystem _sparks; readonly List<SoundLoop> _loops = new(); SoundLoop _hiss, _bubble; float _hissVol, _popAt;
         Material _coals; float _fan;
         RectTransform _hud; Text _title, _hint, _word; Image _needle, _zone, _bar, _cross; readonly List<Image> _pips = new(); float _wordUntil;
 
@@ -106,7 +107,7 @@ namespace Posht.App
             if (_over) return;
             _over = true; _overAt = Time.time; Stars = CookLogic.Stars(Average);
             Say(Stars switch { 3 => "Мастер! Лучше и не бывает", 2 => "Хорошая работа, ука!", 1 => "Есть можно. В другой раз выйдет лучше", _ => "Ничего, научишься" }, 3f);
-            UiSound.Play(Posht.Riding.ProcAudio.Ding, 0.4f);
+            Sound.Ui(Stars switch { 3 => "st_order_best", 0 => "st_fail", _ => "st_order_done" });
         }
 
         /// <summary>Уйти от огня: досрочно — без награды.</summary>
@@ -136,14 +137,14 @@ namespace Posht.App
         readonly List<GameObject> _hidden = new();
         void Hide(Transform place, string name) { foreach (var t in place.GetComponentsInChildren<Transform>()) if (t.name == name) { t.gameObject.SetActive(false); _hidden.Add(t.gameObject); } }
 
-        void Clear() { _loaves.Clear(); _slots.Clear(); _skewers.Clear(); _bowls.Clear(); _layers.Clear(); _fire = null; _hiss = null; _sparks = null; _pad = null; _ring = null; _lid = null; _ladle = null; _fanT = null; }
+        void Clear() { _loaves.Clear(); _slots.Clear(); _skewers.Clear(); _bowls.Clear(); _layers.Clear(); _fire = null; foreach (var l in _loops) l.Stop(0.8f); _loops.Clear(); _hiss = _bubble = null; _sparks = null; _pad = null; _ring = null; _lid = null; _ladle = null; _fanT = null; }
 
         void Mark(float q, float bake)
         {
             _marks.Add(q);
             int i = _marks.Count - 1; if (i < _pips.Count) _pips[i].color = Color.Lerp(new Color(0.75f, 0.2f, 0.12f), new Color(0.45f, 0.85f, 0.35f), q);
             Say(CookLogic.Word(bake), 1.6f);
-            if (q > 0.85f) UiSound.Coin(1f + 0.05f * i); else UiSound.Click();
+            if (q > 0.85f) UiSound.Coin(1f + 0.05f * i); else if (q > 0.45f) UiSound.Click(); else UiSound.Error();
         }
 
         void Say(string s, float sec) { if (_word) { _word.text = Loc.T(s); _wordUntil = Time.time + sec; } }
@@ -159,7 +160,8 @@ namespace Posht.App
             if (_over) { if (Time.time - _overAt > 3.4f) Leave(); }
             else switch (_now.Dish) { case Dish.Bread: BreadStep(dt); break; case Dish.Kebab: KebabStep(dt); break; default: PlovStepFrame(dt); break; }
             _fan = Mathf.MoveTowards(_fan, 0f, dt * 0.8f);
-            _coals.SetFloat("_Fan", _fan);
+            _coals.SetFloat("_Fan", _fan); if (_hiss != null) _hiss.Volume = _hissVol * (1f + 0.6f * _fan);
+            if (Time.time > _popAt) { _popAt = Time.time + UnityEngine.Random.Range(0.35f, 1.6f) * (1f - 0.6f * _fan); Hear(_now.Dish == Dish.Kebab && UnityEngine.Random.value < 0.6f ? "sizzle_drop" : "fire_pop", UnityEngine.Random.Range(0.5f, 1f)); }
             if (_fire) _fire.intensity = _fireBase * (0.82f + 0.18f * Mathf.PerlinNoise(Time.time * 5f, 3f) + 0.14f * Mathf.PerlinNoise(Time.time * 13f, 8f) + 0.7f * _fan);
         }
 
@@ -174,14 +176,11 @@ namespace Posht.App
             return _fire = l;
         }
 
-        void Hiss(string clip, Vector3 at, float vol)
-        {
-            var c = PlaceSounds.Current ? PlaceSounds.Current.Clip(clip) : null; if (!c) return;
-            _hiss = new GameObject("Hiss").AddComponent<AudioSource>(); _hiss.transform.SetParent(_set, false); _hiss.transform.position = at;
-            _hiss.clip = c; _hiss.loop = true; _hiss.volume = vol; _hiss.spatialBlend = 0.6f; _hiss.Play();
-        }
-
-        void Sound(string name, float vol = 0.5f, float pitch = 1f) => PlaceSounds.Current?.Play(name, _seatAt.position + _cam.transform.forward * 0.6f, vol, pitch, 12f);
+        /// <summary>Длящийся голос очага: замолкает вместе с игрой.</summary>
+        SoundLoop Sing(string cue, Vector3 at, float vol) { var l = Sound.Loop(cue, null, at, vol); _loops.Add(l); return l; }
+        void Hiss(string cue, Vector3 at, float vol) { _hiss = Sing(cue, at, vol); _hissVol = vol; }
+        /// <summary>Звук под руками повара.</summary>
+        void Hear(string cue, float vol = 1f, float pitch = 1f) => Sound.Play(cue, _seatAt.position + _cam.transform.forward * 0.7f, vol, pitch);
 
         /// <summary>Искры над огнём: медленно вверх, гаснут.</summary>
         ParticleSystem Sparks(Vector3 at, float radius, float rate, float rise)

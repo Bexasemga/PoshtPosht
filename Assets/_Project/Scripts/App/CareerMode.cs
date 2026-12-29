@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Linq;
+using Posht.Audio;
 using Posht.Core.Events;
 using Posht.Gameplay.Cart;
 using Posht.Gameplay.Economy;
@@ -73,7 +74,7 @@ namespace Posht.App
         bool Hire()
         {
             if (!Path.HireHelper(_o.Progress)) return false;
-            Apply(); UiSound.Coin(0.9f);
+            Apply();
             _events.Publish(new HintMessage("Жасур теперь работает в твоей лавке"));
             return true;
         }
@@ -93,7 +94,7 @@ namespace Posht.App
             if (_o.State == ChorsuOrders.Phase.Active || FinalePlaying) return;
             var done = Path.Check(Facts(), p);
             if (done == null) return;
-            UiSound.Coin(1.3f); Apply();
+            GameSound.Sting("st_goal"); Apply();
             string gain = done.Xp > 0 ? $" · +{done.Xp} опыта" : "";
             _events.Publish(new HintMessage($"Большая цель: {done.Title}{gain}"));
             _next = Time.time + 4f;                                                                          // не сыпать подсказками подряд
@@ -182,10 +183,10 @@ namespace Posht.App
         {
             var p = _o.Progress;
             _endBody.text = $"Заказов довёз: {p.Completed}\nПартий для лавки: {_stall.Run.Hauls}\nСделок у прилавка: {(_buyers ? _buyers.Deals : 0)}\nОбогнал Ойбека: {(_rival ? _rival.Wins : 0)}\nПомог знакомым: {(_friends ? _friends.Finished : 0)}\nОбрў: {p.Respect}\n\nБазар живёт дальше: теперь товар в лавку возит твой ученик.";
-            _end.gameObject.SetActive(true);
+            _end.gameObject.SetActive(true); GameSound.Sting("st_level", 0.2f);
         }
 
-        public void CloseEnd() => _end.gameObject.SetActive(false);
+        public void CloseEnd() { if (_end.gameObject.activeSelf) Sound.Ui("ui_close"); _end.gameObject.SetActive(false); }
 
         IEnumerator Fade(float to, float sec)
         {

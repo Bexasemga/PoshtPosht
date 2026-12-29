@@ -80,7 +80,7 @@ namespace Posht.App
             return to.HasValue;
         }
 
-        static void Wav(string path, List<float> pcm)
+        internal static void Wav(string path, List<float> pcm)
         {
             using var w = new BinaryWriter(File.Create(path)); int hz = AudioSettings.outputSampleRate, bytes = pcm.Count * 2;
             w.Write(System.Text.Encoding.ASCII.GetBytes("RIFF")); w.Write(36 + bytes); w.Write(System.Text.Encoding.ASCII.GetBytes("WAVEfmt ")); w.Write(16); w.Write((short)1); w.Write((short)2);
@@ -278,7 +278,7 @@ namespace Posht.App
                     foreach (var u in undo) u();
                 }
                 if (v.Name.StartsWith("gfx_") && inst.Ground) log.AppendLine($"  брызг {inst.Ground.Splashes}, клубов пыли {inst.Ground.Puffs}, мокрых следов {inst.Ground.Prints.Count}, луж {inst.Ground.Puddles.Count}, лето {Posht.Graphics.Seasons.State.Weights.y:0.0}, влажность {inst.Atmosphere.Weather.Wet:0.00}");
-                log.AppendLine($"{v.Name}: {(n > 0 ? ms / n : 0f):0.0} мс, прохожих {people}, за стеной {crowd.Across().have}, в кадре {seen}, звук: петель {PlaceSounds.Current?.LoopsOn}, сыграно {PlaceSounds.Current?.Played}, выкриков {PlaceSounds.Current?.CallsMade}, камера {cam.transform.position}, солнце сквозь облака {inst.Atmosphere.day.Clouds.SunNow:0.00}, облака целиком {inst.Atmosphere.day.Clouds.Jumps}");
+                log.AppendLine($"{v.Name}: {(n > 0 ? ms / n : 0f):0.0} мс, прохожих {people}, за стеной {crowd.Across().have}, в кадре {seen}, звук: голосов {Posht.Audio.Sound.Voices}, петель {Posht.Audio.Sound.Loops}, мест рядом {PlaceSounds.Current?.NearNow}, выкриков {PlaceSounds.Current?.Cries}, {Posht.Audio.Sound.Meter.lufs:0.0} LUFS, камера {cam.transform.position}, солнце сквозь облака {inst.Atmosphere.day.Clouds.SunNow:0.00}, облака целиком {inst.Atmosphere.day.Clouds.Jumps}");
             }
             File.WriteAllText(Path.Combine(dir, "log.txt"), log.ToString());
             yield return new WaitForSeconds(0.5f);

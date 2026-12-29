@@ -69,6 +69,7 @@ namespace Posht.App
             var face = _o.Giver ? _o.Giver.GetComponentInChildren<FaceAnimator>() : null;
             if (face)
             {
+                PeopleSound.Word(face, Session.Mood != HaggleMood.Gone, Session.Mood switch { HaggleMood.Friendly => new[] { "mayli", "xop", "ha" }, HaggleMood.Annoyed => new[] { "obbo", "ey" }, HaggleMood.Angry or HaggleMood.Gone => new[] { "yoqyoq" }, _ => new[] { "obbo", "ha", "voy" } });
                 face.Speak(2.2f);
                 face.Express(Session.Mood switch
                 {

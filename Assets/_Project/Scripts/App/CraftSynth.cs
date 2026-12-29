@@ -2,36 +2,10 @@ using UnityEngine;
 
 namespace Posht.App
 {
-    /// <summary>Звон наковальни, стук киянки, удар по мячу и искры — кодом, без файлов.</summary>
+    /// <summary>Искры из-под молота кузнеца — кодом, без файлов. Звуки мастеров — в общей библиотеке (Resources/Audio/craft).</summary>
     static class CraftSynth
     {
-        const int Rate = 22050;
-        static AudioClip _anvil, _mallet, _ball;
         static Material _spark;
-
-        public static AudioClip Anvil => _anvil ? _anvil : _anvil = Make("anvil", 0.9f, (t, noise) =>
-            Mathf.Sin(6.2832f * 1480f * t) * 0.5f * Mathf.Exp(-t * 6f) + Mathf.Sin(6.2832f * 2390f * t) * 0.42f * Mathf.Exp(-t * 8f)
-            + Mathf.Sin(6.2832f * 3710f * t) * 0.3f * Mathf.Exp(-t * 12f) + Mathf.Sin(6.2832f * 5230f * t) * 0.18f * Mathf.Exp(-t * 18f)
-            + Mathf.Sin(6.2832f * 210f * t) * 0.5f * Mathf.Exp(-t * 45f) + noise * 0.5f * Mathf.Exp(-t * 160f));
-
-        public static AudioClip Mallet => _mallet ? _mallet : _mallet = Make("mallet", 0.18f, (t, noise) =>
-            Mathf.Sin(6.2832f * (320f + 180f * Mathf.Exp(-t * 60f)) * t) * 0.7f * Mathf.Exp(-t * 42f) + noise * 0.4f * Mathf.Exp(-t * 110f));
-
-        public static AudioClip Ball => _ball ? _ball : _ball = Make("ball", 0.17f, (t, noise) =>
-            Mathf.Sin(6.2832f * (92f + 110f * Mathf.Exp(-t * 55f)) * t) * 0.9f * Mathf.Exp(-t * 24f) + noise * 0.28f * Mathf.Exp(-t * 130f));
-
-        static AudioClip Make(string name, float len, System.Func<float, float, float> f)
-        {
-            int n = (int)(len * Rate);
-            var d = new float[n];
-            var r = new System.Random(name.Length);
-            float peak = 0.01f;
-            for (int i = 0; i < n; i++) { d[i] = f(i / (float)Rate, (float)r.NextDouble() * 2f - 1f); peak = Mathf.Max(peak, Mathf.Abs(d[i])); }
-            int fade = Rate / 100;
-            for (int i = 0; i < n; i++) d[i] *= 0.85f / peak * Mathf.Clamp01((n - i) / (float)fade);
-            var c = AudioClip.Create("craft_" + name, n, 1, Rate, false); c.SetData(d, 0);
-            return c;
-        }
 
         /// <summary>Искры из-под молота: короткие, тяжёлые, светятся (материал пылинок зала, свой оранжевый экземпляр).</summary>
         public static ParticleSystem Sparks(Transform at)

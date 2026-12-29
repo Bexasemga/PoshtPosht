@@ -1,3 +1,4 @@
+using Posht.Audio;
 using Posht.Graphics;
 using Posht.Riding;
 using Posht.UI;
@@ -35,7 +36,7 @@ namespace Posht.App
         ChorsuSceneInstaller _scene;
         Camera _cam;
         HallLighting _hall; HallSun _sun;
-        AudioSource _music, _rainSrc;
+        SoundLoop _music;
         (float, float, float, bool?) _weather;
         float _clock, _fans0, _shaft0, _fov0, _t, _vol;
         int _i, _frames;
@@ -47,6 +48,8 @@ namespace Posht.App
         public float? SkyMinutes { get; private set; }
         /// <summary>Затемнение между сценами 0..1 — рисует меню.</summary>
         public float Dark { get; private set; }
+        /// <summary>Играет ли тема заставки (прогон меню).</summary>
+        public bool MusicOn => _music != null && _music.Audible > 0.001f;
         public string ShotName => Shots[_i].Name;
         public static int ShotCount => Shots.Length;
 
@@ -55,15 +58,7 @@ namespace Posht.App
             var s = new GameObject("TitleScene").AddComponent<TitleScene>();
             s.transform.SetParent(parent, false);
             s._scene = scene; s._cam = cam;
-            if (!AutoRun.On) TitleMusic.Warm();
             return s;
-        }
-
-        AudioSource Source(AudioClip clip)
-        {
-            var a = gameObject.AddComponent<AudioSource>();
-            a.clip = clip; a.loop = true; a.spatialBlend = 0f; a.volume = 0f; a.playOnAwake = false; a.ignoreListenerPause = true;
-            return a;
         }
 
         public void Begin()
@@ -106,7 +101,7 @@ namespace Posht.App
 
         void Update()
         {
-            Sound();
+            Hum();
             if (!Active) return;
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
             _scene.Hud.SetGameMinutes(_clock);                                    // базар ждёт: товар не портится, заказ не опаздывает
@@ -145,23 +140,12 @@ namespace Posht.App
             _cam.fieldOfView = s.Fov;
         }
 
-        void Sound()
+        /// <summary>Тема игры; зал за спиной живёт, но отступает: слышны ливень, гром и дальний гомон.</summary>
+        void Hum()
         {
-            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
-            if (!Active && _vol <= 0f) return;
-            if (!_music)
-            {
-                var clip = TitleMusic.Clip;
-                if (clip) { _music = Source(clip); _rainSrc = Source(TitleMusic.Rain); }
-            }
-            if (!_music) return;
-            _vol = Mathf.MoveTowards(_vol, Active ? 1f : 0f, dt / (Active ? 3f : 1.4f));
-            _music.volume = _vol * _vol * GameMenu.MusicVolume;
-            float rain = Active && _scene.Atmosphere ? _scene.Atmosphere.Weather.Rain : 0f;
-            _rainSrc.volume = Mathf.MoveTowards(_rainSrc.volume, rain * 0.42f, dt * 0.5f);
-            Keep(_music, _vol > 0f); Keep(_rainSrc, _rainSrc.volume > 0.001f);
+            if (!Active && _vol <= 0f || !Sound.On) return;
+            _music ??= Sound.Score("mus_title"); _vol = Mathf.MoveTowards(_vol, Active ? 1f : 0f, Mathf.Min(Time.unscaledDeltaTime, 0.1f) / (Active ? 3f : 1.4f)); _music.Volume = _vol * _vol;
+            float away = Active ? 1f : 0f; Sound.Duck("заставка", Bus.Voice, -16f * away); Sound.Duck("заставка", Bus.Fx, -10f * away); Sound.Duck("заставка", Bus.Ambience, -7f * away);
         }
-
-        static void Keep(AudioSource a, bool on) { if (on && !a.isPlaying) a.Play(); else if (!on && a.isPlaying) a.Stop(); }
     }
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Posht.Audio;
 using Posht.Gameplay.Economy;
 using Posht.UI;
 using UnityEngine;
@@ -28,7 +29,7 @@ namespace Posht.App
             }
             var spot = new[] { V(-0.90f, 0f, -0.32f), V(-1.08f, 0f, -0.02f), V(-0.86f, 0f, 0.20f), V(0.90f, 0f, -0.32f), V(1.10f, 0f, -0.06f), V(0.87f, 0f, 0.14f), V(1.04f, 0f, 0.40f) };
             for (int i = 0; i < 7; i++) _bowls.Add(Bowl(i, spot[i] + Vector3.up * 0.8175f));
-            Fire(_set.TransformPoint(0f, 0.14f, -0.72f), 0.85f, 2.0f); Sparks(_set.TransformPoint(0f, 0.2f, -0.62f), 0.12f, 7f, 0.6f); Hiss("sizzle", _set.TransformPoint(_kazan), 0.4f);
+            Fire(_set.TransformPoint(0f, 0.14f, -0.72f), 0.85f, 2.0f); Sparks(_set.TransformPoint(0f, 0.2f, -0.62f), 0.12f, 7f, 0.6f); Hiss("sizzle_hard", _set.TransformPoint(_kazan), 0f); _bubble = Sing("boil", _set.TransformPoint(_kazan), 0f); Sing("fire_wood", _set.TransformPoint(0f, 0.2f, -0.62f), 1f);
             _boil = Steam(_set.TransformPoint(_kazan + Vector3.up * 0.10f), 0.38f, 10f, 0.5f, 0.42f, new Color(0.96f, 0.94f, 0.90f), 0.10f, 2.2f); _boil.transform.SetParent(_set, true);
             // шумовка
             _ladle = new GameObject("Ladle").transform; _ladle.SetParent(_set, false);
@@ -109,18 +110,31 @@ namespace Posht.App
         void Put(int k)
         {
             if (_pour < 1f || _put >= 7) return;
-            if (k != _put) { _slips++; Say(_put == 0 ? "Сначала раскали масло!" : "Рано! По порядку, ука", 1.8f); UiSound.Click(); return; }
+            if (k != _put) { _slips++; Say(_put == 0 ? "Сначала раскали масло!" : "Рано! По порядку, ука", 1.8f); UiSound.Error(); return; }
             Mark(Mathf.Max(0f, CookLogic.PlovStep(_put, k, _ready) - 0.25f * _slips), _put == 0 ? 1f : _ready);
-            _slips = 0; _pour = 0f; _pourOf = k; _stirs = 0; Sound(k == 5 ? "tea" : "sizzle", 0.4f, 1f);
+            _slips = 0; _pour = 0f; _pourOf = k; _stirs = 0; Hear("dish_take", 0.7f);
         }
         int _slips;
 
-        void Stir() { if (_stir < 1f) return; _stir = 0f; _stirs++; _ready = Mathf.Max(0f, _ready - 0.14f); Sound("ladle", 0.5f); }
+        /// <summary>Чем слышен продукт, падающий в казан.</summary>
+        void Fall(int k)
+        {
+            switch (k)
+            {
+                case 0: Hear("tea_pour", 1f, 0.8f); break;                                     // масло льётся
+                case 4: Hear("grain_pour", 0.6f, 1.2f); break;                                 // специи, изюм, нут
+                case 5: Hear("tea_pour", 1.3f, 0.7f); Hear("drip_hiss", 1f, 0.8f); break;      // вода на раскалённое
+                case 6: Hear("grain_pour", 1.1f, 0.9f); break;                                 // рис
+                default: Hear("fruit_roll", 0.5f, 0.8f); Hear("drip_hiss", 1f); Hear("sizzle_drop"); break;
+            }
+        }
+
+        void Stir() { if (_stir < 1f) return; _stir = 0f; _stirs++; _ready = Mathf.Max(0f, _ready - 0.14f); Hear("ladle"); }
 
         void Open()
         {
             if (_open) return;
-            _open = true; Mark(CookLogic.Quality(_ready), _ready);
+            _open = true; Hear("lid"); Hear("drip_hiss", 0.9f, 0.7f); Mark(CookLogic.Quality(_ready), _ready);
             foreach (var l in _layers) if (l.go) l.go.SetActive(false);
             var heap = PlovHeap(_set.TransformPoint(_kazan + Vector3.up * 0.020f), FoodR, 0.16f, 2.4f, 13000, 1.55f, 0.685f, 0.09f); heap.SetParent(_set, true);
             var burst = Steam(_set.TransformPoint(_kazan + Vector3.up * 0.15f), 0.40f, 46f, 0.8f, 0.55f, new Color(1f, 0.98f, 0.95f), 0.20f, 2.4f); burst.transform.SetParent(_set, true);
@@ -158,7 +172,7 @@ namespace Posht.App
                 float was = _pour; _pour = Mathf.Min(1f, _pour + dt / 1.35f); var b = _bowls[_pourOf]; var home = b.localPosition; if (was <= 0f) _pourHome = home;
                 float k = _pour < 0.45f ? Ease(_pour / 0.45f) : 1f; var over = V(_pourHome.x * 0.42f, 1.06f, -0.06f + _pourHome.z * 0.4f);
                 b.localPosition = Vector3.Lerp(_pourHome, over, k) + Vector3.up * 0.08f * Mathf.Sin(k * Mathf.PI); b.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sign(_pourHome.x) * 118f * Ease((_pour - 0.40f) / 0.35f));
-                if (was < 0.62f && _pour >= 0.62f) { AddLayer(_pourOf); if (_put == 0) _ready = 0f; _put++; _ready = 0f; if (_boil) _boil.Emit(26); var fill = b.Find("Film_Fill") ?? b.Find("Film_Liquid"); if (fill) fill.gameObject.SetActive(false); Sound("sizzle", 0.35f, 0.9f); }
+                if (was < 0.62f && _pour >= 0.62f) { Fall(_pourOf); AddLayer(_pourOf); if (_put == 0) _ready = 0f; _put++; _ready = 0f; if (_boil) _boil.Emit(26); var fill = b.Find("Film_Fill") ?? b.Find("Film_Liquid"); if (fill) fill.gameObject.SetActive(false); }
                 if (_pour >= 1f) b.gameObject.SetActive(false);
             }
             // цвет верхнего слоя
@@ -166,8 +180,10 @@ namespace Posht.App
             _stir = Mathf.Min(1f, _stir + dt / 1.5f); float st = _stir < 1f ? _stir * Mathf.PI * 2f : 0f, inK = _stir < 1f ? Mathf.Sin(_stir * Mathf.PI) : 0f; inK = Mathf.Clamp01(inK * 2.5f);
             _ladle.localPosition = Vector3.Lerp(V(0.50f, 0.80f, -0.36f), _kazan + V(Mathf.Sin(st) * 0.32f, 0.03f, Mathf.Cos(st) * 0.30f - 0.02f), inK); _ladle.localRotation = Quaternion.Slerp(Quaternion.Euler(14f, 28f, 0f), Quaternion.Euler(8f, Mathf.Sin(st) * 20f, 0f), inK);
             // крышка ложится после риса
-            bool cover = _put >= 7 && _pour >= 1f && !_open; if (cover && !_lid.gameObject.activeSelf) { _lid.gameObject.SetActive(true); Sound("ladle", 0.5f, 0.7f); }
-            _lidK = Mathf.MoveTowards(_lidK, cover ? 1f : 0f, dt / 0.7f); if (_lid.gameObject.activeSelf) { _lid.localPosition = Vector3.Lerp(V(0.2f, 1.7f, 0.9f), V(0f, 0.775f, 0f), Ease(_lidK)); _ladle.gameObject.SetActive(!cover); }
+            bool cover = _put >= 7 && _pour >= 1f && !_open; if (cover && !_lid.gameObject.activeSelf) { _lid.gameObject.SetActive(true); Hear("metal_put", 0.6f); }
+            float lidWas = _lidK; _lidK = Mathf.MoveTowards(_lidK, cover ? 1f : 0f, dt / 0.7f); if (lidWas < 1f && _lidK >= 1f) Hear("lid", 1f, 0.9f);
+            _hissVol = Mathf.MoveTowards(_hissVol, _put is >= 1 and <= 5 ? (_ready < 0.4f ? 1f : 0.7f) : 0f, dt); if (_bubble != null) { _bubble.Volume = _put >= 6 ? cover ? 0.4f : 1f : _put >= 1 ? 0.25f : 0f; _bubble.Cutoff = Mathf.Lerp(22000f, 1100f, _lidK); }
+            if (_lid.gameObject.activeSelf) { _lid.localPosition = Vector3.Lerp(V(0.2f, 1.7f, 0.9f), V(0f, 0.775f, 0f), Ease(_lidK)); _ladle.gameObject.SetActive(!cover); }
             _hint.text = Loc.T(_put >= 7 ? "Рис томится под крышкой: открой вовремя" : _put == 0 ? "Начни с масла" : _ready < CookLogic.Low ? "Подожди, пока дойдёт" : "Пора! Клади следующее") ;
             ShowBar(_put > 0 ? _ready : null);
             if (_ready >= 1.98f) { if (_put >= 7) Open(); else { Mark(0f, _ready); Say("Сгорело! Начнём с этого места заново", 2f); _ready = 0.3f; } }

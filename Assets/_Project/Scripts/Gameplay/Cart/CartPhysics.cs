@@ -76,6 +76,10 @@ namespace Posht.Gameplay.Cart
 
         public float RayLength => suspensionTravel + wheelRadius;
 
+        /// <summary>Колесо i: стоит ли на земле, сжатие подвески (м) и точка контакта — для звука.</summary>
+        public (bool grounded, float compression, Vector3 at) WheelState(int i) =>
+            _grounded == null || i >= _grounded.Length ? (false, 0f, transform.position) : (_grounded[i], _lastCompression[i], _grounded[i] ? _lastHit[i] : transform.TransformPoint(wheels[i].attachLocal));
+
         void Awake()
         {
             _rb = GetComponent<Rigidbody>();

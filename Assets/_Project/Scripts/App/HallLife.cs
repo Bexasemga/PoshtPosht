@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Posht.Audio;
 using Posht.Core.Events;
 using Posht.Gameplay.NPC;
 using Posht.Gameplay.World;
@@ -55,15 +56,12 @@ namespace Posht.App
         Transform _player;
         WorldSpeech _speech;
         readonly System.Random _rng = new(2112);
-        AudioSource[] _pool;
-        int _poolIdx;
-        float _nextChop, _nextShout, _nextEvent;
+        float _nextShout, _nextEvent;
         int _eventIdx;
         enum Phase { Idle, Thief, Lost, Delivery }
         Phase _phase;
         float _phaseEnd;
         PorterWalker _thief;
-        AudioClip _chop, _sizzle;
 
         public void Setup(PorterWalker[] shop, PorterWalker[] port, Transform[] chops, Transform[] sizzles, Transform[] lost, GameObject lostGo,
                           Transform[] sellers, string[] kinds)
@@ -78,7 +76,6 @@ namespace Posht.App
             if (!h || !hud || !cam) return null;
             h._bus = events; h._player = player;
             h._speech = WorldSpeech.Create(hud, cam);
-            h.MakeAudio();
             h._nextEvent = Time.time + 35f;
             h._nextShout = Time.time + 6f;
             if (h.lostPerson) h.lostPerson.SetActive(false);
@@ -99,7 +96,7 @@ namespace Posht.App
         {
             if (!_player) return;
             bool hall = InHall;
-            if (hall) { Sounds(); Shouts(); }
+            if (hall) Shouts();
             if (_phase == Phase.Idle)
             {
                 if (hall && Time.time >= _nextEvent) StartEvent();
@@ -107,23 +104,7 @@ namespace Posht.App
             else TickEvent(hall);
         }
 
-        // ---------------------------------------------------------------- звуки и зазывалы
-        void Sounds()
-        {
-            if (Time.time < _nextChop || chopSpots == null || chopSpots.Length == 0) return;
-            _nextChop = Time.time + 0.55f + (float)_rng.NextDouble() * 1.5f;
-            var t = chopSpots[_rng.Next(chopSpots.Length)];
-            if (!t || (t.position - _player.position).sqrMagnitude > 26f * 26f) return;
-            Play(_chop, t.position, 0.9f, 0.85f + (float)_rng.NextDouble() * 0.3f);
-            if (_rng.NextDouble() < 0.4) StartCoroutine(Double(t.position));
-        }
-
-        System.Collections.IEnumerator Double(Vector3 p)
-        {
-            yield return new WaitForSeconds(0.17f);
-            Play(_chop, p, 0.7f, 1.05f);
-        }
-
+        // ---------------------------------------------------------------- зазывалы
         void Shouts()
         {
             if (Time.time < _nextShout || sellerTransforms == null || _speech == null) return;
@@ -169,7 +150,7 @@ namespace Posht.App
             _phase = Phase.Thief; _phaseEnd = Time.time + 14f;
             _bus?.Publish(new HallEventStarted(HallEventKind.Thief, _thief.transform.position));
             _bus?.Publish(new HintMessage("Вор! Схватил сумку — догони его в зале!"));
-            Play(Posht.Riding.ProcAudio.Horn, _thief.transform.position, 0.5f, 1.6f);
+            var at = _thief.transform.position + Vector3.up * 1.5f; Sound.Play("v_voy_woman", at); PeopleSound.Gasp(at); Soundscape.Later(0.8f, "whistle", at + Vector3.right * 3f); Soundscape.Later(1.3f, "v_ey_big", at + Vector3.forward * 2f);
         }
 
         void StartLost()
@@ -199,7 +180,7 @@ namespace Posht.App
             var pos = porters[0] ? porters[0].transform.position : _player.position;
             _bus?.Publish(new HallEventStarted(HallEventKind.Delivery, pos));
             _bus?.Publish(new HintMessage("Привоз товара: грузчики спешат — уступи дорогу или крикни «Пошт!»"));
-            Play(Posht.Riding.ProcAudio.Ding, pos, 0.8f, 0.8f);
+            Sound.Play("v_yolbering_man", pos + Vector3.up * 1.5f); Soundscape.Later(4.5f, "v_yolbering_man", pos + Vector3.up * 1.5f, 0.9f, 1.03f);
         }
 
         void TickEvent(bool hall)
@@ -215,7 +196,7 @@ namespace Posht.App
                     if (lostPerson && hall && (lostPerson.transform.position - _player.position).sqrMagnitude < 2.2f * 2.2f)
                     {
                         _bus?.Publish(new HintMessage("Показал туристу выход — он благодарит: «Rahmat!»"));
-                        Play(Posht.Riding.ProcAudio.Ding, lostPerson.transform.position, 0.8f, 1.2f);
+                        Sound.Play("v_rahmat_man2", lostPerson.transform.position + Vector3.up * 1.5f);
                         EndLost(true);
                     }
                     else if (Time.time >= _phaseEnd) EndLost(false);
@@ -234,7 +215,7 @@ namespace Posht.App
         {
             if (_thief) _thief.SpeedScale = 1f;
             _bus?.Publish(new HintMessage(caught ? "Поймал вора! Сумка вернулась к хозяйке" : "Вор скрылся в толпе…"));
-            if (caught) Play(Posht.Riding.ProcAudio.Ding, _player.position, 0.7f, 1.4f);
+            if (caught) { Sound.Play("applause", _player.position + _player.forward * 4f + Vector3.up * 1.5f); Soundscape.Later(0.4f, "v_rahmat_woman", _player.position + _player.forward * 2.5f + Vector3.up * 1.5f); }
             Finish(HallEventKind.Thief, caught);
         }
 
@@ -251,81 +232,5 @@ namespace Posht.App
             _bus?.Publish(new HallEventEnded(kind, ok));
         }
 
-        // ---------------------------------------------------------------- звук
-        void MakeAudio()
-        {
-            _chop = MakeChop();
-            _sizzle = MakeSizzle();
-            _pool = new AudioSource[6];
-            for (int i = 0; i < _pool.Length; i++)
-            {
-                var go = new GameObject("HallSfx_" + i);
-                go.transform.SetParent(transform, false);
-                _pool[i] = go.AddComponent<AudioSource>();
-                _pool[i].spatialBlend = 1f; _pool[i].rolloffMode = AudioRolloffMode.Linear;
-                _pool[i].minDistance = 2f; _pool[i].maxDistance = 22f;
-            }
-            if (sizzleSpots != null)                                    // шипение шашлыка — на постоянных источниках у столов
-                foreach (var t in sizzleSpots)
-                {
-                    if (!t) continue;
-                    var src = t.gameObject.AddComponent<AudioSource>();
-                    src.clip = _sizzle; src.loop = true; src.spatialBlend = 1f; src.volume = 0.35f;
-                    src.rolloffMode = AudioRolloffMode.Linear; src.minDistance = 1.5f; src.maxDistance = 12f;
-                    src.time = (float)_rng.NextDouble() * _sizzle.length;
-                    src.Play();
-                }
-        }
-
-        void Play(AudioClip c, Vector3 at, float vol, float pitch)
-        {
-            if (!c || _pool == null) return;
-            var s = _pool[_poolIdx++ % _pool.Length];
-            s.transform.position = at;
-            s.pitch = pitch;
-            s.PlayOneShot(c, vol);
-        }
-
-        const int Rate = 24000;
-
-        static AudioClip MakeChop()
-        {
-            int n = (int)(0.16f * Rate);
-            var d = new float[n];
-            var r = new System.Random(5);
-            float lp = 0f;
-            for (int i = 0; i < n; i++)
-            {
-                float t = i / (float)Rate;
-                lp += (((float)r.NextDouble() * 2f - 1f) - lp) * 0.5f;
-                float knock = Mathf.Sin(2f * Mathf.PI * (150f - t * 300f) * t) * Mathf.Exp(-t * 45f);   // удар по колоде
-                float edge = lp * Mathf.Exp(-t * 120f);                                                // лезвие
-                d[i] = (knock * 0.8f + edge * 0.6f) * 0.9f;
-            }
-            var c = AudioClip.Create("hall_chop", n, 1, Rate, false);
-            c.SetData(d, 0);
-            return c;
-        }
-
-        static AudioClip MakeSizzle()
-        {
-            int n = Rate * 2;
-            var d = new float[n];
-            var r = new System.Random(6);
-            float lp = 0f;
-            for (int i = 0; i < n; i++)
-            {
-                float x = (float)r.NextDouble() * 2f - 1f;
-                lp += (x - lp) * 0.15f;
-                float crackle = r.NextDouble() < 0.0015 ? 1.5f : 0f;
-                d[i] = (x - lp) * 0.18f + crackle * ((float)r.NextDouble() - 0.5f);
-            }
-            int fade = Rate / 10;                                       // бесшовная петля
-            for (int i = 0; i < fade; i++) { float a = i / (float)fade; d[i] = d[i] * a + d[n - fade + i] * (1f - a); }
-            System.Array.Resize(ref d, n - fade);
-            var c = AudioClip.Create("hall_sizzle", d.Length, 1, Rate, false);
-            c.SetData(d, 0);
-            return c;
-        }
     }
 }

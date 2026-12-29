@@ -129,7 +129,6 @@ namespace Posht.App
             var assets = RideAssets.Load();
             if (!assets) { Debug.LogWarning("[ChorsuRiding] нет Resources/Riding/RideAssets — транспорта на базаре не будет"); return null; }
             Feel.RegisterAll();
-            ProcAudio.Warm();
             var go = new GameObject("[ChorsuRiding]");
             var r = go.AddComponent<ChorsuRiding>();
             r._events = events;

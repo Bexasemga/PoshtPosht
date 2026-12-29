@@ -1,3 +1,4 @@
+using Posht.Audio;
 using Posht.Core.Events;
 using Posht.Gameplay.Economy;
 using Posht.Graphics;
@@ -16,7 +17,10 @@ namespace Posht.App
         public enum Kind { None, Navruz, Music, Plov, Wedding, Melons, Harvest, NewYear }
 
         MobileHud _hud; EventBus _events; Transform _player;
-        AudioSource _src;
+        /// <summary>Восьмая каждой мелодии, с: по ней шагают танцоры и бьёт дойрист. Те же числа — в SoundScripts/music.swift.</summary>
+        public const float DoiraStep = 0.21f, RubabStep = 0.24f, WeddingStep = 0.17f;
+
+        SoundLoop _music; string _tune;
         float _next;
         bool _told;
 
@@ -35,9 +39,7 @@ namespace Posht.App
             if (!g) return null;
             var f = g.AddComponent<Festival>();
             f._hud = hud; f._events = events; f._player = player;
-            f._src = g.AddComponent<AudioSource>();
-            f._src.spatialBlend = 1f; f._src.loop = true; f._src.minDistance = 7f; f._src.maxDistance = 70f; f._src.rolloffMode = AudioRolloffMode.Linear; f._src.dopplerLevel = 0f;
-            f.Cast = FestivalCast.Install(g, cam, atm, f._src);              // до первого показа: группы ещё выключены
+            f.Cast = FestivalCast.Install(g, cam, atm);              // до первого показа: группы ещё выключены
             Current = f;
             f.Set(At(hud.GameMinutes));
             return f;
@@ -74,12 +76,18 @@ namespace Posht.App
         void Set(Kind k)
         {
             if (k == Now) return;
-            Now = k; _told = false;
+            bool first = (int)Now < 0; Now = k; _told = false;
             foreach (Transform c in transform) c.gameObject.SetActive(c.name == Stage(k).ToString());
-            var clip = k switch { Kind.Wedding => MusicSynth.Wedding, Kind.Music or Kind.Melons or Kind.NewYear => MusicSynth.Rubab, Kind.Plov or Kind.Harvest => MusicSynth.Rubab, Kind.Navruz => MusicSynth.Doira, _ => null };
-            _src.clip = clip;
-            Cast.Follow(3f * (k == Kind.Wedding ? MusicSynth.WeddingStep : k == Kind.Navruz ? MusicSynth.DoiraStep : MusicSynth.RubabStep));   // 6/8: доля — три восьмых
-            if (clip) _src.Play(); else _src.Stop();
+            var (tune, step) = k switch
+            {
+                Kind.Wedding => ("mus_wedding", WeddingStep), Kind.Navruz => ("mus_doira", DoiraStep), Kind.Music or Kind.Melons or Kind.NewYear or Kind.Plov or Kind.Harvest => ("mus_rubab", RubabStep), _ => (null, RubabStep),
+            };
+            _tune = tune; Cast.Follow(3f * step);                                                                          // 6/8: доля — три восьмых
+            _music?.Stop(1.4f); _music = null; if (_tune == null) return;
+            // музыка идёт от самих музыкантов, а дойрист бьёт в такт записи
+            var at = Vector3.zero; int n = 0; foreach (var p in GetComponentsInChildren<Performer>()) if (p.play != Performer.Play.Stir) { at += transform.InverseTransformPoint(p.transform.position); n++; p.beat = 2f * step; p.Clock = () => _music?.Position ?? 0f; }
+            at = (n > 0 ? at / n : Vector3.zero) + Vector3.up * 1.4f; Cast.Music = _music = Sound.Loop(_tune, transform, at, k == Kind.Wedding ? 1f : 0.85f); _music.Fade = 1.5f;
+            if (!first && k is Kind.Wedding or Kind.Harvest or Kind.Navruz) Sound.Play("karnay_call", transform.TransformPoint(at));
         }
 
         /// <summary>Ночь на 1 января: салют только сегодня, в остальные зимние вечера у арчи ярмарка.</summary>
@@ -92,7 +100,6 @@ namespace Posht.App
                 if (!_salute) _salute = Fireworks.Create(transform);
                 _salute.Tick();
             }
-            _src.volume = GameMenu.MusicVolume * (Now == Kind.Wedding ? 0.9f : 0.75f) * MetroStation.StreetHeard;
             if (Time.time < _next) return;
             _next = Time.time + 1f;
             Set(At(_hud.GameMinutes));

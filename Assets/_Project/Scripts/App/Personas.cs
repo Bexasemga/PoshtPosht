@@ -194,12 +194,12 @@ namespace Posht.App
             var w = _busy; var s = Active; DropItem(); _busy = null; _cooked = false; _until = 0f;
             w.Done++; PlayerPrefs.SetInt(Key(w.P.Id), w.Done); PlayerPrefs.Save();
             bool last = w.Done >= w.P.Steps.Length; int xp = last ? 120 : 50, respect = last ? 4 : 2;
-            _orders.Progress.AddMoney(s.Pay); _orders.Progress.AddXp(xp); _orders.Progress.AddRespect(respect); UiSound.Coin(1.1f);
+            _orders.Progress.AddMoney(s.Pay); _orders.Progress.AddXp(xp); _orders.Progress.AddRespect(respect); GameSound.Sting("st_task");
             if (_ui) _ui.HideStrip();
             var by = _who.Find(x => x.P.Id == s.To) ?? w;
             string details = $"Получено: {Sum(s.Pay)} сум · +{xp} опыта · обрў +{respect}" + (w.Done >= w.P.Steps.Length ? $"\nЗнакомые на базаре: {Finished} из {PersonaTable.All.Length}" : "");
             Card(by, s, s.Reply, details, ("НА ЗДОРОВЬЕ!", UiSkin.Leaf, Close));
-            var face = by.Actor.GetComponentInChildren<FaceAnimator>(); if (face) { face.Express(FaceAnimator.Mood.Smile, 6f); face.Speak(3f); }
+            var face = by.Actor.GetComponentInChildren<FaceAnimator>(); if (face) { PeopleSound.Word(face, true, "rahmat"); face.Express(FaceAnimator.Mood.Smile, 6f); face.Speak(3f); }
             if (w.Done >= w.P.Steps.Length) Reward(w);
             if (_hud && _orders.State != ChorsuOrders.Phase.Active) _hud.SetMapTarget(null);
         }

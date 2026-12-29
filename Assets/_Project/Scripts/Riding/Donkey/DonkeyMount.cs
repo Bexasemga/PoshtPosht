@@ -64,6 +64,7 @@ namespace Posht.Riding
         {
             _ride.Controlled = riding;
             _reins.enabled = riding;
+            Posht.Audio.Sound.Play("cloth", new Vector3(0f, 1.1f, 0f), 1f, 0.85f, transform); Posht.Audio.Sound.Play("wood_creak", new Vector3(0f, 1f, 0f), 0.6f, 0.9f, transform);   // седло
             _ride.HideInFirstPerson = riding ? rider.GetComponentsInChildren<Renderer>(true) : System.Array.Empty<Renderer>();
             if (!riding) _ride.OnFirstPerson(false);
         }

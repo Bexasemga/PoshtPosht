@@ -1,3 +1,4 @@
+using Posht.Audio;
 using UnityEngine;
 
 namespace Posht.App
@@ -20,6 +21,9 @@ namespace Posht.App
         float _x = -Edge, _dir = 1f, _wait = 1.5f, _yaw = 90f, _v, _lean;
         bool _saluted;
 
+        /// <summary>Зрители стоят с юга, внизу.</summary>
+        Vector3 Public => rig.TransformPoint(0f, 1.5f, -4f);
+
         /// <summary>Стоит на площадке или середине (для снимков и тестов).</summary>
         public bool Resting => _wait > 0f;
         public float X => _x;
@@ -39,14 +43,15 @@ namespace Posht.App
             {
                 want = speed;
                 _x += _dir * _v * dt;
-                if (_x * _dir >= Edge) { _x = Edge * _dir; _dir = -_dir; _wait = 3.2f; _saluted = false; want = 0f; }
+                if (_x * _dir >= Edge) { _x = Edge * _dir; _dir = -_dir; _wait = 3.2f; _saluted = false; want = 0f; Sound.Play("cheer", Public, 0.8f); Soundscape.Later(0.5f, "applause", Public, 0.9f); }
                 else if (!_saluted && Mathf.Abs(_x) < 0.12f)
                 {
-                    _saluted = true;
+                    _saluted = true; Sound.Play("applause", Public); Soundscape.Later(0.9f, "whistle", Public + Vector3.right * 2f, 0.8f);
                     _wait = 4f; want = 0f;
                     if (_a) _a.SetTrigger(GreetId);
                 }
             }
+            if (want > 0f && _v <= 0f && Mathf.Abs(_x) > Edge - 0.1f) Sound.Play("gasp", Public, 0.8f);                                          // шагнул с площадки на канат
             _v = Mathf.MoveTowards(_v, want, dt * 1.4f);
             if (_a) _a.SetFloat(SpeedId, _v, 0.15f, dt);
 

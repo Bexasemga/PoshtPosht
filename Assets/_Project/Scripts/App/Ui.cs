@@ -1,4 +1,5 @@
 using System;
+using Posht.Audio;
 using Posht.UI;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -84,37 +85,18 @@ namespace Posht.App
             var s = rt.gameObject.AddComponent<Slider>();
             s.fillRect = fill; s.handleRect = handle; s.targetGraphic = hi; s.minValue = 0; s.maxValue = 1; s.value = value;
             handle.sizeDelta = new Vector2(46, 0);
-            s.onValueChanged.AddListener(v => changed(v));
+            s.onValueChanged.AddListener(v => { changed(v); Sound.Ui("ui_slide", 1f, 0.85f + 0.4f * v); });
             return s;
         }
     }
 
-    /// <summary>Щелчок кнопок и звон монет (синтез).</summary>
+    /// <summary>Звуки интерфейса: сухие, слышны и на паузе. Деньги и награды озвучивает <see cref="GameSound"/> сам.</summary>
     static class UiSound
     {
-        static AudioSource _src;
-        static AudioClip _click;
-        static AudioSource Src
-        {
-            get
-            {
-                if (_src) return _src;
-                var go = new GameObject("[UiSound]"); UnityEngine.Object.DontDestroyOnLoad(go);
-                _src = go.AddComponent<AudioSource>(); _src.spatialBlend = 0f; _src.ignoreListenerPause = true;
-                return _src;
-            }
-        }
-        public static void Click()
-        {
-            if (!_click)
-            {
-                const int n = 1800; var d = new float[n];
-                for (int i = 0; i < n; i++) { float t = i / 22050f; d[i] = (Mathf.Sin(t * 6.283f * 620f) * 0.5f + Mathf.Sin(t * 6.283f * 1510f) * 0.25f) * Mathf.Exp(-t * 95f); }
-                _click = AudioClip.Create("click", n, 1, 22050, false); _click.SetData(d, 0);
-            }
-            Src.PlayOneShot(_click, 0.5f);
-        }
-        public static void Coin(float pitch) { Src.pitch = pitch; Src.PlayOneShot(Posht.Riding.ProcAudio.Ding, 0.35f); }
-        public static void Play(AudioClip c, float v) { Src.pitch = 1f; Src.PlayOneShot(c, v); }
+        public static void Click() => Sound.Ui("ui_click");
+        public static void Move() => Sound.Ui("ui_move");
+        public static void Error() => Sound.Ui("ui_error");
+        /// <summary>Звонкая монетка в счёт: звёзды, монеты, удачный шаг у огня.</summary>
+        public static void Coin(float pitch) => Sound.Ui("ui_count", 1f, pitch);
     }
 }

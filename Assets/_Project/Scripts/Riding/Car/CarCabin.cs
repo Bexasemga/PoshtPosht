@@ -1,3 +1,4 @@
+using Posht.Audio;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -46,7 +47,8 @@ namespace Posht.Riding
         public float TachoK => _rpm.Value;
         public float PlushAngleDeg => new Vector2(_plushP.Angle.x, _plushP.Angle.y).magnitude * Mathf.Rad2Deg;
         public bool InteriorVisible { get; private set; }
-        public AudioSource RadioSource => _radio;
+        /// <summary>Станция поймана и звучит.</summary>
+        public bool RadioPlaying => RadioOn && _tuneT <= 0f && _radio is { Playing: true };
 
         float _kmh;
         readonly NeedleSpring _speed = new(), _rpm = new(), _fuel = new(), _temp = new();
@@ -71,7 +73,7 @@ namespace Posht.Riding
         Vector3 _odoTenthPos;
         float _odoLine;
         Light _head, _domeLight;
-        AudioSource _fx, _radio;
+        SoundLoop _radio; Vector3 _radioAt;
         Transform _sun;
         MeshRenderer _sunStripe;
         Material _sunMat;
@@ -94,11 +96,7 @@ namespace Posht.Riding
             _car.FirstPersonChanged += fp => { _fp = fp; ApplyVisibility(); };
             CollectParts();
             BuildTexts();
-            _fx = gameObject.AddComponent<AudioSource>();
-            _fx.playOnAwake = false; _fx.spatialBlend = 0.3f; _fx.dopplerLevel = 0f;
-            _radio = gameObject.AddComponent<AudioSource>();
-            _radio.playOnAwake = false; _radio.loop = true; _radio.spatialBlend = 0.6f; _radio.dopplerLevel = 0f;
-            _radio.minDistance = 2f; _radio.maxDistance = 25f;
+            _radioAt = CarRig.V(_rig.radio) + new Vector3(0f, 0f, -0.1f);
             _speed.Value = 0f; _rpm.Value = 0f;
             _fuel.Value = Fuel; _temp.Value = Temp;
             ApplyVisibility();
@@ -271,7 +269,7 @@ namespace Posht.Riding
             RadioOn = !RadioOn;
             Click();
             if (RadioOn) Tune(Station);
-            else { _radio.Stop(); if (_radioText) _radioText.text = ""; }
+            else { _radio?.Stop(0.06f); _radio = null; if (_radioText) _radioText.text = ""; }
         }
 
         public void NextStation()
@@ -290,11 +288,11 @@ namespace Posht.Riding
         {
             Station = st;
             _tuneT = 0.45f; // сначала эфир
-            _radio.clip = CarSounds.Static;
-            _radio.Play();
+            Air("radio_static", 0.03f); Sound.Play("radio_tune", _radioAt, RadioVolume, 1f, transform);
         }
 
-        void Click() { if (_fx) _fx.PlayOneShot(CarSounds.Button, 0.5f); }
+        void Air(string cue, float fade) { _radio?.Stop(0.08f); _radio = Sound.Loop(cue, transform, _radioAt, F.radioVolume / 0.55f * RadioVolume); _radio.Fade = fade; }
+        void Click() => Sound.Play("cabin_click", _radioAt, 1f, 1f, transform);
 
         void ReadKeys()
         {
@@ -367,7 +365,7 @@ namespace Posht.Riding
                     _blinkT -= half;
                     BlinkLit = !BlinkLit;
                     BlinkToggles++;
-                    if (ctl) _fx.PlayOneShot(BlinkLit ? CarSounds.Tick : CarSounds.Tock, 0.7f);
+                    if (ctl) Sound.Play("blinker", _rig.Steer, 1f, BlinkLit ? 1.06f : 0.9f, transform);
                 }
             }
             else BlinkLit = false;
@@ -375,7 +373,7 @@ namespace Posht.Riding
             // радио: эфир → станция (играет «с середины», будто эфир шёл всё время)
             if (RadioOn)
             {
-                _radio.volume = F.radioVolume * RadioVolume;
+                if (_radio != null) _radio.Volume = F.radioVolume / 0.55f * RadioVolume;
                 if (_tuneT > 0f)
                 {
                     _tuneT -= dt;
@@ -383,10 +381,7 @@ namespace Posht.Riding
                     if (_radioText) _radioText.text = $"{Random.Range(88f, 108f):0.0}  ~ ~ ~";
                     if (_tuneT <= 0f)
                     {
-                        var clip = CarSounds.StationClip(Station);
-                        _radio.clip = clip;
-                        _radio.time = Time.time % clip.length;
-                        _radio.Play();
+                        Air(st.Cue, 0.2f);
                         if (_radioText) _radioText.text = $"{st.Freq}  {st.Name}";
                     }
                 }
@@ -441,7 +436,8 @@ namespace Posht.Riding
             // дворники
             if (Wipers || _wipePhase > 0f)
             {
-                _wipePhase += dt * 2f * Mathf.PI / 1.3f;
+                float was = _wipePhase; _wipePhase += dt * 2f * Mathf.PI / 1.3f;
+                if ((int)(was / Mathf.PI + 0.98f) != (int)(_wipePhase / Mathf.PI + 0.98f)) Sound.Play("wiper", new Vector3(0f, 1.3f, _rig.Steer.z + 0.5f), 1f, 1f, transform);   // взмах туда и обратно
                 if (!Wipers && _wipePhase >= 2f * Mathf.PI) _wipePhase = 0f;
                 _wipePhase %= 2f * Mathf.PI * (Wipers ? 1f : 2f);
                 float k = 0.5f - 0.5f * Mathf.Cos(_wipePhase);

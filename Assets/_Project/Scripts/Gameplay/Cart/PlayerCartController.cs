@@ -130,10 +130,12 @@ namespace Posht.Gameplay.Cart
                 {
                     near.Release(slot.Value, _cart.transform.rotation, placedByPlayer: true);
                     _cargoZone.Track(near);
+                    Handled(near, false);
                     Hint(near.itemId == "melon" ? $"Дыня в тачке ({_cargoZone.Count()})" : $"Груз в тачке ({_cargoZone.Count()})");
                     return;
                 }
             }
+            Handled(near, true);
             near.PickUp(_hands);
             Carried = near;
         }
@@ -156,6 +158,7 @@ namespace Posht.Gameplay.Cart
                 {
                     item.Release(slot.Value, _cart.transform.rotation, placedByPlayer: true);
                     _cargoZone.Track(item);
+                    Handled(item, false);
                     Carried = null;
                     return;
                 }
@@ -165,6 +168,7 @@ namespace Posht.Gameplay.Cart
             // Положить перед собой
             var p = transform.position + transform.forward * 0.6f + Vector3.up * 0.3f;
             item.Release(p, transform.rotation * Quaternion.Euler(0, 90, 0), placedByPlayer: true);
+            Handled(item, false);
             Carried = null;
         }
 
@@ -189,6 +193,7 @@ namespace Posht.Gameplay.Cart
         }
 
         void Hint(string text) => _events?.Publish(new HintMessage(text));
+        void Handled(CargoItem item, bool taken) => _events?.Publish(new CargoHandled(item.itemId, item.transform.position, taken));
 
         /// <summary>Сбросить состояние (debug-перезапуск).</summary>
         public void ForceReset()

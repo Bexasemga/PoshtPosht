@@ -13,6 +13,8 @@ namespace Posht.App
         public Play play;
         public Transform instrument, left, right;
         [Tooltip("Доля такта, с")] public float beat = 0.34f;
+        /// <summary>Секунда записи, под которую он играет; нет музыки — обычные часы.</summary>
+        public System.Func<float> Clock;
 
         Animator _a;
         Quaternion _rest;
@@ -31,7 +33,7 @@ namespace Posht.App
         {
             if (!_a || !left || !right) return;
             Vector3 r = right.position, l = left.position;
-            float t = Time.time / beat;
+            float s = Clock != null ? Clock() : 0f, t = (s > 0f ? s : Time.time) / beat;
             if (play == Play.Drum) r += right.forward * (Mathf.Abs(Mathf.Sin(t * Mathf.PI)) * 0.10f);
             else if (play == Play.Lute) r += right.up * (Mathf.Sin(t * Mathf.PI * 2f) * 0.035f);
             else if (play == Play.Stir) { var o = new Vector3(Mathf.Cos(t), 0f, Mathf.Sin(t)) * 0.09f; r += o; l += o; }

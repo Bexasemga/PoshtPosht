@@ -19,6 +19,15 @@
 Графика | Grafika | Graphics
 Язык | Til | Language
 Громкость | Ovoz | Volume
+Голоса, предметы, город, музыка — каждому своя громкость. | Ovozlar, buyumlar, shahar, musiqa — har birining balandligi alohida. | Voices, objects, city and music — each has its own volume.
+Голоса | Ovozlar | Voices
+Выкрики продавцов, прохожие, «Пошт!». | Sotuvchilar chaqirig‘i, o‘tkinchilar, «Posht!». | Sellers’ cries, passers-by, “Posht!”.
+Дела и предметы | Ishlar va buyumlar | Work and objects
+Шаги, тачка, товар, мастера, машины. | Qadamlar, arava, mollar, ustalar, mashinalar. | Steps, cart, goods, craftsmen, cars.
+Город и природа | Shahar va tabiat | City and nature
+Гул базара, птицы, вода, ветер, гроза. | Bozor shovqini, qushlar, suv, shamol, momaqaldiroq. | Bazaar hum, birds, water, wind, storms.
+Кнопки и подсказки | Tugmalar va maslahatlar | Buttons and tips
+Щелчки меню, монеты, сообщения. | Menyu chertishlari, tangalar, xabarlar. | Menu clicks, coins, messages.
 Музыка | Musiqa | Music
 НИЗКАЯ | PAST | LOW
 СРЕДНЯЯ | O'RTA | MEDIUM

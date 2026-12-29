@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Posht.Audio;
 using Posht.Core.Events;
 using Posht.Gameplay.Economy;
 using Posht.UI;
@@ -33,7 +34,7 @@ namespace Posht.App
         readonly List<Group> _groups = new();
         readonly List<Cloth> _cloths = new();
         readonly List<(Vector3 at, string text)> _hints = new();
-        AudioSource _music;
+        SoundLoop _music; Transform _rope;
         float _next, _digging;
         Cloth _at;
         Vector3 _last;
@@ -99,9 +100,7 @@ namespace Posht.App
                 }
                 if (place.name == "Dorvoz")
                 {
-                    _music = place.gameObject.AddComponent<AudioSource>();
-                    _music.clip = MusicSynth.Doira; _music.loop = true; _music.spatialBlend = 1f; _music.dopplerLevel = 0f;
-                    _music.rolloffMode = AudioRolloffMode.Linear; _music.minDistance = 6f; _music.maxDistance = 58f;
+                    _rope = place; foreach (var p in place.GetComponentsInChildren<Performer>(true)) { p.beat = 0.30f; p.Clock = () => _music?.Position ?? 0f; }     // восьмая оркестра — 0.15 с
                     var hero = place.Find("Show/Dorvoz_Artist"); var lamp = place.Find("Show/Projector");
                     if (hero && lamp) PlaceGlow.Follow(lamp, hero, smoke);
                 }
@@ -128,7 +127,7 @@ namespace Posht.App
 
         void Update()
         {
-            if (_music) _music.volume = GameMenu.MusicVolume * 0.7f * MetroStation.StreetHeard;
+            if (_rope && Sound.On) { _music ??= Sound.Loop("mus_dorvoz", _rope, new Vector3(-6.3f, 1.4f, -0.3f), 0f); _music.Fade = 2f; _music.Volume = _hud.GameMinutes is > 8f * 60f and < 21.5f * 60f ? 0.9f : 0f; }
             Dig();
             if (Time.time < _next) return;
             _next = Time.time + 0.4f;
@@ -143,11 +142,6 @@ namespace Posht.App
                 if (near) on++;
             }
             ActiveGroups = on;
-            if (_music)
-            {
-                bool hear = (_music.transform.position - c).sqrMagnitude < 65f * 65f && _hud.GameMinutes is > 8 * 60 and < 21 * 60;
-                if (hear && !_music.isPlaying) _music.Play(); else if (!hear && _music.isPlaying) _music.Stop();
-            }
             if (AutoRun.On || !_player) return;
             for (int i = 0; i < _hints.Count; i++)
             {
@@ -191,7 +185,7 @@ namespace Posht.App
             bool all = Found == Finds.Length;
             int sum = f.sum + (all ? CollectionBonus : 0);
             if (_orders) _orders.Progress.AddMoney(sum);
-            UiSound.Click();
+            GameSound.Sting(all ? "st_goal" : "st_find");
             _events.Publish(new HintMessage(all ? $"Вся коллекция собрана! +{PlayerProgress.FormatSum(sum)}"
                 : $"Находка {Found}/{Finds.Length}: {f.what} · +{PlayerProgress.FormatSum(sum)}"));
             return true;

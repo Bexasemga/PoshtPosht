@@ -85,12 +85,12 @@ namespace Posht.App
                 if (_exit) { yield return StepOut(side); yield break; }
                 // --- отправление
                 _canExit = false;
-                _at.Bell.Play();
+                _metro.Announce("metro_doors"); for (float t = 0f; t < 1.6f; t += Time.deltaTime) yield return null;
                 for (float t = 1f; t > 0f; t -= Time.deltaTime / 1.1f) { _metro.Put(_at, side, 0f, 0f, t); yield return null; }
                 for (float t = 0f; t < Leave; t += Time.deltaTime) { float k = t / Leave; _metro.Put(_at, side, MetroStation.Far * k * k, k, 0f); yield return null; }
                 // --- тоннель
                 var next = _metro.Stops[_metro.Stops[0] == _at ? 1 : 0];
-                _park.Expect(next == _metro.Stops[1]);
+                _park.Expect(next == _metro.Stops[1]); _metro.Announce(next == _metro.Stops[1] ? "metro_next_anhor" : "metro_next_chorsu");
                 yield return Cross(side);
                 _at = next;
                 // --- прибытие
@@ -121,11 +121,9 @@ namespace Posht.App
                     for (int i = 0; i < n; i++) _segs[i].localPosition = new Vector3(0f, 0f, Mathf.Repeat(i * Seg - run, n * Seg) - n * Seg * 0.5f + Seg * 0.5f);
                     // вагон покачивает на стыках
                     train.localRotation = _tunnel.rotation * Quaternion.Euler(0.10f * Mathf.Sin(run * 1.05f), 0f, 0.35f * Mathf.Sin(run * 0.21f) + 0.12f * Mathf.Sin(run * 0.93f));
-                    MetroStation.Sound(_metro.Rumble, 0.6f + 0.25f * v / VMax);
-                    _metro.Rumble.pitch = 0.42f * v / VPortal;
+                    _metro.Speed = v;
                     yield return null;
                 }
-                _metro.Rumble.pitch = 0.42f;
                 _tunnel.gameObject.SetActive(false);
             }
             _metro.InTunnel = false;

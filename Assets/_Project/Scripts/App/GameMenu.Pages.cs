@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Posht.Audio;
 using Posht.DevTools;
 using Posht.Gameplay.Economy;
 using Posht.Graphics;
@@ -52,7 +53,7 @@ namespace Posht.App
                 default:
                     Add("ГРАФИКА", "Качество целиком или каждый пункт отдельно.", null, GraphicsPage);
                     Add("ВРЕМЯ ГОДА", "Весна в цвету, жаркое лето, золотая осень, снежная зима.", null, SeasonPage);
-                    Add("ЗВУК", "Общая громкость и музыка.", null, SoundPage);
+                    Add("ЗВУК", "Голоса, предметы, город, музыка — каждому своя громкость.", null, SoundPage);
                     Add("УПРАВЛЕНИЕ", "Стик, руль и клавиши.", null, ControlsPage);
                     Add("ДЛЯ РАЗРАБОТЧИКА", "Тонкие ползунки ощущений.", null, DevPage);
                     break;
@@ -72,7 +73,6 @@ namespace Posht.App
         {
             if (_row >= 0) { FocusRow(Mathf.Clamp(_row + d, 0, _rows.Count - 1)); return; }
             int n = _items.Count, i = (_sel + d + n) % n;
-            UiSound.Click();
             Select(i);
         }
 
@@ -95,16 +95,16 @@ namespace Posht.App
 
         void FocusRow(int i)
         {
+            if (i >= 0 && i != _row) UiSound.Move();
             _row = i;
             if (_rowNote) _rowNote.text = i >= 0 ? Loc.T(_rows[i].Note ?? "") : "";
         }
 
         void StepRow(Row r, int d)
         {
-            if (r.Can != null && !r.Can()) return;
+            if (r.Can != null && !r.Can()) { UiSound.Error(); return; }
             if (r.Bar) { r.Bar.value = Mathf.Clamp01(r.Bar.value + d * 0.05f); return; }
-            UiSound.Click();
-            r.Step(d);
+            r.Step(d); string now = r.Show(); Sound.Ui(now == "нет" ? "ui_off" : now == "да" ? "ui_on" : "ui_click");
             foreach (var x in _rows) Refresh(x);
         }
 
@@ -284,7 +284,12 @@ namespace Posht.App
         {
             Sheet("ЗВУК", 64f);
             Volume("Громкость", "Все звуки игры.", AudioListener.volume, v => { AudioListener.volume = v; PlayerPrefs.SetFloat(VolKey, v); });
-            Volume("Музыка", "Меню, музыканты на площади, праздники.", MusicVolume, v => { MusicVolume = v; PlayerPrefs.SetFloat(MusicKey, v); });
+            void Part(string name, string note, Bus bus) => Volume(name, note, Sound.Volume(bus), v => Sound.SetVolume(bus, v));
+            Part("Голоса", "Выкрики продавцов, прохожие, «Пошт!».", Bus.Voice);
+            Part("Дела и предметы", "Шаги, тачка, товар, мастера, машины.", Bus.Fx);
+            Part("Город и природа", "Гул базара, птицы, вода, ветер, гроза.", Bus.Ambience);
+            Part("Музыка", "Меню, музыканты на площади, праздники.", Bus.Music);
+            Part("Кнопки и подсказки", "Щелчки меню, монеты, сообщения.", Bus.Ui);
         }
 
         void ControlsPage()

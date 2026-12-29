@@ -27,6 +27,25 @@ namespace Posht.Core.Events
         public CargoBruised(string itemId, Vector3 position, float damage) { ItemId = itemId; Position = position; Damage = damage; }
     }
 
+    /// <summary>Товар обо что-то стукнулся — любой слышный удар, даже без вреда. OnCart — в кузове или о соседний товар.</summary>
+    public readonly struct CargoKnocked
+    {
+        public readonly string ItemId;
+        public readonly Vector3 Position;
+        public readonly float Speed;
+        public readonly bool OnCart;
+        public CargoKnocked(string itemId, Vector3 position, float speed, bool onCart) { ItemId = itemId; Position = position; Speed = speed; OnCart = onCart; }
+    }
+
+    /// <summary>Игрок взял товар (Taken) или поставил его своей рукой.</summary>
+    public readonly struct CargoHandled
+    {
+        public readonly string ItemId;
+        public readonly Vector3 Position;
+        public readonly bool Taken;
+        public CargoHandled(string itemId, Vector3 position, bool taken) { ItemId = itemId; Position = position; Taken = taken; }
+    }
+
     /// <summary>Товар разбился о землю (дыня, ночь Ф9): предмет выключен, нужны куски и «шмяк».</summary>
     public readonly struct CargoSmashed
     {

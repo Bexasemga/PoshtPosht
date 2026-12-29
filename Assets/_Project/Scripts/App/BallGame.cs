@@ -1,3 +1,4 @@
+using Posht.Audio;
 using UnityEngine;
 
 namespace Posht.App
@@ -14,9 +15,8 @@ namespace Posht.App
         float _t = 1f, _time = 1f, _apex = 0.5f;
         Vector3 _a, _b;
 
-        AudioSource _src;
-        float _free;
-        bool _toPlayer;
+        float _free, _shoutAt;
+        bool _toPlayer, _high;
 
         public int Kicks { get; private set; }
         /// <summary>Игрок: оказался у мяча — отбивает его тому, кто перед ним.</summary>
@@ -26,10 +26,6 @@ namespace Posht.App
         void Awake()
         {
             _rng = new System.Random(name.GetHashCode());
-            if (!ball) return;
-            _src = ball.gameObject.AddComponent<AudioSource>();
-            _src.playOnAwake = false; _src.spatialBlend = 1f; _src.dopplerLevel = 0f;
-            _src.rolloffMode = AudioRolloffMode.Linear; _src.minDistance = 2f; _src.maxDistance = 26f;
         }
 
         Vector3 Spot(int i) { var k = kids[i].transform; return k.position + k.forward * 0.5f; }
@@ -71,16 +67,20 @@ namespace Posht.App
             if (toPlayer) _b = new Vector3(Player.position.x, from.y, Player.position.z);
             _apex = high ? 1.1f : 0.12f;
             _time = high ? 1.15f : 0.95f + (float)_rng.NextDouble() * 0.4f;
-            if (!_src) return;
-            _src.pitch = 0.9f + (float)_rng.NextDouble() * 0.2f;
-            _src.PlayOneShot(CraftSynth.Ball, high ? 0.7f : 0.4f);
+            _high = high; Sound.Play("ball_kick", ball.position, high ? 1f : 0.65f);
+        }
+
+        void Shout(int kid, params string[] words)
+        {
+            if (Time.time < _shoutAt) return; _shoutAt = Time.time + 2.2f; var f = kids[kid].GetComponentInParent<Posht.Gameplay.NPC.FaceAnimator>(); if (!f) f = kids[kid].GetComponentInChildren<Posht.Gameplay.NPC.FaceAnimator>();
+            PeopleSound.Cry(f, words[_rng.Next(words.Length)]);
         }
 
         void Update()
         {
             if (!ball || kids == null || kids.Length < 2) return;
             float dt = Time.deltaTime;
-            _t += dt / _time;
+            _t += dt / _time; if (_t >= 1f && _high) Sound.Play("ball_bounce", ball.position);
             if (_t >= 1f && _toPlayer)
                 Fly(_b, false);                              // игрок отошёл — мяч катится дальше, к ребёнку
             else if (_t >= 1f)
@@ -88,13 +88,13 @@ namespace Posht.App
                 _from = _to;
                 _to = (_from + 1 + _rng.Next(kids.Length - 1)) % kids.Length;
                 Kicks++;
-                kids[_from].Swing = 1f;
+                kids[_from].Swing = 1f; if (_rng.NextDouble() < 0.22) Shout(_from, "pasber", "ey", "gol");
                 bool invite = Time.time > _free && PlayerInside() && _rng.NextDouble() < 0.5;
                 Fly(Spot(_from), !invite && _rng.NextDouble() < 0.4, invite);
             }
             else if (Player && Time.time > _free && AtFeet(ball.position))
             {
-                PlayerKicks++;
+                PlayerKicks++; Shout(Ahead(), "gol", "obbo");
                 _free = Time.time + 1.2f;
                 _to = Ahead();
                 Fly(new Vector3(ball.position.x, kids[_to].transform.position.y, ball.position.z), true);

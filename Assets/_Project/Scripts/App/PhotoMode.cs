@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using Posht.Audio;
 using Posht.Core.Events;
 using Posht.Gameplay.Economy;
 using Posht.UI;
@@ -114,7 +115,7 @@ namespace Posht.App
         public void Open()
         {
             if (IsOpen || (_scene.Riding && _scene.Riding.Ride && _scene.Riding.Ride.Riding != null)) { if (!IsOpen) _events?.Publish(new HintMessage("Фото — пешком: сначала слезь")); return; }
-            IsOpen = true;
+            IsOpen = true; Sound.Ui("ui_open");
             if (GameMenu.Current) { GameMenu.Current.HideGameUi(true); GameMenu.Current.TakeCamera(true); }
             _pos = _cam.transform.position; var e = _cam.transform.eulerAngles; _yaw = e.y; _pitch = Mathf.DeltaAngle(0, e.x);
             _fov0 = _cam.fieldOfView; _fov = _fov0;
@@ -127,7 +128,7 @@ namespace Posht.App
         public void Close()
         {
             if (!IsOpen) return;
-            IsOpen = false; Time.timeScale = 1f;
+            IsOpen = false; Time.timeScale = 1f; Sound.Ui("ui_close");
             _root.gameObject.SetActive(false);
             _vol.enabled = false; _vol.weight = 0f; _cam.fieldOfView = _fov0;
             if (GameMenu.Current) { GameMenu.Current.HideGameUi(false); GameMenu.Current.TakeCamera(false); }
@@ -195,13 +196,13 @@ namespace Posht.App
             catch (Exception e) { Note("Не удалось сохранить снимок"); Debug.LogWarning($"[Photo] {e.Message}"); }
             Destroy(tex);
             _flash.color = new Color(1, 1, 1, 0.9f);
-            UiSound.Click();
+            Sound.Ui("photo");
             foreach (var t in _tasks)
             {
                 if (Done(t) || t.Where() is not { } w) continue;
                 var v = _cam.WorldToViewportPoint(w);
                 if (v.z < 0.3f || v.z > t.MaxDist || v.x < 0.22f || v.x > 0.78f || v.y < 0.18f || v.y > 0.85f) continue;
-                PlayerPrefs.SetInt(KeyOf(t), 1);
+                GameSound.Sting("st_task", 0.35f); PlayerPrefs.SetInt(KeyOf(t), 1);
                 if (_scene.Orders) _scene.Orders.Progress.AddMoney(t.Reward);
                 Note($"Фотозадание: {t.Name} · +{PlayerProgress.FormatSum(t.Reward)}");
                 break;

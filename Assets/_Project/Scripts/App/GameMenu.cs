@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using Posht.Audio;
 using Posht.DevTools;
 using Posht.Gameplay.Player;
 using Posht.Riding;
@@ -22,7 +23,7 @@ namespace Posht.App
     /// </summary>
     public sealed partial class GameMenu : MonoBehaviour
     {
-        const string VolKey = "posht.vol", MusicKey = "posht.music";
+        const string VolKey = "posht.vol";
         const float IdleHide = 40f;
         static bool _seenTitle;                 // после выхода с полигона сразу игра, а не заставка
 
@@ -36,7 +37,6 @@ namespace Posht.App
         float _veilA = 0f, _idle;
         int _titleFrames;
 
-        public static float MusicVolume { get; private set; } = 0.6f;
         public static GameMenu Current { get; private set; }
         public bool TitleVisible => _title;
         public bool Paused { get; private set; }
@@ -49,7 +49,6 @@ namespace Posht.App
         {
             Loc.Install();
             AudioListener.volume = AutoRun.Silent ? 0f : PlayerPrefs.GetFloat(VolKey, 1f);
-            MusicVolume = PlayerPrefs.GetFloat(MusicKey, 0.6f);
             var m = new GameObject("[GameMenu]").AddComponent<GameMenu>();
             m._scene = scene; m._input = input; m._cam = cam; m._brain = cam.GetComponent<CinemachineBrain>();
             m._back = TitleScene.Create(scene, cam, m.transform);
@@ -138,7 +137,7 @@ namespace Posht.App
         }
 
         /// <summary>Из заставки в игру: затемнение, возврат часов, погоды и камеры, потом — then.</summary>
-        public void Play() => Leave(null);
+        public void Play() { if (_title && !_busy) Sound.Ui("st_start"); Leave(null); }
 
         void Leave(Action then)
         {
@@ -186,7 +185,7 @@ namespace Posht.App
         public void SetPause(bool on)
         {
             if (_title || _busy || Paused == on) return;
-            Paused = on;
+            Paused = on; Sound.Ui(on ? "ui_open" : "ui_close");
             Time.timeScale = on ? 0f : 1f;
             AudioListener.pause = on;
             if (!on) RideInput.Instance.Suppress(3);                               // Enter/клик из меню не должен стать прыжком или гудком
@@ -240,6 +239,7 @@ namespace Posht.App
 
         void Back()
         {
+            if (_row >= 0 || _tab != TabPlay) Sound.Ui("ui_back");
             if (_row >= 0) { FocusRow(-1); return; }
             if (_tab != TabPlay) { SelectTab(TabPlay); return; }
             if (Paused) SetPause(false);

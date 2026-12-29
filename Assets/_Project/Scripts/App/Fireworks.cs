@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Posht.Audio;
 using Posht.Graphics;
 using UnityEngine;
 
@@ -55,6 +56,7 @@ namespace Posht.App
             _next = Time.time + (Random.value < 0.3f ? 0.35f : 1.1f + 1.6f * Random.value);
             int a = Random.Range(0, Colors.Length);
             _shells.Add(new Shell { P = transform.position + new Vector3(Random.Range(-24f, 24f), Random.Range(44f, 62f), Random.Range(-40f, -14f)), At = Time.time + 1.1f, R = Random.Range(12f, 19f), A = Colors[a], B = Colors[(a + Random.Range(1, Colors.Length)) % Colors.Length] });
+            var up = _shells[^1].P; Sound.Play("rocket", new Vector3(up.x, up.y - 34f, up.z));
         }
 
         void LateUpdate()
@@ -82,7 +84,11 @@ namespace Posht.App
                 _shells.RemoveAt(i); Fired++;
             }
             for (int i = _booms.Count - 1; i >= 0; i--)
-                if (Time.time >= _booms[i].at) { if (PlaceSounds.Current && Camera.main) PlaceSounds.Current.Play("boom", Camera.main.transform.position + (_booms[i].p - Camera.main.transform.position).normalized * 12f, 0.7f, 0.9f + 0.2f * Random.value, 60f); _booms.RemoveAt(i); }
+                if (Time.time >= _booms[i].at)
+                {   // разрыв, следом треск искр, через треть секунды — отклик от купола и домов
+                    var p = _booms[i].p; _booms.RemoveAt(i); Sound.Play("burst", p); Soundscape.Later(0.22f, "crackle", p + Vector3.down * 5f, 0.9f); Soundscape.Later(0.36f, "burst", new Vector3(0f, 18f, 30f), 0.22f, 0.86f);
+                    if (Random.value < 0.4f) Soundscape.Later(0.9f, Random.value < 0.6f ? "cheer" : "gasp", transform.position + new Vector3(Random.Range(-9f, 9f), 1.5f, 6f), 0.8f);
+                }
         }
     }
 }

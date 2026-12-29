@@ -22,6 +22,11 @@ namespace Posht.Gameplay.NPC
         static readonly int HagglingId = Animator.StringToHash("Haggling");
 
         internal static readonly List<FaceAnimator> Alive = new();
+        /// <summary>Все живые лица сцены.</summary>
+        public static IReadOnlyList<FaceAnimator> All => Alive;
+        /// <summary>Заговорил: лицо и секунды. Слушает озвучка — у каждого говорящего рта есть голос.</summary>
+        public static event System.Action<FaceAnimator, float> Spoke;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void Forget() => Spoke = null;
 
         [Tooltip("Походка: 0 — обычная, 1 — старческая, 2 — мягкая женская")]
         public float walkStyle;
@@ -55,7 +60,7 @@ namespace Posht.Gameplay.NPC
         public void Express(Mood mood, float seconds) { _mood = mood; _moodUntil = Time.time + seconds; }
 
         /// <summary>Говорит: губы двигаются, пока не кончится время.</summary>
-        public void Speak(float seconds) => _speakUntil = Mathf.Max(_speakUntil, Time.time + seconds);
+        public void Speak(float seconds) { _speakUntil = Mathf.Max(_speakUntil, Time.time + seconds); Spoke?.Invoke(this, seconds); }
 
         void OnEnable()
         {

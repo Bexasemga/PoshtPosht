@@ -23,7 +23,7 @@ namespace Posht.Gameplay.Items
         public float jostleDamagePerMs = 0.06f;
         [Tooltip("Не чаще одного «синяка» за столько секунд (один удар даёт несколько контактов)")]
         public float jostleCooldown = 0.3f;
-        float _lastJostle = -10f;
+        float _lastJostle = -10f, _lastKnock = -10f;
 
         Rigidbody _rb;
         Collider[] _colliders;
@@ -88,9 +88,15 @@ namespace Posht.Gameplay.Items
         void OnCollisionEnter(Collision c)
         {
             int layer = c.gameObject.layer;
-            if (layer == ProjectLayers.Cart || layer == ProjectLayers.Cargo) { Jostle(c); return; }
-            if (layer != ProjectLayers.Environment) return;
             float v = c.relativeVelocity.magnitude;
+            bool cart = layer == ProjectLayers.Cart || layer == ProjectLayers.Cargo;
+            if (v > 0.3f && !IsCarried && Time.time - _lastKnock > 0.09f)
+            {
+                _lastKnock = Time.time;
+                _events?.Publish(new CargoKnocked(itemId, transform.position, v, cart));
+            }
+            if (cart) { Jostle(c); return; }
+            if (layer != ProjectLayers.Environment) return;
             if (v > bruiseSpeed) Damage = Mathf.Min(1f, Damage + spillDamage * 0.5f);
             if (_intentionalDrop) return;
             if (!IsSpilled)

@@ -814,7 +814,7 @@ namespace Posht.App
             string dir = Application.persistentDataPath;
             var o = installer.Orders; var stall = installer.Stall; var career = installer.Career; var buyers = installer.Buyers;
             Check(career && stall && buyers, "большая цель, лавка и покупатели подключены");
-            Check(RealSounds.Current && RealSounds.Current.Loaded >= 15, $"живых записей загружено: {(RealSounds.Current ? RealSounds.Current.Loaded : 0)}");
+            Check(Posht.Audio.Sound.On && Posht.Audio.Sound.Missing.Count == 0 && Posht.Audio.Sound.Played.Count >= 60, $"звук: прозвучало разных {Posht.Audio.Sound.Played.Count}, не нашлось {Posht.Audio.Sound.Missing.Count} {string.Join(", ", Posht.Audio.Sound.Missing)}");
             if (!career || !stall || !buyers) yield break;
             if (o.State == ChorsuOrders.Phase.Result) o.Next();
             installer.Hud.SetGameMinutes(10f * 60f); o.Progress.AddMoney(2_000_000);
@@ -1346,7 +1346,7 @@ namespace Posht.App
         void Finish(bool ok, string why)
         {
             if (_report.Length == 0) _report.AppendLine($"# Smoke test — {Application.platform}\n\n{why}");
-            string path = Path.Combine(Application.persistentDataPath, "smoke_report.md");
+            string path = Path.Combine(Application.persistentDataPath, "smoke_report.md"); _report.Append(SoundShots.Tally());
             File.WriteAllText(path, _report.ToString());
             Log($"RESULT {(ok ? "PASS" : "FAIL")}: {why}. Отчёт: {path}\n{_report}");
             StartCoroutine(QuitSoon());

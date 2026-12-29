@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Posht.Audio;
 using Posht.Core;
 using Posht.Gameplay.Economy;
 using Posht.Gameplay.NPC;
@@ -64,7 +65,7 @@ namespace Posht.App
 
         void OnCover(Vector3 at, bool on)
         {
-            if (_cam && (at - _cam.transform.position).sqrMagnitude < 26f * 26f) PlaceSounds.Current?.Play("tarp", at + Vector3.up, on ? 0.5f : 0.4f, on ? 1f : 1.12f, 22f);
+            if (_cam && (at - _cam.transform.position).sqrMagnitude < 26f * 26f) Sound.Play("tarp", at + Vector3.up, on ? 1f : 0.85f, on ? 1f : 1.12f);
         }
 
         System.Collections.IEnumerator Start()
@@ -184,7 +185,7 @@ namespace Posht.App
             s.NextPuff = Time.time + 0.95f + UnityEngine.Random.value * 0.15f;
             var front = p + s.T.forward * 0.95f;
             if (_dust) for (int i = 0; i < 5; i++) _dust.Emit(new ParticleSystem.EmitParams { position = front + UnityEngine.Random.insideUnitSphere * 0.25f, velocity = s.T.forward * UnityEngine.Random.Range(0.25f, 0.7f) + Vector3.up * 0.18f + s.T.right * UnityEngine.Random.Range(-0.3f, 0.3f) }, 1);
-            PlaceSounds.Current?.Play("broom", front, 0.38f, UnityEngine.Random.Range(0.93f, 1.08f), 15f);
+            Sound.Play("broom", front);
             for (int i = 0; i < _bits.Length; i++)
             {
                 ref var b = ref _bits[i];

@@ -20,7 +20,6 @@ namespace Posht.App
 
         Material _rind, _flesh;
         MobileHud _hud;
-        AudioClip _splat;
         IDisposable _sub;
         readonly List<(Transform t, float born, Vector3 scale)> _pieces = new();
         readonly List<(Transform t, float born)> _splats = new();
@@ -37,7 +36,6 @@ namespace Posht.App
             m._rind = a ? a.MelonRind : null;
             m._flesh = a ? a.MelonFlesh : null;
             m._hud = hud;
-            m._splat = ProcAudio.Splat;
             m._sub = events.Subscribe<CargoSmashed>(m.OnSmash);
             return m;
         }
@@ -48,8 +46,6 @@ namespace Posht.App
         {
             Smashed++;
             if (_hud) _hud.ShowToast("Дыня разбилась! Шмяк…");
-            var real = RealSounds.Current ? RealSounds.Current.Pick("splat") : null;
-            AudioSource.PlayClipAtPoint(real ? real : _splat, e.Position, 0.9f);
             // лишние куски — самые старые уходят сразу
             while (_pieces.Count > MaxPieces - PiecesPerMelon) Recycle(0);
             var rng = new System.Random(Smashed * 31 + 5);

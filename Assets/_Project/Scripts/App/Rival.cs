@@ -1,4 +1,5 @@
 using System.Linq;
+using Posht.Audio;
 using Posht.Core.Events;
 using Posht.Gameplay.Cart;
 using Posht.Gameplay.Economy;
@@ -68,7 +69,7 @@ namespace Posht.App
         public static void GhostCart(CartPhysics cart, Transform owner)
         {
             var root = new GameObject("RivalCart").transform;
-            root.SetParent(owner, false); root.localPosition = new Vector3(0, 0, 1.35f);
+            root.SetParent(owner, false); root.localPosition = new Vector3(0, 0, 1.35f); CartSound.Ghost(root, Vector3.zero);
             foreach (var r in cart.GetComponentsInChildren<MeshRenderer>())
             {
                 if (!r.enabled || r.GetComponentInParent<Posht.Gameplay.Items.CargoItem>() || !r.TryGetComponent<MeshFilter>(out var f)) continue;
@@ -135,8 +136,8 @@ namespace Posht.App
             {
                 bool paid = !yes || _o.Progress.CanAfford(c.Cost), closed = Story.Answer(yes, _o.Progress);
                 if (!paid) _events.Publish(new HintMessage("Не хватает денег. Ойбек подойдёт ещё раз"));
-                else if (closed && Story.Friend) { UiSound.Coin(1.2f); _events.Publish(new HintMessage("Ойбек теперь твой напарник: премия 25%, за второе место — доля")); }
-                else if (closed && yes && c.Respect > 0) { UiSound.Coin(1.1f); _events.Publish(new HintMessage($"Обрў +{c.Respect}")); }
+                else if (closed && Story.Friend) { GameSound.Sting("st_respect"); _events.Publish(new HintMessage("Ойбек теперь твой напарник: премия 25%, за второе место — доля")); }
+                else if (closed && yes && c.Respect > 0) { GameSound.Sting("st_respect"); _events.Publish(new HintMessage($"Обрў +{c.Respect}")); }
             }
             string details = c.Cost > 0 ? $"Ремонт тачки: {PlayerProgress.FormatSum(c.Cost)}" : $"Гонки с Ойбеком: побед {Story.Wins}, поражений {Story.Losses}";
             string title = Loc.T("Ойбек") + " · " + Loc.T(c.Title); var who = _body ? _body.transform : null;

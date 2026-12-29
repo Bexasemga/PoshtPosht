@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Posht.Audio;
 using Posht.Core.Events;
 using Posht.Gameplay.Economy;
 using Posht.Graphics;
@@ -77,7 +78,7 @@ namespace Posht.App
         void Paid(SeasonGoal g, int pay)
         {
             _o.Progress.AddMoney(pay); _o.Progress.AddXp(20);
-            UiSound.Coin(1.2f);
+            GameSound.Sting("st_goal", 0.3f);
             _events.Publish(new HintMessage($"Дело сезона сделано: +{PlayerProgress.FormatSum(pay)}"));
             Refresh();
         }
@@ -163,18 +164,18 @@ namespace Posht.App
             Refresh();
         }
 
-        public void Toggle() { _panel.gameObject.SetActive(!Visible); Refresh(); }
+        public void Toggle() { _panel.gameObject.SetActive(!Visible); Sound.Ui(Visible ? "ui_open" : "ui_close"); Refresh(); }
 
         void ShowResult(int season, int done, int earned)
         {
             _resultTitle.text = $"{Names[season]}: ИТОГИ";
             _resultBody.text = $"Заказов довёз: {_delivered}\nЗа заказы: {PlayerProgress.FormatSum(Mathf.RoundToInt(_seasonMoney))}\nДел сезона: {done} из 3\nНаграда за дела: {PlayerProgress.FormatSum(earned)}\n\n{Hello[(int)Seasons.Now]}";
-            _result.gameObject.SetActive(true);
+            _result.gameObject.SetActive(true); Sound.Ui("ui_open");
         }
 
         /// <summary>Проверка и снимки: показать итоги, как в конце сезона.</summary>
         public void PreviewResult() => ShowResult((int)Seasons.Now, Goals.DoneCount, Goals.Earned);
-        public void CloseResult() => _result.gameObject.SetActive(false);
+        public void CloseResult() { if (_result.gameObject.activeSelf) Sound.Ui("ui_close"); _result.gameObject.SetActive(false); }
 
         bool CanSleep => Seasons.ByCalendar && _o.State != ChorsuOrders.Phase.Active;
 

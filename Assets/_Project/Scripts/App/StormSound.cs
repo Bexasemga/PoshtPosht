@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Posht.Audio;
 using Posht.Graphics;
 using UnityEngine;
 
@@ -13,7 +14,7 @@ namespace Posht.App
     {
         public static StormSound Current { get; private set; }
         /// <summary>Громкости — открытыми полями, для подбора через variants.txt.</summary>
-        [System.NonSerialized] public float rainVol = 0.62f, roofVol = 0.6f, domeVol = 0.38f, windVol = 0.4f, thunderVol = 0.72f;
+        [System.NonSerialized] public float rainVol = 0.62f, roofVol = 0.6f, domeVol = 0.38f, windVol = 0.26f, thunderVol = 0.72f;
         public int Thunders { get; private set; }
         public bool Ready => _work == null && _rain;
 
@@ -22,7 +23,7 @@ namespace Posht.App
         Task<float[][]> _work; AudioSource _rain, _roof, _dome, _wind, _splash; AudioLowPassFilter _rainCut;
         readonly List<(AudioSource src, AudioLowPassFilter cut)> _claps = new();
         readonly List<(float at, float dist, Vector3 dir)> _due = new();
-        AudioClip[] _thunder; float _shelter, _cabin, _deep; int _last = -1;
+        AudioClip[] _thunder; float _shelter, _cabin, _deep, _bus = 1f; int _last = -1;
 
         public static StormSound Install(Camera cam, Atmosphere atm, Transform van)
         {
@@ -77,9 +78,9 @@ namespace Posht.App
             return s;
         }
 
-        static void Set(AudioSource a, float vol, float dt)
+        void Set(AudioSource a, float vol, float dt)
         {
-            a.volume = Mathf.MoveTowards(a.volume, vol, dt * 0.9f);
+            a.volume = Mathf.MoveTowards(a.volume, vol * _bus, dt * 0.9f);
             if (a.volume > 0.001f) { if (!a.isPlaying) { a.time = Random.value * a.clip.length * 0.9f; a.Play(); } } else if (a.isPlaying) a.Stop();
         }
 
@@ -98,7 +99,7 @@ namespace Posht.App
             if (_van) { var q = _van.InverseTransformPoint(p); cabin = Mathf.Abs(q.x) < 0.95f && Mathf.Abs(q.z) < 2.2f && q.y > 0.4f && q.y < 2.3f; }
             _shelter = Mathf.Lerp(_shelter, Roofed(p) * (1f - hall), near); _cabin = Mathf.Lerp(_cabin, cabin ? 1f : 0f, near);
             _deep = Mathf.Lerp(_deep, Mathf.InverseLerp(-0.5f, -4f, p.y), near);           // метро и лестницы вниз
-            float cover = Mathf.Max(_shelter, _cabin), air = (1f - _deep) * (1f - hall);
+            float cover = Mathf.Max(_shelter, _cabin), air = (1f - _deep) * (1f - hall); _bus = Sound.Gain(Bus.Ambience);
             float rain = w.Cold ? 0f : Mathf.Pow(Mathf.Clamp01(w.Rain), 0.6f);
             Set(_rain, rainVol * rain * air * Mathf.Lerp(1f, _cabin > 0.5f ? 0.35f : 0.62f, cover) + rainVol * rain * hall * 0.10f * (1f - _deep), dt);
             _rainCut.cutoffFrequency = Mathf.Lerp(Mathf.Lerp(18000f, _cabin > 0.5f ? 1500f : 5200f, cover), 1400f, hall);
@@ -118,7 +119,8 @@ namespace Posht.App
             foreach (var c in _claps) if (!c.src.isPlaying) { (a, cut) = c; break; }
             a.clip = _thunder[pick]; a.pitch = Random.Range(0.92f, 1.06f);
             a.panStereo = Mathf.Clamp(Vector3.Dot(_cam.transform.right, dir.normalized), -1f, 1f) * 0.55f * (1f - 0.7f * hall);
-            a.volume = thunderVol * Mathf.Lerp(0.3f, 1f, Mathf.InverseLerp(2800f, 400f, dist)) * Mathf.Lerp(1f, 0.6f, hall) * (1f - 0.75f * _deep);
+            a.volume = thunderVol * Mathf.Lerp(0.3f, 1f, Mathf.InverseLerp(2800f, 400f, dist)) * Mathf.Lerp(1f, 0.6f, hall) * (1f - 0.75f * _deep) * _bus;
+            float hit = Mathf.InverseLerp(1700f, 350f, dist) * (1f - _deep); Sound.Duck("гром", Bus.Ambience, -5f * hit, 1.8f); Sound.Duck("гром", Bus.Music, -4f * hit, 1.8f); Sound.Duck("гром", Bus.Fx, -3f * hit, 1.2f);   // удар рядом на миг перекрывает всё
             cut.cutoffFrequency = Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(18000f, 7000f, cover), 1100f, hall), 350f, _deep);
             a.Play(); Thunders++;
         }
