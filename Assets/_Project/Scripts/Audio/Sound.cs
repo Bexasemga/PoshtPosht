@@ -141,13 +141,16 @@ namespace Posht.Audio
                 if (l.Dead && l.Now <= 0f) { Drop(l); _loops.RemoveAt(i); continue; }
                 if (l.Now <= 0f) l.Heard = 0f;
                 else if (l.Bed || l.Dry) l.Heard = l.Now * l.Def.Gain * 4f;                                    // фон и музыка места не уступают
-                else if (l.V || (frame + i) % 4 == 0)
+                else if (l.V || l.Heard < 0f || Ear.Cut || (frame + i) % 4 == 0)                               // спящих — по четверти за кадр; новых и после прыжка камеры — всех сразу, чтобы сравнивать со всеми
                 {
                     Vector3 p = l.Follow ? l.Follow.position + l.Follow.rotation * l.At : l.At; float d = (p - Ear.Pos).magnitude; l.Heard = l.Now * l.Def.Gain * l.Def.At(d);
-                    if (l.Heard > Hush) { int space = l.Space = SoundSpace.Of(p); if (space != Ear.Space) { var path = SoundSpace.Find(Ear.Pos, Ear.Space, p, space); l.Heard = l.Now * l.Def.Gain * l.Def.At(path.Dist) * path.Gain; } }
-                    l.Open = l.Heard;
-                    if (!l.V) { l.Heard *= l.Veil; l.Veil = Mathf.MoveTowards(l.Veil, 1f, dt * 0.5f); }           // только что уснула за стеной — не будим сразу же
-                    else if (l.V.Fair < l.Heard) l.Heard = Mathf.Max(l.V.Fair, l.Heard * 0.25f);                // за стеной петля слабее, чем кажется по прямой
+                    if (l.Heard > Hush)
+                    {
+                        int space = l.Space = SoundSpace.Of(p);
+                        if (space != Ear.Space) { var path = SoundSpace.Find(Ear.Pos, Ear.Space, p, space); l.Heard = l.Now * l.Def.Gain * l.Def.At(path.Dist) * path.Gain; l.Veil = 1f; }
+                        else if (!l.V && Time.unscaledTime > l.Look) Look(l, p);                                 // спящая тоже знает про стену, иначе казалась бы громче звучащих
+                    }
+                    if (!l.V) l.Heard *= l.Veil; else if (l.V.Fair < l.Heard) l.Heard = Mathf.Max(l.V.Fair, l.Heard * 0.25f);
                 }
                 if (l.Heard > Hush && !l.Bed && !l.Dry) { if (l.Def.Ranks.Count == 0) _crowded.Add(l.Def); l.Def.Ranks.Add(l.Heard); }
             }
@@ -158,16 +161,16 @@ namespace Posht.Audio
             int voices = 0;
             foreach (var l in _loops)
             {
-                bool point = !l.Bed && !l.Dry; float bar = point ? Mathf.Max(_floor, l.Def.Bar) : _floor; bool want = l.Heard > Hush && l.Heard >= (l.V ? bar * 0.7f : bar);
-                if (want && !l.V && point && l.Space == Ear.Space)                                             // стену проверяем до пробуждения: иначе петля за ней мигала бы
-                {
-                    float veil = Mathf.Lerp(1f, 0.42f, SoundSpace.Blocked(Ear.Pos, l.Follow ? l.Follow.position + l.Follow.rotation * l.At : l.At, _mask)); if (l.Open * veil < bar) { l.Veil = veil; want = false; }
-                }
-                if (want) { l.Quiet = 0f; if (!l.V) Wake(l); } else if (l.V && (l.Quiet += dt) > 0.7f) { l.Veil = Mathf.Clamp(l.V.Fair / Mathf.Max(1e-5f, l.Open), 0.1f, 1f); Drop(l); }
+                bool point = !l.Bed && !l.Dry; float bar = point ? Mathf.Max(_floor, l.Def.Bar) : _floor; bool want = l.Heard >= (l.V ? bar * 0.7f : bar);   // уснуть труднее, чем проснуться, — и у порога слышимости тоже
+                if (want && !l.V && point && l.Space == Ear.Space) { float open = l.Heard / l.Veil; Look(l, l.Follow ? l.Follow.position + l.Follow.rotation * l.At : l.At); want = open * l.Veil >= bar; }   // перед пробуждением — ещё раз: слушатель мог отойти
+                if (want) { l.Quiet = 0f; if (!l.V) Wake(l); } else if (l.V && (l.Quiet += dt) > 0.7f) { l.Look = 0f; Drop(l); }
                 if (l.V) { voices++; Sync(l, l.V); if (l.V2) { voices++; Sync(l, l.V2); } if (l.Def.Wander && Time.unscaledTime > l.Until) Stroll(l); }
             }
             LoopVoices = voices;
         }
+
+        /// <summary>Сколько от петли доходит через стену. Для спящих — раз в полсекунды-секунду, вразнобой: лучей мало.</summary>
+        void Look(SoundLoop l, Vector3 p) { l.Look = Time.unscaledTime + 0.5f + 0.5f * (float)_rnd.NextDouble(); l.Veil = l.Def.Far > 6f ? Mathf.Lerp(1f, 0.42f, SoundSpace.Blocked(Ear.Pos, p, _mask)) : 1f; }
 
         void Wake(SoundLoop l)
         {
@@ -224,11 +227,12 @@ namespace Posht.Audio
 
         void Place(SoundVoice v, float dt)
         {
+            // Fair — слышимость без уступок и ползунков: по ней решают, кому звучать; иначе, пока фон уступает разговору, далёкие петли засыпали бы и просыпались по кругу
             var def = v.Def; bool snap = v.Fresh; v.Fresh = false; float bus = _user[(int)def.Bus] * _duck[(int)def.Bus], gate = v.Soft ? Mathf.Sin(v.Gate * 1.5708f) : v.Gate, pitch = v.Pitch;
-            if (v.Mode == SoundVoice.Kind.Dry) { v.Fair = v.Vol * def.Gain * bus; v.Level = v.Fair * gate; v.Src.volume = v.Level; v.Src.pitch = pitch; v.Aim(0f, 22000f, 0f, _rate, snap); return; }
+            if (v.Mode == SoundVoice.Kind.Dry) { v.Fair = v.Vol * def.Gain; v.Level = v.Fair * bus * gate; v.Src.volume = v.Level; v.Src.pitch = pitch; v.Aim(0f, 22000f, 0f, _rate, snap); return; }
             if (v.Mode == SoundVoice.Kind.Bed)
             {
-                float yaw = Mathf.Atan2(Ear.Fwd.x, Ear.Fwd.z); v.Fair = v.Vol * def.Gain * bus; v.Level = v.Fair * gate; v.Src.volume = v.Level; v.Src.pitch = pitch; v.AimBed(yaw + v.Turn, v.Cutoff, def.Wet, _rate, snap); return;
+                float yaw = Mathf.Atan2(Ear.Fwd.x, Ear.Fwd.z); v.Fair = v.Vol * def.Gain; v.Level = v.Fair * bus * gate; v.Src.volume = v.Level; v.Src.pitch = pitch; v.AimBed(yaw + v.Turn, v.Cutoff, def.Wet, _rate, snap); return;
             }
             Vector3 p = v.Follow ? v.Follow.position + v.Follow.rotation * v.At : v.HadFollow ? v.Now : v.At; v.Now = p;
             if (v.Space == int.MinValue || (v.Follow || v.Held) && (Time.frameCount + v.Order) % 11 == 0) v.Space = SoundSpace.Of(p);
@@ -238,7 +242,7 @@ namespace Posht.Audio
             // свой Доплер: по скорости сближения; прыжок камеры или телепорт источника его не касается
             if (dt > 0f && v.Dist >= 0f && !Ear.Cut) { float s = (path.Dist - v.Dist) / dt; if (Mathf.Abs(s) < 60f) v.Doppler = Mathf.Lerp(v.Doppler, 340f / (340f + s), 1f - Mathf.Exp(-dt * 9f)); }
             v.Dist = path.Dist;
-            float near = def.At(path.Dist), wall = path.Gain * Mathf.Lerp(1f, 0.42f, v.Occl); v.Fair = v.Vol * def.Gain * bus * near * wall; v.Level = v.Fair * gate;
+            float near = def.At(path.Dist), wall = path.Gain * Mathf.Lerp(1f, 0.42f, v.Occl); v.Fair = v.Vol * def.Gain * near * wall; v.Level = v.Fair * bus * gate;
             Vector3 dir = path.From - Ear.Pos; float d = dir.magnitude; dir = d > 0.01f ? dir / d : Vector3.up; float focus = d / (d + def.Size), side = Vector3.Dot(dir, Ear.Right) * focus, back = Mathf.Clamp01(-Vector3.Dot(dir, Ear.Fwd)) * focus;
             float cut = Mathf.Min(Mathf.Min(path.Cut, v.Cutoff), 21000f / (1f + path.Dist / 24f)) * Mathf.Lerp(1f, 0.5f, back); cut = Mathf.Min(cut, Mathf.Exp(Mathf.Lerp(Mathf.Log(21000f), Mathf.Log(1250f), v.Occl)));
             float send = def.Wet / Mathf.Sqrt(Mathf.Max(near * wall, 0.012f));                                  // прямой звук слабеет с расстоянием вдвое быстрее, чем отзвук: дальний слышен «из зала»
