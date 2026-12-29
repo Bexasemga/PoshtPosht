@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using Posht.Audio;
+using Posht.Core;
 using Posht.Core.Events;
 using Posht.Gameplay.Economy;
 using Posht.UI;
@@ -110,7 +111,7 @@ namespace Posht.App
         string KeyOf(Task t) => (_scene.Orders ? _scene.Orders.SavePrefix : "posht.") + "photo." + t.Id;
         /// <summary>Задания для страницы меню: название, награда, снято ли.</summary>
         public IEnumerable<(string name, int reward, bool done)> TaskList { get { foreach (var t in _tasks) yield return (t.Name, t.Reward, Done(t)); } }
-        bool Done(Task t) => PlayerPrefs.GetInt(KeyOf(t), 0) == 1;
+        bool Done(Task t) => GamePrefs.GetInt(KeyOf(t), 0) == 1;
 
         public void Open()
         {
@@ -202,7 +203,7 @@ namespace Posht.App
                 if (Done(t) || t.Where() is not { } w) continue;
                 var v = _cam.WorldToViewportPoint(w);
                 if (v.z < 0.3f || v.z > t.MaxDist || v.x < 0.22f || v.x > 0.78f || v.y < 0.18f || v.y > 0.85f) continue;
-                GameSound.Sting("st_task", 0.35f); PlayerPrefs.SetInt(KeyOf(t), 1);
+                GameSound.Sting("st_task", 0.35f); GamePrefs.SetInt(KeyOf(t), 1);
                 if (_scene.Orders) _scene.Orders.Progress.AddMoney(t.Reward);
                 Note($"Фотозадание: {t.Name} · +{PlayerProgress.FormatSum(t.Reward)}");
                 break;

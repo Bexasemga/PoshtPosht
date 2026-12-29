@@ -1,4 +1,5 @@
 using System;
+using Posht.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -7,7 +8,7 @@ namespace Posht.Graphics
 {
     /// <summary>
     /// Применяет графический профиль: URP-ассет (тени/MSAA/render scale/SSAO), LOD bias, дальность камеры и дымки,
-    /// bloom/виньетка в глобальном Volume, целевой FPS. Выбор игрока хранится в PlayerPrefs (F6 — переключить).
+    /// bloom/виньетка в глобальном Volume, целевой FPS. Выбор игрока хранится в GamePrefs (F6 — переключить).
     /// В редакторе исходные настройки качества возвращаются при выходе из Play Mode (QualitySettings — это настройки проекта).
     /// </summary>
     public static class GraphicsProfileService
@@ -27,7 +28,7 @@ namespace Posht.Graphics
         /// <summary>Стартовый уровень: выбор игрока → режим конфига → Auto.</summary>
         public static GraphicsTier StartTier(GraphicsConfig config)
         {
-            if (PlayerPrefs.HasKey(PrefsKey)) return (GraphicsTier)Mathf.Clamp(PlayerPrefs.GetInt(PrefsKey), 0, GraphicsConfig.TierCount(Application.isMobilePlatform) - 1);
+            if (GamePrefs.HasKey(PrefsKey)) return (GraphicsTier)Mathf.Clamp(GamePrefs.GetInt(PrefsKey), 0, GraphicsConfig.TierCount(Application.isMobilePlatform) - 1);
             return config.startMode switch
             {
                 GraphicsStartMode.Low => GraphicsTier.Low,
@@ -66,7 +67,7 @@ namespace Posht.Graphics
             // глубина земли (Posht/Ground): шаги Parallax Occlusion по профилю; Low — один сдвиг без самозатенения
             Shader.SetGlobalFloat(PomStepsId, p.tier switch { GraphicsTier.Low => 0f, GraphicsTier.Medium => 8f, GraphicsTier.High => 14f, _ => 22f });
 
-            if (remember) { PlayerPrefs.SetInt(PrefsKey, (int)p.tier); PlayerPrefs.Save(); }
+            if (remember) { GamePrefs.SetInt(PrefsKey, (int)p.tier); GamePrefs.Save(); }
             Current = p;
             Changed?.Invoke(p);
             return p;

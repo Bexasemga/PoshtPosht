@@ -38,8 +38,7 @@ namespace Posht.App
             c._o = o; c._stall = stall; c._buyers = buyers; c._rival = rival; c._friends = friends; c._events = events; c._hud = hud; c._player = player; c._ctl = ctl; c._cart = cart; c._crowd = crowd; c._seat = seat; c._card = card;
             c._said = crowd ? crowd.transform.Find("SaidAka") : null;
             c._hold0 = cart.GetComponent<CartCargoZone>().holdAccel;
-            c.Path = new Career(new PlayerPrefsStore(), o.SavePrefix);
-            if (o.SavePrefix.Contains("smoke")) c.Path.Reset();
+            c.Path = new Career(new GamePrefsStore(), o.SavePrefix);
             if (foot) foot.Uses.Add(c.Use);
             stall.Hire = c.Hire; stall.HireBlock = () => c.Path.HelperBlock(o.Progress);
             c.Build(); c.Apply();

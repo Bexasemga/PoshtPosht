@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Text;
+using Posht.Core;
 using UnityEngine;
 
 namespace Posht.DevTools
@@ -9,7 +10,7 @@ namespace Posht.DevTools
     /// <summary>
     /// Реестр «пресетов ощущений» (ScriptableObject) для панели ползунков на телефоне.
     /// Каждый public float/int/bool-поле пресета становится ползунком; подпись — [Tooltip], пределы — [Range].
-    /// Правки продюсера сохраняются в PlayerPrefs и применяются при следующем запуске; «Сбросить» возвращает
+    /// Правки продюсера сохраняются в GamePrefs и применяются при следующем запуске; «Сбросить» возвращает
     /// значения из ассета; «Экспорт» отдаёт JSON (в буфер обмена и в лог) — его можно перенести в ассет.
     /// </summary>
     public static class TuningStore
@@ -30,7 +31,7 @@ namespace Posht.DevTools
                 if (IsBool) Info.SetValue(Owner, v > 0.5f);
                 else if (IsInt) Info.SetValue(Owner, Mathf.RoundToInt(v));
                 else Info.SetValue(Owner, v);
-                PlayerPrefs.SetFloat(Key(Owner, Info.Name), v);
+                GamePrefs.SetFloat(Key(Owner, Info.Name), v);
             }
         }
 
@@ -60,7 +61,7 @@ namespace Posht.DevTools
             foreach (var f in entry.Fields)
             {
                 var k = Key(preset, f.Info.Name);
-                if (PlayerPrefs.HasKey(k)) f.Set(PlayerPrefs.GetFloat(k));
+                if (GamePrefs.HasKey(k)) f.Set(GamePrefs.GetFloat(k));
             }
             Changed?.Invoke();
             return preset;
@@ -96,9 +97,9 @@ namespace Posht.DevTools
         public static void Reset(int i)
         {
             var e = Entries[i];
-            foreach (var f in e.Fields) PlayerPrefs.DeleteKey(Key(e.Preset, f.Info.Name));
+            foreach (var f in e.Fields) GamePrefs.DeleteKey(Key(e.Preset, f.Info.Name));
             JsonUtility.FromJsonOverwrite(e.Defaults, e.Preset);
-            PlayerPrefs.Save();
+            GamePrefs.Save();
             Changed?.Invoke();
         }
 
@@ -113,6 +114,6 @@ namespace Posht.DevTools
             return sb.ToString();
         }
 
-        public static void Save() => PlayerPrefs.Save();
+        public static void Save() => GamePrefs.Save();
     }
 }

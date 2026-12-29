@@ -1,16 +1,17 @@
 using System.Collections.Generic;
+using Posht.Core;
 using Posht.Gameplay.Economy;
 using UnityEngine;
 using UnityEngine.AI;
 
 namespace Posht.App
 {
-    /// <summary>Сохранение прогресса в PlayerPrefs (переживает перезапуск игры).</summary>
-    public sealed class PlayerPrefsStore : IKeyValueStore
+    /// <summary>Прогресс в памяти игры: у игрока переживает перезапуск, у прогона — нет.</summary>
+    public sealed class GamePrefsStore : IKeyValueStore
     {
-        public int GetInt(string key, int fallback) => PlayerPrefs.GetInt(key, fallback);
-        public void SetInt(string key, int value) => PlayerPrefs.SetInt(key, value);
-        public void Save() => PlayerPrefs.Save();
+        public int GetInt(string key, int fallback) => GamePrefs.GetInt(key, fallback);
+        public void SetInt(string key, int value) => GamePrefs.SetInt(key, value);
+        public void Save() => GamePrefs.Save();
     }
 
     /// <summary>

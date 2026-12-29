@@ -1,4 +1,5 @@
 using Posht.Audio;
+using Posht.Core;
 using Posht.Core.Boot;
 using Posht.Core.Events;
 using Posht.DevTools;
@@ -282,7 +283,7 @@ namespace Posht.App
         public void ReapplyGraphics()
         {
             if (GraphicsProfileService.Current) ApplyGraphics(GraphicsProfileService.Current, false);
-            PlayerPrefs.Save();
+            GamePrefs.Save();
         }
 
         void ApplyGraphics(GraphicsProfile p, bool remember)

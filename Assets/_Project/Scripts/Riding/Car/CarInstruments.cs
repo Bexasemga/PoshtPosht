@@ -45,7 +45,7 @@ namespace Posht.Riding
 
     /// <summary>
     /// Одометр: общий пробег (км, 6 цифр + десятые на барабане) и суточный (сброс). Хранение — снаружи
-    /// (строка Save/Load для PlayerPrefs), здесь только счёт.
+    /// (строка Save/Load для GamePrefs), здесь только счёт.
     /// </summary>
     public sealed class Odometer
     {

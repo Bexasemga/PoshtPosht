@@ -1,5 +1,6 @@
 using System.Linq;
 using Posht.Audio;
+using Posht.Core;
 using Posht.Core.Events;
 using Posht.Gameplay.Cart;
 using Posht.Gameplay.Economy;
@@ -32,8 +33,7 @@ namespace Posht.App
         {
             var r = new GameObject("[Rival]").AddComponent<Rival>();
             r._o = o; r._events = events; r._crowd = crowd; r._cart = cart; r._life = life;
-            r.Story = new RivalStory(new PlayerPrefsStore(), o.SavePrefix);
-            if (o.SavePrefix.Contains("smoke")) r.Story.Reset();
+            r.Story = new RivalStory(new GamePrefsStore(), o.SavePrefix);
             o.Accepted += r.OnAccepted; o.Finished += r.OnFinished;
             return r;
         }
@@ -116,7 +116,7 @@ namespace Posht.App
                 _events.Publish(new HintMessage($"Обогнал Ойбека! Премия +{PlayerProgress.FormatSum(bonus)}"));
             }
             _racing = false;
-            _tell = Story.Ready != null && !AutoRun.On && !_o.SavePrefix.Contains("smoke"); _tellAt = Time.time + 1f;
+            _tell = Story.Ready != null && !GamePrefs.Separate; _tellAt = Time.time + 1f;
             if (_body && !_tell) Destroy(_body, 8f);
         }
 

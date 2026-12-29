@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
+using Posht.Core;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -23,6 +24,7 @@ namespace Posht.UI
         static bool _loaded;
         static Loc _instance;
         static Language _lang = (Language)(-1);
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void Forget() => _lang = (Language)(-1);      // до этого входа в игру могли идти тесты со своей памятью
 
         readonly Dictionary<Text, (string src, string shown)> _seen = new();
         float _next;
@@ -31,14 +33,14 @@ namespace Posht.UI
 
         public static Language Current
         {
-            get { if ((int)_lang < 0) _lang = (Language)Mathf.Clamp(PlayerPrefs.GetInt(Key, 0), 0, 2); return _lang; }
+            get { if ((int)_lang < 0) _lang = (Language)Mathf.Clamp(GamePrefs.GetInt(Key, 0), 0, 2); return _lang; }
             set
             {
                 if (Current == value) return;
                 if (_instance) _instance.Restore();
                 _lang = value;
                 if (_instance) _instance._cache.Clear();
-                PlayerPrefs.SetInt(Key, (int)value); PlayerPrefs.Save();
+                GamePrefs.SetInt(Key, (int)value); GamePrefs.Save();
                 if (_instance) _instance._next = 0f;
                 Changed?.Invoke();
             }

@@ -42,11 +42,10 @@ namespace Posht.App
             if (!hud || !orders || !stall || !atm || !atm.Seasons) return null;
             var y = new GameObject("[YearMode]").AddComponent<YearMode>();
             y._hud = hud; y._events = events; y._o = orders; y._stall = stall; y._player = player; y._atm = atm; y._s = atm.Seasons;
-            if (orders.SavePrefix.Contains("smoke")) { PlayerPrefs.DeleteKey(orders.SavePrefix + "year.season"); for (int i = 0; i < 3; i++) PlayerPrefs.DeleteKey(orders.SavePrefix + "year.goal" + i); }
-            y.Goals = new SeasonGoals(new PlayerPrefsStore(), orders.SavePrefix);
+            y.Goals = new SeasonGoals(new GamePrefsStore(), orders.SavePrefix);
             y.Goals.Begin(y.SeasonIndex);
             y.Goals.Completed += y.Paid;
-            stall.Biz.Sold += (good, n) => { if (Seasons.ByCalendar || orders.SavePrefix.Contains("smoke")) y.Goals.Add(GoalKind.Sell, n, StallBusiness.Goods[good].Id); };
+            stall.Biz.Sold += (good, n) => { if (y.Counting) y.Goals.Add(GoalKind.Sell, n, StallBusiness.Goods[good].Id); };
             orders.Finished += y.Delivered;
             Seasons.DayChanged += y.NewDay;
             Seasons.Changed += y.SeasonChanged;
@@ -64,7 +63,7 @@ namespace Posht.App
         }
 
         int SeasonIndex => Seasons.ByCalendar ? Seasons.Day / Seasons.Length : (int)Seasons.Now;
-        bool Counting => Seasons.ByCalendar || _o.SavePrefix.Contains("smoke");
+        bool Counting => Seasons.ByCalendar || AutoRun.Tour;
 
         // ------------------------------------------------------------------ события
         void Delivered(OrderDef o, int stars)

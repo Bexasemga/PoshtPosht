@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Posht.Core;
 using Posht.Core.Events;
 using Posht.UI;
 using UnityEngine;
@@ -9,8 +10,8 @@ namespace Posht.App
 {
     /// <summary>
     /// Обучение в первую минуту (плейтест 15.12): вместо длинной строки клавиш поверх купола — 5 коротких шагов,
-    /// каждый закрывается действием игрока или по таймауту. Показывается один раз (PlayerPrefs <c>tut.v1</c>);
-    /// в автопрогонах (-smoketest, -scenic, -trailer, -cargoprobe) не показывается.
+    /// каждый закрывается действием игрока или по таймауту. Показывается один раз (<c>tut.v1</c>);
+    /// в прогонах — только по просьбе: ключ <c>-tutorial</c> или съёмка экрана игрока <c>-hudshot</c>.
     /// </summary>
     public sealed class FirstMinuteTutorial : MonoBehaviour
     {
@@ -35,9 +36,8 @@ namespace Posht.App
 
         public static FirstMinuteTutorial Install(EventBus events, MobileHud hud, Transform player, ChorsuOrders orders)
         {
-            if (!hud || PlayerPrefs.GetInt(PrefKey, 0) == 1 && Array.IndexOf(Environment.GetCommandLineArgs(), "-tutorial") < 0) return null;      // -tutorial — показать снова (съёмка)
-            foreach (var a in Environment.GetCommandLineArgs())
-                if (a is "-smoketest" or "-scenic" or "-trailer" or "-cargoprobe" or "-ridesmoke") return null;
+            bool asked = Array.Exists(Environment.GetCommandLineArgs(), a => a is "-tutorial" or "-hudshot");
+            if (!hud || !asked && (GamePrefs.Separate || GamePrefs.GetInt(PrefKey, 0) == 1)) return null;
             var t = hud.gameObject.AddComponent<FirstMinuteTutorial>();
             t._player = player;
             t._start = player.position;
@@ -91,7 +91,7 @@ namespace Posht.App
             _i++; _t = 0f;
             if (_i >= _steps.Count)
             {
-                PlayerPrefs.SetInt(PrefKey, 1);
+                GamePrefs.SetInt(PrefKey, 1);
                 Destroy(_panel.gameObject);
                 enabled = false;
                 return;

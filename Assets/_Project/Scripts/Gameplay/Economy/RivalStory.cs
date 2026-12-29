@@ -58,7 +58,6 @@ namespace Posht.Gameplay.Economy
             return true;
         }
 
-        public void Reset() { Wins = Losses = Step = 0; Save(); }
         void Save() { _s.SetInt(_p + "wins", Wins); _s.SetInt(_p + "losses", Losses); _s.SetInt(_p + "step", Step); _s.Save(); }
     }
 }

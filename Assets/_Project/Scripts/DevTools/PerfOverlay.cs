@@ -1,4 +1,5 @@
 using System.Text;
+using Posht.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -40,7 +41,7 @@ namespace Posht.DevTools
             _stats = new PerfStats();
             _gcStart = _gcLast = System.GC.CollectionCount(0);
             BuildUi();
-            bool show = PlayerPrefs.HasKey(PrefsKey) ? PlayerPrefs.GetInt(PrefsKey) == 1 : Debug.isDebugBuild && !Application.isEditor;
+            bool show = GamePrefs.HasKey(PrefsKey) ? GamePrefs.GetInt(PrefsKey) == 1 : Debug.isDebugBuild && !Application.isEditor;
             _panel.SetActive(show);
         }
 
@@ -141,8 +142,8 @@ namespace Posht.DevTools
         void SetVisible(bool v)
         {
             _panel.SetActive(v);
-            PlayerPrefs.SetInt(PrefsKey, v ? 1 : 0);
-            PlayerPrefs.Save();
+            GamePrefs.SetInt(PrefsKey, v ? 1 : 0);
+            GamePrefs.Save();
         }
     }
 }

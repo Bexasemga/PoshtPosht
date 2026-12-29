@@ -986,7 +986,7 @@ namespace Posht.App
 
             var prog = o.Progress;
             int money0 = prog.Money;
-            Check(prog.Completed == 0 && money0 == 20000, $"автопрогон начинает с чистого сохранения ({o.SavePrefix}): заказов {prog.Completed}, кошелёк {money0}");
+            Check(GamePrefs.Separate && prog.Completed == 0 && money0 == 20000, $"автопрогон начинает с чистого листа, память отдельная — {GamePrefs.Separate}: заказов {prog.Completed}, кошелёк {money0}");
 
             for (int level = 0; level < Posht.Gameplay.Economy.OrderTable.TutorialCount; level++)
             {
@@ -1008,8 +1008,8 @@ namespace Posht.App
                 if (level == 0) { ScreenCapture.CaptureScreenshot(Path.Combine(Application.persistentDataPath, "smoke_order_result.png")); yield return null; }
             }
 
-            // сохранение: новый объект прогресса читает то же из PlayerPrefs
-            var again = new Posht.Gameplay.Economy.PlayerProgress(new PlayerPrefsStore(), o.SavePrefix);
+            // сохранение: новый объект прогресса читает то же из памяти игры
+            var again = new Posht.Gameplay.Economy.PlayerProgress(new GamePrefsStore(), o.SavePrefix);
             Check(again.Money == prog.Money && again.Completed == prog.Completed && again.Xp == prog.Xp,
                 $"прогресс сохраняется: кошелёк {again.Money}, опыт {again.Xp}, ур. {again.Level}, заказов {again.Completed}");
             o.Next();
@@ -1047,7 +1047,7 @@ namespace Posht.App
             ScreenCapture.CaptureScreenshot(Path.Combine(Application.persistentDataPath, "smoke_shop_bought.png"));
             yield return null;
             o.ToggleShop();
-            var saved = new Posht.Gameplay.Economy.PlayerProgress(new PlayerPrefsStore(), o.SavePrefix);
+            var saved = new Posht.Gameplay.Economy.PlayerProgress(new GamePrefsStore(), o.SavePrefix);
             Check(saved.Owns(Posht.Gameplay.Economy.OwnedTransport.Donkey) && saved.Owns(Posht.Gameplay.Economy.OwnedTransport.Arava) && saved.Owns(Posht.Gameplay.Economy.OwnedTransport.Van),
                 "покупки сохраняются между запусками");
             int aravaOrder = -1, vanOrder = -1;

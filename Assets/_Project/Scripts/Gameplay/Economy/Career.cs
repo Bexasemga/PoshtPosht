@@ -149,7 +149,6 @@ namespace Posht.Gameplay.Economy
         }
 
         void Save() { _s.SetInt(_p + "step", Index); _s.SetInt(_p + "helper", Helper ? 1 : 0); _s.SetInt(_p + "retired", Retired ? 1 : 0); _s.Save(); }
-        public void Reset() { Index = 0; Helper = Retired = false; Save(); }
         /// <summary>Проверка финала: сразу к последнему шагу.</summary>
         public void SkipToPlace() { Index = Steps.Length - 1; Save(); }
     }

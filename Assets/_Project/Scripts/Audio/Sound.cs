@@ -55,12 +55,12 @@ namespace Posht.Audio
 
         static readonly string[] Keys = { "posht.vol.fx", "posht.vol.voice", "posht.vol.ambience", "posht.vol.music", "posht.vol.ui" };
         /// <summary>Громкость шины из настроек, 0…1.</summary>
-        public static float Volume(Bus b) => PlayerPrefs.GetFloat(Keys[(int)b], Full);
+        public static float Volume(Bus b) => Core.GamePrefs.GetFloat(Keys[(int)b], Full);
         /// <summary>Где стоит ползунок по умолчанию: выше — громче задуманного (до +4 дБ), ниже — тише.</summary>
         public const float Full = 0.8f;
         /// <summary>Множитель шины сейчас: настройка и уступки вместе. Нужен тем, кто играет сам, мимо таблицы (гроза).</summary>
         public static float Gain(Bus b) => Host ? Host.GainOf(b) : 1f;
-        public static void SetVolume(Bus b, float v) { PlayerPrefs.SetFloat(Keys[(int)b], Mathf.Clamp01(v)); if (Host) Host.ReadVolumes(); }
+        public static void SetVolume(Bus b, float v) { Core.GamePrefs.SetFloat(Keys[(int)b], Mathf.Clamp01(v)); if (Host) Host.ReadVolumes(); }
 
         /// <summary>Громкость картины сейчас: LUFS за три секунды, пик, сколько снял предел.</summary>
         public static (float lufs, float peak, float squeeze) Meter => MasterBus.Current ? (MasterBus.Current.Loudness, MasterBus.Current.Peak, MasterBus.Current.Squeeze) : (-90f, -90f, 0f);

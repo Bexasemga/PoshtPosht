@@ -94,7 +94,6 @@ namespace Posht.Gameplay.Economy
         }
 
         void Close() { Clear(); _s.SetInt(_p + "paid", 0); _s.Save(); }
-        public void Reset() { Hauls = 0; _s.SetInt(_p + "hauls", 0); Close(); }
 
         /// <summary>Опыт за свою партию: важно довезти целым.</summary>
         public static int Xp(int stars) => 15 + 15 * Math.Max(0, stars);

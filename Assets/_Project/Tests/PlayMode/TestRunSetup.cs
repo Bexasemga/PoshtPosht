@@ -1,34 +1,21 @@
 using NUnit.Framework;
+using Posht.Core;
 using Posht.Graphics;
-using UnityEngine;
 
 namespace Posht.Tests
 {
     /// <summary>
-    /// На время PlayMode-тестов убирает сохранённый игроком графический профиль (F6 пишет его в PlayerPrefs,
-    /// а редактор и тесты делят одни PlayerPrefs) — сцены стартуют на профиле конфига (Auto → HIGH в редакторе).
-    /// После прогона выбор игрока возвращается, настройки качества проекта — тоже.
+    /// Тесты из окна Test Runner запускает человек, но память у них отдельная, как у любого прогона: сцены стартуют на профиле конфига
+    /// (Auto → HIGH в редакторе), а не на качестве, которое игрок выбрал по F6. Без окна память выбирает сам запуск — тесты проверяют и это.
+    /// После прогона возвращаются настройки качества проекта; память игроку вернёт следующий вход в игру (GamePrefs).
     /// </summary>
     [SetUpFixture]
     public class TestRunSetup
     {
-        int? _savedTier;
-
         [OneTimeSetUp]
-        public void Before()
-        {
-            if (PlayerPrefs.HasKey(GraphicsProfileService.PrefsKey))
-            {
-                _savedTier = PlayerPrefs.GetInt(GraphicsProfileService.PrefsKey);
-                PlayerPrefs.DeleteKey(GraphicsProfileService.PrefsKey);
-            }
-        }
+        public void Before() { if (Launch.ByHuman) GamePrefs.UseSeparate(); }
 
         [OneTimeTearDown]
-        public void After()
-        {
-            GraphicsProfileService.Restore();
-            if (_savedTier.HasValue) PlayerPrefs.SetInt(GraphicsProfileService.PrefsKey, _savedTier.Value);
-        }
+        public void After() => GraphicsProfileService.Restore();
     }
 }

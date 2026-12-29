@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Posht.Audio;
+using Posht.Core;
 using Posht.Core.Events;
 using Posht.Gameplay.Economy;
 using Posht.UI;
@@ -62,7 +63,7 @@ namespace Posht.App
         string Key(int i) => (_orders ? _orders.SavePrefix : "posht.") + "find." + i;
 
         /// <summary>Найдена ли вещь (страница «Находки» в меню).</summary>
-        public bool HasFind(int i) => PlayerPrefs.GetInt(Key(i), 0) == 1;
+        public bool HasFind(int i) => GamePrefs.GetInt(Key(i), 0) == 1;
 
         void Collect(Material smoke)
         {
@@ -121,8 +122,7 @@ namespace Posht.App
                     _cloths.Add(new Cloth { At = t.position, Find = find });
                 }
             }
-            if (_orders && _orders.SavePrefix.Contains("smoke")) for (int i = 0; i < Finds.Length; i++) PlayerPrefs.DeleteKey(Key(i));   // автопрогон — с чистого листа
-            for (int i = 0; i < Finds.Length; i++) if (PlayerPrefs.GetInt(Key(i), 0) == 1) Found++;
+            for (int i = 0; i < Finds.Length; i++) if (GamePrefs.GetInt(Key(i), 0) == 1) Found++;
         }
 
         void Update()
@@ -178,8 +178,8 @@ namespace Posht.App
         /// <summary>Засчитать находку: деньги, подсказка; последняя — ещё и за всю коллекцию.</summary>
         public bool TakeFind(int i)
         {
-            if (PlayerPrefs.GetInt(Key(i), 0) == 1) return false;
-            PlayerPrefs.SetInt(Key(i), 1);
+            if (GamePrefs.GetInt(Key(i), 0) == 1) return false;
+            GamePrefs.SetInt(Key(i), 1);
             Found++;
             var f = Finds[i];
             bool all = Found == Finds.Length;

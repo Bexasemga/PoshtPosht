@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Posht.Core;
 using UnityEngine;
 
 namespace Posht.Graphics
@@ -10,7 +11,7 @@ namespace Posht.Graphics
     /// Время года Чорсу: один базар, четыре вида. Ведёт глобалы шейдеров (_PoshtSeason — листва, трава, лужи; _PoshtCover — снег, листья,
     /// лепестки в <see cref="SeasonCoverFeature"/>), включает сезонные предметы («[Seasons]/Autumn»…) и цветники по сроку цветения,
     /// зимой меняет ливень на снегопад. Солнце, небо и цвет кадра берут вес сезона из <see cref="Weights"/>.
-    /// По календарю год идёт сам (<see cref="YearCycle"/>): природа меняется плавно, предметы сезона — ночью; выбор игрока — PlayerPrefs «posht.season» (−1 — календарь, 0…3).
+    /// По календарю год идёт сам (<see cref="YearCycle"/>): природа меняется плавно, предметы сезона — ночью; выбор игрока — GamePrefs «posht.season» (−1 — календарь, 0…3).
     /// Без компонента (редактор, тесты логики) веса нулевые: всё выглядит как исходная весна.
     /// </summary>
     public sealed class Seasons : MonoBehaviour
@@ -65,9 +66,9 @@ namespace Posht.Graphics
                     if (g.name.Contains(Blooms[k].name)) s._flowers.Add((g.gameObject, k));
             var root = GameObject.Find("[Seasons]");
             if (root) for (int k = 0; k < 4; k++) s._props[k] = root.transform.Find(((Season)k).ToString())?.gameObject;
-            Choice = fixedTo.HasValue ? (int)fixedTo.Value : PlayerPrefs.GetInt(Key, -1);
-            Day = fixedTo.HasValue ? 0 : Mathf.Max(0, PlayerPrefs.GetInt(DayKey, 1));   // новая игра начинается в апреле: урюк уже цветёт
-            Length = Mathf.Clamp(PlayerPrefs.GetInt(LengthKey, YearCycle.DefaultDays), YearCycle.MinDays, YearCycle.MaxDays);
+            Choice = fixedTo.HasValue ? (int)fixedTo.Value : GamePrefs.GetInt(Key, -1);
+            Day = fixedTo.HasValue ? 0 : Mathf.Max(0, GamePrefs.GetInt(DayKey, 1));   // новая игра начинается в апреле: урюк уже цветёт
+            Length = Mathf.Clamp(GamePrefs.GetInt(LengthKey, YearCycle.DefaultDays), YearCycle.MinDays, YearCycle.MaxDays);
             s.Set(Target); s.Plan();
             return s;
         }
@@ -78,7 +79,7 @@ namespace Posht.Graphics
         public void Choose(int choice)
         {
             Choice = Mathf.Clamp(choice, -1, 3);
-            PlayerPrefs.SetInt(Key, Choice);
+            GamePrefs.SetInt(Key, Choice);
             Set(Target); Plan();
         }
 
@@ -90,7 +91,7 @@ namespace Posht.Graphics
             int whole = Day / Length, into = Day % Length;
             Day = whole * days + Mathf.Min(days - 1, into * days / Length);
             Length = days;
-            PlayerPrefs.SetInt(LengthKey, Length); PlayerPrefs.SetInt(DayKey, Day);
+            GamePrefs.SetInt(LengthKey, Length); GamePrefs.SetInt(DayKey, Day);
             Set(Target); Plan();
         }
 
@@ -120,7 +121,7 @@ namespace Posht.Graphics
         public void NextDay(bool remember)
         {
             Day++;
-            if (remember) PlayerPrefs.SetInt(DayKey, Day);
+            if (remember) GamePrefs.SetInt(DayKey, Day);
             if (Target != Now) Set(Target);
             Plan();
             DayChanged?.Invoke(Day);

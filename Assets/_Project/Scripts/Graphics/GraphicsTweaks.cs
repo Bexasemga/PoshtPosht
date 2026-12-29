@@ -1,4 +1,5 @@
 using System;
+using Posht.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -23,10 +24,10 @@ namespace Posht.Graphics
         static RenderPipelineAsset _source;
 
         static string Key(GraphicsTweak t) => Prefix + t;
-        public static bool Has(GraphicsTweak t) => Enabled && PlayerPrefs.HasKey(Key(t));
-        public static float Value(GraphicsTweak t, float profile) => Has(t) ? PlayerPrefs.GetFloat(Key(t), profile) : profile;
-        public static bool On(GraphicsTweak t, bool profile) => Has(t) ? PlayerPrefs.GetFloat(Key(t)) > 0.5f : profile;
-        public static void Set(GraphicsTweak t, float value) => PlayerPrefs.SetFloat(Key(t), value);
+        public static bool Has(GraphicsTweak t) => Enabled && GamePrefs.HasKey(Key(t));
+        public static float Value(GraphicsTweak t, float profile) => Has(t) ? GamePrefs.GetFloat(Key(t), profile) : profile;
+        public static bool On(GraphicsTweak t, bool profile) => Has(t) ? GamePrefs.GetFloat(Key(t)) > 0.5f : profile;
+        public static void Set(GraphicsTweak t, float value) => GamePrefs.SetFloat(Key(t), value);
 
         public static bool Any
         {
@@ -35,7 +36,7 @@ namespace Posht.Graphics
 
         public static void Clear()
         {
-            foreach (GraphicsTweak t in Enum.GetValues(typeof(GraphicsTweak))) PlayerPrefs.DeleteKey(Key(t));
+            foreach (GraphicsTweak t in Enum.GetValues(typeof(GraphicsTweak))) GamePrefs.DeleteKey(Key(t));
         }
 
         static bool NeedsCopy => Has(GraphicsTweak.RenderScale) || Has(GraphicsTweak.Msaa) || Has(GraphicsTweak.ShadowRes) || Has(GraphicsTweak.ShadowDistance);

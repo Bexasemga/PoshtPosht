@@ -51,6 +51,8 @@ Assets/Settings         — URP-ассеты из шаблона (PC_/Mobile_RPA
 - Физика: fixed step 1/60 (в 6.x хранится рационально — см. `ProjectSetup`), solver 10/3. Матрица: Triggers↔{Triggers, Environment} и NPC↔{NPC, Environment} выключены.
 - Религиозные здания окружены `RespectZone` (триггер). Любая система комедии/аварий/сплетен обязана проверять `RespectZone.Contains(pos)`.
 - События — через `EventBus` (экземпляр из `GameBootstrap`), не через синглтоны.
+- **Память игры — только `Core/GamePrefs`** (вызовы те же, что у `PlayerPrefs`): игроку она открывает его сохранение, любому прогону, съёмке, пробе и тестам — отдельную пустую память, которая на диск не пишется.
+  Кто запустил игру, решает `Core/Launch`: ключ из его списков, запуск без окна или `-executeMethod Posht.…`. Новый ключ прогона — туда. Прямой `PlayerPrefs` и незаписанный ключ ловят `GamePrefsTests` и `LaunchTests`, всё вместе — `SaveIsolationTests`.
 - Документация и комментарии — по-русски, идентификаторы — по-английски.
 
 ## Решения и почему
@@ -112,9 +114,9 @@ cd "$P/BlenderScripts" && $B -b -P render_previews.py -- scene  # превью (
 ## Езда, камеры, ползунки (промпт v2, Фаза 3+)
 - Код — `Scripts/Riding` (asmdef `Posht.Riding`). Сцена `Scenes/RidingLab.unity` — только `[RidingLab]` со ссылками; трасса собирается при запуске (`RidingLab.BuildTrack`).
 - Ощущения — ScriptableObject-пресеты `DonkeyFeel`, `CarFeel`, `CameraComfort`, `WalkFeel` в `Resources/Feel` (генератор создаёт только отсутствующие — настройки не затираются). Доступ — `Feel.Donkey` и т.д.
-- Панель ползунков `DevTools/TuningPanel` (F1 или кнопка «⚙ Настройки» из `DevMenu` сверху): значения в PlayerPrefs `tune.<пресет>.<поле>`, «Экспорт» кладёт JSON в буфер. Новое поле пресета появляется в панели само ([Tooltip] — подпись, [Range] — пределы, [Header] — группа).
+- Панель ползунков `DevTools/TuningPanel` (F1 или кнопка «⚙ Настройки» из `DevMenu` сверху): значения в `GamePrefs` `tune.<пресет>.<поле>`, «Экспорт» кладёт JSON в буфер. Новое поле пресета появляется в панели само ([Tooltip] — подпись, [Range] — пределы, [Header] — группа).
 - Ввод езды — `RideInput` (свой InputActionMap в коде: WASD/стик/крестовина, Space/Юг — подгонять/дрифт, курки — ГАЗ/ТОРМОЗ, Q — «Иа!»/гудок, C — вид, E — сесть/слезть, R/ЛКМ — взять). `ScriptMove` — подмена стика для автопрогона, `Suppress()` — гасит нажатия на кадры посадки/высадки. Дрифт в машине по умолчанию — ТОРМОЗ на повороте при ГАЗЕ (`ArcadeCar._pedalDrift`), `DriftCharge` не трогали.
-- Камера езды — `RideCamera` (не Cinemachine): 3-е/1-е лицо на каждый контекст (`RideContext`), запоминается в PlayerPrefs. Цели — `IRideCameraTarget` (ишак, машина, пешком). В 1-м лице нет крена, качание слабее, FOV-эффект ×0.5.
+- Камера езды — `RideCamera` (не Cinemachine): 3-е/1-е лицо на каждый контекст (`RideContext`), запоминается в `GamePrefs`. Цели — `IRideCameraTarget` (ишак, машина, пешком). В 1-м лице нет крена, качание слабее, FOV-эффект ×0.5.
 - Ишак: `DonkeyBrain` (чистая логика: аллюры, рывок/оценка такта, морковки, обида, доверие) + `DonkeyRide` (Rigidbody, движение, звуки, пыль) + `DonkeyAnimator` (процедурные ноги, событие `Footfall`, уши/голова). Такт = постановка левой задней ноги.
 - Звуки езды — `Riding/RideSound` и `Car/VanSound` через общий `Posht.Audio` (см. «Звук»), вибрация — `Haptics.Pulse`.
 - Посадка — `IMountable` (`DonkeyMount`, машина из Ф5), поза верхом — `RiderPose`.
@@ -157,7 +159,7 @@ cd "$P/BlenderScripts" && $B -b -P render_previews.py -- scene  # превью (
 - **Окна и стекло**: шейдер `Posht/Window` (комната, шторы, отражение), ключ `GlassClear` — прозрачное.
 - **App**: `GameMenu` (главное меню и пауза — см. ниже), `PhotoMode` (6 заданий), `MyStall` + `Economy/StallBusiness` (опт, наценка, порча, 3 уровня), `CartUpgrades`, `Orders/OrderHaggle` + `Economy/HaggleSession` (терпение, потолок), `Rival` (Ойбек, каждый третий заказ на тачке), `Festival` (по часам: до 8:30 Навруз, 11–16 музыка, до 18:30 плов, до 22 свадьба), `Performer` (IK рук музыкантов, играет в такт записи), `SpeakerPortrait`, `RewardFx`, `UI/Loc` + `Resources/Loc/strings.txt` (`ru | uz | en`; `{0}` — любой текст, `{#0}` — число). Общий вид экранов — `UI/UiSkin` + `App/Ui`.
 - **Сцена**: площадка праздников и участок лавки — `ChorsuFeastBuilder` («[Festival]», «[MyStall]»; дети выключены, включает игра).
-- **`AutoRun.On`** — запуск не человеком: меню и подсказки молчат. Прогон новых экранов в собранной игре — `-v4shots` (кадры `v4_*.png`, `v4_log.txt`, сохранение `posht.smoke.`).
+- **`AutoRun.On`** — запуск не человеком: меню и подсказки молчат (обучение в прогоне — ключом `-tutorial`). Прогон новых экранов в собранной игре — `-v4shots` (кадры `v4_*.png`, `v4_log.txt`).
 - `SceneCapture` в `POSHT_VIEWS` понимает «имя@[Festival]/Wedding|[MyStall]/Level2:x,y,z>x,y,z» — включает группы на кадр.
 - Порядок после смены моделей с палитрой: `export_assets.py -- palette_json` → `PaletteMaterials.BuildAndFixModels` → экспорт → `GenerateAll` (с графикой) → `ChorsuProbeVolumes.BakeInScene` **без `-quit`** (с `-quit` пробы молча не запекаются).
 - После `export_assets.py -- market` обязательно вернуть модели пробы: `generate_probe.export_probe(export)` (иначе палатка «Сюзане», ящики и дыни — старые).

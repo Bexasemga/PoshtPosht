@@ -2,7 +2,7 @@ using System;
 
 namespace Posht.Gameplay.Economy
 {
-    /// <summary>Хранилище «ключ → число» (на устройстве — PlayerPrefs; в тестах — словарь).</summary>
+    /// <summary>Хранилище «ключ → число» (в игре — GamePrefs; в тестах — словарь).</summary>
     public interface IKeyValueStore
     {
         int GetInt(string key, int fallback);
@@ -118,15 +118,6 @@ namespace Posht.Gameplay.Economy
         public void AddXp(int v)
         {
             Xp = Math.Max(0, Xp + v);
-            Persist();
-        }
-
-        /// <summary>Отладка/смоук: начать заново.</summary>
-        public void ResetAll()
-        {
-            Money = StartMoney; Xp = 0; Respect = 0; Completed = 0;
-            for (int i = 0; i < 64; i++) _store.SetInt(_p + "stars." + i, 0);
-            foreach (OwnedTransport t in Enum.GetValues(typeof(OwnedTransport))) _store.SetInt(_p + "own." + t, 0);
             Persist();
         }
 

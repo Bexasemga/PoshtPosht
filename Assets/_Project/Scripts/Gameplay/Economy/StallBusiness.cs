@@ -155,8 +155,6 @@ namespace Posht.Gameplay.Economy
             for (int i = 0; i < Goods.Length; i++) { _s.SetInt(_p + "stock" + i, Stock[i]); _s.SetInt(_p + "markup" + i, Markup[i]); }
             _s.Save();
         }
-
-        public void Reset() { Level = 0; Till = 0; Array.Clear(Stock, 0, Stock.Length); Array.Clear(Markup, 0, Markup.Length); Save(); }
     }
 
     /// <summary>Улучшения тачки: колёса (легче катится), рессоры (мягче), борта (груз не сползает). По три ступени.</summary>
@@ -181,6 +179,5 @@ namespace Posht.Gameplay.Economy
             _s.SetInt(_p + part, l + 1); _s.Save(); Changed?.Invoke();
             return true;
         }
-        public void Reset() { foreach (Part p in Enum.GetValues(typeof(Part))) _s.SetInt(_p + p, 0); _s.Save(); }
     }
 }

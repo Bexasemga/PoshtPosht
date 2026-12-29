@@ -1,5 +1,6 @@
 using Posht.Audio;
 using System.Collections.Generic;
+using Posht.Core;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -90,8 +91,8 @@ namespace Posht.Riding
             if (!_car) _car = GetComponent<ArcadeCar>();
             _rig ??= _car.Rig ?? CarRig.Default;
             _key = "car.odo." + _rig.name;
-            Odo = Odometer.Load(PlayerPrefs.GetString(_key, ""), _rig.name switch { "Hatch" => 87412.3, "Sedan" => 41205.8, _ => 213940.1 });
-            Fuel = PlayerPrefs.GetFloat("car.fuel." + _rig.name, 0.72f);
+            Odo = Odometer.Load(GamePrefs.GetString(_key, ""), _rig.name switch { "Hatch" => 87412.3, "Sedan" => 41205.8, _ => 213940.1 });
+            Fuel = GamePrefs.GetFloat("car.fuel." + _rig.name, 0.72f);
             _car.Shifted += () => _rpm.Kick(-F.tachoKick);
             _car.FirstPersonChanged += fp => { _fp = fp; ApplyVisibility(); };
             CollectParts();
@@ -109,8 +110,8 @@ namespace Posht.Riding
         void SaveOdo()
         {
             if (Odo == null) return;
-            PlayerPrefs.SetString(_key, Odo.Save());
-            PlayerPrefs.SetFloat("car.fuel." + _rig.name, Fuel);
+            GamePrefs.SetString(_key, Odo.Save());
+            GamePrefs.SetFloat("car.fuel." + _rig.name, Fuel);
         }
 
         // ------------------------------------------------------------ части модели

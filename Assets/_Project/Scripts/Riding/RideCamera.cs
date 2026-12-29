@@ -64,7 +64,7 @@ namespace Posht.Riding
             _target?.OnFirstPerson(false);
             _target = target;
             if (target == null) return;
-            _first = PlayerPrefs.GetInt(Key(target.Context), 0) == 1;
+            _first = GamePrefs.GetInt(Key(target.Context), 0) == 1;
             _blend = _first ? 1f : 0f;
             _yaw = _fpYaw = target.Body.eulerAngles.y;
             _lookYaw = _lookPitch = 0f;
@@ -80,7 +80,7 @@ namespace Posht.Riding
         {
             if (_target == null) return;
             _first = !_first;
-            PlayerPrefs.SetInt(Key(_target.Context), _first ? 1 : 0);
+            GamePrefs.SetInt(Key(_target.Context), _first ? 1 : 0);
             if (_first) _fpYaw = transform.eulerAngles.y;
             _lookPitch = 0f;
         }

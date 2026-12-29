@@ -1,4 +1,5 @@
 using System;
+using Posht.Core;
 using Posht.Core.Events;
 using Posht.Gameplay.Cart;
 using Posht.Gameplay.Economy;
@@ -37,8 +38,7 @@ namespace Posht.App
                 bool buyer = false; for (var t = f.transform; t && t != stall.Site; t = t.parent) buyer |= t.name.Contains("Buyer");
                 if (buyer) b._buyer = f.transform;
             }
-            if (o.SavePrefix.Contains("smoke")) PlayerPrefs.DeleteKey(b.Key);
-            b.Deals = PlayerPrefs.GetInt(b.Key, 0);
+            b.Deals = GamePrefs.GetInt(b.Key, 0);
             foot.Uses.Insert(0, b.Use);
             if (SpeakerPortrait.Current) { var was = SpeakerPortrait.Current.Other; SpeakerPortrait.Current.Other = () => b.Talking && b._buyer ? b._buyer : was?.Invoke(); }
             b._next = Time.time + 8f;
@@ -113,7 +113,7 @@ namespace Posht.App
             int sum = _stall.Biz.SellByHand(_o.Progress, _s.Good, _s.Count, _s.Offer);
             if (sum > 0)
             {
-                Deals++; PlayerPrefs.SetInt(Key, Deals); PlayerPrefs.Save();
+                Deals++; GamePrefs.SetInt(Key, Deals); GamePrefs.Save();
                 _o.Progress.AddXp(8); Sold?.Invoke();
                 _events.Publish(new HintMessage($"Продано: +{PlayerProgress.FormatSum(sum)}"));
             }

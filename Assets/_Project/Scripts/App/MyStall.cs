@@ -45,11 +45,10 @@ namespace Posht.App
         {
             var m = new GameObject("[MyStallLogic]").AddComponent<MyStall>();
             m._o = o; m._hud = hud; m._events = events; m._player = player; m._cart = cart; m._cartCtl = ctl;
-            var store = new PlayerPrefsStore();
+            var store = new GamePrefsStore();
             m.Biz = new StallBusiness(store, o.SavePrefix);
             m.Upgrades = new CartUpgrades(store, o.SavePrefix);
             m.Run = new StockRun(store, o.SavePrefix);
-            if (o.SavePrefix.Contains("smoke")) { m.Biz.Reset(); m.Upgrades.Reset(); m.Run.Reset(); }
             int back = m.Run.Recover(o.Progress);
             if (back > 0) Debug.Log($"[MyStall] партия осталась в пути — вернули {back}");
             var g = GameObject.Find("[MyStall]"); m._site = g ? g.transform : null;

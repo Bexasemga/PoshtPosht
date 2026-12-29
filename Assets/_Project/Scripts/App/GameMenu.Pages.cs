@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Posht.Audio;
+using Posht.Core;
 using Posht.DevTools;
 using Posht.Gameplay.Economy;
 using Posht.Graphics;
@@ -283,7 +284,7 @@ namespace Posht.App
         void SoundPage()
         {
             Sheet("ЗВУК", 64f);
-            Volume("Громкость", "Все звуки игры.", AudioListener.volume, v => { AudioListener.volume = v; PlayerPrefs.SetFloat(VolKey, v); });
+            Volume("Громкость", "Все звуки игры.", AudioListener.volume, v => { AudioListener.volume = v; GamePrefs.SetFloat(VolKey, v); });
             void Part(string name, string note, Bus bus) => Volume(name, note, Sound.Volume(bus), v => Sound.SetVolume(bus, v));
             Part("Голоса", "Выкрики продавцов, прохожие, «Пошт!».", Bus.Voice);
             Part("Дела и предметы", "Шаги, тачка, товар, мастера, машины.", Bus.Fx);

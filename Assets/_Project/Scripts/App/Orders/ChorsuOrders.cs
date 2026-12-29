@@ -21,7 +21,7 @@ namespace Posht.App
     /// Ф9 — игровой цикл базара: продавец даёт заказ → игрок везёт товар покупателю (тачкой через толпу или на ишаке) →
     /// таймер → оплата по формуле GDD 2.5 → экран итога (звёзды, деньги) → следующий заказ.
     /// Первые три заказа — учебные уровни с растущей сложностью (<see cref="OrderTable"/>), дальше — повторяемые.
-    /// Прогресс (кошелёк, опыт, звёзды) — <see cref="PlayerProgress"/> в PlayerPrefs, переживает перезапуск.
+    /// Прогресс (кошелёк, опыт, звёзды) — <see cref="PlayerProgress"/> в <see cref="GamePrefs"/>, у игрока переживает перезапуск.
     /// Ставится кодом из ChorsuSceneInstaller, сцену не трогает.
     /// </summary>
     public sealed class ChorsuOrders : MonoBehaviour
@@ -75,8 +75,8 @@ namespace Posht.App
         public int LastDelivered { get; private set; }
         /// <summary>Множитель цены после торга (1 — как предложили). Выставляет торг перед «Взять».</summary>
         public float PriceMultiplier { get; set; } = 1f;
-        /// <summary>Префикс ключей сохранения: в автопрогоне свой, чтобы не трогать сохранение игрока.</summary>
-        public string SavePrefix { get; private set; }
+        /// <summary>Начало ключей сохранения. Чьё оно, игрока или прогона, решает <see cref="GamePrefs"/>.</summary>
+        public string SavePrefix => "posht.";
 
         public event Action<OrderDef> Accepted;
         public event Action<OrderDef, int> Finished;
@@ -98,10 +98,7 @@ namespace Posht.App
             o._riding = riding;
             o._crowd = crowd;
             o._metro = cartCtl.transform.position;
-            bool smoke = Environment.GetCommandLineArgs().Any(a => a.Trim().ToLowerInvariant() is "-smoketest" or "-v4shots" or "-menushots");
-            o.SavePrefix = smoke ? "posht.smoke." : "posht.";
-            o.Progress = new PlayerProgress(new PlayerPrefsStore(), o.SavePrefix);
-            if (smoke) o.Progress.ResetAll();
+            o.Progress = new PlayerProgress(new GamePrefsStore(), o.SavePrefix);
             o._ui = OrderUi.Create(go.transform); o._ui.Bell = "st_order_new";
             o._ui.NextPressed += o.Next;
             o._ui.OfferToggled += o.RefreshQuest;

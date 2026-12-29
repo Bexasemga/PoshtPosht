@@ -11,8 +11,8 @@ namespace Posht.App
 {
     /// <summary>
     /// Проверка главного меню в собранной игре: <c>-menushots</c> → persistentDataPath/menu_shots/*.png и log.txt. Четыре сцены заставки,
-    /// вкладки, настройки с поправками, три языка, пауза и возврат в игру (часы, погода, резкость, экраны). Сохранение отдельное («posht.smoke.»),
-    /// настройки графики и язык игрока возвращаются.
+    /// вкладки, настройки с поправками, три языка, пауза и возврат в игру (часы, погода, резкость, экраны). Память отдельная (GamePrefs):
+    /// сохранение, язык и настройки игрока не затронуты.
     /// </summary>
     public sealed class MenuShots : MonoBehaviour
     {
@@ -91,10 +91,7 @@ namespace Posht.App
             Application.logMessageReceived += (m, s, t) => { if (t is LogType.Error or LogType.Exception or LogType.Assert) { _bad++; _log.AppendLine("ОШИБКА: " + m + "\n" + s); } };
             ChorsuSceneInstaller g = null;
             for (float w = 0; !(g = FindAnyObjectByType<ChorsuSceneInstaller>()) && w < 60f; w += Time.unscaledDeltaTime) yield return null;
-            var lang0 = Loc.Current; Loc.Current = Loc.Language.Ru;
-            var tier0 = GraphicsProfileService.Current.tier;
-            var keep = System.Enum.GetValues(typeof(GraphicsTweak)).Cast<GraphicsTweak>().Where(GraphicsTweaks.Has).ToDictionary(t => t, t => GraphicsTweaks.Value(t, 0f));
-            bool hadTier = PlayerPrefs.HasKey(GraphicsProfileService.PrefsKey);
+            Loc.Current = Loc.Language.Ru;
             g.SetGraphics(GraphicsTier.High);
             var menu = g.Menu; var cam = Camera.main;
             float fov = 0f;
@@ -106,9 +103,7 @@ namespace Posht.App
             if (System.Environment.GetCommandLineArgs().Contains("-seasons"))
             {   // только экран времён года: «-menushots -seasons»
                 yield return SeasonRows(menu, g);
-                Loc.Current = lang0; g.SetGraphics(tier0); if (!hadTier) PlayerPrefs.DeleteKey(GraphicsProfileService.PrefsKey);
-                foreach (var kv in keep) GraphicsTweaks.Set(kv.Key, kv.Value);
-                PlayerPrefs.Save(); File.WriteAllText(Path.Combine(_dir, "log.txt"), _log.ToString()); AutoRun.Quit(_bad == 0 ? 0 : 1); yield break;
+                File.WriteAllText(Path.Combine(_dir, "log.txt"), _log.ToString()); AutoRun.Quit(_bad == 0 ? 0 : 1); yield break;
             }
             yield return Shot("01_rays", 5f); yield return Shot("02_rays_later", 9f);
             yield return Cost("rays");
@@ -150,11 +145,6 @@ namespace Posht.App
             menu.SetPause(false); yield return Wait(1f);
             Check(Time.timeScale == 1f && Mathf.Abs(cam.fieldOfView - fov) < 1f, "после паузы игра идёт");
 
-            Loc.Current = lang0;
-            g.SetGraphics(tier0);
-            if (!hadTier) PlayerPrefs.DeleteKey(GraphicsProfileService.PrefsKey);
-            foreach (var kv in keep) GraphicsTweaks.Set(kv.Key, kv.Value);
-            PlayerPrefs.Save();
             _log.AppendLine(_bad == 0 ? "ИТОГ: всё в порядке" : $"ИТОГ: замечаний {_bad}");
             File.WriteAllText(Path.Combine(_dir, "log.txt"), _log.ToString());
             AutoRun.Quit(_bad == 0 ? 0 : 1);

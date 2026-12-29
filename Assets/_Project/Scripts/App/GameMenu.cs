@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using Posht.Audio;
+using Posht.Core;
 using Posht.DevTools;
 using Posht.Gameplay.Player;
 using Posht.Riding;
@@ -48,7 +49,7 @@ namespace Posht.App
         public static GameMenu Install(ChorsuSceneInstaller scene, PlayerInputReader input, Camera cam)
         {
             Loc.Install();
-            AudioListener.volume = AutoRun.Silent ? 0f : PlayerPrefs.GetFloat(VolKey, 1f);
+            AudioListener.volume = AutoRun.Silent ? 0f : GamePrefs.GetFloat(VolKey, 1f);
             var m = new GameObject("[GameMenu]").AddComponent<GameMenu>();
             m._scene = scene; m._input = input; m._cam = cam; m._brain = cam.GetComponent<CinemachineBrain>();
             m._back = TitleScene.Create(scene, cam, m.transform);
@@ -180,7 +181,7 @@ namespace Posht.App
             SceneManager.LoadScene(DevMenu.LabScene);
         }
 
-        static void Quit() { PlayerPrefs.Save(); Application.Quit(); }
+        static void Quit() { GamePrefs.Save(); Application.Quit(); }
 
         public void SetPause(bool on)
         {
@@ -191,7 +192,7 @@ namespace Posht.App
             if (!on) RideInput.Instance.Suppress(3);                               // Enter/клик из меню не должен стать прыжком или гудком
             HideGameUi(on);                                                        // карточка заказа и мини-карта под меню только мешают читать
             ShowMenu();
-            if (!on) PlayerPrefs.Save();
+            if (!on) GamePrefs.Save();
         }
 
         // ------------------------------------------------------------------ ввод
