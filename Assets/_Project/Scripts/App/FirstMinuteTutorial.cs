@@ -42,7 +42,7 @@ namespace Posht.App
             t._player = player;
             t._start = player.position;
             t._subs.Add(events.Subscribe<CartHarnessChanged>(e => { if (e.Harnessed) t._harnessed = true; }));
-            t._subs.Add(events.Subscribe<PoshtShouted>(_ => t._shouted = true));
+            t._subs.Add(events.Subscribe<PoshtShouted>(e => { if (e.Voice) t._shouted = true; }));
             if (orders) orders.Accepted += _ => { t._accepted = true; t._start = t._player.position; };
             t.Build(hud.transform.Find("SafeArea") ?? hud.transform);
             return t;
