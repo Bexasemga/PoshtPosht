@@ -19,6 +19,7 @@ namespace Posht.EditorTools.Setup
         {
             SetupLayers();
             SetupPhysics();
+            SetupAudio();
             PlayerSettings.companyName = "Posht";
             PlayerSettings.productName = "POSHT-POSHT! Chorsu";
             AssetDatabase.SaveAssets();
@@ -37,6 +38,18 @@ namespace Posht.EditorTools.Setup
                 p.stringValue = name;
             }
             tagManager.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>Звук: 64 живых голоса (остальные ждут виртуально, играют самые громкие) и короткий буфер — удар слышен вместе с картинкой (≈11 мс на блок).</summary>
+        public static void SetupAudio()
+        {
+            var am = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/AudioManager.asset")[0]);
+            am.FindProperty("m_DSPBufferSize").intValue = 512;
+            am.FindProperty("m_RequestedDSPBufferSize").intValue = 512;
+            am.FindProperty("m_RealVoiceCount").intValue = 64;
+            am.FindProperty("m_VirtualVoiceCount").intValue = 512;
+            am.ApplyModifiedPropertiesWithoutUndo();
+            AssetDatabase.SaveAssets();
         }
 
         static void SetupPhysics()

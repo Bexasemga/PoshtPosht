@@ -1,0 +1,10 @@
+{
+    "name": "Posht.Audio",
+    "rootNamespace": "Posht.Audio",
+    "references": [
+        "Posht.Core",
+        "Posht.Gameplay.World"
+    ],
+    "allowUnsafeCode": true,
+    "autoReferenced": true
+}
